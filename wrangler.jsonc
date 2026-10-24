@@ -1,0 +1,14 @@
+// Cloudflare Worker that serves the built website (`out/`) as static files.
+// `name` must match the Worker in the Cloudflare dashboard. See docs/deployment/SKILL.md.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "vidhilikhit",
+  "compatibility_date": "2026-10-01",
+  "assets": {
+    "directory": "./out",
+    // `/en` → `/en/`, matching Next's `trailingSlash: true` output.
+    "html_handling": "auto-trailing-slash",
+    // Unknown URLs get the branded 404 page (out/404.html).
+    "not_found_handling": "404-page"
+  }
+}

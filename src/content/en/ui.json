@@ -1,0 +1,42 @@
+{
+  "brand": {
+    "name": "Vidhilikhit",
+    "byline": "by Nakshatra Astrology",
+    "tagline": "Let the stars guide you"
+  },
+  "a11y": {
+    "skipToContent": "Skip to main content",
+    "home": "Vidhilikhit home",
+    "mainNavigation": "Main navigation",
+    "mobileNavigation": "Quick navigation"
+  },
+  "nav": {
+    "home": "Home",
+    "services": "Consultations",
+    "kundli": "Free Kundli",
+    "kundliMatching": "Kundli Milan",
+    "horoscope": "Rashifal",
+    "panchang": "Panchang",
+    "remedies": "Remedies",
+    "about": "About",
+    "book": "Book",
+    "account": "Account",
+    "bookNow": "Book Now"
+  },
+  "theme": {
+    "label": "Colour theme",
+    "toLight": "Switch to light theme",
+    "toDark": "Switch to dark theme"
+  },
+  "language": {
+    "label": "Language"
+  },
+  "footer": {
+    "contactHeading": "Contact",
+    "phone": "Phone",
+    "whatsapp": "WhatsApp",
+    "email": "Email",
+    "address": "Address",
+    "rights": "All rights reserved."
+  }
+}

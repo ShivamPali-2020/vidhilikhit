@@ -1,0 +1,42 @@
+{
+  "brand": {
+    "name": "Vidhilikhit",
+    "byline": "नक्षत्र ज्योतिष द्वारा",
+    "tagline": "सितारों का मार्गदर्शन पाएँ"
+  },
+  "a11y": {
+    "skipToContent": "मुख्य सामग्री पर जाएँ",
+    "home": "विधिलिखित होम",
+    "mainNavigation": "मुख्य नेविगेशन",
+    "mobileNavigation": "त्वरित नेविगेशन"
+  },
+  "nav": {
+    "home": "होम",
+    "services": "परामर्श",
+    "kundli": "मुफ़्त कुंडली",
+    "kundliMatching": "कुंडली मिलान",
+    "horoscope": "राशिफल",
+    "panchang": "पंचांग",
+    "remedies": "उपाय",
+    "about": "परिचय",
+    "book": "बुक करें",
+    "account": "खाता",
+    "bookNow": "अभी बुक करें"
+  },
+  "theme": {
+    "label": "रंग थीम",
+    "toLight": "लाइट थीम पर जाएँ",
+    "toDark": "डार्क थीम पर जाएँ"
+  },
+  "language": {
+    "label": "भाषा"
+  },
+  "footer": {
+    "contactHeading": "संपर्क",
+    "phone": "फ़ोन",
+    "whatsapp": "व्हाट्सऐप",
+    "email": "ईमेल",
+    "address": "पता",
+    "rights": "सर्वाधिकार सुरक्षित।"
+  }
+}

@@ -1,3 +1,8 @@
+/*
+ * The only stylesheet. Theme colours, fonts and animations are defined in
+ * tailwind.config.ts (from src/config/theme.config.ts); components use
+ * Tailwind classes only. See docs/design-system/SKILL.md.
+ */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;

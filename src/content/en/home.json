@@ -1,0 +1,15 @@
+{
+  "meta": {
+    "title": "Vedic Astrology Consultations with Siddhesh",
+    "description": "Personal Vedic astrology and vastu consultations online with Siddhesh — 10+ years of practice, in English, Hindi and Marathi."
+  },
+  "sections": {
+    "hero": {
+      "eyebrow": "Nakshatra Astrology · Vedic Jyotish",
+      "title": "Let the stars guide you",
+      "subtitle": "Personal Vedic astrology consultations with Siddhesh — 10+ years of practice, rooted in a family tradition of priests from East Maharashtra.",
+      "primaryCta": { "label": "Contact Siddhesh", "href": "#contact" },
+      "highlights": ["10+ years of practice", "English · हिंदी · मराठी", "Vedic Jyotish & Vastu"]
+    }
+  }
+}
