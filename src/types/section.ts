@@ -1,0 +1,58 @@
+/**
+ * Types for the section system (`src/components/section/`).
+ *
+ * A page is an ordered list of `SectionConfig`s. Each section type has a zod
+ * schema for its content and a component that renders it; both are registered
+ * in `src/components/section/registry.ts`. See `docs/sections/SKILL.md`.
+ */
+import type { ComponentType } from "react";
+import type { ZodType } from "zod";
+import type { HeroContent } from "@/components/section/hero/hero.schema";
+import type { Locale } from "./i18n";
+
+/**
+ * Every section type and the shape of its content. Add a new section here
+ * first — TypeScript then requires it to be registered in `registry.ts`.
+ */
+export type SectionContentMap = {
+  hero: HeroContent;
+};
+
+/** Every section type the site knows about. */
+export type SectionType = keyof SectionContentMap;
+
+/** One entry in a page's section list (e.g. `src/config/pages/home.config.ts`). */
+export type SectionConfig = {
+  /** Unique within the page; also the key of this section's content and the HTML `id`. */
+  id: string;
+  type: SectionType;
+  /** Visual variant; must be one the section declares. Defaults to its first variant. */
+  variant?: string;
+  /** Hidden sections stay configured but are not rendered. */
+  enabled: boolean;
+};
+
+/** A page's layout: which sections appear, in which order. */
+export type PageConfig = {
+  sections: SectionConfig[];
+};
+
+/** Props every section component receives. */
+export type SectionProps<TContent> = {
+  /** HTML id (from `SectionConfig.id`) so the section can be linked to with `#id`. */
+  id: string;
+  /** Content already validated against the section's schema. */
+  content: TContent;
+  variant: string;
+  locale: Locale;
+};
+
+/** Registry entry tying a section type to its schema, variants and component. */
+export type SectionDefinition<TContent = unknown> = {
+  schema: ZodType<TContent>;
+  /** Allowed variants; the first is the default. */
+  variants: readonly [string, ...string[]];
+  component: ComponentType<SectionProps<TContent>>;
+};
+
+export type { HeroContent };

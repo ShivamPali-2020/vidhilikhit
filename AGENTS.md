@@ -7,3 +7,25 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+## Vidhilikhit project guide
+
+Website for **Vidhilikhit by Nakshatra Astrology** (Vedic astrologer Siddhesh). Full plan: `docs/PLAN.md`.
+Before changing an area, read its skill in `docs/` (also linked into `.claude/skills/` for Claude Code):
+
+| Skill | Read before |
+|---|---|
+| `docs/architecture/SKILL.md` | Adding files, routes or dependencies; static-export rules |
+| `docs/config-and-content/SKILL.md` | Changing text, config, feature flags, navigation, adding a page |
+| `docs/sections/SKILL.md` | Building or editing any page section (index of per-section docs) |
+| `docs/design-system/SKILL.md` | Styling, colours, themes, fonts, logo, animation |
+| `docs/i18n/SKILL.md` | Anything language-related (en / hi / mr) |
+| `docs/backend/SKILL.md` | The Hono backend in `supabase/functions/` |
+| `docs/seo/SKILL.md` | Metadata, sitemap, robots, structured data |
+| `docs/deployment/SKILL.md` | Cloudflare, environment variables, go-live |
+| `docs/supabase/SKILL.md` | Database, auth, storage, cron |
+| `docs/astro-engine/SKILL.md` | Kundli / panchang / rashifal calculations (planned) |
+| `docs/booking-payments/SKILL.md` | Booking and Razorpay (planned) |
+| `docs/dashboard/SKILL.md` | Siddhesh's dashboard (planned) |
+
+Ground rules: Tailwind CSS **v3** classes only (no custom CSS), TypeScript with shared types in `src/types/`, Framer Motion via `m.*`, no copy hard-coded in components, everything free-tier, and `npm run check` must pass with zero lint warnings.

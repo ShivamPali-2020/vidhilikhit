@@ -1,0 +1,42 @@
+{
+  "brand": {
+    "name": "Vidhilikhit",
+    "byline": "नक्षत्र ज्योतिषतर्फे",
+    "tagline": "ताऱ्यांचे मार्गदर्शन घ्या"
+  },
+  "a11y": {
+    "skipToContent": "मुख्य मजकुराकडे जा",
+    "home": "विधिलिखित मुख्यपृष्ठ",
+    "mainNavigation": "मुख्य नेव्हिगेशन",
+    "mobileNavigation": "झटपट नेव्हिगेशन"
+  },
+  "nav": {
+    "home": "मुख्यपृष्ठ",
+    "services": "सल्ला",
+    "kundli": "मोफत कुंडली",
+    "kundliMatching": "कुंडली जुळवणी",
+    "horoscope": "राशीभविष्य",
+    "panchang": "पंचांग",
+    "remedies": "उपाय",
+    "about": "परिचय",
+    "book": "बुक करा",
+    "account": "खाते",
+    "bookNow": "आत्ताच बुक करा"
+  },
+  "theme": {
+    "label": "रंग थीम",
+    "toLight": "लाइट थीमवर जा",
+    "toDark": "डार्क थीमवर जा"
+  },
+  "language": {
+    "label": "भाषा"
+  },
+  "footer": {
+    "contactHeading": "संपर्क",
+    "phone": "फोन",
+    "whatsapp": "व्हॉट्सॲप",
+    "email": "ईमेल",
+    "address": "पत्ता",
+    "rights": "सर्व हक्क राखीव."
+  }
+}

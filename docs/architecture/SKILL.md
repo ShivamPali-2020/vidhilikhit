@@ -1,0 +1,68 @@
+---
+name: vidhilikhit-architecture
+description: Overall architecture of the Vidhilikhit site — folder layout, static-export rules, where code belongs, and how data flows between the website, the Hono backend and Supabase. Read before adding files, routes or dependencies.
+---
+
+# Architecture
+
+Full plan: `docs/PLAN.md`. This page covers what exists and the rules to keep it that way.
+
+## Shape of the system
+
+```
+Browser ──► Cloudflare (static files from `out/`)
+   │
+   ├──► Supabase Edge Function `api` (Hono)  ── money, secrets, Google, email, cron
+   └──► Supabase (Postgres + Auth + Storage) ── reads/writes the user owns, under RLS
+```
+
+- **Website**: Next.js 16 App Router, built with `output: "export"` into plain files. No server at request time.
+- **Backend**: one Hono app in `supabase/functions/`, written to be portable to Node.js / Next.js (see `docs/backend/SKILL.md`).
+- **Data**: Supabase. Content is read at build time; user data is read in the browser under row-level security.
+
+## Folders
+
+| Path | What goes there |
+|---|---|
+| `src/app/` | Routes only, kept thin. `[lang]/` = public pages (root layout per language). `(language-redirect)/` = `/` → language. `global-not-found.tsx`, `robots.ts`, `sitemap.ts`. |
+| `src/components/common/` | Shared building blocks: `Button`, `Container`, `LocalizedLink`, `logo/`, `layout/` (Header, Footer, MobileTabBar), `motion/`, `providers/`, `SectionRenderer`. |
+| `src/components/section/<name>/` | One folder per page section: component, `*.schema.ts`, `index.ts` (registry entry). Registered in `section/registry.ts`. |
+| `src/config/` | Config-driven behaviour: `site`, `i18n`, `features`, `navigation`, `theme`, `env`, `pages/*.config.ts`. |
+| `src/content/<lang>/` | Text per language: `ui.json` (labels) and `<page>.json` (meta + section content). |
+| `src/lib/` | Logic without UI: `i18n/`, `content/`, `seo/`, `api/` (backend client), `utils/`, `fonts.ts`, `navigation.ts`. |
+| `src/hooks/` | Reusable React hooks. |
+| `src/types/` | Every shared TypeScript type, one file per domain, re-exported from `src/types/index.ts`. |
+| `supabase/functions/` | The backend (`api/index.ts` entry + `_shared/` code). |
+| `public/` | Static files copied as-is: `brand/` (logo sprite), `_headers`. |
+| `docs/` | These skills + `PLAN.md`. |
+
+## Static export rules (Next 16)
+
+Not available with `output: "export"`: Server Actions, Proxy (`proxy.ts`), ISR, cookies, rewrites/redirects/headers in `next.config`, the default image optimizer, dynamic segments without `generateStaticParams`.
+
+So:
+- Server work → the backend (`supabase/functions`).
+- Redirects → `public/_redirects` (Cloudflare). Headers → `public/_headers`.
+- Records with unknown IDs → query strings (`/account/bookings?id=…`), not `[id]` segments.
+- Images → pre-optimised files, `images.unoptimized: true`.
+- Metadata routes (`robots.ts`, `sitemap.ts`) need `export const dynamic = "force-static"`.
+
+Read `node_modules/next/dist/docs/` before using any Next.js API — this version differs from older training data (see `AGENTS.md`).
+
+## Rules
+
+- Server Components by default; add `"use client"` only for state, effects, browser APIs or Framer Motion.
+- Section components never fetch data; they get validated `content` props (so the dashboard can preview them).
+- No hard-coded copy in components: text comes from `src/content/<lang>/`.
+- `npm run check` (lint with zero warnings + typecheck + tests) must pass before any commit.
+- JSDoc on every exported function/component/type; inline comments only where the *why* isn't obvious.
+
+## Commands
+
+| Command | Does |
+|---|---|
+| `npm run dev` | Local dev server (http://localhost:3000/en/) |
+| `npm run build` | Static build into `out/` |
+| `npm run preview` | Build + serve `out/` exactly as Cloudflare would (http://localhost:8787) |
+| `npm run check` | Lint + typecheck + tests |
+| `npm run functions:serve` / `functions:deploy` | Run / deploy the backend |

@@ -1,0 +1,56 @@
+---
+name: vidhilikhit-deployment
+description: How Vidhilikhit is deployed — Cloudflare Worker serving the static build, environment variables, headers and redirects, Supabase function deploys, preview vs production, and the go-live checklist.
+---
+
+# Deployment
+
+| Part | Where | Address |
+|---|---|---|
+| Website | Cloudflare Worker `vidhilikhit` (static assets from `out/`) | https://vidhilikhit.shivampali.workers.dev |
+| Backend | Supabase Edge Function `api` (project `jvafbdaadvygldiergic`, Mumbai) | https://jvafbdaadvygldiergic.supabase.co/functions/v1/api |
+| Code | GitHub `ShivamPali-2020/vidhilikhit`, deploy branch `master` | |
+
+Everything is on free plans (docs/PLAN.md §17).
+
+## Website (Cloudflare)
+
+- `wrangler.jsonc`: assets-only Worker; `name` **must** stay `vidhilikhit` (matches the dashboard). `html_handling: auto-trailing-slash`, `not_found_handling: 404-page`.
+- `public/_headers`: security headers + long caching for `/_next/static/*`. `public/_redirects` (when needed): redirects such as old Wix URLs.
+- Local check exactly as Cloudflare serves it: `npm run preview` → http://localhost:8787.
+
+### Automatic deploys (Workers Builds)
+
+Cloudflare dashboard → Workers & Pages → `vidhilikhit` → Settings → Builds → Connect → GitHub (only this repo), branch `master`:
+- Build command: `npm run build`
+- Deploy command: `npx wrangler deploy`
+- Build variables: every `NEXT_PUBLIC_*` from `.env.example` with real values.
+
+### Manual deploy
+
+`npx wrangler login` (once, in your own terminal), then `npm run build && npm run deploy`.
+
+## Environment variables
+
+`NEXT_PUBLIC_*` values are public (they ship to the browser). Template: `.env.example`; local values: `.env.local` (git-ignored).
+
+| Variable | Preview | Production |
+|---|---|---|
+| `NEXT_PUBLIC_SITE_URL` | `https://vidhilikhit.shivampali.workers.dev` | the real domain |
+| `NEXT_PUBLIC_SITE_ENV` | `preview` → noindex + `robots.txt` blocks all | `production` |
+| `NEXT_PUBLIC_SUPABASE_URL` / `_PUBLISHABLE_KEY` | Supabase project | same |
+| `NEXT_PUBLIC_API_URL` | `…supabase.co/functions/v1/api` | same |
+
+Secrets (Supabase secret key, Razorpay key secret, Resend key, Google client secret) live only in Supabase secrets — never in `.env*` files that ship, never in chat.
+
+## Backend
+
+`npm run functions:deploy`. Secrets: `npx supabase secrets set NAME=value --project-ref jvafbdaadvygldiergic`. See `docs/backend/SKILL.md`.
+
+## Go-live checklist (Phase 6)
+
+- [ ] Connect the real domain (Wix: A/CNAME records, or transfer — decide at launch).
+- [ ] `NEXT_PUBLIC_SITE_URL` → real domain, `NEXT_PUBLIC_SITE_ENV=production`; add the domain to `ALLOWED_ORIGINS`.
+- [ ] Turn **off** Cloudflare's "block AI crawlers" setting.
+- [ ] `public/_redirects` for every old Wix URL (301).
+- [ ] Razorpay live keys (Siddhesh's account) + webhook; Resend domain verified; Google OAuth app published.

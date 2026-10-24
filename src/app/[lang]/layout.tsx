@@ -1,0 +1,63 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Footer } from "@/components/common/layout/Footer";
+import { Header } from "@/components/common/layout/Header";
+import { MobileTabBar } from "@/components/common/layout/MobileTabBar";
+import { Providers } from "@/components/common/providers/Providers";
+import { i18nConfig, isLocale } from "@/config/i18n.config";
+import { fontVariables } from "@/lib/fonts";
+import { getDictionary } from "@/lib/i18n/dictionary";
+import { hasMobileTabBar } from "@/lib/navigation";
+import { buildSiteMetadata } from "@/lib/seo/metadata";
+import { cn } from "@/lib/utils/cn";
+import "../globals.css";
+
+/** Only the configured languages exist; anything else is a 404. */
+export const dynamicParams = false;
+
+/** Builds every page once per language (`/en/…`, `/hi/…`, `/mr/…`). */
+export function generateStaticParams() {
+  return i18nConfig.locales.map((lang) => ({ lang }));
+}
+
+export async function generateMetadata({ params }: LayoutProps<"/[lang]">): Promise<Metadata> {
+  const { lang } = await params;
+  if (!isLocale(lang)) return {};
+  const dict = await getDictionary(lang);
+  return buildSiteMetadata(lang, dict.brand.tagline);
+}
+
+/**
+ * Root layout for every language. Sets `<html lang>`, fonts and theme, and
+ * wraps pages in the header, footer and mobile tab bar.
+ */
+export default async function LanguageLayout({ children, params }: LayoutProps<"/[lang]">) {
+  const { lang } = await params;
+  if (!isLocale(lang)) notFound();
+  const dict = await getDictionary(lang);
+
+  return (
+    // `suppressHydrationWarning`: next-themes adds the theme class before React loads.
+    <html lang={lang} className={fontVariables} suppressHydrationWarning>
+      <body
+        className={cn(
+          "min-h-dvh bg-bg font-sans text-fg antialiased selection:bg-accent/30",
+          hasMobileTabBar() && "pb-20 md:pb-0",
+        )}
+      >
+        <Providers>
+          <a
+            href="#main"
+            className="sr-only z-50 rounded-full bg-primary px-4 py-2 text-on-primary focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
+          >
+            {dict.a11y.skipToContent}
+          </a>
+          <Header locale={lang} dict={dict} />
+          <main id="main">{children}</main>
+          <Footer locale={lang} dict={dict} />
+          <MobileTabBar locale={lang} dict={dict} />
+        </Providers>
+      </body>
+    </html>
+  );
+}

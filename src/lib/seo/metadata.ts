@@ -1,0 +1,52 @@
+import type { Metadata } from "next";
+import { getPublicEnv } from "@/config/env";
+import { i18nConfig } from "@/config/i18n.config";
+import { siteConfig } from "@/config/site.config";
+import { alternatePaths, localizedHref } from "@/lib/i18n/paths";
+import type { Locale, PageMeta } from "@/types";
+
+/** True when search engines may index this build (only the production site). */
+export const isIndexable = (): boolean => getPublicEnv().siteEnv === "production";
+
+/**
+ * Metadata shared by every page of one language: base URL, title template,
+ * robots rule and site-wide Open Graph details.
+ */
+export const buildSiteMetadata = (locale: Locale, tagline: string): Metadata => ({
+  metadataBase: new URL(getPublicEnv().siteUrl),
+  title: {
+    default: `${siteConfig.name} — ${tagline}`,
+    template: `%s · ${siteConfig.name}`,
+  },
+  applicationName: siteConfig.name,
+  // Preview builds (workers.dev) stay out of search results so they never compete with the real domain.
+  robots: isIndexable() ? { index: true, follow: true } : { index: false, follow: false },
+  openGraph: {
+    siteName: siteConfig.name,
+    locale: i18nConfig.settings[locale].ogLocale,
+    type: "website",
+  },
+});
+
+/**
+ * Metadata for one page: title, description, canonical URL and `hreflang`
+ * links to the same page in the other languages.
+ *
+ * @param path Language-free path of the page, e.g. "/" or "/kundli/".
+ */
+export const buildPageMetadata = (locale: Locale, path: string, meta: PageMeta): Metadata => ({
+  title: meta.title,
+  description: meta.description,
+  alternates: {
+    canonical: localizedHref(locale, path),
+    languages: {
+      ...alternatePaths(path),
+      "x-default": localizedHref(i18nConfig.defaultLocale, path),
+    },
+  },
+  openGraph: {
+    title: meta.title,
+    description: meta.description,
+    url: localizedHref(locale, path),
+  },
+});
