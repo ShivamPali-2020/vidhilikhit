@@ -8,20 +8,37 @@
     "skipToContent": "Skip to main content",
     "home": "Vidhilikhit home",
     "mainNavigation": "Main navigation",
-    "mobileNavigation": "Quick navigation"
+    "mobileNavigation": "Quick navigation",
+    "footerNavigation": "Site links",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
+    "breadcrumb": "Breadcrumb",
+    "whatsapp": "Chat with Siddhesh on WhatsApp"
   },
   "nav": {
     "home": "Home",
     "services": "Consultations",
     "kundli": "Free Kundli",
     "kundliMatching": "Kundli Milan",
+    "manglik": "Manglik Check",
     "horoscope": "Rashifal",
     "panchang": "Panchang",
     "remedies": "Remedies",
     "about": "About",
+    "reviews": "Reviews",
+    "contact": "Contact",
+    "privacy": "Privacy Policy",
+    "terms": "Terms of Service",
+    "refund": "Refunds & Cancellations",
+    "disclaimer": "Disclaimer",
     "book": "Book",
     "account": "Account",
     "bookNow": "Book Now"
+  },
+  "menu": {
+    "title": "Menu",
+    "talk": "Talk to Siddhesh",
+    "call": "Call"
   },
   "theme": {
     "label": "Colour theme",
@@ -31,12 +48,53 @@
   "language": {
     "label": "Language"
   },
+  "services": {
+    "duration": "{minutes} min",
+    "price": "Price",
+    "length": "Session",
+    "mode": "Where",
+    "online": "Online",
+    "book": "Book on WhatsApp",
+    "bookShort": "Book",
+    "details": "Details",
+    "whatYouGet": "What you get",
+    "showLess": "Show less",
+    "keepReady": "Keep ready",
+    "featured": "Most complete",
+    "filter": "Filter consultations by life area",
+    "about": "About this consultation",
+    "related": "You may also like",
+    "allConsultations": "All consultations"
+  },
+  "booking": {
+    "whatsappMessage": "Namaste Siddhesh, I would like to book the {service} consultation ({duration}, {price}). Please let me know the available times.",
+    "general": "Namaste Siddhesh, I would like to ask about a consultation.",
+    "review": "Namaste Siddhesh, I would like to share my experience of the consultation:"
+  },
+  "remedies": {
+    "reveal": "Discover",
+    "back": "Back",
+    "related": "Prescribed in",
+    "practices": "Forms it takes"
+  },
   "footer": {
     "contactHeading": "Contact",
     "phone": "Phone",
     "whatsapp": "WhatsApp",
     "email": "Email",
     "address": "Address",
-    "rights": "All rights reserved."
+    "rights": "All rights reserved.",
+    "columns": {
+      "tools": "Free tools",
+      "consultations": "Consultations",
+      "company": "Vidhilikhit",
+      "legal": "Policies"
+    },
+    "badges": {
+      "private": "Private & confidential",
+      "meet": "Sessions on Google Meet",
+      "languages": "English · हिंदी · मराठी",
+      "razorpay": "Secure payments by Razorpay"
+    }
   }
 }

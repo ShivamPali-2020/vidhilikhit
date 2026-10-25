@@ -17,7 +17,8 @@ Before changing an area, read its skill in `docs/` (also linked into `.claude/sk
 |---|---|
 | `docs/architecture/SKILL.md` | Adding files, routes or dependencies; static-export rules |
 | `docs/config-and-content/SKILL.md` | Changing text, config, feature flags, navigation, adding a page |
-| `docs/sections/SKILL.md` | Building or editing any page section (index of per-section docs) |
+| `docs/sections/SKILL.md` | Building or editing any page section or page (index of per-section docs) |
+| `docs/catalogs/SKILL.md` | Consultations (prices, durations), remedies, reviews, WhatsApp booking links |
 | `docs/design-system/SKILL.md` | Styling, colours, themes, fonts, logo, animation |
 | `docs/i18n/SKILL.md` | Anything language-related (en / hi / mr) |
 | `docs/backend/SKILL.md` | The Hono backend in `supabase/functions/` |

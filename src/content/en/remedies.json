@@ -1,0 +1,70 @@
+{
+  "items": {
+    "yantra": {
+      "name": "Yantra",
+      "tagline": "Sacred geometry for your space",
+      "description": "A yantra is a precise geometric diagram — squares, circles, triangles and lotus petals around a central point — that represents a deity or cosmic force. Installed with the right mantra and placed correctly at home or work, it becomes a quiet, constant focus for positive energy, and is often part of Vastu corrections.",
+      "practices": [
+        "Shri Yantra for prosperity",
+        "Graha yantras for a weak planet",
+        "Vastu yantras for faulty directions",
+        "Correct installation and daily care"
+      ]
+    },
+    "mantra": {
+      "name": "Mantra",
+      "tagline": "The power of sacred sound",
+      "description": "Mantras are Vedic sound formulas whose vibration steadies the mind and connects you with the energy of a graha or deity. Siddhesh suggests a mantra suited to your chart, with the right count, time and method of chanting, so it fits naturally into your day.",
+      "practices": [
+        "Graha beej mantras",
+        "Gayatri and Mahamrityunjaya mantras",
+        "Correct count, time and pronunciation",
+        "A simple daily japa routine"
+      ]
+    },
+    "gemology": {
+      "name": "Gemology",
+      "tagline": "Strength from the right stone",
+      "description": "Each graha has a gemstone that carries its colour and energy. Worn correctly, the right stone strengthens a favourable graha. Because the wrong stone can amplify problems, gems are recommended only after careful study of your chart — with affordable substitutes where possible.",
+      "practices": [
+        "Navaratna — the nine planetary gems",
+        "Substitute stones (uparatna)",
+        "Weight, metal and finger",
+        "Energising before wearing"
+      ]
+    },
+    "vedic": {
+      "name": "Vedic remedies",
+      "tagline": "Simple steps, steady change",
+      "description": "Not every remedy needs a ritual. Many of the most effective are simple acts done with sincerity: charity on a particular day, fasting, feeding animals, lighting a diya or visiting a temple. Siddhesh suggests a few that fit both your chart and your routine.",
+      "practices": [
+        "Daan (charity) on the right day",
+        "Vrat (fasting) for a graha",
+        "Diya and offerings",
+        "Temple and seva suggestions"
+      ]
+    },
+    "self-alignment": {
+      "name": "Self-alignment",
+      "tagline": "Change begins within",
+      "description": "Your chart shows tendencies, not a fixed fate. Self-alignment brings awareness to the habits, reactions and patterns your chart points to, with practical guidance on routine, discipline, meditation and behaviour that brings your life into balance with the grahas.",
+      "practices": [
+        "Understanding your chart's patterns",
+        "Daily routine and discipline",
+        "Meditation and breathing practice",
+        "Habits in behaviour and relationships"
+      ]
+    },
+    "tantra": {
+      "name": "Tantra",
+      "tagline": "Yantra and mantra, together",
+      "description": "In its traditional sense, tantra is the science of energy that unites yantra and mantra in disciplined practice. Siddhesh works only with its sattvik, protective side — for peace, protection and spiritual growth — and never with anything meant to harm or control others.",
+      "practices": [
+        "Combined yantra and mantra sadhana",
+        "Practices for protection and peace",
+        "Guidance on discipline and timing",
+        "Only sattvik, harmless methods"
+      ]
+    }
+  }
+}

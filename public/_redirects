@@ -1,0 +1,29 @@
+# Old Wix addresses → new pages (301 = moved for good, so search rankings carry over).
+# Cloudflare reads this file; the first matching line wins. See docs/seo/SKILL.md.
+
+# Consultations
+/service-page/gemstone-suggetions      /en/services/gemstone-suggestions/          301
+/service-page/:slug                    /en/services/:slug/                         301
+/book-a-consultation                   /en/services/                               301
+/complete-birth-chart-reading          /en/services/complete-birth-chart-readings/ 301
+/basic-birth-chart-reading             /en/services/basic-birth-chart-readings/    301
+/career-consultation                   /en/services/career-consultation/           301
+/love-and-relationship-solutions       /en/services/love-relationship-solutions/   301
+/match-making                          /en/services/match-making/                  301
+/prashna-kundali                       /en/services/prasna-analysis/               301
+/vastu-consultation                    /en/services/vastu-shastra-consultation/    301
+/source-of-wealth                      /en/services/                               301
+
+# Pages
+/readings                              /en/remedies/                               301
+/testimonials                          /en/reviews/                                301
+/team-1                                /en/#journey                                301
+/privacy-policy                        /en/privacy/                                301
+/terms-and-conditions                  /en/terms/                                  301
+
+# Removed (shop, members, blog). The weekly horoscope moves to /en/horoscope/ in Phase 2.
+/weekly-horoscope                      /en/                                        302
+/category/*                            /en/                                        301
+/product-page/*                        /en/                                        301
+/members                               /en/                                        301
+/blog-feed                             /en/                                        301

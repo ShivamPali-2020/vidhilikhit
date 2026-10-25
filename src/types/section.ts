@@ -7,7 +7,17 @@
  */
 import type { ComponentType } from "react";
 import type { ZodType } from "zod";
+import type { ConsultationsContent } from "@/components/section/consultations/consultations.schema";
+import type { ContactContent } from "@/components/section/contact/contact.schema";
+import type { FaqContent } from "@/components/section/faq/faq.schema";
+import type { FinalCtaContent } from "@/components/section/final-cta/final-cta.schema";
 import type { HeroContent } from "@/components/section/hero/hero.schema";
+import type { JourneyContent } from "@/components/section/journey/journey.schema";
+import type { LegalContent } from "@/components/section/legal/legal.schema";
+import type { MeetSiddheshContent } from "@/components/section/meet-siddhesh/meet-siddhesh.schema";
+import type { PageHeroContent } from "@/components/section/page-hero/page-hero.schema";
+import type { RemediesContent } from "@/components/section/remedies/remedies.schema";
+import type { ReviewsContent } from "@/components/section/reviews/reviews.schema";
 import type { Locale } from "./i18n";
 
 /**
@@ -16,6 +26,16 @@ import type { Locale } from "./i18n";
  */
 export type SectionContentMap = {
   hero: HeroContent;
+  "page-hero": PageHeroContent;
+  consultations: ConsultationsContent;
+  "meet-siddhesh": MeetSiddheshContent;
+  journey: JourneyContent;
+  reviews: ReviewsContent;
+  remedies: RemediesContent;
+  faq: FaqContent;
+  "final-cta": FinalCtaContent;
+  contact: ContactContent;
+  legal: LegalContent;
 };
 
 /** Every section type the site knows about. */
@@ -55,4 +75,16 @@ export type SectionDefinition<TContent = unknown> = {
   component: ComponentType<SectionProps<TContent>>;
 };
 
-export type { HeroContent };
+export type {
+  ConsultationsContent,
+  ContactContent,
+  FaqContent,
+  FinalCtaContent,
+  HeroContent,
+  JourneyContent,
+  LegalContent,
+  MeetSiddheshContent,
+  PageHeroContent,
+  RemediesContent,
+  ReviewsContent,
+};

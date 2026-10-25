@@ -1,0 +1,33 @@
+{
+  "meta": {
+    "title": "Client Reviews",
+    "description": "Read what clients say about their Vedic astrology consultations with Siddhesh, and share your own experience.",
+    "breadcrumb": "Reviews"
+  },
+  "sections": {
+    "hero": {
+      "eyebrow": "Reviews",
+      "title": "Words from people Siddhesh has guided",
+      "subtitle": "Every review here comes from a real client. Had a session? We would love to hear from you."
+    },
+    "reviews": {
+      "eyebrow": "Client stories",
+      "title": "Client reviews",
+      "share": {
+        "title": "Had a session with Siddhesh?",
+        "text": "Your experience helps others take their first step. Share a few words on WhatsApp.",
+        "label": "Share your experience"
+      }
+    },
+    "ask": {
+      "eyebrow": "Ask the stars",
+      "title": "Your question deserves a clear answer",
+      "subtitle": "Book a one-to-one consultation, or send Siddhesh a message on WhatsApp — in English, हिंदी or मराठी.",
+      "primaryCta": {
+        "label": "Book a consultation",
+        "href": "/services/"
+      },
+      "whatsappLabel": "Message on WhatsApp"
+    }
+  }
+}

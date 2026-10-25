@@ -13,3 +13,10 @@
 
 /brand/*
   Cache-Control: public, max-age=86400
+
+# Photos and the share image change rarely; a day of caching, refreshed on redeploy.
+/images/*
+  Cache-Control: public, max-age=86400
+
+/og/*
+  Cache-Control: public, max-age=86400

@@ -1,0 +1,57 @@
+{
+  "meta": {
+    "title": "Disclaimer",
+    "description": "Astrological readings, horoscopes and remedies on Vidhilikhit offer guidance, not guarantees or professional advice.",
+    "breadcrumb": "Disclaimer"
+  },
+  "sections": {
+    "hero": {
+      "title": "Disclaimer",
+      "subtitle": "Please read this before relying on any reading."
+    },
+    "policy": {
+      "updated": "2026-10-25",
+      "updatedLabel": "Last updated",
+      "contentsLabel": "On this page",
+      "intro": "Vedic astrology is a traditional system of interpretation. We share it sincerely, and want you to use it wisely.",
+      "sections": [
+        {
+          "heading": "Guidance, not guarantees",
+          "paragraphs": [
+            "Readings, horoscopes, kundli reports and remedies — on this site or in a consultation — offer guidance and perspective. They are not certain predictions, and no particular result is guaranteed."
+          ]
+        },
+        {
+          "heading": "Not professional advice",
+          "paragraphs": [
+            "Nothing here replaces advice from a qualified doctor, lawyer, financial adviser or mental-health professional. Please do not delay or stop medical treatment, or make major legal or financial decisions, on the basis of astrology alone."
+          ]
+        },
+        {
+          "heading": "Your decisions",
+          "paragraphs": [
+            "You remain responsible for the choices you make. Vidhilikhit and Siddhesh are not liable for decisions taken on the basis of a reading."
+          ]
+        },
+        {
+          "heading": "Free tools and horoscopes",
+          "paragraphs": [
+            "Free tools and horoscopes are calculated automatically and are general in nature. A personal consultation considers your complete chart."
+          ]
+        },
+        {
+          "heading": "Remedies",
+          "paragraphs": [
+            "Remedies are suggested in good faith, according to tradition. We never use or recommend practices meant to harm or control another person."
+          ]
+        },
+        {
+          "heading": "Age",
+          "paragraphs": [
+            "Consultations are intended for people aged 18 and over."
+          ]
+        }
+      ]
+    }
+  }
+}

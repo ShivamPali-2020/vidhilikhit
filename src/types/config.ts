@@ -73,10 +73,38 @@ export type NavItem = {
   icon?: NavIcon;
 };
 
-/** Navigation for header, mobile tab bar and the header's call-to-action. */
+/** Key of a footer column heading inside `ui.json` → `footer.columns`. */
+export type FooterColumnKey = keyof UiDictionary["footer"]["columns"];
+
+/** Key of a trust badge label inside `ui.json` → `footer.badges`. */
+export type FooterBadgeKey = keyof UiDictionary["footer"]["badges"];
+
+/** Icon names for footer trust badges (mapped to lucide icons in the footer). */
+export type BadgeIcon = "lock" | "video" | "shield" | "languages";
+
+/** One footer column: fixed links, or `"services"` to list every consultation. */
+export type FooterColumn = {
+  title: FooterColumnKey;
+  links: NavItem[] | "services";
+};
+
+/** A trust badge under the footer columns. Hidden while its feature is off. */
+export type FooterBadge = {
+  icon: BadgeIcon;
+  label: FooterBadgeKey;
+  feature?: FeatureKey;
+};
+
+/** Navigation for header, mobile menu, mobile tab bar and footer. */
 export type NavigationConfig = {
   header: NavItem[];
+  /** Extra links shown under the header links in the mobile menu. */
+  mobileMenuExtras: NavItem[];
   mobileTabBar: NavItem[];
   /** Gold "Book Now" button in the header. */
   headerCta: NavItem;
+  footer: {
+    columns: FooterColumn[];
+    badges: FooterBadge[];
+  };
 };

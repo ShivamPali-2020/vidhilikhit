@@ -5,6 +5,14 @@ import { siteConfig } from "@/config/site.config";
 import { alternatePaths, localizedHref } from "@/lib/i18n/paths";
 import type { Locale, PageMeta } from "@/types";
 
+/** Preview image shown when a page is shared (WhatsApp, Facebook, X…). Made from the logo. */
+const SHARE_IMAGE = {
+  url: "/og/vidhilikhit.jpg",
+  width: 1200,
+  height: 630,
+  alt: `${siteConfig.name} by ${siteConfig.practice}`,
+};
+
 /** True when search engines may index this build (only the production site). */
 export const isIndexable = (): boolean => getPublicEnv().siteEnv === "production";
 
@@ -25,7 +33,10 @@ export const buildSiteMetadata = (locale: Locale, tagline: string): Metadata => 
     siteName: siteConfig.name,
     locale: i18nConfig.settings[locale].ogLocale,
     type: "website",
+    images: [SHARE_IMAGE],
   },
+  // Large preview card when the link is shared (X/Twitter; WhatsApp reads Open Graph).
+  twitter: { card: "summary_large_image", images: [SHARE_IMAGE] },
 });
 
 /**
@@ -48,5 +59,6 @@ export const buildPageMetadata = (locale: Locale, path: string, meta: PageMeta):
     title: meta.title,
     description: meta.description,
     url: localizedHref(locale, path),
+    images: [SHARE_IMAGE],
   },
 });

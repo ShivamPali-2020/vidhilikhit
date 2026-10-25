@@ -1,0 +1,51 @@
+{
+  "meta": {
+    "title": "Vedic Remedies — Yantra, Mantra, Gemstones & More",
+    "description": "Six traditional remedy paths Siddhesh prescribes from — yantra, mantra, gemology, Vedic remedies, self-alignment and sattvik tantra — always matched to your chart.",
+    "breadcrumb": "Remedies"
+  },
+  "sections": {
+    "hero": {
+      "eyebrow": "Remedies",
+      "title": "Remedies that fit your chart",
+      "subtitle": "A remedy is not a quick fix — it is support for a graha that needs it. Siddhesh recommends only what your chart calls for, and many remedies cost nothing at all."
+    },
+    "remedies": {
+      "eyebrow": "Six traditions",
+      "title": "Ways to restore balance",
+      "subtitle": "Each is prescribed during a consultation, after a careful reading of your chart."
+    },
+    "faq": {
+      "eyebrow": "Questions",
+      "title": "About remedies",
+      "items": [
+        {
+          "question": "Do I need a consultation before trying a remedy?",
+          "answer": "Yes. The same remedy can help one person and harm another — a gemstone, for example. Remedies are suggested only after reading your chart."
+        },
+        {
+          "question": "Do remedies guarantee results?",
+          "answer": "No remedy can promise a result. Remedies support your own effort and choices, and they are not a substitute for medical, legal or financial advice."
+        },
+        {
+          "question": "Do I have to buy yantras or gemstones from Siddhesh?",
+          "answer": "No. You are free to buy them from any trusted source. Siddhesh will tell you exactly what to look for."
+        },
+        {
+          "question": "How long should I follow a remedy?",
+          "answer": "It depends on the remedy and your dasha period. Siddhesh will suggest how long to follow it and when to review."
+        }
+      ]
+    },
+    "ask": {
+      "eyebrow": "Ask the stars",
+      "title": "Your question deserves a clear answer",
+      "subtitle": "Book a one-to-one consultation, or send Siddhesh a message on WhatsApp — in English, हिंदी or मराठी.",
+      "primaryCta": {
+        "label": "Book a consultation",
+        "href": "/services/"
+      },
+      "whatsappLabel": "Message on WhatsApp"
+    }
+  }
+}

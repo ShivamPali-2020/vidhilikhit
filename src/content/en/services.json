@@ -1,0 +1,178 @@
+{
+  "categories": {
+    "all": "All",
+    "life": "Life path",
+    "career": "Career",
+    "love": "Love",
+    "marriage": "Marriage",
+    "wealth": "Wealth",
+    "home": "Home & Vastu",
+    "quick": "Quick answers"
+  },
+  "items": {
+    "complete-birth-chart-readings": {
+      "name": "Complete Birth Chart Reading",
+      "summary": "A full reading of your janma kundli — personality, career, relationships, health and finances, with the timing of the periods ahead.",
+      "description": [
+        "Your birth chart (janma kundli) is a map of the sky at the moment you were born. In this session Siddhesh reads it as a whole: your ascendant and Moon sign, the twelve houses, the placement and strength of each graha, and the yogas they form.",
+        "He then looks at your current and coming dasha periods and the major transits, so you understand not only what your chart promises, but when those themes are likely to come alive — in career, marriage, family, health and money.",
+        "You leave with a clear picture of your strengths, the areas that need care, and simple remedies where they are helpful."
+      ],
+      "includes": [
+        "Lagna, Moon sign and nakshatra explained",
+        "All twelve houses and the nine grahas",
+        "Current and upcoming dasha periods",
+        "Career, relationships, health and finance outlook",
+        "Practical remedies where needed"
+      ],
+      "keepReady": [
+        "Date of birth",
+        "Exact time of birth (from a birth certificate if possible)",
+        "Place of birth (town or city)",
+        "The two or three questions that matter most to you"
+      ]
+    },
+    "career-consultation": {
+      "name": "Career Consultation",
+      "summary": "Clarity on the work that suits you — job or business, the right field, and the best timing for a change, promotion or new start.",
+      "description": [
+        "Your 10th house, its lord and the grahas that influence them describe how you work best and where recognition comes from. Siddhesh reads them alongside the 2nd and 11th houses of income and gains.",
+        "Whether you are choosing a field of study, weighing a job against a business, waiting for a promotion or planning a move abroad, the session looks at your running dasha and transits to show which periods favour change and which favour patience.",
+        "You get direct, practical guidance — and remedies if a graha is creating obstacles."
+      ],
+      "includes": [
+        "Suitable fields and working style",
+        "Job or business: which suits your chart",
+        "Timing for a change, promotion or new start",
+        "Indications for travel or settling abroad",
+        "Remedies for obstacles in career"
+      ],
+      "keepReady": [
+        "Date, time and place of birth",
+        "Your current work or studies",
+        "The decision or question you are facing"
+      ]
+    },
+    "love-relationship-solutions": {
+      "name": "Love & Relationship Solutions",
+      "summary": "Understand the patterns in your relationships, with gentle, practical guidance on love, compatibility, marriage timing and harmony at home.",
+      "description": [
+        "The 5th house speaks of romance, the 7th of partnership, and Venus and the Moon of how we love and feel loved. Siddhesh reads these placements to understand the patterns you bring to your relationships.",
+        "Whether you hope to meet the right person, are facing misunderstandings, are wondering about the timing of marriage or simply want peace at home, the session gives you an honest perspective and steps you can take.",
+        "Every conversation is private and handled with care."
+      ],
+      "includes": [
+        "Relationship patterns in your chart",
+        "Timing for love and marriage",
+        "Guidance through conflicts and misunderstandings",
+        "Harmony with family and in-laws",
+        "Remedies for peace and understanding"
+      ],
+      "keepReady": [
+        "Your date, time and place of birth",
+        "Your partner's birth details, if you would like them included",
+        "What you would like to understand or improve"
+      ]
+    },
+    "basic-birth-chart-readings": {
+      "name": "Basic Birth Chart Reading",
+      "summary": "A focused introduction to your kundli — ascendant, Moon sign and the key highlights of your chart, with answers to your main questions.",
+      "description": [
+        "New to astrology, or looking for a quick but meaningful overview? This session covers the foundations of your chart: your lagna, Moon sign and nakshatra, your strongest and weakest grahas, and what they say about your nature.",
+        "Siddhesh then answers your most pressing questions, so the time is spent on what matters most to you right now."
+      ],
+      "includes": [
+        "Lagna, Moon sign and nakshatra",
+        "Key strengths and challenges",
+        "Your current dasha period",
+        "Answers to one or two main questions"
+      ],
+      "keepReady": ["Date, time and place of birth", "The one or two questions you most want answered"]
+    },
+    "match-making": {
+      "name": "Match Making",
+      "summary": "Kundli milan for marriage — guna matching, Manglik dosha and a deeper look at both charts, so families can decide with confidence.",
+      "description": [
+        "Traditional matching compares two charts across the eight kootas of the Ashtakoota system for a score out of 36 gunas. Siddhesh goes beyond the score: he checks Manglik dosha, the 7th house and its lord, and the dasha periods both partners will live through together.",
+        "The result is a balanced view of compatibility — where the match is strong, where care is needed, and whether a dosha is cancelled or needs a remedy."
+      ],
+      "includes": [
+        "Ashtakoota guna matching (out of 36)",
+        "Manglik dosha check for both",
+        "7th house and marriage indications",
+        "Dasha compatibility for the years ahead",
+        "Remedies where a dosha applies"
+      ],
+      "keepReady": ["Date, time and place of birth for both partners", "Names of both partners"]
+    },
+    "gemstone-suggestions": {
+      "name": "Gemstone Suggestions",
+      "summary": "Find out which gemstone, if any, truly suits your chart — the right stone, weight, metal, finger and day to start wearing it.",
+      "description": [
+        "A gemstone strengthens the graha it belongs to, which helps only when that graha is favourable for you. The wrong stone can do more harm than good, so Siddhesh first checks which grahas are your friends in the chart.",
+        "If a stone is recommended, you get every detail: the stone and its substitutes, weight, metal, finger, and the day and time to start wearing it. If none is needed, he will tell you so honestly."
+      ],
+      "includes": [
+        "Which graha to strengthen — and which to avoid",
+        "Recommended stone and affordable substitutes",
+        "Weight, metal and finger",
+        "Auspicious day and time to wear it"
+      ],
+      "keepReady": ["Date, time and place of birth", "Any gemstones you already wear"]
+    },
+    "prasna-analysis": {
+      "name": "Prasna Analysis",
+      "summary": "One clear question, one clear answer. Prasna (horary) astrology reads the chart of the moment you ask — no birth time needed.",
+      "description": [
+        "A prasna kundli is cast for the moment your question is asked. It is ideal when your birth time is unknown, or when you need guidance on one specific matter: a job offer, a property deal, a journey, a lost item, or a decision you must make soon.",
+        "Ask your question sincerely and specifically, and Siddhesh reads the prasna chart for a focused answer and the timing involved."
+      ],
+      "includes": [
+        "Chart cast for the moment of your question",
+        "A focused answer to one question",
+        "Indicated timing",
+        "Simple remedies if helpful"
+      ],
+      "keepReady": ["One clear, specific question", "No birth details are needed"]
+    },
+    "business-astrology": {
+      "name": "Business Astrology",
+      "summary": "Guidance for business owners — when to launch or expand, how partnerships look, and the decisions that shape money and growth.",
+      "description": [
+        "Your chart shows how you handle risk, money and people. Siddhesh reads the houses of gains, partnership and enterprise to guide decisions about starting, expanding or restructuring a business.",
+        "He also looks at timing — favourable periods for launches, agreements and investments — and can check a partner's compatibility before you commit."
+      ],
+      "includes": [
+        "Business suitability and strengths",
+        "Timing for launch, expansion and investment",
+        "Partnership compatibility",
+        "Auspicious muhurat suggestions"
+      ],
+      "keepReady": [
+        "Date, time and place of birth",
+        "Partners' birth details, if relevant",
+        "Your business plan or question"
+      ]
+    },
+    "vastu-shastra-consultation": {
+      "name": "Vastu-Shastra Consultation",
+      "summary": "Bring your home or workplace into harmony with Vastu Shastra — a detailed review of the layout with practical corrections, mostly without demolition.",
+      "description": [
+        "Vastu Shastra is the ancient science of space and direction. Siddhesh studies your floor plan room by room — entrance, kitchen, bedrooms, puja room, water and staircase — against the directions and elements they belong to.",
+        "You receive clear, practical corrections: changes in placement, colours, and simple remedies that work without demolition wherever possible. For a new construction or purchase, he can guide the layout from the start."
+      ],
+      "includes": [
+        "Room-by-room review of your floor plan",
+        "Entrance, kitchen, bedroom and puja room guidance",
+        "Practical corrections, mostly without demolition",
+        "Colours, placement and remedies",
+        "Guidance for a new construction or purchase"
+      ],
+      "keepReady": [
+        "Floor plan, or a hand-drawn sketch with north marked",
+        "Photos or a short video of the property",
+        "The owner's date, time and place of birth"
+      ]
+    }
+  }
+}

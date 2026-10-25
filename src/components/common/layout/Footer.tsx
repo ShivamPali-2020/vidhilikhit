@@ -1,19 +1,34 @@
-import { Mail, MapPin, MessageCircle, Phone } from "lucide-react";
+import { Languages, Lock, Mail, MapPin, MessageCircle, Phone, ShieldCheck, Video, type LucideIcon } from "lucide-react";
+import { isFeatureOn } from "@/config/features.config";
+import { navigationConfig } from "@/config/navigation.config";
 import { siteConfig } from "@/config/site.config";
-import type { Locale, UiDictionary } from "@/types";
+import { whatsappHref } from "@/lib/booking";
+import { getServices } from "@/lib/catalog/get-catalog";
+import { visibleNavItems } from "@/lib/navigation";
+import type { BadgeIcon, FooterBadge, Locale, UiDictionary } from "@/types";
 import { Container } from "../Container";
 import { LocalizedLink } from "../LocalizedLink";
 import { Logo } from "../logo/Logo";
 import { StaggerGroup, StaggerItem } from "../motion/Stagger";
+
+const BADGE_ICONS: Record<BadgeIcon, LucideIcon> = {
+  lock: Lock,
+  video: Video,
+  shield: ShieldCheck,
+  languages: Languages,
+};
 
 type FooterProps = {
   locale: Locale;
   dict: UiDictionary;
 };
 
+type FooterLink = { label: string; href: string };
+
 /**
- * Site footer: brand, contact details (the `#contact` anchor) and copyright.
- * More link columns are added as features go live (docs/PLAN.md §5).
+ * Site footer: brand, contact details (the `#contact` anchor), link columns
+ * from `navigation.config.ts` (empty columns are skipped, so tool links appear
+ * as the tools go live), trust badges and copyright.
  */
 export function Footer({ locale, dict }: FooterProps) {
   const { contact } = siteConfig;
@@ -21,7 +36,7 @@ export function Footer({ locale, dict }: FooterProps) {
 
   const contactItems = [
     { icon: Phone, label: dict.footer.phone, value: contact.phoneDisplay, href: `tel:${contact.phoneE164}` },
-    { icon: MessageCircle, label: dict.footer.whatsapp, value: contact.phoneDisplay, href: `https://wa.me/${contact.whatsapp}` },
+    { icon: MessageCircle, label: dict.footer.whatsapp, value: contact.phoneDisplay, href: whatsappHref(dict.booking.general) },
     { icon: Mail, label: dict.footer.email, value: contact.email, href: `mailto:${contact.email}` },
     {
       icon: MapPin,
@@ -31,9 +46,29 @@ export function Footer({ locale, dict }: FooterProps) {
     },
   ];
 
+  const columns = navigationConfig.footer.columns
+    .map((column) => ({
+      title: dict.footer.columns[column.title],
+      links:
+        column.links === "services"
+          ? isFeatureOn("services")
+            ? getServices(locale).map<FooterLink>((service) => ({
+                label: service.name,
+                href: `/services/${service.slug}/`,
+              }))
+            : []
+          : visibleNavItems(column.links).map<FooterLink>((item) => ({
+              label: dict.nav[item.label],
+              href: item.href,
+            })),
+    }))
+    .filter((column) => column.links.length > 0);
+
+  const badges = navigationConfig.footer.badges.filter((badge: FooterBadge) => isFeatureOn(badge.feature));
+
   return (
     <footer className="relative border-t border-border bg-subtle">
-      <Container className="grid gap-12 py-16 md:grid-cols-[1.2fr_1fr] md:py-20">
+      <Container className="grid gap-12 py-16 md:grid-cols-[1.1fr_1fr] md:py-20">
         <div className="max-w-sm">
           <Logo variant="full" className="h-28 w-auto" />
           <p className="mt-6 font-display text-2xl text-fg">{dict.brand.tagline}</p>
@@ -69,8 +104,56 @@ export function Footer({ locale, dict }: FooterProps) {
         </section>
       </Container>
 
+      {columns.length > 0 ? (
+        <Container>
+          <nav
+            aria-label={dict.a11y.footerNavigation}
+            className="grid grid-cols-2 gap-x-6 gap-y-10 border-t border-border py-12 md:grid-cols-4"
+          >
+            {columns.map((column) => (
+              <div key={column.title}>
+                <h2 className="text-sm font-semibold text-fg">{column.title}</h2>
+                <ul className="mt-4 space-y-2.5 text-sm">
+                  {column.links.map((link) => (
+                    <li key={link.href}>
+                      <LocalizedLink
+                        href={link.href}
+                        locale={locale}
+                        className="text-muted transition-colors hover:text-accent-ink"
+                      >
+                        {link.label}
+                      </LocalizedLink>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </nav>
+        </Container>
+      ) : null}
+
+      {badges.length > 0 ? (
+        <Container>
+          <ul className="flex flex-wrap gap-2 border-t border-border py-6">
+            {badges.map((badge) => {
+              const Icon = BADGE_ICONS[badge.icon];
+              return (
+                <li
+                  key={badge.label}
+                  className="inline-flex items-center gap-2 rounded-full border border-border bg-surface/70 px-3 py-1.5 text-xs font-medium text-muted"
+                >
+                  <Icon className="size-3.5 text-accent-ink" aria-hidden />
+                  {dict.footer.badges[badge.label]}
+                </li>
+              );
+            })}
+          </ul>
+        </Container>
+      ) : null}
+
       <div className="border-t border-border">
-        <Container className="flex flex-col gap-2 py-6 text-sm text-muted sm:flex-row sm:items-center sm:justify-between">
+        {/* Extra bottom/right padding keeps the floating WhatsApp button off the copyright line. */}
+        <Container className="flex flex-col gap-2 pb-24 pt-6 text-sm text-muted sm:flex-row sm:items-center sm:justify-between sm:pr-20 md:pb-6">
           <p>
             © {new Date().getFullYear()} {siteConfig.name} · {siteConfig.practice}. {dict.footer.rights}
           </p>

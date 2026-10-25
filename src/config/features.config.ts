@@ -5,17 +5,17 @@ import type { FeatureFlags, FeatureKey } from "@/types";
  * every link to it is hidden from the header, tab bar and footer.
  */
 export const featuresConfig = {
-  services: false,
+  services: true,
   booking: false,
   kundli: false,
   kundliMatching: false,
   manglik: false,
   panchang: false,
   horoscope: false,
-  remedies: false,
-  about: false,
-  reviews: false,
-  contact: false,
+  remedies: true,
+  about: true,
+  reviews: true,
+  contact: true,
   account: false,
 } as const satisfies FeatureFlags;
 

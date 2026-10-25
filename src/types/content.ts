@@ -13,6 +13,21 @@ export type UiDictionary = typeof uiEn;
 export type PageMeta = {
   title: string;
   description: string;
+  /** Short name for breadcrumbs ("Consultations"); defaults to `title`. */
+  breadcrumb?: string;
+};
+
+/** One step in a breadcrumb trail. The current page has no `href`. */
+export type BreadcrumbItem = {
+  label: string;
+  /** Language-free path. */
+  href?: string;
+};
+
+/** A breadcrumb trail and its accessible name. */
+export type Breadcrumbs = {
+  label: string;
+  items: BreadcrumbItem[];
 };
 
 /** Content of one page in one language: SEO meta + content for each section, keyed by section id. */
@@ -22,4 +37,15 @@ export type PageContent = {
 };
 
 /** Pages whose content lives in `src/content/<lang>/<page>.json`. */
-export type PageKey = "home";
+export type PageKey =
+  | "home"
+  | "services"
+  | "service"
+  | "about"
+  | "remedies"
+  | "reviews"
+  | "contact"
+  | "privacy"
+  | "terms"
+  | "refund"
+  | "disclaimer";

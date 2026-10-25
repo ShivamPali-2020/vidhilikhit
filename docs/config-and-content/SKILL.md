@@ -14,18 +14,21 @@ Everything a non-developer might want to change lives in data, not in components
 | `site.config.ts` | Brand name, practice, astrologer (years of practice), contact details, social links |
 | `i18n.config.ts` | Languages, default language, labels, `isLocale()` |
 | `features.config.ts` | On/off switch per feature. Off → its links disappear everywhere |
-| `navigation.config.ts` | Header links, mobile tab bar, header CTA (hrefs are language-free) |
+| `navigation.config.ts` | Header links, mobile-menu extras, mobile tab bar (shown once 3+ items are live), header CTA, footer columns and trust badges (hrefs are language-free) |
+| `services.config.ts` / `remedies.config.ts` | Consultation prices, lengths and life areas; remedy → consultation links (see `docs/catalogs/SKILL.md`) |
 | `theme.config.ts` | Colour tokens for light/dark (see `docs/design-system/SKILL.md`) |
 | `env.ts` | Validated public settings from `NEXT_PUBLIC_*` env vars |
-| `pages/<page>.config.ts` | A page's sections, in order: `{ id, type, variant, enabled }` |
+| `pages/<page>.config.ts` | A page's sections, in order: `{ id, type, variant, enabled }`. `pages/index.ts` lists every page path for the sitemap |
 
 All config objects use `as const satisfies <Type>` so typos fail the type check. Types live in `src/types/config.ts`.
 
 ## Content files (`src/content/<lang>/`)
 
 - `ui.json`: interface labels (nav, theme, footer, accessibility). English defines the shape; a test (`src/content/content.test.ts`) fails if Hindi or Marathi miss or add a key.
-- `<page>.json`: `{ "meta": { title, description }, "sections": { "<section id>": { …content } } }`.
-  - `meta.description` ≤ 200 characters.
+- `<page>.json`: `{ "meta": { title, description, breadcrumb? }, "sections": { "<section id>": { …content } } }`.
+  - `meta.description` ≤ 200 characters; `meta.breadcrumb` is the short name in breadcrumbs (defaults to `title`).
+  - Files: `home`, `services-page`, `service-page` (shared part of every consultation page; `meta.title` uses `{service}`), `about`, `remedies-page`, `reviews-page`, `contact`, `privacy`, `terms`, `refund`, `disclaimer`.
+- Catalogs (`services.json`, `remedies.json`, `../reviews.json`): see `docs/catalogs/SKILL.md`.
   - Each section's content is validated by that section's zod schema at build time — invalid content **fails the build**.
 
 These JSON files are the seed. In Phase 5 the build reads published content from Supabase (edited in Siddhesh's dashboard) and these files become the initial import.
@@ -45,6 +48,7 @@ Write site links without a language: `"/kundli/"`. They become `/en/kundli/`, `/
 **Add a page**:
 1. Add the page key to `PageKey` in `src/types/content.ts`.
 2. Create `src/content/<lang>/<page>.json` (all three languages) and register the imports in `src/lib/content/get-page-content.ts`.
-3. Create `src/config/pages/<page>.config.ts` with its sections.
-4. Create `src/app/[lang]/<route>/page.tsx` using `getPageContent`, `buildPageMetadata` and `SectionRenderer` (copy `src/app/[lang]/page.tsx`).
-5. Add the path to `PAGES` in `src/app/sitemap.ts`.
+3. Create `src/config/pages/<page>.config.ts` with its sections (start with a `page-hero`).
+4. Create `src/app/[lang]/<route>/page.tsx` with `createSectionPage({ page, path, config })` (copy `src/app/[lang]/about/page.tsx`).
+5. Add the path to `sitePages` in `src/config/pages/index.ts` (sitemap), and the page/config pair to `src/content/content.test.ts`.
+6. Link it from `navigation.config.ts` if it should appear in menus.

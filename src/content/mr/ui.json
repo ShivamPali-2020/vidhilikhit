@@ -8,20 +8,37 @@
     "skipToContent": "मुख्य मजकुराकडे जा",
     "home": "विधिलिखित मुख्यपृष्ठ",
     "mainNavigation": "मुख्य नेव्हिगेशन",
-    "mobileNavigation": "झटपट नेव्हिगेशन"
+    "mobileNavigation": "झटपट नेव्हिगेशन",
+    "footerNavigation": "साइटवरील दुवे",
+    "openMenu": "मेनू उघडा",
+    "closeMenu": "मेनू बंद करा",
+    "breadcrumb": "तुम्ही येथे आहात",
+    "whatsapp": "व्हॉट्सॲपवर सिद्धेश यांच्याशी बोला"
   },
   "nav": {
     "home": "मुख्यपृष्ठ",
     "services": "सल्ला",
     "kundli": "मोफत कुंडली",
     "kundliMatching": "कुंडली जुळवणी",
+    "manglik": "मंगळ दोष तपासणी",
     "horoscope": "राशीभविष्य",
     "panchang": "पंचांग",
     "remedies": "उपाय",
     "about": "परिचय",
+    "reviews": "अभिप्राय",
+    "contact": "संपर्क",
+    "privacy": "गोपनीयता धोरण",
+    "terms": "सेवा अटी",
+    "refund": "परतावा आणि रद्दीकरण",
+    "disclaimer": "अस्वीकरण",
     "book": "बुक करा",
     "account": "खाते",
     "bookNow": "आत्ताच बुक करा"
+  },
+  "menu": {
+    "title": "मेनू",
+    "talk": "सिद्धेश यांच्याशी बोला",
+    "call": "कॉल करा"
   },
   "theme": {
     "label": "रंग थीम",
@@ -31,12 +48,53 @@
   "language": {
     "label": "भाषा"
   },
+  "services": {
+    "duration": "{minutes} मिनिटे",
+    "price": "शुल्क",
+    "length": "कालावधी",
+    "mode": "माध्यम",
+    "online": "ऑनलाइन",
+    "book": "व्हॉट्सॲपवर बुक करा",
+    "bookShort": "बुक करा",
+    "details": "तपशील",
+    "whatYouGet": "तुम्हाला काय मिळेल",
+    "showLess": "कमी दाखवा",
+    "keepReady": "तयार ठेवा",
+    "featured": "सर्वात परिपूर्ण",
+    "filter": "जीवनाच्या क्षेत्रानुसार सल्ला निवडा",
+    "about": "या सल्ल्याविषयी",
+    "related": "हेही पाहा",
+    "allConsultations": "सर्व सल्ला सेवा"
+  },
+  "booking": {
+    "whatsappMessage": "नमस्कार सिद्धेशजी, मला {service} ({duration}, {price}) बुक करायचे आहे. कृपया उपलब्ध वेळ कळवा.",
+    "general": "नमस्कार सिद्धेशजी, मला सल्ल्याबद्दल माहिती हवी आहे.",
+    "review": "नमस्कार सिद्धेशजी, सल्ल्याचा माझा अनुभव:"
+  },
+  "remedies": {
+    "reveal": "जाणून घ्या",
+    "back": "मागे",
+    "related": "या सल्ल्यात सुचवले जाते",
+    "practices": "कोणत्या स्वरूपात"
+  },
   "footer": {
     "contactHeading": "संपर्क",
     "phone": "फोन",
     "whatsapp": "व्हॉट्सॲप",
     "email": "ईमेल",
     "address": "पत्ता",
-    "rights": "सर्व हक्क राखीव."
+    "rights": "सर्व हक्क राखीव.",
+    "columns": {
+      "tools": "मोफत साधने",
+      "consultations": "सल्ला सेवा",
+      "company": "विधिलिखित",
+      "legal": "धोरणे"
+    },
+    "badges": {
+      "private": "खाजगी आणि गोपनीय",
+      "meet": "Google Meet वर सत्र",
+      "languages": "English · हिंदी · मराठी",
+      "razorpay": "Razorpay द्वारे सुरक्षित पेमेंट"
+    }
   }
 }

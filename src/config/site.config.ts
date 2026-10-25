@@ -24,6 +24,7 @@ export const siteConfig = {
       country: "IN",
     },
   },
-  social: [],
+  // Empty until Siddhesh shares his profiles; typed so code can read it before then.
+  social: [] as SiteConfig["social"],
   since: 2026,
 } as const satisfies SiteConfig;

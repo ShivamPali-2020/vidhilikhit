@@ -1,0 +1,109 @@
+"use client";
+
+import { ArrowRight, Check, ChevronDown, Clock, MessageCircle } from "lucide-react";
+import { AnimatePresence, m } from "motion/react";
+import { useId, useState } from "react";
+import { ButtonLink } from "@/components/common/Button";
+import { LocalizedLink } from "@/components/common/LocalizedLink";
+import { EASE_OUT_SOFT } from "@/components/common/motion/presets";
+import { ServiceIcon } from "@/components/common/ServiceIcon";
+import { cn } from "@/lib/utils/cn";
+import type { Locale } from "@/types";
+import type { ConsultationCardData, ConsultationLabels } from "./types";
+
+type ConsultationCardProps = {
+  card: ConsultationCardData;
+  labels: ConsultationLabels;
+  locale: Locale;
+};
+
+/**
+ * One consultation: icon, name, summary, length and price, an expandable
+ * "What you get" list, and Details / Book buttons. Lifts on hover.
+ */
+export function ConsultationCard({ card, labels, locale }: ConsultationCardProps) {
+  const [open, setOpen] = useState(false);
+  const listId = useId();
+
+  return (
+    <article
+      className={cn(
+        "group relative flex h-full flex-col rounded-3xl border bg-surface p-6 transition duration-500",
+        "hover:-translate-y-1 hover:shadow-[0_24px_60px_-30px_rgb(var(--c-primary)/0.45)]",
+        card.featured ? "border-accent-ink/40" : "border-border",
+      )}
+    >
+      {card.featured ? (
+        <span className="absolute -top-3 left-6 rounded-full bg-accent px-3 py-1 text-xs font-semibold text-on-accent">
+          {labels.featured}
+        </span>
+      ) : null}
+
+      <div className="flex items-start justify-between gap-4">
+        <span className="inline-flex size-12 items-center justify-center rounded-2xl bg-subtle text-accent-ink ring-1 ring-border transition-transform duration-500 group-hover:rotate-6 group-hover:scale-105">
+          <ServiceIcon name={card.icon} className="size-6" />
+        </span>
+        <p className="text-right">
+          <span className="block font-display text-3xl font-semibold leading-none text-fg">{card.price}</span>
+          <span className="mt-1.5 inline-flex items-center gap-1 text-sm text-muted">
+            <Clock className="size-3.5" aria-hidden />
+            {card.duration}
+          </span>
+        </p>
+      </div>
+
+      <h3 className="mt-5 font-display text-2xl font-semibold leading-snug text-fg">
+        <LocalizedLink
+          href={card.detailHref}
+          locale={locale}
+          className="transition-colors hover:text-accent-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          {card.name}
+        </LocalizedLink>
+      </h3>
+      <p className="mt-2 text-pretty leading-relaxed text-muted">{card.summary}</p>
+
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+        aria-controls={listId}
+        className="mt-4 inline-flex items-center gap-1.5 self-start rounded-full text-sm font-semibold text-accent-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+      >
+        {open ? labels.showLess : labels.whatYouGet}
+        <ChevronDown className={cn("size-4 transition-transform duration-300", open && "rotate-180")} aria-hidden />
+      </button>
+      <AnimatePresence initial={false}>
+        {open ? (
+          <m.ul
+            id={listId}
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.35, ease: EASE_OUT_SOFT }}
+            className="overflow-hidden"
+          >
+            {card.includes.map((item) => (
+              <li key={item} className="mt-2.5 flex gap-2 text-sm text-fg first:mt-3">
+                <Check className="mt-0.5 size-4 shrink-0 text-accent-ink" aria-hidden />
+                {item}
+              </li>
+            ))}
+          </m.ul>
+        ) : null}
+      </AnimatePresence>
+
+      <div className="mt-auto flex gap-2 pt-6">
+        <ButtonLink href={card.detailHref} locale={locale} variant="secondary" className="flex-1">
+          {labels.details}
+        </ButtonLink>
+        <ButtonLink href={card.bookHref} locale={locale} className="flex-1" aria-label={`${labels.book}: ${card.name}`}>
+          {/* WhatsApp icon while booking happens there (Phase 1); an arrow once online booking is on. */}
+          {card.bookHref.startsWith("https://") ? <MessageCircle className="size-4" aria-hidden /> : null}
+          {labels.bookShort}
+          {card.bookHref.startsWith("/") ? <ArrowRight className="size-4" aria-hidden /> : null}
+        </ButtonLink>
+      </div>
+    </article>
+  );
+}
