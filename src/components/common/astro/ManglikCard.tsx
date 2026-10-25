@@ -1,4 +1,4 @@
-import { CircleCheck, CircleAlert, ShieldCheck } from "lucide-react";
+import { CircleCheck, CircleAlert, MoonStar, ShieldCheck } from "lucide-react";
 import { fillTemplate } from "@/lib/format";
 import { at } from "@/lib/utils/at";
 import { cn } from "@/lib/utils/cn";
@@ -27,9 +27,29 @@ const TONE: Record<ManglikResult["level"], string> = {
 /** House cards per row on wider screens, by how many points the rule counts from. */
 const COLUMNS: Record<number, string> = { 2: "sm:grid-cols-2", 3: "sm:grid-cols-3" };
 
+/**
+ * When the rule doesn't count from the Moon but counting from it would give
+ * the other answer, a line saying so: many apps and quick matching reports
+ * count from the Moon sign, and this is the usual reason their verdict differs.
+ */
+const moonNote = (
+  result: ManglikResult,
+  labels: ManglikCardProps["labels"],
+  names: AstroNames,
+): string | null => {
+  if (result.rule.from.includes("moon")) return null;
+  const manglik = result.level === "strong" || result.level === "mild";
+  const fromMoon = result.rule.houses.includes(result.houses.moon);
+  if (fromMoon === manglik) return null;
+  return fillTemplate(fromMoon ? labels.moonNote.manglik : labels.moonNote.notManglik, {
+    ordinal: at(names.ordinals, result.houses.moon - 1),
+  });
+};
+
 /** Manglik verdict with a short explanation, and optionally the houses and cancellations behind it. */
 export function ManglikCard({ result, labels, names, heading, detailed, stacked, className }: ManglikCardProps) {
   const Icon = result.level === "none" ? CircleCheck : result.level === "cancelled" ? ShieldCheck : CircleAlert;
+  const moon = moonNote(result, labels, names);
   return (
     <div className={cn("rounded-3xl border border-border bg-surface p-6", className)}>
       {heading ? <p className="text-sm font-medium text-muted">{heading}</p> : null}
@@ -43,6 +63,12 @@ export function ManglikCard({ result, labels, names, heading, detailed, stacked,
         {labels.levels[result.level]}
       </p>
       <p className="mt-3 text-pretty leading-relaxed text-muted">{labels.summaries[result.level]}</p>
+      {moon ? (
+        <p className="mt-3 flex gap-2 rounded-xl bg-subtle px-3 py-2.5 text-xs leading-relaxed text-muted">
+          <MoonStar className="mt-0.5 size-3.5 shrink-0 text-accent-ink" aria-hidden />
+          {moon}
+        </p>
+      ) : null}
       {detailed ? (
         <>
           <ul className={cn("mt-5 grid gap-2", !stacked && COLUMNS[result.rule.from.length])}>

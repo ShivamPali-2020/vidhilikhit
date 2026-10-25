@@ -11,7 +11,7 @@ import {
 import { PlanetTable } from "@/components/common/astro/PlanetTable";
 import { ReportPage } from "@/components/common/astro/report/ReportPage";
 import { activePeriod } from "@/lib/astro/dasha";
-import { fillTemplate, formatMonthYearOf } from "@/lib/format";
+import { fillTemplate, formatClockTime, formatMonthYearOf } from "@/lib/format";
 import { reportPalette } from "@/lib/pdf/report-theme";
 import { at } from "@/lib/utils/at";
 import { cn } from "@/lib/utils/cn";
@@ -40,7 +40,7 @@ export function KundliReport({
   now,
 }: KundliReportProps) {
   const k = labels.kundli;
-  const subtitle = `${kundli.birth.date} · ${kundli.birth.time} · ${kundli.birth.place.name}`;
+  const subtitle = `${kundli.birth.date} · ${formatClockTime(kundli.birth.time, labels.form.picker)} · ${kundli.birth.place.name}`;
   const page = { title, subtitle, pages: 2, generatedOn, labels: labels.pdf };
   const maha = activePeriod(kundli.dasha, now) ?? at(kundli.dasha, 0);
   const period = (start: string, end: string) =>

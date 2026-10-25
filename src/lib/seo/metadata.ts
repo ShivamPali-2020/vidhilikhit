@@ -16,12 +16,19 @@ const SHARE_IMAGE = {
 /** True when search engines may index this build (only the production site). */
 export const isIndexable = (): boolean => getPublicEnv().siteEnv === "production";
 
+/** Ownership tags for Google Search Console and Bing Webmaster Tools, when their tokens are set. */
+const verificationTags = (): Metadata["verification"] => {
+  const { googleSiteVerification: google, bingSiteVerification: bing } = getPublicEnv();
+  return { google, other: bing ? { "msvalidate.01": bing } : {} };
+};
+
 /**
  * Metadata shared by every page of one language: base URL, title template,
  * robots rule and site-wide Open Graph details.
  */
 export const buildSiteMetadata = (locale: Locale, tagline: string): Metadata => ({
   metadataBase: new URL(getPublicEnv().siteUrl),
+  verification: verificationTags(),
   title: {
     default: `${siteConfig.name} — ${tagline}`,
     template: `%s · ${siteConfig.name}`,
@@ -46,7 +53,7 @@ export const buildSiteMetadata = (locale: Locale, tagline: string): Metadata => 
  * @param path Language-free path of the page, e.g. "/" or "/kundli/".
  */
 export const buildPageMetadata = (locale: Locale, path: string, meta: PageMeta): Metadata => ({
-  title: meta.title,
+  title: meta.fullTitle ? { absolute: meta.fullTitle } : meta.title,
   description: meta.description,
   alternates: {
     canonical: localizedHref(locale, path),
@@ -56,7 +63,7 @@ export const buildPageMetadata = (locale: Locale, path: string, meta: PageMeta):
     },
   },
   openGraph: {
-    title: meta.title,
+    title: meta.fullTitle ?? meta.title,
     description: meta.description,
     url: localizedHref(locale, path),
     images: [SHARE_IMAGE],

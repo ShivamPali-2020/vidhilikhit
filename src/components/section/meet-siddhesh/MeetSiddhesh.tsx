@@ -43,7 +43,7 @@ export function MeetSiddhesh({ id, content, variant, locale }: SectionProps<Meet
         <div>
           <Reveal>
             {content.eyebrow ? <Eyebrow>{content.eyebrow}</Eyebrow> : null}
-            <h2 id={`${id}-title`} className="mt-3 font-display text-4xl font-semibold leading-tight text-fg md:text-5xl">
+            <h2 id={`${id}-title`} className="mt-3 font-display text-3xl font-semibold leading-tight tracking-tight text-fg md:text-[2.625rem]">
               {content.title}
             </h2>
             <p className="mt-5 text-pretty text-lg leading-relaxed text-muted">{content.intro}</p>
@@ -60,7 +60,7 @@ export function MeetSiddhesh({ id, content, variant, locale }: SectionProps<Meet
             <Reveal>
               <blockquote className="relative mt-8 rounded-3xl border border-border bg-surface p-6 pl-14">
                 <Quote className="absolute left-5 top-6 size-6 text-accent-ink" aria-hidden />
-                <p className="font-display text-xl italic leading-relaxed text-fg">{content.quote}</p>
+                <p className="font-display text-lg font-medium leading-relaxed text-fg">{content.quote}</p>
               </blockquote>
             </Reveal>
           ) : null}

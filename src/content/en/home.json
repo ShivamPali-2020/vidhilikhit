@@ -1,12 +1,14 @@
 {
   "meta": {
     "title": "Vedic Astrology Consultations with Siddhesh",
-    "description": "Personal Vedic astrology and Vastu consultations online with Siddhesh — 10+ years of practice, in English, Hindi and Marathi."
+    "fullTitle": "Vidhilikhit by Nakshatra Astrology · Vedic Astrologer Siddhesh, Pusad",
+    "description": "Vidhilikhit by Nakshatra Astrology: Vedic astrology and Vastu consultations with Siddhesh of Pusad, 10+ years of practice. Free Kundli, Kundli Milan and Panchang."
   },
   "sections": {
     "hero": {
-      "eyebrow": "Nakshatra Astrology · Vedic Jyotish",
+      "eyebrow": "Vidhilikhit by Nakshatra Astrology",
       "title": "Let the stars guide you",
+      "titleHighlight": "guide you",
       "subtitle": "Personal Vedic astrology consultations with Siddhesh — 10+ years of practice, rooted in a family tradition of priests from East Maharashtra.",
       "primaryCta": {
         "label": "Book a consultation",
@@ -16,17 +18,18 @@
         "label": "Get your free Kundli",
         "href": "/kundli/"
       },
-      "highlights": [
-        "10+ years of practice",
-        "English · हिंदी · मराठी",
-        "Sessions on Google Meet",
-        "Vedic Jyotish & Vastu"
+      "stats": [
+        { "value": "10+", "label": "Years of practice" },
+        { "value": "1:1", "label": "Sessions on Google Meet" },
+        { "value": "3", "label": "Languages: English, हिंदी, मराठी" },
+        { "value": "Free", "label": "Kundli, Milan & Panchang" }
       ],
       "quickKundli": {
         "title": "Quick Kundli",
         "text": "Your birth chart in seconds, free.",
         "submit": "See my Kundli",
-        "note": "Calculated on your device. Nothing is stored."
+        "note": "Calculated on your device. Nothing is stored.",
+        "badges": ["North & South Indian charts", "Free PDF report"]
       }
     },
     "sky": {
@@ -142,22 +145,27 @@
       "subtitle": "Simple from the first message to the remedies you take home.",
       "steps": [
         {
+          "icon": "choose",
           "title": "Choose",
           "text": "Pick the consultation that fits your question."
         },
         {
+          "icon": "details",
           "title": "Share details",
           "text": "Send your birth details and confirm the payment."
         },
         {
+          "icon": "calendar",
           "title": "Get a time",
           "text": "Siddhesh confirms a time that suits you both."
         },
         {
+          "icon": "meet",
           "title": "Meet online",
           "text": "Talk one-to-one on Google Meet, from anywhere."
         },
         {
+          "icon": "remedies",
           "title": "Take it home",
           "text": "Keep your notes and remedies to follow at your own pace."
         }
@@ -167,10 +175,15 @@
       "eyebrow": "Client stories",
       "title": "In their own words",
       "subtitle": "Real words from people Siddhesh has guided.",
+      "promise": "Every story here comes from a real client, in their own words.",
       "share": {
         "title": "Had a session with Siddhesh?",
         "text": "Your experience helps others take their first step. Share a few words on WhatsApp.",
         "label": "Share your experience"
+      },
+      "cta": {
+        "label": "Read all reviews",
+        "href": "/reviews/"
       }
     },
     "remedies": {

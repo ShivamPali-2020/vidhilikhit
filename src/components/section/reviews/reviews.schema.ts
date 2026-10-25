@@ -9,6 +9,8 @@ export const reviewsSchema = z.object({
   eyebrow: z.string().min(1).optional(),
   title: z.string().min(1),
   subtitle: z.string().min(1).optional(),
+  /** Short honesty line under the reviews ("Every story here comes from a real client…"). */
+  promise: z.string().min(1).optional(),
   /** Link to the full reviews page. */
   cta: ctaSchema.optional(),
   /** Invitation to past clients to share their experience (opens WhatsApp). */
@@ -22,7 +24,7 @@ export const reviewsSchema = z.object({
 export type ReviewsContent = z.infer<typeof reviewsSchema>;
 
 /**
- * `showcase` (home): two opposite-moving rows once there are enough reviews,
- * otherwise a featured quote. `wall` (reviews page): every review in columns.
+ * `showcase` (home, About): the first six reviews and a link to the rest.
+ * `wall` (reviews page): every review. Both use the same calm card grid.
  */
 export const reviewsVariants = ["showcase", "wall"] as const;

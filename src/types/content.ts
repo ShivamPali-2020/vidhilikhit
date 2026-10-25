@@ -12,6 +12,8 @@ export type UiDictionary = typeof uiEn;
 /** SEO title and description for one page in one language. */
 export type PageMeta = {
   title: string;
+  /** Whole title for search results and the browser tab, without the " · Vidhilikhit" suffix (the home page leads with the brand). */
+  fullTitle?: string;
   description: string;
   /** Short name for breadcrumbs ("Consultations"); defaults to `title`. */
   breadcrumb?: string;

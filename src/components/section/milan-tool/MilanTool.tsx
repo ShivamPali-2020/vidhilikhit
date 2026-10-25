@@ -8,12 +8,13 @@ import { ManglikCard } from "@/components/common/astro/ManglikCard";
 import { ReportPage, ReportSheet } from "@/components/common/astro/report/ReportPage";
 import { usePdfDownload } from "@/components/common/astro/report/use-pdf-download";
 import { ToolActions } from "@/components/common/astro/ToolActions";
+import { ToolCaution } from "@/components/common/astro/ToolCaution";
 import { ToolFormCard } from "@/components/common/astro/ToolFormCard";
 import { scrollBehavior } from "@/components/common/astro/use-birth-tool";
 import { ButtonLink } from "@/components/common/Button";
 import { hashParams, readBirth, replaceHash, writeBirth } from "@/lib/astro/birth-link";
 import { grahaOf, signLord } from "@/lib/astro/zodiac";
-import { fillTemplate, formatLongDate } from "@/lib/format";
+import { fillTemplate, formatClockTime, formatLongDate } from "@/lib/format";
 import { fileSlug } from "@/lib/pdf/download-pdf";
 import { at } from "@/lib/utils/at";
 import { cn } from "@/lib/utils/cn";
@@ -203,7 +204,7 @@ export function MilanTool({ content, names, labels, locale }: MilanToolProps) {
           ).map(([who, value, onChange]) => (
             <fieldset key={who} className="rounded-3xl border border-border p-5">
               <legend className="px-2 font-display text-xl font-semibold text-fg">{labels.form[who]}</legend>
-              <BirthFields value={value} onChange={onChange} labels={labels.form} showErrors={showErrors} compact />
+              <BirthFields value={value} onChange={onChange} labels={labels.form} locale={locale} showErrors={showErrors} compact />
             </fieldset>
           ))}
         </div>
@@ -222,6 +223,11 @@ export function MilanTool({ content, names, labels, locale }: MilanToolProps) {
               onEdit={() => formRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: "start" })}
             />
           </div>
+          <ToolCaution
+            labels={labels.caution}
+            locale={locale}
+            action={{ label: content.cta.label, href: content.cta.href }}
+          />
 
           <div className="grid gap-6 lg:grid-cols-[0.8fr_1.2fr]">
             <div className="flex flex-col items-center rounded-[2rem] border border-border bg-surface p-6 text-center md:p-8">
@@ -324,7 +330,7 @@ export function MilanTool({ content, names, labels, locale }: MilanToolProps) {
                     {nameOf(kundli, index === 0 ? labels.form.boy : labels.form.girl)}
                   </p>
                   <p className="text-muted">
-                    {kundli.birth.date} · {kundli.birth.time} · {kundli.birth.place.name}
+                    {kundli.birth.date} · {formatClockTime(kundli.birth.time, labels.form.picker)} · {kundli.birth.place.name}
                   </p>
                   <p className="mt-1 text-fg">
                     {labels.manglik.title}: {labels.manglik.levels[kundli.manglik.level]}

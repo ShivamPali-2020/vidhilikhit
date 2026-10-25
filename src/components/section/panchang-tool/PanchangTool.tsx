@@ -7,7 +7,8 @@ import { ReportPage, ReportSheet } from "@/components/common/astro/report/Report
 import { usePdfDownload } from "@/components/common/astro/report/use-pdf-download";
 import { ToolActions } from "@/components/common/astro/ToolActions";
 import { ButtonLink } from "@/components/common/Button";
-import { fieldClass, labelClass } from "@/components/common/form/styles";
+import { DatePicker } from "@/components/common/form/DatePicker";
+import { labelClass } from "@/components/common/form/styles";
 import { hashParams, replaceHash } from "@/lib/astro/birth-link";
 import { isValidTimeZone, localDateKey } from "@/lib/astro/time";
 import { fillTemplate, formatLongDate } from "@/lib/format";
@@ -113,15 +114,16 @@ export function PanchangTool({ content, initial, names, labels, locale }: Pancha
             {p.date}
           </label>
           <div className="flex gap-2">
-            <input
-              id={dateId}
-              type="date"
-              min="1900-01-01"
-              max="2100-12-31"
-              value={date}
-              onChange={(event) => changeDate(event.target.value)}
-              className={fieldClass}
-            />
+            <div className="min-w-0 flex-1">
+              <DatePicker
+                id={dateId}
+                value={date}
+                onChange={changeDate}
+                locale={locale}
+                labels={labels.form.picker}
+                min="1900-01-01"
+              />
+            </div>
             <button
               type="button"
               onClick={showToday}

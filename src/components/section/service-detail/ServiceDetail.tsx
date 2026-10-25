@@ -49,7 +49,7 @@ export function ServiceDetail({ service, related, categories, breadcrumbs, local
               <Eyebrow className="motion-safe:animate-rise motion-safe:[animation-delay:60ms]">
                 {service.categories.map((category) => categories[category]).join(" · ")}
               </Eyebrow>
-              <h1 className="mt-3 text-balance font-display text-4xl font-semibold leading-[1.1] text-fg motion-safe:animate-settle motion-safe:[animation-delay:120ms] sm:text-5xl md:text-6xl">
+              <h1 className="mt-3 text-balance font-display text-[2.125rem] font-semibold leading-[1.12] tracking-tight text-fg motion-safe:animate-settle motion-safe:[animation-delay:120ms] sm:text-5xl md:text-[3.25rem]">
                 {service.name}
               </h1>
               <p className="mt-5 max-w-2xl text-pretty text-lg leading-relaxed text-muted motion-safe:animate-rise motion-safe:[animation-delay:180ms]">

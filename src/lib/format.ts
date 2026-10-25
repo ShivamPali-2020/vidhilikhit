@@ -125,3 +125,12 @@ export const formatPeriod = (
     timeZone: "UTC",
   }).format(new Date(`${start}T12:00:00Z`));
 };
+
+/**
+ * A 24-hour birth time `"20:30"` → `"8:30 PM"`, with the AM/PM words of the
+ * page language, so a wrong AM/PM in the form is easy to spot in the result.
+ */
+export const formatClockTime = (time: string, period: { am: string; pm: string }): string => {
+  const [hours = 0, minutes = 0] = time.split(":").map(Number);
+  return `${hours % 12 || 12}:${String(minutes).padStart(2, "0")} ${hours < 12 ? period.am : period.pm}`;
+};

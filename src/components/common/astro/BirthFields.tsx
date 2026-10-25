@@ -2,8 +2,10 @@
 
 import { useId } from "react";
 import { cn } from "@/lib/utils/cn";
-import type { BirthDetails, GeoPlace, UiDictionary } from "@/types";
+import type { BirthDetails, GeoPlace, Locale, UiDictionary } from "@/types";
+import { DatePicker } from "../form/DatePicker";
 import { fieldClass, hintClass, labelClass } from "../form/styles";
+import { TimePicker } from "../form/TimePicker";
 import { PlaceSearch } from "./PlaceSearch";
 
 /** Birth details while they are being typed (the place is chosen from a list). */
@@ -20,7 +22,8 @@ type BirthFieldsProps = {
   value: BirthDraft;
   onChange: (value: BirthDraft) => void;
   labels: UiDictionary["tools"]["form"];
-  /** Show the "choose a place" error (after a submit attempt). */
+  locale: Locale;
+  /** Show the "choose a date / time / place" errors (after a submit attempt). */
   showErrors?: boolean;
   /** Ask for a name (left out in the Quick Kundli card to keep it short). */
   withName?: boolean;
@@ -28,13 +31,29 @@ type BirthFieldsProps = {
   compact?: boolean;
 };
 
+/** Error line under a picker after a submit attempt. */
+const errorClass = "mt-1.5 text-xs text-red-700 dark:text-red-300";
+
 /**
- * Name, date, time and place of birth — shared by every tool. Uses the
- * browser's own date and time pickers, which are easiest on phones.
+ * Name, date, time and place of birth — shared by every tool. Date and time
+ * use our own pickers (month/year dropdowns, an explicit AM/PM); the place is
+ * a search over the bundled city list.
  */
-export function BirthFields({ value, onChange, labels, showErrors, withName = true, compact }: BirthFieldsProps) {
-  const ids = { name: useId(), date: useId(), time: useId(), place: useId(), timeHint: useId() };
+export function BirthFields({ value, onChange, labels, locale, showErrors, withName = true, compact }: BirthFieldsProps) {
+  const ids = {
+    name: useId(),
+    date: useId(),
+    dateError: useId(),
+    time: useId(),
+    timeError: useId(),
+    place: useId(),
+    timeHint: useId(),
+  };
   const set = <K extends keyof BirthDraft>(key: K, next: BirthDraft[K]) => onChange({ ...value, [key]: next });
+  const missingDate = Boolean(showErrors && !value.date);
+  const missingTime = Boolean(showErrors && !value.time);
+  // Birth dates end this year, so the year list opens near the top instead of at 2100.
+  const maxDate = `${new Date().getFullYear()}-12-31`;
 
   return (
     <div className="grid gap-4 sm:grid-cols-2">
@@ -58,30 +77,40 @@ export function BirthFields({ value, onChange, labels, showErrors, withName = tr
         <label htmlFor={ids.date} className={labelClass}>
           {labels.date}
         </label>
-        <input
+        <DatePicker
           id={ids.date}
-          type="date"
-          required
-          min="1800-01-01"
-          max="2100-12-31"
           value={value.date}
-          onChange={(event) => set("date", event.target.value)}
-          className={fieldClass}
+          onChange={(next) => set("date", next)}
+          locale={locale}
+          labels={labels.picker}
+          max={maxDate}
+          invalid={missingDate}
+          describedBy={missingDate ? ids.dateError : undefined}
         />
+        {missingDate ? (
+          <p id={ids.dateError} className={errorClass}>
+            {labels.picker.dateRequired}
+          </p>
+        ) : null}
       </div>
       <div>
         <label htmlFor={ids.time} className={labelClass}>
           {labels.time}
         </label>
-        <input
+        <TimePicker
           id={ids.time}
-          type="time"
-          required
           value={value.time}
-          onChange={(event) => set("time", event.target.value)}
-          aria-describedby={compact ? undefined : ids.timeHint}
-          className={fieldClass}
+          onChange={(next) => set("time", next)}
+          labels={labels.picker}
+          align="end"
+          invalid={missingTime}
+          describedBy={[missingTime && ids.timeError, !compact && ids.timeHint].filter(Boolean).join(" ") || undefined}
         />
+        {missingTime ? (
+          <p id={ids.timeError} className={errorClass}>
+            {labels.picker.timeRequired}
+          </p>
+        ) : null}
       </div>
       {compact ? null : (
         <p id={ids.timeHint} className={cn(hintClass, "-mt-2 sm:col-span-2")}>

@@ -50,17 +50,29 @@ export const remediesCatalogSchema = z.object({
 });
 
 /** One client review, in the words (and language) the client wrote it. */
-export const reviewSchema = z.object({
-  id: z.string().min(1),
-  name: z.string().min(1),
-  text: z.string().min(1),
-  /** Language the review is written in, so screen readers pronounce it correctly. */
-  lang: z.enum(["en", "hi", "mr"]),
-  /** Slug of the consultation reviewed, when known. */
-  service: z.string().min(1).optional(),
-  /** Town or city, when the client agreed to show it. */
-  place: z.string().min(1).optional(),
-});
+export const reviewSchema = z
+  .object({
+    id: z.string().min(1),
+    name: z.string().min(1),
+    text: z.string().min(1),
+    /** Language the review is written in, so screen readers pronounce it correctly. */
+    lang: z.enum(["en", "hi", "mr"]),
+    /** Slug of the consultation reviewed, when known. */
+    service: z.string().min(1).optional(),
+    /** Town or city, when the client agreed to show it. */
+    place: z.string().min(1).optional(),
+    /** A phrase from `text`, copied exactly, shown with a gold highlighter. Never reword the review. */
+    highlight: z.string().min(1).optional(),
+    /**
+     * Placeholder text to preview the layout until real reviews arrive: shown
+     * with a "Sample" badge on preview builds and left out of production builds.
+     */
+    sample: z.boolean().optional(),
+  })
+  .refine((review) => !review.highlight || review.text.includes(review.highlight), {
+    message: "highlight must be copied exactly from text",
+    path: ["highlight"],
+  });
 
 /** `src/content/reviews.json`: approved reviews (from Supabase in Phase 5). */
 export const reviewsFileSchema = z.object({ reviews: z.array(reviewSchema) });

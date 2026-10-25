@@ -29,7 +29,8 @@ export const businessJsonLd = (locale: Locale) => {
     "@context": CONTEXT,
     "@type": "ProfessionalService",
     "@id": businessId(),
-    name: `${siteConfig.name} · ${siteConfig.practice}`,
+    name: `${siteConfig.name} by ${siteConfig.practice}`,
+    alternateName: siteConfig.alternateNames,
     url: absolute(localizedHref(locale, "/")),
     logo: absolute("/brand/logo-full.svg"),
     image: absolute("/images/siddhesh.webp"),
@@ -52,11 +53,12 @@ export const businessJsonLd = (locale: Locale) => {
   };
 };
 
-/** The website, in the page's language. */
+/** The website, in the page's language. `name` + `alternateName` are what Google shows as the site name. */
 export const websiteJsonLd = (locale: Locale) => ({
   "@context": CONTEXT,
   "@type": "WebSite",
   name: siteConfig.name,
+  alternateName: siteConfig.alternateNames,
   url: absolute(localizedHref(locale, "/")),
   inLanguage: i18nConfig.settings[locale].intl,
   publisher: { "@id": businessId() },

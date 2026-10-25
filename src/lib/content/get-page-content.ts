@@ -97,6 +97,7 @@ const pageContent: Record<PageKey, Record<Locale, () => Promise<unknown>>> = {
 const pageContentSchema = z.object({
   meta: z.object({
     title: z.string().min(1),
+    fullTitle: z.string().min(1).optional(),
     description: z.string().min(1).max(200),
     breadcrumb: z.string().min(1).optional(),
   }),

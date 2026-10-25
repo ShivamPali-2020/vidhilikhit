@@ -8,6 +8,7 @@ import { ManglikCard } from "@/components/common/astro/ManglikCard";
 import { ReportPage, ReportSheet } from "@/components/common/astro/report/ReportPage";
 import { usePdfDownload } from "@/components/common/astro/report/use-pdf-download";
 import { ToolActions } from "@/components/common/astro/ToolActions";
+import { ToolCaution } from "@/components/common/astro/ToolCaution";
 import { ToolFormCard } from "@/components/common/astro/ToolFormCard";
 import { useBirthTool } from "@/components/common/astro/use-birth-tool";
 import { ButtonLink } from "@/components/common/Button";
@@ -15,7 +16,7 @@ import { LocalizedLink } from "@/components/common/LocalizedLink";
 import { writeBirth } from "@/lib/astro/birth-link";
 import { fileSlug } from "@/lib/pdf/download-pdf";
 import { reportPalette } from "@/lib/pdf/report-theme";
-import { fillTemplate, formatLongDate } from "@/lib/format";
+import { fillTemplate, formatClockTime, formatLongDate } from "@/lib/format";
 import type { AstroNames, Locale, ManglikToolContent } from "@/types";
 
 type ManglikToolProps = {
@@ -58,7 +59,7 @@ export function ManglikTool({ content, names, labels, locale }: ManglikToolProps
         error={error}
         className="mx-auto max-w-3xl"
       >
-        <BirthFields value={draft} onChange={setDraft} labels={labels.form} showErrors={showErrors} />
+        <BirthFields value={draft} onChange={setDraft} labels={labels.form} locale={locale} showErrors={showErrors} />
       </ToolFormCard>
 
       {result ? (
@@ -69,7 +70,7 @@ export function ManglikTool({ content, names, labels, locale }: ManglikToolProps
                 {title(result.kundli.birth.name)}
               </h2>
               <p className="mt-2 text-muted">
-                {formatLongDate(result.kundli.birth.date, locale)} · {result.kundli.birth.time} ·{" "}
+                {formatLongDate(result.kundli.birth.date, locale)} · {formatClockTime(result.kundli.birth.time, labels.form.picker)} ·{" "}
                 {result.kundli.birth.place.name}
               </p>
             </div>
@@ -80,6 +81,11 @@ export function ManglikTool({ content, names, labels, locale }: ManglikToolProps
               onEdit={editDetails}
             />
           </div>
+          <ToolCaution
+            labels={labels.caution}
+            locale={locale}
+            action={{ label: content.cta.label, href: content.cta.href }}
+          />
 
           <div className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">
             <ManglikCard result={result.kundli.manglik} labels={labels.manglik} names={names} detailed />
@@ -123,7 +129,7 @@ export function ManglikTool({ content, names, labels, locale }: ManglikToolProps
         <ReportSheet ref={reportRef} lang={locale}>
           <ReportPage
             title={title(result.kundli.birth.name)}
-            subtitle={`${result.kundli.birth.date} · ${result.kundli.birth.time} · ${result.kundli.birth.place.name}`}
+            subtitle={`${result.kundli.birth.date} · ${formatClockTime(result.kundli.birth.time, labels.form.picker)} · ${result.kundli.birth.place.name}`}
             page={1}
             pages={1}
             generatedOn={formatLongDate(result.at.toISOString().slice(0, 10), locale)}

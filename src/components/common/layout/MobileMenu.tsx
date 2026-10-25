@@ -53,7 +53,7 @@ export function MobileMenu({ locale, dict, links, extras, cta }: MobileMenuProps
         aria-label={dict.a11y.openMenu}
         aria-haspopup="dialog"
         aria-expanded={open}
-        className="inline-flex size-10 items-center justify-center rounded-full text-fg transition-colors hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent lg:hidden"
+        className="inline-flex size-10 items-center justify-center rounded-full text-fg transition-colors hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent xl:hidden"
       >
         <Menu className="size-5" aria-hidden />
       </button>
@@ -96,7 +96,7 @@ export function MobileMenu({ locale, dict, links, extras, cta }: MobileMenuProps
                   locale={locale}
                   onClick={close}
                   aria-current={pathname.endsWith(item.href) ? "page" : undefined}
-                  className="block rounded-xl py-2 font-display text-3xl font-semibold text-fg transition-colors hover:text-accent-ink aria-[current=page]:text-accent-ink"
+                  className="block rounded-xl py-2 font-display text-2xl font-semibold text-fg transition-colors hover:text-accent-ink aria-[current=page]:text-accent-ink"
                 >
                   {dict.nav[item.label]}
                 </LocalizedLink>

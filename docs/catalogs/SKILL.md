@@ -36,7 +36,7 @@ Prices: `formatInr()` (`src/lib/format.ts`) — `₹4,999`, Western digits in ev
 3. `npm test`. Its page `/services/<slug>/`, sitemap entry and footer link appear automatically.
 4. If it replaces an old Wix URL, add a 301 to `public/_redirects`.
 
-**Add a review**: append to `src/content/reviews.json` with the client's permission (`id`, `name`, `text`, `lang`; optional `service` slug and `place`). Never invent or edit reviews to sound better. With 6+ reviews, the home page switches to two moving rows automatically.
+**Add a review**: append to `src/content/reviews.json` with the client's permission (`id`, `name`, `text`, `lang`; optional `service` slug, `place`, and `highlight` — a phrase copied exactly from `text`). Replace the `sample-*` placeholders (`"sample": true`: badge on preview builds, left out of production) as real reviews arrive. Never invent or edit reviews to sound better. Reviews show in file order: the first six on the home and About pages, all of them on `/reviews/`.
 
 **Change a remedy's linked consultation**: edit `relatedService` in `remedies.config.ts`.
 

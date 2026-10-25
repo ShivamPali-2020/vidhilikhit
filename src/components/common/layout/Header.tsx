@@ -56,8 +56,8 @@ export function Header({ locale, dict }: HeaderProps) {
         </Link>
 
         {links.length > 0 ? (
-          <nav aria-label={dict.a11y.mainNavigation} className="hidden lg:block">
-            <ul className="flex items-center gap-7 text-sm font-medium">
+          <nav aria-label={dict.a11y.mainNavigation} className="hidden xl:block">
+            <ul className="flex items-center gap-5 whitespace-nowrap text-sm font-medium">
               {links.map((item) => (
                 <li key={item.href}>
                   <LocalizedLink
@@ -78,7 +78,7 @@ export function Header({ locale, dict }: HeaderProps) {
           <LanguageSwitcher locale={locale} label={dict.language.label} />
           <ThemeToggle labels={dict.theme} className="hidden sm:inline-flex" />
           {cta ? (
-            <ButtonLink href={cta.href} locale={locale} size="md" className="ml-1 hidden sm:inline-flex">
+            <ButtonLink href={cta.href} locale={locale} size="md" className="ml-1 hidden whitespace-nowrap sm:inline-flex">
               {dict.nav[cta.label]}
             </ButtonLink>
           ) : null}

@@ -35,6 +35,13 @@ description: SEO and AI-agent readiness for Vidhilikhit — page metadata, canon
 - **Redirect**: `/weekly-horoscope` → `/en/horoscope/` (301).
 - Lighthouse (mobile, production settings): SEO, accessibility and best practices 100 on home, tools, hub and a rashi page.
 
+## Brand search (2026-10-25)
+
+- Home page: `meta.fullTitle` ("Vidhilikhit by Nakshatra Astrology · Vedic Astrologer Siddhesh, Pusad"; Devanagari + Latin brand in hi/mr) replaces the "%s · Vidhilikhit" template, and the description starts with the brand. The hero's brand pill puts "Vidhilikhit by Nakshatra Astrology" in the visible text.
+- `WebSite` and `ProfessionalService` JSON-LD carry `alternateName` from `siteConfig.alternateNames` (Vidhilikhit by Nakshatra Astrology, विधिलिखित, Vidhi Likhit, Nakshatra Astrology Pusad) — Google reads `WebSite` `name`/`alternateName` for the site name in results.
+- `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` / `NEXT_PUBLIC_BING_SITE_VERIFICATION` (optional) output the Search Console / Bing Webmaster ownership meta tags.
+- Why "Vidhilikhit" doesn't find the site today: vidhilikhit.in still serves the old Wix site, whose title is "Astrologer Near Me | Nakshatra Astrological Services" (no brand) and whose description points to vidhilikhit.com. The new site is on the workers.dev preview, which is `noindex` on purpose. Rankings move only after launch on the real domain (see the go-live checklist in `docs/deployment/SKILL.md`). Off-site: a Google Business Profile named "Vidhilikhit by Nakshatra Astrology" (Pusad) and social profiles linking to the site, then added to `siteConfig.social` (`sameAs`).
+
 ## Planned
 
 - **`/llms.txt` + `/llms-full.txt`** (Phase 6): generated from config — services, prices, booking steps, policies.

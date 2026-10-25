@@ -1,7 +1,7 @@
 import { formatDegree } from "@/lib/astro/angles";
 import { tithiName } from "@/lib/astro/names";
 import { grahaOf, nakshatraLord, signLord } from "@/lib/astro/zodiac";
-import { fillTemplate, formatLongDate } from "@/lib/format";
+import { fillTemplate, formatClockTime, formatLongDate } from "@/lib/format";
 import { at } from "@/lib/utils/at";
 import type { AstroNames, GrahaId, Kundli, Locale, UiDictionary } from "@/types";
 import type { ChartProps } from "./charts/chart-types";
@@ -95,7 +95,7 @@ export const birthFacts = (kundli: Kundli, names: AstroNames, labels: ToolLabels
   const { birth, limbs } = kundli;
   return [
     { label: labels.form.date, value: formatLongDate(birth.date, locale) },
-    { label: labels.form.time, value: birth.time },
+    { label: labels.form.time, value: formatClockTime(birth.time, labels.form.picker) },
     { label: labels.form.place, value: birth.place.name },
     { label: labels.kundli.coordinates, value: formatCoordinates(birth.place.latitude, birth.place.longitude) },
     { label: labels.kundli.timeZone, value: `${birth.place.timeZone} (${formatUtcOffset(kundli.utcOffsetMinutes)})` },

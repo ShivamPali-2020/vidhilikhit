@@ -1,42 +1,96 @@
-import { MessageCircle, Quote } from "lucide-react";
-import { ButtonLink } from "@/components/common/Button";
+import { MessageCircle, Quote, ShieldCheck } from "lucide-react";
+import { buttonClasses, ButtonLink } from "@/components/common/Button";
 import { Container } from "@/components/common/Container";
-import { Logo } from "@/components/common/logo/Logo";
 import { Reveal } from "@/components/common/motion/Reveal";
+import { StaggerGroup, StaggerItem } from "@/components/common/motion/Stagger";
 import { SectionHeading } from "@/components/common/SectionHeading";
+import { i18nConfig } from "@/config/i18n.config";
 import { whatsappHref } from "@/lib/booking";
 import { getReviews, getServices } from "@/lib/catalog/get-catalog";
 import { getDictionary } from "@/lib/i18n/dictionary";
 import { cn } from "@/lib/utils/cn";
-import type { Review, ReviewsContent, SectionProps } from "@/types";
+import type { Review, ReviewsContent, SectionProps, UiDictionary } from "@/types";
 
-/** Below this many reviews the moving rows would repeat too visibly; show a featured quote instead. */
-const MIN_FOR_MARQUEE = 6;
+/** Reviews shown by the `showcase` variant (home, About); the rest are on `/reviews/`. */
+const SHOWCASE_LIMIT = 6;
 
-type ReviewCardProps = { review: Review; serviceName?: string; size?: "md" | "lg"; className?: string };
+/**
+ * Reviews longer than this (characters, roughly four lines on a card) start
+ * clamped to four lines with "Read more", so every card in a row ends level.
+ * Shorter ones are never clamped, so no text is ever hidden without a way to read it.
+ */
+const LONG_REVIEW = 140;
 
-/** One review in the client's own words (and language). */
-function ReviewCard({ review, serviceName, size = "md", className }: ReviewCardProps) {
+/** The review text with its `highlight` phrase (copied exactly from the text) under a soft gold highlighter. */
+function ReviewText({ review }: { review: Review }) {
+  const at = review.highlight ? review.text.indexOf(review.highlight) : -1;
+  if (!review.highlight || at < 0) return <>{review.text}</>;
   return (
-    <figure className={cn("relative rounded-3xl border border-border bg-surface p-6", className)}>
-      <Quote className="size-6 text-accent-ink" aria-hidden />
-      <blockquote lang={review.lang} className="mt-4">
-        <p className={cn("text-pretty leading-relaxed text-fg", size === "lg" ? "font-display text-2xl italic md:text-3xl" : "")}>
-          {review.text}
+    <>
+      {review.text.slice(0, at)}
+      <mark className="rounded-sm bg-transparent bg-[linear-gradient(transparent_60%,rgb(var(--c-accent)/0.35)_60%)] text-fg">
+        {review.highlight}
+      </mark>
+      {review.text.slice(at + review.highlight.length)}
+    </>
+  );
+}
+
+type ReviewCardProps = {
+  review: Review;
+  serviceName?: string;
+  labels: UiDictionary["reviews"];
+};
+
+/** One review in the client's own words: quote, then who wrote it, for which consultation, in which language. */
+function ReviewCard({ review, serviceName, labels }: ReviewCardProps) {
+  const details = [serviceName, review.place].filter(Boolean).join(" · ");
+  const long = review.text.length > LONG_REVIEW;
+  const toggleId = `review-more-${review.id}`;
+  const toggleLabel = "cursor-pointer text-sm font-medium text-accent-ink hover:underline peer-focus-visible:rounded peer-focus-visible:ring-2 peer-focus-visible:ring-accent";
+  return (
+    <figure className="flex h-full flex-col rounded-3xl border border-border bg-surface p-6 shadow-[0_20px_50px_-40px_rgb(var(--c-primary)/0.5)] transition duration-300 hover:-translate-y-1 hover:border-accent-ink/30 md:p-7">
+      <div className="flex items-center justify-between gap-3">
+        <span className="grid size-10 place-items-center rounded-full bg-accent/15 text-accent-ink">
+          <Quote className="size-4 fill-current" aria-hidden />
+        </span>
+        {review.sample ? (
+          <span className="rounded-full border border-dashed border-accent-ink/60 px-2 py-0.5 text-[0.65rem] font-semibold uppercase tracking-wider text-accent-ink">
+            {labels.sample}
+          </span>
+        ) : null}
+      </div>
+      <blockquote lang={review.lang} className="mt-5 flex-1">
+        {/* "Read more" without JavaScript: a hidden checkbox unclamps the text and swaps the two labels. */}
+        {long ? <input id={toggleId} type="checkbox" aria-label={labels.readMore} className="peer sr-only" /> : null}
+        <p className={cn("text-pretty leading-relaxed text-fg", long && "line-clamp-4 peer-checked:line-clamp-none")}>
+          <ReviewText review={review} />
         </p>
+        {long ? (
+          <>
+            <label htmlFor={toggleId} aria-hidden className={cn(toggleLabel, "mt-2 inline-block peer-checked:hidden")}>
+              {labels.readMore}
+            </label>
+            <label htmlFor={toggleId} aria-hidden className={cn(toggleLabel, "mt-2 hidden peer-checked:inline-block")}>
+              {labels.showLess}
+            </label>
+          </>
+        ) : null}
       </blockquote>
-      <figcaption className="mt-5 flex items-center gap-3">
+      <figcaption className="mt-6 flex items-center gap-3 border-t border-border/70 pt-5">
+        {/* The client's initial (no photos: clients stay private). */}
         <span
           aria-hidden
-          className="inline-flex size-10 items-center justify-center rounded-full bg-subtle font-display text-lg font-semibold text-accent-ink"
+          className="grid size-11 shrink-0 place-items-center rounded-full bg-primary font-display text-base font-bold text-on-primary"
         >
           {review.name.charAt(0)}
         </span>
-        <span>
+        <span className="min-w-0 flex-1">
           <span className="block font-semibold text-fg">{review.name}</span>
-          {serviceName || review.place ? (
-            <span className="block text-sm text-muted">{[serviceName, review.place].filter(Boolean).join(" · ")}</span>
-          ) : null}
+          {details ? <span className="block text-sm leading-snug text-muted">{details}</span> : null}
+        </span>
+        <span className="shrink-0 rounded-full bg-subtle px-2.5 py-1 text-xs font-medium text-muted">
+          {i18nConfig.settings[review.lang].label}
         </span>
       </figcaption>
     </figure>
@@ -44,97 +98,70 @@ function ReviewCard({ review, serviceName, size = "md", className }: ReviewCardP
 }
 
 /**
- * Client reviews. Honest by design: shows only approved reviews, never
- * invented ratings, and invites past clients to add theirs on WhatsApp.
+ * Client stories, kept calm so they read as trustworthy: a plain grid of
+ * cards (a swipeable row on phones), nothing that moves on its own, and one
+ * invitation to share an experience on WhatsApp. Only approved reviews —
+ * never invented ones, ratings or counts.
  */
 export async function Reviews({ id, content, variant, locale }: SectionProps<ReviewsContent>) {
   const dict = await getDictionary(locale);
-  const reviews = getReviews();
+  const all = getReviews();
+  const reviews = variant === "showcase" ? all.slice(0, SHOWCASE_LIMIT) : all;
   const serviceNames = new Map(getServices(locale).map((service) => [service.slug, service.name]));
-  const nameFor = (review: Review) => (review.service ? serviceNames.get(review.service) : undefined);
-
-  const shareCard = (
-    <div className="relative flex h-full flex-col justify-between overflow-hidden rounded-3xl bg-primary p-6 text-on-primary md:p-8">
-      <div aria-hidden className="pointer-events-none absolute -bottom-16 -right-16 w-56 opacity-20">
-        <Logo variant="mark" markClassName="text-on-primary" className="w-full motion-safe:animate-orbit-slow" />
-      </div>
-      <div className="relative">
-        <h3 className="font-display text-2xl font-semibold">{content.share.title}</h3>
-        <p className="mt-2 leading-relaxed opacity-85">{content.share.text}</p>
-      </div>
-      <a
-        href={whatsappHref(dict.booking.review)}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="relative mt-6 inline-flex h-11 items-center justify-center gap-2 self-start rounded-full bg-on-primary px-5 text-sm font-medium text-primary transition-transform duration-300 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-primary"
-      >
-        <MessageCircle className="size-4" aria-hidden />
-        {content.share.label}
-      </a>
-    </div>
-  );
-
-  const showMarquee = variant === "showcase" && reviews.length >= MIN_FOR_MARQUEE;
-  const half = Math.ceil(reviews.length / 2);
-  const rows = [reviews.slice(0, half), reviews.slice(half)];
+  // The "real clients" promise would be untrue while placeholders are on show (preview builds only).
+  const promise = all.some((review) => review.sample) ? undefined : content.promise;
 
   return (
-    <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-24 overflow-hidden py-20 md:py-24">
+    <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-24 py-20 md:py-24">
       <Container>
         <SectionHeading id={`${id}-title`} eyebrow={content.eyebrow} title={content.title} subtitle={content.subtitle} />
-      </Container>
 
-      {showMarquee ? (
-        // Two rows drifting in opposite directions; each row is doubled so the loop is seamless.
-        <div className="group mt-12 space-y-5 [mask-image:linear-gradient(90deg,transparent,black_8%,black_92%,transparent)]">
-          {rows.map((row, rowIndex) => (
-            <div key={rowIndex} className="flex w-max gap-5 motion-safe:animate-marquee group-hover:[animation-play-state:paused] [&:nth-child(2)]:[animation-direction:reverse]">
-              {[...row, ...row].map((review, index) => (
+        {/* Phones: a row to swipe, the next card peeking in. Wider screens: a grid whose rows end level. Focusable so keyboards can scroll it. */}
+        <div
+          role="region"
+          aria-label={content.title}
+          tabIndex={0}
+          className="-mx-4 mt-12 overflow-x-auto px-4 pb-2 [scrollbar-width:none] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent md:mx-0 md:overflow-visible md:px-0 md:pb-0 [&::-webkit-scrollbar]:hidden"
+        >
+          <StaggerGroup className="flex snap-x snap-mandatory gap-4 md:grid md:grid-cols-2 md:gap-5 lg:grid-cols-3">
+            {reviews.map((review) => (
+              <StaggerItem key={review.id} className="w-[85%] shrink-0 snap-center md:w-auto">
                 <ReviewCard
-                  key={`${review.id}-${index}`}
                   review={review}
-                  serviceName={nameFor(review)}
-                  className="w-80 shrink-0"
+                  serviceName={review.service ? serviceNames.get(review.service) : undefined}
+                  labels={dict.reviews}
                 />
-              ))}
-            </div>
-          ))}
+              </StaggerItem>
+            ))}
+          </StaggerGroup>
         </div>
-      ) : (
-        <Container>
-          {variant === "wall" ? (
-            <div className="mt-12 gap-5 sm:columns-2 lg:columns-3 [&>*]:mb-5 [&>*]:break-inside-avoid">
-              {reviews.map((review) => (
-                <Reveal key={review.id}>
-                  <ReviewCard review={review} serviceName={nameFor(review)} />
-                </Reveal>
-              ))}
-              <Reveal>{shareCard}</Reveal>
-            </div>
-          ) : (
-            <div className="mt-12 grid gap-5 lg:grid-cols-[1.6fr_1fr]">
-              {reviews[0] ? (
-                <Reveal className="h-full">
-                  <ReviewCard review={reviews[0]} serviceName={nameFor(reviews[0])} size="lg" className="h-full p-8 md:p-10" />
-                </Reveal>
-              ) : null}
-              <Reveal delay={0.1} className="h-full">
-                {shareCard}
-              </Reveal>
-            </div>
-          )}
-        </Container>
-      )}
 
-      {content.cta ? (
-        <Container>
-          <Reveal className="mt-10 text-center">
-            <ButtonLink href={content.cta.href} locale={locale} variant="secondary" size="lg">
-              {content.cta.label}
-            </ButtonLink>
-          </Reveal>
-        </Container>
-      ) : null}
+        <Reveal className="mt-10">
+          <div className="flex flex-col items-center gap-5 rounded-3xl bg-subtle px-6 py-6 text-center md:flex-row md:justify-between md:px-8 md:text-left">
+            <div>
+              <p className="font-display text-lg font-bold tracking-tight text-fg">{content.share.title}</p>
+              <p className="mt-1 text-sm text-muted">{content.share.text}</p>
+            </div>
+            <div className="flex shrink-0 flex-col items-center gap-3 sm:flex-row">
+              {content.cta ? (
+                <ButtonLink href={content.cta.href} locale={locale} variant="secondary">
+                  {content.cta.label}
+                </ButtonLink>
+              ) : null}
+              <a href={whatsappHref(dict.booking.review)} target="_blank" rel="noopener noreferrer" className={buttonClasses()}>
+                <MessageCircle className="size-4" aria-hidden />
+                {content.share.label}
+              </a>
+            </div>
+          </div>
+          {promise ? (
+            <p className="mt-5 flex items-center justify-center gap-2 text-center text-sm text-muted">
+              <ShieldCheck className="size-4 shrink-0 text-accent-ink" aria-hidden />
+              {promise}
+            </p>
+          ) : null}
+        </Reveal>
+      </Container>
     </section>
   );
 }

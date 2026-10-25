@@ -7,6 +7,7 @@ import type { SiteConfig } from "@/types";
 export const siteConfig = {
   name: "Vidhilikhit",
   practice: "Nakshatra Astrology",
+  alternateNames: ["Vidhilikhit by Nakshatra Astrology", "विधिलिखित", "Vidhi Likhit", "Nakshatra Astrology Pusad"],
   astrologer: {
     name: "Siddhesh",
     yearsOfPractice: 10,

@@ -4,7 +4,76 @@
       "id": "shrutayu-d",
       "name": "Shrutayu D",
       "lang": "en",
-      "text": "I had a one-on-one astrology consultation with Siddhesh from this service, and it was life-changing. Siddhesh is incredibly knowledgeable and gave me insights into my personality, strengths, and challenges that I had never considered before. I left the consultation feeling more empowered and motivated to pursue my goals. Highly recommend!"
+      "text": "I had a one-on-one astrology consultation with Siddhesh from this service, and it was life-changing. Siddhesh is incredibly knowledgeable and gave me insights into my personality, strengths, and challenges that I had never considered before. I left the consultation feeling more empowered and motivated to pursue my goals. Highly recommend!",
+      "highlight": "it was life-changing"
+    },
+    {
+      "id": "sample-1",
+      "name": "Priya K.",
+      "lang": "en",
+      "service": "match-making",
+      "place": "Pune",
+      "text": "We came to Siddhesh for match making before our engagement. He went through both charts patiently and explained the guna score and the Manglik question in simple words. We left calm and sure of our decision.",
+      "highlight": "in simple words",
+      "sample": true
+    },
+    {
+      "id": "sample-2",
+      "name": "Amit S.",
+      "lang": "hi",
+      "service": "career-consultation",
+      "place": "Nagpur",
+      "text": "करियर को लेकर बहुत उलझन थी। सिद्धेश जी ने कुंडली देखकर समय और दिशा दोनों साफ़ बताए। बात करने का तरीका बहुत सहज और भरोसेमंद लगा।",
+      "highlight": "समय और दिशा दोनों साफ़ बताए",
+      "sample": true
+    },
+    {
+      "id": "sample-3",
+      "name": "Sunita P.",
+      "lang": "mr",
+      "service": "vastu-shastra-consultation",
+      "place": "Yavatmal",
+      "text": "घराच्या वास्तूबद्दल सल्ला घेतला. सिद्धेश यांनी कोणतीही तोडफोड न सुचवता साधे, व्यवहार्य उपाय सांगितले. खूप समाधान वाटले.",
+      "highlight": "साधे, व्यवहार्य उपाय",
+      "sample": true
+    },
+    {
+      "id": "sample-4",
+      "name": "Neha R.",
+      "lang": "en",
+      "service": "gemstone-suggestions",
+      "place": "Mumbai",
+      "text": "I was about to buy an expensive stone because someone told me to. Siddhesh checked my chart first and suggested a simpler option that actually suits it. Honest advice.",
+      "highlight": "Honest advice.",
+      "sample": true
+    },
+    {
+      "id": "sample-5",
+      "name": "Rahul V.",
+      "lang": "hi",
+      "service": "basic-birth-chart-readings",
+      "place": "Indore",
+      "text": "पहली बार अपनी जन्म कुंडली को इतने विस्तार से समझा। हर बात धैर्य से समझाई और सवालों के जवाब बिना जल्दबाज़ी के दिए।",
+      "sample": true
+    },
+    {
+      "id": "sample-6",
+      "name": "Kavita D.",
+      "lang": "mr",
+      "service": "love-relationship-solutions",
+      "place": "Amravati",
+      "text": "नात्याबद्दल मनात खूप प्रश्न होते. सिद्धेश यांनी शांतपणे ऐकून घेतले आणि स्पष्ट मार्गदर्शन केले. आता निर्णय घेणे सोपे वाटते.",
+      "highlight": "शांतपणे ऐकून घेतले",
+      "sample": true
+    },
+    {
+      "id": "sample-7",
+      "name": "Imran M.",
+      "lang": "en",
+      "service": "business-astrology",
+      "place": "Hyderabad",
+      "text": "Practical and to the point. Siddhesh looked at the timing for expanding my shop and explained his reasoning instead of just giving dates.",
+      "sample": true
     }
   ]
 }

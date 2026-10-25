@@ -32,7 +32,7 @@ English (`en`), Hindi (`hi`), Marathi (`mr`). Config: `src/config/i18n.config.ts
 
 ## Fonts
 
-Devanagari headings: Tiro Devanagari **Hindi** on `hi` pages, **Marathi** on `mr` pages (chosen by `html[lang]`). Body: Mukta for all three. See `docs/design-system/SKILL.md`.
+Poppins covers Latin and Devanagari, so body text and Hindi/Marathi headings share one family; Latin headings use Plus Jakarta Sans. `tracking-tight` is reset on `hi`/`mr` pages. See `docs/design-system/SKILL.md`.
 
 ## SEO
 

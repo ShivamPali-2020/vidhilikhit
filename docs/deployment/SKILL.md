@@ -40,6 +40,7 @@ Cloudflare dashboard → Workers & Pages → `vidhilikhit` → Settings → Buil
 | `NEXT_PUBLIC_SITE_ENV` | `preview` → noindex + `robots.txt` blocks all | `production` |
 | `NEXT_PUBLIC_SUPABASE_URL` / `_PUBLISHABLE_KEY` | Supabase project | same |
 | `NEXT_PUBLIC_API_URL` | `…supabase.co/functions/v1/api` | same |
+| `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` / `_BING_SITE_VERIFICATION` | empty | the `content` of the Search Console / Bing meta tag (optional) |
 
 Secrets (Supabase secret key, Razorpay key secret, Resend key, Google client secret) live only in Supabase secrets — never in `.env*` files that ship, never in chat.
 
@@ -52,6 +53,8 @@ Secrets (Supabase secret key, Razorpay key secret, Resend key, Google client sec
 - [ ] Connect the real domain (Wix: A/CNAME records, or transfer — decide at launch).
 - [ ] `NEXT_PUBLIC_SITE_URL` → real domain, `NEXT_PUBLIC_SITE_ENV=production`; add the domain to `ALLOWED_ORIGINS`.
 - [ ] Turn **off** Cloudflare's "block AI crawlers" setting.
+- [ ] Google Search Console (domain property for vidhilikhit.in) + Bing Webmaster Tools: verify (DNS record, or the `NEXT_PUBLIC_*_SITE_VERIFICATION` tags), submit `/sitemap.xml`, request indexing of `/en/`, `/hi/`, `/mr/`.
+- [ ] Google Business Profile "Vidhilikhit by Nakshatra Astrology" (Pusad) with the site link; add social profiles to `siteConfig.social`.
 - [x] `public/_redirects` for every old Wix URL (301) — done in Phase 1; re-check against the Wix sitemap at launch.
 - [ ] Razorpay live keys (Siddhesh's account) + webhook; Resend domain verified; Google OAuth app published.
 - [ ] Daily rebuild at 00:05 IST (Supabase `pg_cron` → Cloudflare deploy hook) so Rashifal and Panchang HTML match the day; readings already refresh in the browser without it.

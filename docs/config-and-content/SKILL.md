@@ -27,7 +27,7 @@ All config objects use `as const satisfies <Type>` so typos fail the type check.
 ## Content files (`src/content/<lang>/`)
 
 - `ui.json`: interface labels (nav, theme, footer, accessibility). English defines the shape; a test (`src/content/content.test.ts`) fails if Hindi or Marathi miss or add a key.
-- `<page>.json`: `{ "meta": { title, description, breadcrumb? }, "sections": { "<section id>": { …content } } }`.
+- `<page>.json`: `{ "meta": { title, fullTitle?, description, breadcrumb? }, "sections": { "<section id>": { …content } } }`. `fullTitle` replaces the whole browser/search title (no " · Vidhilikhit" suffix) — used by the home page to lead with the brand.
   - `meta.description` ≤ 200 characters; `meta.breadcrumb` is the short name in breadcrumbs (defaults to `title`).
   - Files: `home`, `services-page`, `service-page` (shared part of every consultation page; `meta.title` uses `{service}`), `about`, `remedies-page`, `reviews-page`, `contact`, `privacy`, `terms`, `refund`, `disclaimer`, `kundli`, `kundli-matching`, `manglik`, `panchang`, `horoscope`, `horoscope-rashi` (shared words of the 48 Rashifal pages; `{rashi}`, `{western}`).
 - `astro.json`: names of grahas, rashis, nakshatras, tithis, yogas, karanas, months, kootas, house themes… (`astroNamesSchema`).

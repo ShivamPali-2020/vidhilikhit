@@ -119,4 +119,24 @@ describe("catalogs", () => {
       if (review.service) expect(slugs.has(review.service), review.id).toBe(true);
     }
   });
+
+  it("never shows sample reviews in a production build", () => {
+    const file = {
+      reviews: [
+        { id: "real", name: "Real", lang: "en", text: "A real review." },
+        { id: "sample", name: "Sample", lang: "en", text: "Placeholder.", sample: true },
+      ],
+    };
+    const previous = process.env.NEXT_PUBLIC_SITE_ENV;
+    try {
+      process.env.NEXT_PUBLIC_SITE_ENV = "preview";
+      expect(getReviews(file).map((review) => review.id)).toEqual(["real", "sample"]);
+      process.env.NEXT_PUBLIC_SITE_ENV = "production";
+      expect(getReviews(file).map((review) => review.id)).toEqual(["real"]);
+    } finally {
+      // Assigning undefined would store the string "undefined".
+      if (previous === undefined) delete process.env.NEXT_PUBLIC_SITE_ENV;
+      else process.env.NEXT_PUBLIC_SITE_ENV = previous;
+    }
+  });
 });

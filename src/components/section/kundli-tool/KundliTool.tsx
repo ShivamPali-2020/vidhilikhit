@@ -6,11 +6,12 @@ import type { ToolLabels } from "@/components/common/astro/kundli-view";
 import { ReportSheet } from "@/components/common/astro/report/ReportPage";
 import { usePdfDownload } from "@/components/common/astro/report/use-pdf-download";
 import { ToolActions } from "@/components/common/astro/ToolActions";
+import { ToolCaution } from "@/components/common/astro/ToolCaution";
 import { ToolFormCard } from "@/components/common/astro/ToolFormCard";
 import { useBirthTool } from "@/components/common/astro/use-birth-tool";
 import { writeBirth } from "@/lib/astro/birth-link";
 import { fileSlug } from "@/lib/pdf/download-pdf";
-import { fillTemplate, formatLongDate } from "@/lib/format";
+import { fillTemplate, formatClockTime, formatLongDate } from "@/lib/format";
 import type { AstroNames, KundliToolContent, Locale } from "@/types";
 import { KundliReport } from "./KundliReport";
 import { KundliResults } from "./KundliResults";
@@ -55,7 +56,7 @@ export function KundliTool({ content, names, labels, locale }: KundliToolProps) 
         error={error}
         className="mx-auto max-w-3xl"
       >
-        <BirthFields value={draft} onChange={setDraft} labels={labels.form} showErrors={showErrors} />
+        <BirthFields value={draft} onChange={setDraft} labels={labels.form} locale={locale} showErrors={showErrors} />
       </ToolFormCard>
 
       {result ? (
@@ -66,7 +67,7 @@ export function KundliTool({ content, names, labels, locale }: KundliToolProps) 
                 {title(result.kundli.birth.name)}
               </h2>
               <p className="mt-2 text-muted">
-                {formatLongDate(result.kundli.birth.date, locale)} · {result.kundli.birth.time} ·{" "}
+                {formatLongDate(result.kundli.birth.date, locale)} · {formatClockTime(result.kundli.birth.time, labels.form.picker)} ·{" "}
                 {result.kundli.birth.place.name}
               </p>
             </div>
@@ -77,6 +78,11 @@ export function KundliTool({ content, names, labels, locale }: KundliToolProps) 
               onEdit={editDetails}
             />
           </div>
+          <ToolCaution
+            labels={labels.caution}
+            locale={locale}
+            action={{ label: content.cta.label, href: content.cta.href }}
+          />
           <KundliResults
             kundli={result.kundli}
             content={content}

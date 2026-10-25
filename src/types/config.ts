@@ -29,6 +29,8 @@ export type SiteConfig = {
   name: string;
   /** Practice name shown under the brand. */
   practice: string;
+  /** Other names people search for (search engines read them from structured data). */
+  alternateNames: readonly string[];
   /** The astrologer. */
   astrologer: {
     name: string;

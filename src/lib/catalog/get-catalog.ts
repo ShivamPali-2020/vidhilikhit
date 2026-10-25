@@ -71,5 +71,12 @@ export const getRemedies = (locale: Locale): Remedy[] => {
   }));
 };
 
-/** Approved reviews, newest first. The same in every language (clients' own words). */
-export const getReviews = (): Review[] => parseReviews(reviewsFile).reviews;
+/**
+ * Approved reviews, in file order (the first is the featured story). The same
+ * in every language (clients' own words). Sample placeholders are dropped from
+ * production builds, so they can never reach the live site as real reviews.
+ */
+export const getReviews = (file: unknown = reviewsFile): Review[] => {
+  const { reviews } = parseReviews(file);
+  return process.env.NEXT_PUBLIC_SITE_ENV === "production" ? reviews.filter((review) => !review.sample) : reviews;
+};

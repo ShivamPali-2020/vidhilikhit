@@ -71,6 +71,11 @@
     "general": "Namaste Siddhesh, I would like to ask about a consultation.",
     "review": "Namaste Siddhesh, I would like to share my experience of the consultation:"
   },
+  "reviews": {
+    "sample": "Sample",
+    "readMore": "Read more",
+    "showLess": "Show less"
+  },
   "remedies": {
     "reveal": "Discover",
     "back": "Back",
@@ -121,7 +126,26 @@
       "timeZone": "Time zone",
       "manualPlace": "Coordinates {latitude}, {longitude}",
       "boy": "Boy",
-      "girl": "Girl"
+      "girl": "Girl",
+      "picker": {
+        "datePlaceholder": "Select date",
+        "timePlaceholder": "Select time",
+        "chooseDate": "Choose a date",
+        "chooseTime": "Choose a time",
+        "month": "Month",
+        "year": "Year",
+        "previousMonth": "Previous month",
+        "nextMonth": "Next month",
+        "hour": "Hour",
+        "minute": "Minute",
+        "am": "AM",
+        "pm": "PM",
+        "period": "AM or PM",
+        "noonHint": "12 AM is midnight, 12 PM is noon.",
+        "done": "Done",
+        "dateRequired": "Choose the date of birth.",
+        "timeRequired": "Choose the time of birth, with AM or PM."
+      }
     },
     "actions": {
       "download": "Download PDF",
@@ -215,7 +239,11 @@
         "jupiterWithMars": "Jupiter sits with Mars and softens it.",
         "jupiterAspect": "Jupiter aspects Mars and softens it."
       },
-      "note": "Traditions differ on Manglik rules. Before any decision, ask Siddhesh to look at the whole chart."
+      "note": "Traditions differ on Manglik rules. Before any decision, ask Siddhesh to look at the whole chart.",
+      "moonNote": {
+        "manglik": "Counted from the Moon sign instead, Mars is in the {ordinal} house, a Manglik house. Apps and reports that count from the Moon may show this chart as Manglik.",
+        "notManglik": "Counted from the Moon sign instead, Mars is in the {ordinal} house, which is not a Manglik house. Apps and reports that count from the Moon will show this chart as not Manglik."
+      }
     },
     "milan": {
       "score": "Guna score",
@@ -280,9 +308,13 @@
       "abhijit": "Abhijit Muhurta",
       "times": "Times are local to {place}."
     },
+    "caution": {
+      "title": "Please confirm with an astrologer",
+      "text": "This result is calculated automatically by software from the details you entered, using standard Vedic rules (Lahiri ayanamsa). Apps and traditions differ, especially on Manglik dosha and guna scores, so treat it as a guide and consult an astrologer for final confirmation before any important decision."
+    },
     "pdf": {
       "generated": "Generated on {date} · vidhilikhit.in",
-      "disclaimer": "Calculated with the Lahiri ayanamsa and whole-sign houses. Astrology offers guidance, not certainty; for important decisions, consult Siddhesh personally.",
+      "disclaimer": "Generated automatically by software from the birth details entered (Lahiri ayanamsa, whole-sign houses). Apps and traditions differ, so treat this as guidance and consult an astrologer for final confirmation before any important decision.",
       "page": "Page {page} of {pages}"
     }
   },
