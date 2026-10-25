@@ -12,11 +12,14 @@ type ScoreRingProps = {
   caption: string;
   /** Draw it already full (PDF report, where nothing animates). */
   still?: boolean;
+  /** `night`: ivory text and a faint track, for the indigo match band. */
+  tone?: "default" | "night";
   className?: string;
 };
 
 /** A gold ring that fills to the guna score, with the number in the middle. */
-export function ScoreRing({ score, max, caption, still, className }: ScoreRingProps) {
+export function ScoreRing({ score, max, caption, still, tone = "default", className }: ScoreRingProps) {
+  const night = tone === "night";
   return (
     <div className={cn("relative aspect-square", className)}>
       <svg viewBox="0 0 120 120" className="size-full -rotate-90" aria-hidden>
@@ -27,7 +30,7 @@ export function ScoreRing({ score, max, caption, still, className }: ScoreRingPr
           r={52}
           fill="none"
           stroke={still ? reportPalette.border : "currentColor"}
-          className={still ? undefined : "text-border"}
+          className={still ? undefined : night ? "text-brand-ivory/15" : "text-border"}
           strokeWidth={10}
         />
         {still ? (
@@ -59,8 +62,10 @@ export function ScoreRing({ score, max, caption, still, className }: ScoreRingPr
         )}
       </svg>
       <p className="absolute inset-0 flex flex-col items-center justify-center text-center">
-        <span className="font-display text-5xl font-semibold leading-none text-fg">{score}</span>
-        <span className="mt-1 text-sm text-muted">{caption}</span>
+        <span className={cn("font-display text-5xl font-semibold leading-none", night ? "text-brand-ivory" : "text-fg")}>
+          {score}
+        </span>
+        <span className={cn("mt-1 text-sm", night ? "text-brand-lavender" : "text-muted")}>{caption}</span>
       </p>
     </div>
   );

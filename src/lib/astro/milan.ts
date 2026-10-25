@@ -1,4 +1,5 @@
 import type { BirthStarAttributes, KootaScore, MilanResult, VisibleGrahaId } from "@/types";
+import { astroConfig } from "@/config/astro.config";
 import { at } from "@/lib/utils/at";
 import { relation, signLord } from "./zodiac";
 
@@ -166,12 +167,14 @@ export const ashtakoota = (groom: MilanPartner, bride: MilanPartner): MilanResul
     { id: "nadi", score: nadi, max: 8 },
   ];
   const total = kootas.reduce((sum, koota) => sum + koota.score, 0);
+  const verdicts = astroConfig.milanVerdicts;
 
   return {
     kootas,
     total,
     max: 36,
-    verdict: total >= 32 ? "excellent" : total >= 25 ? "good" : total >= 18 ? "average" : "low",
+    verdict:
+      total >= verdicts.excellent ? "excellent" : total >= verdicts.good ? "good" : total >= verdicts.average ? "average" : "low",
     manglikBalanced: groom.manglik === bride.manglik,
     nadiException,
     bhakootException,

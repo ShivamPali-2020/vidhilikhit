@@ -46,3 +46,8 @@ export const hashParams = (): URLSearchParams => new URLSearchParams(window.loca
 export const replaceHash = (params: URLSearchParams): void => {
   window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}#${params.toString()}`);
 };
+
+/** Removes the hash (and the details in it) without adding a history entry or scrolling. */
+export const clearHash = (): void => {
+  window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
+};

@@ -15,7 +15,7 @@
         "title": "Enter birth details",
         "text": "The ascendant changes every two hours, so an accurate birth time matters.",
         "submit": "Check Manglik",
-        "privacy": "Calculated in your browser. Nothing you enter is sent to or stored on our servers."
+        "privacy": "Calculated in your browser. Your details are saved only on this device, so you can come back and edit them. Nothing is sent to our servers."
       },
       "resultsTitle": "Manglik check for {name}",
       "resultsTitleNoName": "Your Manglik check",

@@ -85,7 +85,7 @@ export async function Footer({ locale, dict }: FooterProps) {
           <p className="mt-6 font-display text-2xl text-fg">{dict.brand.tagline}</p>
         </div>
 
-        <section id="contact" aria-labelledby="footer-contact-heading" className="scroll-mt-28">
+        <section id="contact" aria-labelledby="footer-contact-heading" className="min-w-0 scroll-mt-28">
           <h2 id="footer-contact-heading" className="font-display text-2xl font-semibold text-fg">
             {dict.footer.contactHeading}
           </h2>
@@ -95,7 +95,8 @@ export async function Footer({ locale, dict }: FooterProps) {
                 <span className="mt-0.5 inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-surface text-accent-ink ring-1 ring-border">
                   <Icon className="size-4" aria-hidden />
                 </span>
-                <span>
+                {/* Long values (the email address) may break anywhere, so the smallest phones never scroll sideways. */}
+                <span className="min-w-0 [overflow-wrap:anywhere]">
                   <span className="block text-xs uppercase tracking-wider text-muted">{label}</span>
                   {href ? (
                     <LocalizedLink

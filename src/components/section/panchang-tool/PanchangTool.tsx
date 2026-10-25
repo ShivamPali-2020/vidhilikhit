@@ -13,7 +13,9 @@ import { hashParams, replaceHash } from "@/lib/astro/birth-link";
 import { isValidTimeZone, localDateKey } from "@/lib/astro/time";
 import { fillTemplate, formatLongDate } from "@/lib/format";
 import { fileSlug } from "@/lib/pdf/download-pdf";
+import { cn } from "@/lib/utils/cn";
 import type { AstroNames, GeoPlace, Locale, Panchang, PanchangToolContent, UiDictionary } from "@/types";
+import { PanchangBand } from "./PanchangBand";
 import { PanchangView } from "./PanchangView";
 
 type PanchangToolProps = {
@@ -151,7 +153,8 @@ export function PanchangTool({ content, initial, names, labels, locale }: Pancha
             }
           />
         </div>
-        <div className={busy ? "opacity-60 transition-opacity" : "transition-opacity"}>
+        <div className={cn("space-y-6 transition-opacity", busy && "opacity-60")}>
+          <PanchangBand panchang={panchang} names={names} labels={p} locale={locale} />
           <PanchangView panchang={panchang} names={names} labels={p} locale={locale} />
         </div>
         <p className="text-sm text-muted">{content.note}</p>

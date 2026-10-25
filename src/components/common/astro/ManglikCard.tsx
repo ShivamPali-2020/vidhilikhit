@@ -1,4 +1,4 @@
-import { CircleCheck, CircleAlert, MoonStar, ShieldCheck } from "lucide-react";
+import { CircleAlert, CircleCheck, MoonStar, ShieldCheck, type LucideIcon } from "lucide-react";
 import { fillTemplate } from "@/lib/format";
 import { at } from "@/lib/utils/at";
 import { cn } from "@/lib/utils/cn";
@@ -14,10 +14,12 @@ type ManglikCardProps = {
   detailed?: boolean;
   /** One house card per row whatever the screen width (narrow PDF column). */
   stacked?: boolean;
+  /** Leave out the verdict, summary and Moon note (the Manglik tool shows those in its band). */
+  hideVerdict?: boolean;
   className?: string;
 };
 
-const TONE: Record<ManglikResult["level"], string> = {
+export const TONE: Record<ManglikResult["level"], string> = {
   none: "bg-emerald-600/10 text-emerald-800 dark:text-emerald-300",
   cancelled: "bg-emerald-600/10 text-emerald-800 dark:text-emerald-300",
   mild: "bg-accent/15 text-accent-ink",
@@ -32,7 +34,7 @@ const COLUMNS: Record<number, string> = { 2: "sm:grid-cols-2", 3: "sm:grid-cols-
  * the other answer, a line saying so: many apps and quick matching reports
  * count from the Moon sign, and this is the usual reason their verdict differs.
  */
-const moonNote = (
+export const moonNote = (
   result: ManglikResult,
   labels: ManglikCardProps["labels"],
   names: AstroNames,
@@ -47,31 +49,43 @@ const moonNote = (
 };
 
 /** Manglik verdict with a short explanation, and optionally the houses and cancellations behind it. */
-export function ManglikCard({ result, labels, names, heading, detailed, stacked, className }: ManglikCardProps) {
-  const Icon = result.level === "none" ? CircleCheck : result.level === "cancelled" ? ShieldCheck : CircleAlert;
+/** The icon for each Manglik verdict. */
+export const VERDICT_ICONS: Record<ManglikResult["level"], LucideIcon> = {
+  none: CircleCheck,
+  cancelled: ShieldCheck,
+  mild: CircleAlert,
+  strong: CircleAlert,
+};
+
+export function ManglikCard({ result, labels, names, heading, detailed, stacked, hideVerdict, className }: ManglikCardProps) {
+  const Icon = VERDICT_ICONS[result.level];
   const moon = moonNote(result, labels, names);
   return (
     <div className={cn("rounded-3xl border border-border bg-surface p-6", className)}>
       {heading ? <p className="text-sm font-medium text-muted">{heading}</p> : null}
-      <p
-        className={cn(
-          "mt-2 inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-sm font-semibold",
-          TONE[result.level],
-        )}
-      >
-        <Icon className="size-4" aria-hidden />
-        {labels.levels[result.level]}
-      </p>
-      <p className="mt-3 text-pretty leading-relaxed text-muted">{labels.summaries[result.level]}</p>
-      {moon ? (
-        <p className="mt-3 flex gap-2 rounded-xl bg-subtle px-3 py-2.5 text-xs leading-relaxed text-muted">
-          <MoonStar className="mt-0.5 size-3.5 shrink-0 text-accent-ink" aria-hidden />
-          {moon}
-        </p>
-      ) : null}
+      {hideVerdict ? null : (
+        <>
+          <p
+            className={cn(
+              "mt-2 inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-sm font-semibold",
+              TONE[result.level],
+            )}
+          >
+            <Icon className="size-4" aria-hidden />
+            {labels.levels[result.level]}
+          </p>
+          <p className="mt-3 text-pretty leading-relaxed text-muted">{labels.summaries[result.level]}</p>
+          {moon ? (
+            <p className="mt-3 flex gap-2 rounded-xl bg-subtle px-3 py-2.5 text-xs leading-relaxed text-muted">
+              <MoonStar className="mt-0.5 size-3.5 shrink-0 text-accent-ink" aria-hidden />
+              {moon}
+            </p>
+          ) : null}
+        </>
+      )}
       {detailed ? (
         <>
-          <ul className={cn("mt-5 grid gap-2", !stacked && COLUMNS[result.rule.from.length])}>
+          <ul className={cn("grid gap-2", !hideVerdict && "mt-5", !stacked && COLUMNS[result.rule.from.length])}>
             {result.rule.from.map((point) => {
               const manglik = result.from.includes(point);
               return (

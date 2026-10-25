@@ -81,6 +81,10 @@ export const localDateKey = (instant: Date, timeZone: string): string => {
   return `${p.year}-${String(p.month).padStart(2, "0")}-${String(p.day).padStart(2, "0")}`;
 };
 
+/** `"YYYY-MM-DD"` of an instant on this device's own calendar (a PDF's "generated on" date). */
+export const deviceDateKey = (instant: Date): string =>
+  localDateKey(instant, Intl.DateTimeFormat().resolvedOptions().timeZone);
+
 /** Adds whole days to a `"YYYY-MM-DD"` date. */
 export const addDays = (date: string, days: number): string => {
   const [year = 0, month = 1, day = 1] = date.split("-").map(Number);

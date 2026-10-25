@@ -31,4 +31,10 @@ export const astroConfig = {
     houses: [1, 4, 7, 8, 12],
     from: ["lagna"],
   },
+  /**
+   * Kundli Milan verdicts by guna total: 18 is the traditional minimum, 25 good,
+   * 32 excellent. The result's score scale and `ui.json` → `tools.milan.scaleNote`
+   * show these numbers, so update the note in all three languages with them.
+   */
+  milanVerdicts: { excellent: 32, good: 25, average: 18 },
 } as const satisfies AstroConfig;

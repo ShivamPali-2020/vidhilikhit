@@ -2,8 +2,10 @@
 
 import { ArrowRight, ShieldCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
-import { BirthFields, completeBirth, emptyBirth, type BirthDraft } from "@/components/common/astro/BirthFields";
+import { useEffect, useEffectEvent, useState, type FormEvent } from "react";
+import { BirthFields, completeBirth } from "@/components/common/astro/BirthFields";
+import { SavedDetailsBar } from "@/components/common/astro/SavedDetailsBar";
+import { SAVED_KEYS, SELF, useSavedDrafts } from "@/components/common/astro/use-saved-drafts";
 import { Button } from "@/components/common/Button";
 import { Logo } from "@/components/common/logo/Logo";
 import { writeBirth } from "@/lib/astro/birth-link";
@@ -14,17 +16,27 @@ import type { HeroContent } from "./hero.schema";
 type QuickKundliCardProps = {
   content: NonNullable<HeroContent["quickKundli"]>;
   labels: UiDictionary["tools"]["form"];
+  savedLabels: UiDictionary["tools"]["saved"];
   locale: Locale;
 };
 
 /**
  * Frosted card in the hero: date, time and place of birth, then straight to
  * the full Kundli (the details travel in the URL hash, never to a server).
+ * Remembers the details on this device, shared with the Kundli and Manglik
+ * forms, so a returning visitor finds them filled in.
  */
-export function QuickKundliCard({ content, labels, locale }: QuickKundliCardProps) {
+export function QuickKundliCard({ content, labels, savedLabels, locale }: QuickKundliCardProps) {
   const router = useRouter();
-  const [draft, setDraft] = useState<BirthDraft>(emptyBirth);
+  const saved = useSavedDrafts(SAVED_KEYS.self, SELF);
+  const draft = saved.drafts.self;
   const [showErrors, setShowErrors] = useState(false);
+
+  const restore = useEffectEvent(() => saved.restore());
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => restore());
+    return () => cancelAnimationFrame(frame);
+  }, []);
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -52,10 +64,21 @@ export function QuickKundliCard({ content, labels, locale }: QuickKundliCardProp
             {content.text ? <p className="text-sm text-muted">{content.text}</p> : null}
           </div>
         </div>
+        {saved.hasDetails ? (
+          <SavedDetailsBar
+            restored={saved.restored}
+            labels={savedLabels}
+            onClear={() => {
+              saved.clear();
+              setShowErrors(false);
+            }}
+            className="mt-4"
+          />
+        ) : null}
         <div className="mt-5">
           <BirthFields
             value={draft}
-            onChange={setDraft}
+            onChange={(value) => saved.edit("self", value)}
             labels={labels}
             locale={locale}
             showErrors={showErrors}

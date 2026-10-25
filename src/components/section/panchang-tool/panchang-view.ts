@@ -27,6 +27,24 @@ export const spanText = (
     })
     .join(" · ");
 
+/** The limb in force at sunrise and, when it changes during the day, "until 3:42 pm". */
+export const firstSpan = (
+  spans: PanchangSpan[],
+  name: (index: number) => string,
+  panchang: Panchang,
+  labels: PanchangLabels,
+  locale: Locale,
+): { name: string; until: string | null } => {
+  const span = at(spans, 0);
+  if (!span.end) return { name: name(span.index), until: null };
+  const zone = panchang.place.timeZone;
+  const time =
+    localDateKey(new Date(span.end), zone) === panchang.date
+      ? formatTime(span.end, locale, zone)
+      : formatDateTime(span.end, locale, zone);
+  return { name: name(span.index), until: fillTemplate(labels.until, { time }) };
+};
+
 /** The five limbs and calendar facts as label/value pairs. */
 export const panchangFacts = (panchang: Panchang, names: AstroNames, labels: PanchangLabels, locale: Locale) => {
   const firstTithi = at(panchang.tithis, 0).index;

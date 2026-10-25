@@ -52,7 +52,8 @@ export function Header({ locale, dict }: HeaderProps) {
           aria-label={dict.a11y.home}
           className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
-          <Logo variant="lockup" className="h-8 w-auto md:h-10" />
+          {/* A touch smaller on the narrowest phones (under 360px), so the header never runs off the screen. */}
+          <Logo variant="lockup" className="h-7 w-auto min-[360px]:h-8 md:h-10" />
         </Link>
 
         {links.length > 0 ? (

@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { hashParams, readBirth, replaceHash, writeBirth } from "@/lib/astro/birth-link";
+import { clearHash, hashParams, readBirth, replaceHash, writeBirth } from "@/lib/astro/birth-link";
 import type { BirthDetails, Kundli } from "@/types";
-import { completeBirth, emptyBirth, type BirthDraft } from "./BirthFields";
+import { completeBirth, type BirthDraft } from "./BirthFields";
+import { SAVED_KEYS, SELF, useSavedDrafts } from "./use-saved-drafts";
 
 /** A chart and when it was calculated (marks the running dasha). */
 export type BirthResult = { kundli: Kundli; at: Date };
@@ -15,10 +16,14 @@ export const scrollBehavior = (): ScrollBehavior =>
 /**
  * Shared state of the one-person tools (Kundli, Manglik): the form, the
  * calculation (engine loaded on first use), the URL hash that makes results
- * shareable, and opening a shared link straight into its result.
+ * shareable, and opening a shared link straight into its result. The form is
+ * remembered on this device (one entry shared by Kundli, Manglik and the
+ * Quick Kundli card), so a returning visitor finds their details filled in.
  */
 export const useBirthTool = (errorMessage: string) => {
-  const [draft, setDraft] = useState<BirthDraft>(emptyBirth);
+  const saved = useSavedDrafts(SAVED_KEYS.self, SELF);
+  const draft = saved.drafts.self;
+  const setDraft = (value: BirthDraft) => saved.edit("self", value);
   const [result, setResult] = useState<BirthResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -43,15 +48,19 @@ export const useBirthTool = (errorMessage: string) => {
     }
   };
 
-  const openFromLink = useEffectEvent(() => {
+  // A shared link opens straight into its result (shown, not saved over the visitor's own details); otherwise the saved details fill the form.
+  const restore = useEffectEvent(() => {
     const birth = readBirth(hashParams());
-    if (!birth) return;
-    setDraft(birth);
+    if (!birth) {
+      saved.restore();
+      return;
+    }
+    saved.show({ self: birth });
     void calculate(birth);
   });
   // Next frame rather than during the effect, so the page settles before the result renders.
   useEffect(() => {
-    const frame = requestAnimationFrame(() => openFromLink());
+    const frame = requestAnimationFrame(() => restore());
     return () => cancelAnimationFrame(frame);
   }, []);
 
@@ -63,5 +72,28 @@ export const useBirthTool = (errorMessage: string) => {
 
   const editDetails = () => formRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
 
-  return { draft, setDraft, result, busy, error, showErrors, submit, editDetails, formRef, resultsRef };
+  /** "Clear details": empties the form, hides the result and forgets the saved details and the link. */
+  const clearDetails = () => {
+    saved.clear();
+    setResult(null);
+    setShowErrors(false);
+    setError(null);
+    clearHash();
+  };
+
+  return {
+    draft,
+    setDraft,
+    result,
+    busy,
+    error,
+    showErrors,
+    submit,
+    editDetails,
+    clearDetails,
+    restored: saved.restored,
+    hasDetails: saved.hasDetails,
+    formRef,
+    resultsRef,
+  };
 };

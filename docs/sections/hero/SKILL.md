@@ -25,10 +25,10 @@ Variants: `default`.
 ## Behaviour
 
 - Server Component (async only to load form labels when the card is shown).
-- Two columns from `lg` (text left, card right); on phones the card follows the stats. The card (`QuickKundliCard.tsx`, loaded through `QuickKundliCard.lazy.tsx`) sits in a thin gold-to-indigo gradient frame and asks for date (our `DatePicker`), time (`TimePicker`, explicit AM/PM) and place, then opens `/kundli/#…` with the details in the URL hash; the Kundli tool reads the hash and shows the result straight away.
+- Two columns from `lg` (text left, card right); on phones the card follows the stats. The card (`QuickKundliCard.tsx`, loaded through `QuickKundliCard.lazy.tsx`) sits in a thin gold-to-indigo gradient frame and asks for date (Day · Month · Year dropdowns), time (Hour · Minute · AM/PM, starting at 12:00 PM) and place, then opens `/kundli/#…` with the details in the URL hash; the Kundli tool reads the hash and shows the result straight away. The card remembers the details on this device, shared with the Kundli and Manglik forms (`use-saved-drafts.ts`), with "Welcome back" / "Clear details" (`SavedDetailsBar`); `savedLabels` come from `ui.json` → `tools.saved`.
 - Entrance is CSS (`motion-safe:animate-rise` with staggered delays; the `<h1>` uses `animate-settle`, a slide without fade, so it counts for LCP). Reduced-motion visitors see it still.
 - Background: dawn glow, two slow aurora clouds (indigo and gold), `StarField`, a bottom fade — all in one clipped layer. The right column holds `ZodiacWheel` (`components/common/art/`): dial ticks, the twelve rashi glyphs on a turning ring, the nine grahas on their rings (`GrahaOrbits`) and the logo mandala, behind and around the card. Without the card, the wheel stands alone.
-- The section clips only sideways (`overflow-x-clip`), so a picker panel opened in the card can hang below the section.
+- The section clips only sideways (`overflow-x-clip`), so a dropdown or place list opened in the card can hang below the section.
 - Graha colours come from `themeConfig.graha` (`bg-graha-surya` …).
 
 Home content uses "Get your free Kundli" (`/kundli/`) as the secondary button.

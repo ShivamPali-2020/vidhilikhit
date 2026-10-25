@@ -6,7 +6,7 @@ import { i18nConfig } from "@/config/i18n.config";
 import { formatLongDate } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
 import type { Locale, UiDictionary } from "@/types";
-import { panelClass, pickerSelectClass, triggerClass } from "./styles";
+import { panelClass, pickerSelectClass, sheetBackdropClass, triggerClass } from "./styles";
 import { usePopover } from "./use-popover";
 
 type PickerLabels = UiDictionary["tools"]["form"]["picker"];
@@ -64,8 +64,9 @@ const calendarNames = (locale: Locale) => {
 const KEY_STEPS: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
 
 /**
- * Date field with a calendar panel: month and year dropdowns (quick for a
- * birth year decades back; phones show their own wheel), then a day grid.
+ * Date field with a calendar panel (the Panchang's day picker; birth dates use
+ * `DateSelect`): month and year dropdowns, then a day grid. On phones the
+ * panel is a bottom sheet with larger days, so it never opens off-screen.
  * Keyboard: arrows move, Page Up/Down change month, Enter chooses, Escape closes.
  */
 export function DatePicker({
@@ -180,12 +181,16 @@ export function DatePicker({
       </button>
 
       {open ? (
-        <div
-          id={panelId}
-          role="dialog"
-          aria-label={labels.chooseDate}
-          className={cn(panelClass, align === "end" ? "right-0" : "left-0")}
-        >
+        <>
+          {/* Phones: the panel is a bottom sheet over a dimmed page; a tap outside closes it. */}
+          <div aria-hidden className={sheetBackdropClass} onClick={() => setOpen(false)} />
+          <div
+            id={panelId}
+            role="dialog"
+            aria-label={labels.chooseDate}
+            className={cn(panelClass, align === "end" ? "sm:right-0" : "sm:left-0")}
+          >
+          <span aria-hidden className="mx-auto mb-4 block h-1.5 w-10 rounded-full bg-border sm:hidden" />
           <div className="flex items-center gap-1">
             <button
               type="button"
@@ -263,7 +268,7 @@ export function DatePicker({
                   aria-pressed={selected}
                   aria-current={key === today ? "date" : undefined}
                   className={cn(
-                    "mx-auto grid size-9 place-items-center rounded-full text-sm tabular-nums transition-colors",
+                    "mx-auto grid size-11 place-items-center rounded-full text-base tabular-nums transition-colors sm:size-9 sm:text-sm",
                     "focus:outline-none focus-visible:ring-2 focus-visible:ring-accent",
                     selected
                       ? "bg-primary font-semibold text-on-primary shadow-[0_6px_16px_-6px_rgb(var(--c-primary)/0.7)]"
@@ -278,7 +283,8 @@ export function DatePicker({
               );
             })}
           </div>
-        </div>
+          </div>
+        </>
       ) : null}
     </div>
   );

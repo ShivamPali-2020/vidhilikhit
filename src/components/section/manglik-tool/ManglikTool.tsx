@@ -7,6 +7,7 @@ import { chartFor, type ToolLabels } from "@/components/common/astro/kundli-view
 import { ManglikCard } from "@/components/common/astro/ManglikCard";
 import { ReportPage, ReportSheet } from "@/components/common/astro/report/ReportPage";
 import { usePdfDownload } from "@/components/common/astro/report/use-pdf-download";
+import { SavedDetailsBar } from "@/components/common/astro/SavedDetailsBar";
 import { ToolActions } from "@/components/common/astro/ToolActions";
 import { ToolCaution } from "@/components/common/astro/ToolCaution";
 import { ToolFormCard } from "@/components/common/astro/ToolFormCard";
@@ -14,10 +15,12 @@ import { useBirthTool } from "@/components/common/astro/use-birth-tool";
 import { ButtonLink } from "@/components/common/Button";
 import { LocalizedLink } from "@/components/common/LocalizedLink";
 import { writeBirth } from "@/lib/astro/birth-link";
+import { deviceDateKey } from "@/lib/astro/time";
 import { fileSlug } from "@/lib/pdf/download-pdf";
 import { reportPalette } from "@/lib/pdf/report-theme";
 import { fillTemplate, formatClockTime, formatLongDate } from "@/lib/format";
 import type { AstroNames, Locale, ManglikToolContent } from "@/types";
+import { ManglikBand } from "./ManglikBand";
 
 type ManglikToolProps = {
   content: ManglikToolContent;
@@ -32,9 +35,21 @@ type ManglikToolProps = {
  * traditional rule cancel it.
  */
 export function ManglikTool({ content, names, labels, locale }: ManglikToolProps) {
-  const { draft, setDraft, result, busy, error, showErrors, submit, editDetails, formRef, resultsRef } = useBirthTool(
-    labels.actions.error,
-  );
+  const {
+    draft,
+    setDraft,
+    result,
+    busy,
+    error,
+    showErrors,
+    submit,
+    editDetails,
+    clearDetails,
+    restored,
+    hasDetails,
+    formRef,
+    resultsRef,
+  } = useBirthTool(labels.actions.error);
   const [chartStyle, setChartStyle] = useChartStyle();
   const { printing, ref: reportRef, download } = usePdfDownload();
 
@@ -59,21 +74,18 @@ export function ManglikTool({ content, names, labels, locale }: ManglikToolProps
         error={error}
         className="mx-auto max-w-3xl"
       >
+        {hasDetails ? (
+          <SavedDetailsBar restored={restored} labels={labels.saved} onClear={clearDetails} className="mb-6" />
+        ) : null}
         <BirthFields value={draft} onChange={setDraft} labels={labels.form} locale={locale} showErrors={showErrors} />
       </ToolFormCard>
 
       {result ? (
         <div ref={resultsRef} className="scroll-mt-24 space-y-6" aria-live="polite">
           <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-            <div>
-              <h2 className="font-display text-3xl font-semibold text-fg md:text-4xl">
-                {title(result.kundli.birth.name)}
-              </h2>
-              <p className="mt-2 text-muted">
-                {formatLongDate(result.kundli.birth.date, locale)} · {formatClockTime(result.kundli.birth.time, labels.form.picker)} ·{" "}
-                {result.kundli.birth.place.name}
-              </p>
-            </div>
+            <h2 className="break-words font-display text-3xl font-semibold text-fg md:text-4xl">
+              {title(result.kundli.birth.name)}
+            </h2>
             <ToolActions
               labels={labels.actions}
               shareTitle={title(result.kundli.birth.name)}
@@ -81,6 +93,7 @@ export function ManglikTool({ content, names, labels, locale }: ManglikToolProps
               onEdit={editDetails}
             />
           </div>
+          <ManglikBand kundli={result.kundli} names={names} labels={labels} locale={locale} />
           <ToolCaution
             labels={labels.caution}
             locale={locale}
@@ -88,7 +101,8 @@ export function ManglikTool({ content, names, labels, locale }: ManglikToolProps
           />
 
           <div className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">
-            <ManglikCard result={result.kundli.manglik} labels={labels.manglik} names={names} detailed />
+            {/* The verdict is in the band; this card shows how it was reached (houses, cancellations). */}
+            <ManglikCard result={result.kundli.manglik} labels={labels.manglik} names={names} detailed hideVerdict />
             <div className="rounded-[2rem] border border-border bg-surface p-5 md:p-7">
               <div className="flex justify-end">
                 <ChartStyleToggle value={chartStyle} onChange={setChartStyle} labels={labels.kundli} />
@@ -132,7 +146,7 @@ export function ManglikTool({ content, names, labels, locale }: ManglikToolProps
             subtitle={`${result.kundli.birth.date} · ${formatClockTime(result.kundli.birth.time, labels.form.picker)} · ${result.kundli.birth.place.name}`}
             page={1}
             pages={1}
-            generatedOn={formatLongDate(result.at.toISOString().slice(0, 10), locale)}
+            generatedOn={formatLongDate(deviceDateKey(result.at), locale)}
             labels={labels.pdf}
           >
             <div className="grid grid-cols-[1fr_300px] gap-8">

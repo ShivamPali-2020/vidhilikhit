@@ -110,7 +110,7 @@
       "namePlaceholder": "Full name",
       "date": "Date of birth",
       "time": "Time of birth",
-      "timeHint": "As exact as you can: the ascendant changes about every two hours.",
+      "timeHint": "Starts at 12:00 PM (noon); 12 AM is midnight. Change it to your exact birth time: the ascendant shifts about every two hours.",
       "place": "Place of birth",
       "placePlaceholder": "Start typing a town or city",
       "placeLoading": "Loading places…",
@@ -129,9 +129,8 @@
       "girl": "Girl",
       "picker": {
         "datePlaceholder": "Select date",
-        "timePlaceholder": "Select time",
         "chooseDate": "Choose a date",
-        "chooseTime": "Choose a time",
+        "day": "Day",
         "month": "Month",
         "year": "Year",
         "previousMonth": "Previous month",
@@ -141,9 +140,7 @@
         "am": "AM",
         "pm": "PM",
         "period": "AM or PM",
-        "noonHint": "12 AM is midnight, 12 PM is noon.",
-        "done": "Done",
-        "dateRequired": "Choose the date of birth.",
+        "dateRequired": "Choose the day, month and year of birth.",
         "timeRequired": "Choose the time of birth, with AM or PM."
       }
     },
@@ -269,7 +266,13 @@
       "manglikUnbalanced": "Only one chart is Manglik. Siddhesh can check cancellations and remedies.",
       "nadiException": "Both share the same nadi, but a traditional exception applies (same sign with different stars, or the reverse).",
       "bhakootException": "Bhakoot scored 0, but the Moon-sign lords are the same or friends, which traditionally cancels the dosha.",
-      "details": "Moon sign and star"
+      "details": "Moon sign and star",
+      "legend": {
+        "full": "Full points",
+        "partial": "Some points",
+        "none": "No points"
+      },
+      "scaleNote": "Traditionally 18 is the minimum, 25 or more is good and 32 or more excellent."
     },
     "panchang": {
       "date": "Date",
@@ -307,6 +310,10 @@
       "gulika": "Gulika Kaal",
       "abhijit": "Abhijit Muhurta",
       "times": "Times are local to {place}."
+    },
+    "saved": {
+      "restored": "Welcome back! Your last details are filled in.",
+      "clear": "Clear details"
     },
     "caution": {
       "title": "Please confirm with an astrologer",

@@ -5,14 +5,17 @@ import { useChartStyle } from "@/components/common/astro/ChartView";
 import type { ToolLabels } from "@/components/common/astro/kundli-view";
 import { ReportSheet } from "@/components/common/astro/report/ReportPage";
 import { usePdfDownload } from "@/components/common/astro/report/use-pdf-download";
+import { SavedDetailsBar } from "@/components/common/astro/SavedDetailsBar";
 import { ToolActions } from "@/components/common/astro/ToolActions";
 import { ToolCaution } from "@/components/common/astro/ToolCaution";
 import { ToolFormCard } from "@/components/common/astro/ToolFormCard";
 import { useBirthTool } from "@/components/common/astro/use-birth-tool";
 import { writeBirth } from "@/lib/astro/birth-link";
+import { deviceDateKey } from "@/lib/astro/time";
 import { fileSlug } from "@/lib/pdf/download-pdf";
-import { fillTemplate, formatClockTime, formatLongDate } from "@/lib/format";
+import { fillTemplate, formatLongDate } from "@/lib/format";
 import type { AstroNames, KundliToolContent, Locale } from "@/types";
+import { KundliBand } from "./KundliBand";
 import { KundliReport } from "./KundliReport";
 import { KundliResults } from "./KundliResults";
 
@@ -29,9 +32,21 @@ type KundliToolProps = {
  * so the result can be shared, reopened, or arrive from the Quick Kundli card.
  */
 export function KundliTool({ content, names, labels, locale }: KundliToolProps) {
-  const { draft, setDraft, result, busy, error, showErrors, submit, editDetails, formRef, resultsRef } = useBirthTool(
-    labels.actions.error,
-  );
+  const {
+    draft,
+    setDraft,
+    result,
+    busy,
+    error,
+    showErrors,
+    submit,
+    editDetails,
+    clearDetails,
+    restored,
+    hasDetails,
+    formRef,
+    resultsRef,
+  } = useBirthTool(labels.actions.error);
   const [chartStyle, setChartStyle] = useChartStyle();
   const { printing, ref: reportRef, download } = usePdfDownload();
 
@@ -56,21 +71,18 @@ export function KundliTool({ content, names, labels, locale }: KundliToolProps) 
         error={error}
         className="mx-auto max-w-3xl"
       >
+        {hasDetails ? (
+          <SavedDetailsBar restored={restored} labels={labels.saved} onClear={clearDetails} className="mb-6" />
+        ) : null}
         <BirthFields value={draft} onChange={setDraft} labels={labels.form} locale={locale} showErrors={showErrors} />
       </ToolFormCard>
 
       {result ? (
         <div ref={resultsRef} className="scroll-mt-24 space-y-6" aria-live="polite">
           <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-            <div>
-              <h2 className="font-display text-3xl font-semibold text-fg md:text-4xl">
-                {title(result.kundli.birth.name)}
-              </h2>
-              <p className="mt-2 text-muted">
-                {formatLongDate(result.kundli.birth.date, locale)} · {formatClockTime(result.kundli.birth.time, labels.form.picker)} ·{" "}
-                {result.kundli.birth.place.name}
-              </p>
-            </div>
+            <h2 className="break-words font-display text-3xl font-semibold text-fg md:text-4xl">
+              {title(result.kundli.birth.name)}
+            </h2>
             <ToolActions
               labels={labels.actions}
               shareTitle={title(result.kundli.birth.name)}
@@ -78,6 +90,7 @@ export function KundliTool({ content, names, labels, locale }: KundliToolProps) 
               onEdit={editDetails}
             />
           </div>
+          <KundliBand kundli={result.kundli} names={names} labels={labels} locale={locale} now={result.at} />
           <ToolCaution
             labels={labels.caution}
             locale={locale}
@@ -106,7 +119,7 @@ export function KundliTool({ content, names, labels, locale }: KundliToolProps) 
             labels={labels}
             locale={locale}
             chartStyle={chartStyle}
-            generatedOn={formatLongDate(result.at.toISOString().slice(0, 10), locale)}
+            generatedOn={formatLongDate(deviceDateKey(result.at), locale)}
             now={result.at}
           />
         </ReportSheet>

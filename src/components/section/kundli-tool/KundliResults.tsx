@@ -10,14 +10,12 @@ import {
   attributeFacts,
   birthFacts,
   chartFor,
-  keyFacts,
   planetRows,
   type ChartKind,
   type ToolLabels,
 } from "@/components/common/astro/kundli-view";
 import { ManglikCard } from "@/components/common/astro/ManglikCard";
 import { PlanetTable } from "@/components/common/astro/PlanetTable";
-import { RashiGlyph } from "@/components/common/astro/RashiGlyph";
 import { LocalizedLink } from "@/components/common/LocalizedLink";
 import { cn } from "@/lib/utils/cn";
 import type { AstroNames, Kundli, KundliToolContent, Locale } from "@/types";
@@ -46,7 +44,7 @@ function Block({ title, children, className }: { title: string; children: ReactN
   );
 }
 
-/** The calculated Janam Kundli on screen. */
+/** The calculated Janam Kundli on screen, under the headline band (`KundliBand`): charts, planets, details, dashas and Manglik. */
 export function KundliResults({
   kundli,
   content,
@@ -63,19 +61,6 @@ export function KundliResults({
 
   return (
     <div className="space-y-6">
-      <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {keyFacts(kundli, names, labels).map((fact) => (
-          <li key={fact.label} className="rounded-3xl border border-border bg-surface p-4 md:p-5">
-            <p className="text-xs text-muted">{fact.label}</p>
-            <p className="mt-2 flex items-center gap-2 font-display text-2xl font-semibold text-fg">
-              {fact.rashi !== null ? <RashiGlyph rashi={fact.rashi} className="size-6 text-accent-ink" /> : null}
-              {fact.value}
-            </p>
-            <p className="mt-1 text-sm text-muted">{fact.detail}</p>
-          </li>
-        ))}
-      </ul>
-
       {kundli.moonNearBoundary ? (
         <p className="flex gap-3 rounded-2xl border border-accent-ink/30 bg-accent/10 p-4 text-sm text-fg">
           <Info className="mt-0.5 size-4 shrink-0 text-accent-ink" aria-hidden />

@@ -141,7 +141,7 @@ export async function Hero({ id, content, locale }: SectionProps<HeroContent>) {
                   {badge}
                 </p>
               ))}
-              <QuickKundliCardLazy content={card} labels={dict.tools.form} locale={locale} />
+              <QuickKundliCardLazy content={card} labels={dict.tools.form} savedLabels={dict.tools.saved} locale={locale} />
             </div>
           ) : null}
         </div>

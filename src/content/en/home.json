@@ -28,7 +28,7 @@
         "title": "Quick Kundli",
         "text": "Your birth chart in seconds, free.",
         "submit": "See my Kundli",
-        "note": "Calculated on your device. Nothing is stored.",
+        "note": "Calculated on your device. Saved only here, never sent to us.",
         "badges": ["North & South Indian charts", "Free PDF report"]
       }
     },

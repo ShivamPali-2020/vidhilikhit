@@ -44,7 +44,7 @@ export function ToolFormCard({
       onSubmit={submit}
       noValidate={false}
       className={cn(
-        "scroll-mt-28 rounded-[2rem] border border-border bg-surface p-6 shadow-[0_30px_80px_-50px_rgb(var(--c-primary)/0.45)] md:p-8",
+        "scroll-mt-28 rounded-[2rem] border border-border bg-surface p-4 shadow-[0_30px_80px_-50px_rgb(var(--c-primary)/0.45)] sm:p-6 md:p-8",
         className,
       )}
     >

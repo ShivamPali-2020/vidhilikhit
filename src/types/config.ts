@@ -122,4 +122,6 @@ export type AstroConfig = {
   /** Starting place for the Panchang and "Today in the Sky". */
   defaultPlace: GeoPlace;
   manglik: ManglikRule;
+  /** Lowest guna total (of 36) for each Kundli Milan verdict; below `average` is "low". */
+  milanVerdicts: { excellent: number; good: number; average: number };
 };

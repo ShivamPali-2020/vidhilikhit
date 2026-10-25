@@ -3,16 +3,19 @@
 import { useId } from "react";
 import { cn } from "@/lib/utils/cn";
 import type { BirthDetails, GeoPlace, Locale, UiDictionary } from "@/types";
-import { DatePicker } from "../form/DatePicker";
+import { DateSelect } from "../form/DateSelect";
 import { fieldClass, hintClass, labelClass } from "../form/styles";
-import { TimePicker } from "../form/TimePicker";
+import { TimeSelect } from "../form/TimeSelect";
 import { PlaceSearch } from "./PlaceSearch";
 
 /** Birth details while they are being typed (the place is chosen from a list). */
 export type BirthDraft = Omit<BirthDetails, "place"> & { place: GeoPlace | null };
 
-/** An empty form. */
-export const emptyBirth = (): BirthDraft => ({ name: "", date: "", time: "", place: null });
+/** Where the time of birth starts (12:00 PM, the usual stand-in for an unknown time); the hint asks for the exact time. */
+export const DEFAULT_TIME = "12:00";
+
+/** An empty form (the time starts at `DEFAULT_TIME`). */
+export const emptyBirth = (): BirthDraft => ({ name: "", date: "", time: DEFAULT_TIME, place: null });
 
 /** The draft as complete birth details, or null while something is missing. */
 export const completeBirth = (draft: BirthDraft): BirthDetails | null =>
@@ -27,38 +30,33 @@ type BirthFieldsProps = {
   showErrors?: boolean;
   /** Ask for a name (left out in the Quick Kundli card to keep it short). */
   withName?: boolean;
-  /** Fields side by side on wider screens. */
+  /** Narrow form (Kundli Milan, Quick Kundli): one field per row at every width. */
   compact?: boolean;
 };
 
-/** Error line under a picker after a submit attempt. */
+/** Error line under a field after a submit attempt. */
 const errorClass = "mt-1.5 text-xs text-red-700 dark:text-red-300";
 
 /**
  * Name, date, time and place of birth — shared by every tool. Date and time
- * use our own pickers (month/year dropdowns, an explicit AM/PM); the place is
- * a search over the bundled city list.
+ * are dropdowns that stay on screen (Day · Month · Year, and Hour · Minute ·
+ * AM/PM starting at 12:00 PM): nothing pops up, so nothing jumps on a phone.
+ * The place is a search over the bundled city list.
  */
 export function BirthFields({ value, onChange, labels, locale, showErrors, withName = true, compact }: BirthFieldsProps) {
-  const ids = {
-    name: useId(),
-    date: useId(),
-    dateError: useId(),
-    time: useId(),
-    timeError: useId(),
-    place: useId(),
-    timeHint: useId(),
-  };
+  const ids = { name: useId(), dateError: useId(), timeHint: useId(), timeError: useId(), place: useId() };
   const set = <K extends keyof BirthDraft>(key: K, next: BirthDraft[K]) => onChange({ ...value, [key]: next });
   const missingDate = Boolean(showErrors && !value.date);
   const missingTime = Boolean(showErrors && !value.time);
-  // Birth dates end this year, so the year list opens near the top instead of at 2100.
+  // Birth dates end this year, so the year list starts at this year.
   const maxDate = `${new Date().getFullYear()}-12-31`;
+  // Spans both columns of the two-column layout (a span in the one-column layout would add a column).
+  const wide = compact ? undefined : "md:col-span-2";
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
+    <div className={cn("grid gap-5", !compact && "md:grid-cols-2 md:gap-x-4")}>
       {withName ? (
-        <div className="sm:col-span-2">
+        <div className={wide}>
           <label htmlFor={ids.name} className={labelClass}>
             {labels.name}
           </label>
@@ -73,51 +71,48 @@ export function BirthFields({ value, onChange, labels, locale, showErrors, withN
           />
         </div>
       ) : null}
-      <div>
-        <label htmlFor={ids.date} className={labelClass}>
-          {labels.date}
-        </label>
-        <DatePicker
-          id={ids.date}
-          value={value.date}
-          onChange={(next) => set("date", next)}
-          locale={locale}
-          labels={labels.picker}
-          max={maxDate}
-          invalid={missingDate}
-          describedBy={missingDate ? ids.dateError : undefined}
-        />
+      <fieldset className="min-w-0" aria-describedby={missingDate ? ids.dateError : undefined}>
+        <legend className={labelClass}>{labels.date}</legend>
+        <div className="mt-1.5">
+          <DateSelect
+            value={value.date}
+            onChange={(next) => set("date", next)}
+            locale={locale}
+            labels={labels.picker}
+            max={maxDate}
+            invalid={missingDate}
+          />
+        </div>
         {missingDate ? (
           <p id={ids.dateError} className={errorClass}>
             {labels.picker.dateRequired}
           </p>
         ) : null}
-      </div>
-      <div>
-        <label htmlFor={ids.time} className={labelClass}>
-          {labels.time}
-        </label>
-        <TimePicker
-          id={ids.time}
-          value={value.time}
-          onChange={(next) => set("time", next)}
-          labels={labels.picker}
-          align="end"
-          invalid={missingTime}
-          describedBy={[missingTime && ids.timeError, !compact && ids.timeHint].filter(Boolean).join(" ") || undefined}
-        />
+      </fieldset>
+      <fieldset
+        className="min-w-0"
+        aria-describedby={[missingTime && ids.timeError, ids.timeHint].filter(Boolean).join(" ")}
+      >
+        <legend className={labelClass}>{labels.time}</legend>
+        <div className="mt-1.5">
+          <TimeSelect
+            value={value.time}
+            onChange={(next) => set("time", next)}
+            labels={labels.picker}
+            fallback={DEFAULT_TIME}
+            invalid={missingTime}
+          />
+        </div>
         {missingTime ? (
           <p id={ids.timeError} className={errorClass}>
             {labels.picker.timeRequired}
           </p>
         ) : null}
-      </div>
-      {compact ? null : (
-        <p id={ids.timeHint} className={cn(hintClass, "-mt-2 sm:col-span-2")}>
+        <p id={ids.timeHint} className={hintClass}>
           {labels.timeHint}
         </p>
-      )}
-      <div className="sm:col-span-2">
+      </fieldset>
+      <div className={wide}>
         <PlaceSearch
           id={ids.place}
           value={value.place}

@@ -15,7 +15,7 @@
         "title": "Enter birth details",
         "text": "Use the time from your birth certificate if you have it.",
         "submit": "Make my Kundli",
-        "privacy": "Calculated in your browser. Nothing you enter is sent to or stored on our servers."
+        "privacy": "Calculated in your browser. Your details are saved only on this device, so you can come back and edit them. Nothing is sent to our servers."
       },
       "resultsTitle": "Kundli of {name}",
       "resultsTitleNoName": "Your Kundli",

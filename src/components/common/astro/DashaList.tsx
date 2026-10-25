@@ -5,6 +5,7 @@ import { activePeriod } from "@/lib/astro/dasha";
 import { fillTemplate, formatMonthYearOf } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
 import type { AstroNames, Locale, MahaDasha, UiDictionary } from "@/types";
+import { GRAHA_DOTS } from "./graha-colours";
 
 type DashaListProps = {
   dasha: MahaDasha[];
@@ -36,9 +37,12 @@ export function DashaList({ dasha, names, labels, locale, now }: DashaListProps)
               className="group rounded-2xl border border-border bg-surface open:border-accent-ink/40"
             >
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent [&::-webkit-details-marker]:hidden">
-                <span>
-                  <span className="font-semibold text-fg">{names.grahas[maha.lord].name}</span>{" "}
-                  <span className="text-sm text-muted">{period(maha.start, maha.end)}</span>
+                <span className="flex min-w-0 items-center gap-3">
+                  <span aria-hidden className={cn("size-3 shrink-0 rounded-full", GRAHA_DOTS[maha.lord])} />
+                  <span>
+                    <span className="font-semibold text-fg">{names.grahas[maha.lord].name}</span>{" "}
+                    <span className="text-sm text-muted">{period(maha.start, maha.end)}</span>
+                  </span>
                 </span>
                 <span className="flex items-center gap-2">
                   {running ? (
@@ -58,7 +62,10 @@ export function DashaList({ dasha, names, labels, locale, now }: DashaListProps)
                       antar === currentAntar ? "bg-accent/15 font-semibold text-fg" : "text-muted",
                     )}
                   >
-                    <span className="block text-fg">{names.grahas[antar.lord].name}</span>
+                    <span className="flex items-center gap-2 text-fg">
+                      <span aria-hidden className={cn("size-2 shrink-0 rounded-full", GRAHA_DOTS[antar.lord])} />
+                      {names.grahas[antar.lord].name}
+                    </span>
                     <span className="text-xs">{period(antar.start, antar.end)}</span>
                   </li>
                 ))}

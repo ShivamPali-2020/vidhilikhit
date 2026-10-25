@@ -1,24 +1,30 @@
 "use client";
 
-import { Info } from "lucide-react";
-import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
-import { BirthFields, completeBirth, emptyBirth, type BirthDraft } from "@/components/common/astro/BirthFields";
+import { CircleAlert, CircleCheck, Info } from "lucide-react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { BirthFields, completeBirth } from "@/components/common/astro/BirthFields";
 import type { ToolLabels } from "@/components/common/astro/kundli-view";
 import { ManglikCard } from "@/components/common/astro/ManglikCard";
 import { ReportPage, ReportSheet } from "@/components/common/astro/report/ReportPage";
 import { usePdfDownload } from "@/components/common/astro/report/use-pdf-download";
+import { SavedDetailsBar } from "@/components/common/astro/SavedDetailsBar";
 import { ToolActions } from "@/components/common/astro/ToolActions";
 import { ToolCaution } from "@/components/common/astro/ToolCaution";
 import { ToolFormCard } from "@/components/common/astro/ToolFormCard";
 import { scrollBehavior } from "@/components/common/astro/use-birth-tool";
+import { SAVED_KEYS, useSavedDrafts } from "@/components/common/astro/use-saved-drafts";
 import { ButtonLink } from "@/components/common/Button";
-import { hashParams, readBirth, replaceHash, writeBirth } from "@/lib/astro/birth-link";
-import { grahaOf, signLord } from "@/lib/astro/zodiac";
+import { clearHash, hashParams, readBirth, replaceHash, writeBirth } from "@/lib/astro/birth-link";
+import { deviceDateKey } from "@/lib/astro/time";
+import { grahaOf } from "@/lib/astro/zodiac";
 import { fillTemplate, formatClockTime, formatLongDate } from "@/lib/format";
 import { fileSlug } from "@/lib/pdf/download-pdf";
-import { at } from "@/lib/utils/at";
 import { cn } from "@/lib/utils/cn";
-import type { AstroNames, BirthDetails, KootaId, Kundli, Locale, MilanResult, MilanToolContent } from "@/types";
+import type { AstroNames, BirthDetails, Kundli, Locale, MilanResult, MilanToolContent } from "@/types";
+import { kootaValue } from "./koota-values";
+import { KootaCards } from "./KootaCards";
+import { MatchBand } from "./MatchBand";
+import { PEOPLE, PERSON_COLOURS, type Person } from "./people";
 import { ScoreRing } from "./ScoreRing";
 
 type MilanToolProps = {
@@ -35,37 +41,17 @@ const PREFIX = { boy: "b", girl: "g" } as const;
 
 const isManglik = (kundli: Kundli) => kundli.manglik.level === "strong" || kundli.manglik.level === "mild";
 
-/** What each koota compares, for one person (shown beside the points). */
-const kootaValue = (id: KootaId, kundli: Kundli, names: AstroNames): string => {
-  const moon = grahaOf(kundli.planets, "moon");
-  const { attributes } = kundli;
-  switch (id) {
-    case "varna":
-      return at(names.varnas, attributes.varna);
-    case "vashya":
-      return at(names.vashyas, attributes.vashya);
-    case "tara":
-      return at(names.nakshatras, moon.nakshatra.index);
-    case "yoni":
-      return at(names.yonis, attributes.yoni);
-    case "maitri":
-      return names.grahas[signLord(moon.rashi)].name;
-    case "gana":
-      return at(names.ganas, attributes.gana);
-    case "bhakoot":
-      return at(names.rashis, moon.rashi).name;
-    case "nadi":
-      return at(names.nadis, attributes.nadi);
-  }
-};
-
 /**
  * Kundli Milan: Ashtakoota guna matching out of 36 plus a Manglik check for
  * both partners. Calculated in the browser; shareable through the URL hash.
+ * What the visitor types is remembered on this device (`useSavedDrafts`,
+ * never sent anywhere), so coming back later finds the form filled in;
+ * "Clear details" forgets it. A shared link opens its result without
+ * overwriting the visitor's own saved details.
  */
 export function MilanTool({ content, names, labels, locale }: MilanToolProps) {
-  const [boy, setBoy] = useState<BirthDraft>(emptyBirth);
-  const [girl, setGirl] = useState<BirthDraft>(emptyBirth);
+  const saved = useSavedDrafts(SAVED_KEYS.milan, PEOPLE);
+  const { drafts } = saved;
   const [match, setMatch] = useState<Match | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -101,24 +87,35 @@ export function MilanTool({ content, names, labels, locale }: MilanToolProps) {
     }
   };
 
-  const openFromLink = useEffectEvent(() => {
+  // A shared link opens straight into its result; otherwise the details saved on this device fill the form.
+  const restore = useEffectEvent(() => {
     const params = hashParams();
     const boyBirth = readBirth(params, PREFIX.boy);
     const girlBirth = readBirth(params, PREFIX.girl);
-    if (!boyBirth || !girlBirth) return;
-    setBoy(boyBirth);
-    setGirl(girlBirth);
-    void calculate(boyBirth, girlBirth);
+    if (boyBirth && girlBirth) {
+      saved.show({ boy: boyBirth, girl: girlBirth });
+      void calculate(boyBirth, girlBirth);
+      return;
+    }
+    saved.restore();
   });
   useEffect(() => {
-    const frame = requestAnimationFrame(() => openFromLink());
+    const frame = requestAnimationFrame(() => restore());
     return () => cancelAnimationFrame(frame);
   }, []);
 
+  const clearDetails = () => {
+    saved.clear();
+    setMatch(null);
+    setShowErrors(false);
+    setError(null);
+    clearHash();
+  };
+
   const submit = () => {
     setShowErrors(true);
-    const boyBirth = completeBirth(boy);
-    const girlBirth = completeBirth(girl);
+    const boyBirth = completeBirth(drafts.boy);
+    const girlBirth = completeBirth(drafts.girl);
     if (boyBirth && girlBirth) void calculate(boyBirth, girlBirth);
   };
 
@@ -127,62 +124,65 @@ export function MilanTool({ content, names, labels, locale }: MilanToolProps) {
     result.boy.birth.name.trim() && result.girl.birth.name.trim()
       ? fillTemplate(content.resultsTitle, { boy: result.boy.birth.name.trim(), girl: result.girl.birth.name.trim() })
       : content.resultsTitleNoName;
+  const personNames = (result: Match): Record<Person, string> => ({
+    boy: nameOf(result.boy, labels.form.boy),
+    girl: nameOf(result.girl, labels.form.girl),
+  });
 
-  const kootaTable = (result: Match, dense = false): ReactNode => {
-    const cell = dense ? "px-3 py-1.5" : "px-4 py-3";
-    return (
-      <div className="overflow-x-auto rounded-2xl border border-border">
-        <table className="w-full min-w-[36rem] border-collapse text-left text-sm">
-          <thead className="bg-subtle text-xs text-muted">
-            <tr>
-              <th scope="col" className={cell}>
-                {labels.milan.koota}
+  /** Fixed-width koota table for the A4 PDF (the screen shows `KootaCards`). */
+  const reportTable = (result: Match) => (
+    <div className="overflow-hidden rounded-2xl border border-border">
+      <table className="w-full border-collapse text-left text-sm">
+        <thead className="bg-subtle text-xs text-muted">
+          <tr>
+            <th scope="col" className="px-3 py-1.5">
+              {labels.milan.koota}
+            </th>
+            <th scope="col" className="px-3 py-1.5">
+              {nameOf(result.boy, labels.form.boy)}
+            </th>
+            <th scope="col" className="px-3 py-1.5">
+              {nameOf(result.girl, labels.form.girl)}
+            </th>
+            <th scope="col" className="px-3 py-1.5 text-right">
+              {labels.milan.points}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {result.milan.kootas.map((koota) => (
+            <tr key={koota.id} className="border-t border-border/70 align-top">
+              <th scope="row" className="px-3 py-1.5">
+                <span className="block font-semibold text-fg">{names.kootas[koota.id].name}</span>
+                <span className="block text-xs font-normal text-muted">{names.kootas[koota.id].meaning}</span>
               </th>
-              <th scope="col" className={cell}>
-                {nameOf(result.boy, labels.form.boy)}
-              </th>
-              <th scope="col" className={cell}>
-                {nameOf(result.girl, labels.form.girl)}
-              </th>
-              <th scope="col" className={cn(cell, "text-right")}>
-                {labels.milan.points}
-              </th>
+              <td className="px-3 py-1.5">{kootaValue(koota.id, result.boy, names)}</td>
+              <td className="px-3 py-1.5">{kootaValue(koota.id, result.girl, names)}</td>
+              <td className="px-3 py-1.5 text-right">
+                <span className="font-semibold tabular-nums text-fg">
+                  {koota.score}/{koota.max}
+                </span>
+                <span className="ml-auto mt-1.5 block h-1.5 w-20 overflow-hidden rounded-full bg-border">
+                  <span
+                    className="block h-full rounded-full bg-brand-gold"
+                    style={{ width: `${(koota.score / koota.max) * 100}%` }}
+                  />
+                </span>
+              </td>
             </tr>
-          </thead>
-          <tbody>
-            {result.milan.kootas.map((koota) => (
-              <tr key={koota.id} className="border-t border-border/70 align-top">
-                <th scope="row" className={cell}>
-                  <span className="block font-semibold text-fg">{names.kootas[koota.id].name}</span>
-                  <span className="block text-xs font-normal text-muted">{names.kootas[koota.id].meaning}</span>
-                </th>
-                <td className={cell}>{kootaValue(koota.id, result.boy, names)}</td>
-                <td className={cell}>{kootaValue(koota.id, result.girl, names)}</td>
-                <td className={cn(cell, "text-right")}>
-                  <span className="font-semibold tabular-nums text-fg">
-                    {koota.score}/{koota.max}
-                  </span>
-                  <span className="mt-1.5 block h-1.5 w-20 overflow-hidden rounded-full bg-border sm:ml-auto">
-                    <span
-                      className="block h-full rounded-full bg-brand-gold"
-                      style={{ width: `${(koota.score / koota.max) * 100}%` }}
-                    />
-                  </span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    );
-  };
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
 
-  const notes = (result: Match): string[] =>
+  const exceptions = (result: Match): string[] =>
     [
-      result.milan.manglikBalanced ? labels.milan.manglikBalanced : labels.milan.manglikUnbalanced,
       result.milan.nadiException ? labels.milan.nadiException : null,
       result.milan.bhakootException ? labels.milan.bhakootException : null,
     ].filter((note): note is string => note !== null);
+  const manglikNote = (result: Match) =>
+    result.milan.manglikBalanced ? labels.milan.manglikBalanced : labels.milan.manglikUnbalanced;
 
   return (
     <div className="space-y-10">
@@ -195,25 +195,38 @@ export function MilanTool({ content, names, labels, locale }: MilanToolProps) {
         error={error}
         className="mx-auto max-w-5xl"
       >
+        {saved.hasDetails ? (
+          <SavedDetailsBar restored={saved.restored} labels={labels.saved} onClear={clearDetails} className="mb-6" />
+        ) : null}
         <div className="grid gap-8 lg:grid-cols-2">
-          {(
-            [
-              ["boy", boy, setBoy],
-              ["girl", girl, setGirl],
-            ] as const
-          ).map(([who, value, onChange]) => (
-            <fieldset key={who} className="rounded-3xl border border-border p-5">
-              <legend className="px-2 font-display text-xl font-semibold text-fg">{labels.form[who]}</legend>
-              <BirthFields value={value} onChange={onChange} labels={labels.form} locale={locale} showErrors={showErrors} compact />
+          {PEOPLE.map((person) => (
+            // Phones: a divider line with the name instead of a padded box, leaving the fields more room.
+            <fieldset
+              key={person}
+              className="min-w-0 border-t border-border pt-3 sm:rounded-3xl sm:border sm:p-5"
+            >
+              <legend className="flex items-center gap-2 px-2 font-display text-xl font-semibold text-fg">
+                {/* The same colour marks this person in the results. */}
+                <span aria-hidden className={cn("size-2.5 rounded-full", PERSON_COLOURS[person].dot)} />
+                {labels.form[person]}
+              </legend>
+              <BirthFields
+                value={drafts[person]}
+                onChange={(value) => saved.edit(person, value)}
+                labels={labels.form}
+                locale={locale}
+                showErrors={showErrors}
+                compact
+              />
             </fieldset>
           ))}
         </div>
       </ToolFormCard>
 
       {match ? (
-        <div ref={resultsRef} className="scroll-mt-24 space-y-6" aria-live="polite">
+        <div ref={resultsRef} className="scroll-mt-24 space-y-8" aria-live="polite">
           <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-            <h2 className="font-display text-3xl font-semibold text-fg md:text-4xl">{title(match)}</h2>
+            <h2 className="break-words font-display text-3xl font-semibold text-fg md:text-4xl">{title(match)}</h2>
             <ToolActions
               labels={labels.actions}
               shareTitle={title(match)}
@@ -223,56 +236,62 @@ export function MilanTool({ content, names, labels, locale }: MilanToolProps) {
               onEdit={() => formRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: "start" })}
             />
           </div>
+
+          <MatchBand people={match} milan={match.milan} names={names} labels={labels} locale={locale} />
+
           <ToolCaution
             labels={labels.caution}
             locale={locale}
             action={{ label: content.cta.label, href: content.cta.href }}
           />
 
-          <div className="grid gap-6 lg:grid-cols-[0.8fr_1.2fr]">
-            <div className="flex flex-col items-center rounded-[2rem] border border-border bg-surface p-6 text-center md:p-8">
-              <p className="text-sm font-medium text-muted">{labels.milan.score}</p>
-              <ScoreRing
-                score={match.milan.total}
-                max={match.milan.max}
-                caption={fillTemplate(labels.milan.outOf, { max: match.milan.max })}
-                className="mt-4 w-44"
-              />
-              <p className="mt-5 font-display text-2xl font-semibold text-fg">
-                {labels.milan.verdicts[match.milan.verdict]}
-              </p>
-              <p className="mt-2 text-pretty text-muted">{labels.milan.verdictTexts[match.milan.verdict]}</p>
-            </div>
-            <div className="space-y-4">
-              <h3 className="font-display text-2xl font-semibold text-fg">{labels.milan.table}</h3>
-              {kootaTable(match)}
-            </div>
+          <div className="space-y-4">
+            <KootaCards
+              people={match}
+              personNames={personNames(match)}
+              milan={match.milan}
+              names={names}
+              labels={labels}
+            />
+            {exceptions(match).length > 0 ? (
+              <ul className="space-y-2">
+                {exceptions(match).map((note) => (
+                  <li key={note} className="flex gap-3 rounded-2xl border border-border bg-surface p-4 text-sm text-fg">
+                    <Info className="mt-0.5 size-4 shrink-0 text-accent-ink" aria-hidden />
+                    {note}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
           </div>
-
-          <ul className="space-y-2">
-            {notes(match).map((note) => (
-              <li key={note} className="flex gap-3 rounded-2xl border border-border bg-surface p-4 text-sm text-fg">
-                <Info className="mt-0.5 size-4 shrink-0 text-accent-ink" aria-hidden />
-                {note}
-              </li>
-            ))}
-          </ul>
 
           <div>
             <h3 className="font-display text-2xl font-semibold text-fg">{labels.milan.manglikTitle}</h3>
+            <p
+              className={cn(
+                "mt-4 flex gap-3 rounded-2xl p-4 text-sm",
+                match.milan.manglikBalanced
+                  ? "bg-emerald-600/10 text-emerald-900 dark:text-emerald-200"
+                  : "bg-amber-500/10 text-amber-900 dark:text-amber-200",
+              )}
+            >
+              {match.milan.manglikBalanced ? (
+                <CircleCheck className="mt-0.5 size-4 shrink-0" aria-hidden />
+              ) : (
+                <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+              )}
+              {manglikNote(match)}
+            </p>
             <div className="mt-4 grid gap-4 md:grid-cols-2">
-              <ManglikCard
-                result={match.boy.manglik}
-                labels={labels.manglik}
-                names={names}
-                heading={nameOf(match.boy, labels.form.boy)}
-              />
-              <ManglikCard
-                result={match.girl.manglik}
-                labels={labels.manglik}
-                names={names}
-                heading={nameOf(match.girl, labels.form.girl)}
-              />
+              {PEOPLE.map((person) => (
+                <ManglikCard
+                  key={person}
+                  result={match[person].manglik}
+                  labels={labels.manglik}
+                  names={names}
+                  heading={personNames(match)[person]}
+                />
+              ))}
             </div>
           </div>
 
@@ -299,7 +318,7 @@ export function MilanTool({ content, names, labels, locale }: MilanToolProps) {
             subtitle={`${nameOf(match.boy, labels.form.boy)} · ${nameOf(match.girl, labels.form.girl)}`}
             page={1}
             pages={1}
-            generatedOn={formatLongDate(match.at.toISOString().slice(0, 10), locale)}
+            generatedOn={formatLongDate(deviceDateKey(match.at), locale)}
             labels={labels.pdf}
           >
             <div className="flex items-center gap-8">
@@ -317,9 +336,9 @@ export function MilanTool({ content, names, labels, locale }: MilanToolProps) {
                 <p className="mt-1 text-sm text-muted">{labels.milan.verdictTexts[match.milan.verdict]}</p>
               </div>
             </div>
-            <div className="mt-6">{kootaTable(match, true)}</div>
+            <div className="mt-6">{reportTable(match)}</div>
             <ul className="mt-4 space-y-1 text-xs text-muted">
-              {notes(match).map((note) => (
+              {[manglikNote(match), ...exceptions(match)].map((note) => (
                 <li key={note}>• {note}</li>
               ))}
             </ul>
