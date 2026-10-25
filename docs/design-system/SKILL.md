@@ -69,3 +69,5 @@ Traced once from the original 5000 px PNG into `public/brand/logo-sprite.svg` (s
 - Tailwind keyframes: `rise`, `settle` (rise without fade — use for the page `<h1>`, the LCP element), `twinkle`, `orbit-slow(er)`, `orbit-inner/middle/outer` (graha rings), `float`, `shimmer`, `marquee` (reviews rows), `scroll-cue`.
 - 3D flips (remedy cards) use arbitrary properties (`[transform-style:preserve-3d]`, `[backface-visibility:hidden]`) and `motion-reduce:transition-none`.
 - Art lives in `components/common/art/` as SVG using `currentColor`, so it follows the theme.
+- Tool drawings: rashi glyphs are our own SVGs (`components/common/astro/RashiGlyph.tsx`, never Unicode zodiac symbols, which phones show as emoji); toolkit tiles draw themselves once (`ToolArt`, `pathLength`); the Rashifal wheel turns on a spring the short way round.
+- Charts (`components/common/astro/charts/`) colour each part through `paint()`: theme classes + `currentColor` on screen, explicit light colours (`reportPalette`) in PDFs — the PDF renderer ignores CSS on shapes inside an `<svg>`. Anything a PDF report renders must use fixed columns (no `sm:`/`lg:`), and no `dark:` classes.

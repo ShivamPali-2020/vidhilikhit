@@ -48,4 +48,10 @@ export type PageKey =
   | "privacy"
   | "terms"
   | "refund"
-  | "disclaimer";
+  | "disclaimer"
+  | "kundli"
+  | "kundliMatching"
+  | "manglik"
+  | "panchang"
+  | "horoscope"
+  | "horoscopeRashi";

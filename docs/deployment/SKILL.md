@@ -16,7 +16,7 @@ Everything is on free plans (docs/PLAN.md §17).
 ## Website (Cloudflare)
 
 - `wrangler.jsonc`: assets-only Worker; `name` **must** stay `vidhilikhit` (matches the dashboard). `html_handling: auto-trailing-slash`, `not_found_handling: 404-page`.
-- `public/_headers`: security headers, long caching for `/_next/static/*`, a day for `/brand/*`, `/images/*`, `/og/*`. `public/_redirects`: 301s from the old Wix URLs (checked with `npm run preview`).
+- `public/_headers`: security headers, long caching for `/_next/static/*`, a day for `/brand/*`, `/images/*`, `/og/*`, a week for `/data/*` (the birth-place list; rename it `places-v2.json` if its format changes). `public/_redirects`: 301s from the old Wix URLs (checked with `npm run preview`).
 - Local check exactly as Cloudflare serves it: `npm run preview` → http://localhost:8787.
 
 ### Automatic deploys (Workers Builds)
@@ -54,3 +54,4 @@ Secrets (Supabase secret key, Razorpay key secret, Resend key, Google client sec
 - [ ] Turn **off** Cloudflare's "block AI crawlers" setting.
 - [x] `public/_redirects` for every old Wix URL (301) — done in Phase 1; re-check against the Wix sitemap at launch.
 - [ ] Razorpay live keys (Siddhesh's account) + webhook; Resend domain verified; Google OAuth app published.
+- [ ] Daily rebuild at 00:05 IST (Supabase `pg_cron` → Cloudflare deploy hook) so Rashifal and Panchang HTML match the day; readings already refresh in the browser without it.

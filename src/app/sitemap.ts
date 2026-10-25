@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { getPublicEnv } from "@/config/env";
 import { isFeatureOn } from "@/config/features.config";
+import { rashifalPeriods, rashiSlugs } from "@/config/horoscope.config";
 import { i18nConfig } from "@/config/i18n.config";
 import { sitePages } from "@/config/pages";
 import { servicesConfig } from "@/config/services.config";
@@ -8,10 +9,13 @@ import { alternatePaths, localizedHref } from "@/lib/i18n/paths";
 
 export const dynamic = "force-static";
 
-/** Language-free paths of every live public page, including each consultation. */
+/** Language-free paths of every live public page, including each consultation and Rashifal page. */
 const livePaths = (): string[] => [
   ...sitePages.filter((page) => isFeatureOn(page.feature)).map((page) => page.path),
   ...(isFeatureOn("services") ? servicesConfig.map((service) => `/services/${service.slug}/`) : []),
+  ...(isFeatureOn("horoscope")
+    ? rashifalPeriods.flatMap((period) => rashiSlugs.map((rashi) => `/horoscope/${period}/${rashi}/`))
+    : []),
 ];
 
 /** `sitemap.xml` with every page in every language, linked as alternates. */

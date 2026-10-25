@@ -3,6 +3,7 @@
 import { Mail, Send } from "lucide-react";
 import { useId, useState, type FormEvent } from "react";
 import { buttonClasses } from "@/components/common/Button";
+import { fieldClass } from "@/components/common/form/styles";
 import { whatsappHref } from "@/lib/booking";
 import { fillTemplate } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
@@ -12,10 +13,6 @@ type WhatsAppComposerProps = {
   form: ContactContent["form"];
   email: string;
 };
-
-const field =
-  "mt-1.5 w-full rounded-2xl border border-border bg-bg px-4 py-3 text-fg placeholder:text-muted/70 [&:not(textarea)]:h-12 " +
-  "transition-colors focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent/40";
 
 /**
  * A short form that writes the visitor's message into WhatsApp (or an email).
@@ -50,14 +47,14 @@ export function WhatsAppComposer({ form, email }: WhatsAppComposerProps) {
             onChange={(event) => setName(event.target.value)}
             autoComplete="name"
             required
-            className={field}
+            className={fieldClass}
           />
         </div>
         <div>
           <label htmlFor={ids.topic} className="text-sm font-medium text-fg">
             {form.topicLabel}
           </label>
-          <select id={ids.topic} value={topic} onChange={(event) => setTopic(event.target.value)} className={field}>
+          <select id={ids.topic} value={topic} onChange={(event) => setTopic(event.target.value)} className={fieldClass}>
             {form.topics.map((option) => (
               <option key={option}>{option}</option>
             ))}
@@ -75,7 +72,7 @@ export function WhatsAppComposer({ form, email }: WhatsAppComposerProps) {
           placeholder={form.messagePlaceholder}
           rows={5}
           required
-          className={cn(field, "resize-y")}
+          className={cn(fieldClass, "resize-y")}
         />
       </div>
 

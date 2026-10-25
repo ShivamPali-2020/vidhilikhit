@@ -1,10 +1,13 @@
 import { Languages, Lock, Mail, MapPin, MessageCircle, Phone, ShieldCheck, Video, type LucideIcon } from "lucide-react";
 import { isFeatureOn } from "@/config/features.config";
+import { rashiSlugs } from "@/config/horoscope.config";
 import { navigationConfig } from "@/config/navigation.config";
 import { siteConfig } from "@/config/site.config";
 import { whatsappHref } from "@/lib/booking";
 import { getServices } from "@/lib/catalog/get-catalog";
+import { getAstroNames } from "@/lib/content/get-astro-content";
 import { visibleNavItems } from "@/lib/navigation";
+import { at } from "@/lib/utils/at";
 import type { BadgeIcon, FooterBadge, Locale, UiDictionary } from "@/types";
 import { Container } from "../Container";
 import { LocalizedLink } from "../LocalizedLink";
@@ -28,9 +31,10 @@ type FooterLink = { label: string; href: string };
 /**
  * Site footer: brand, contact details (the `#contact` anchor), link columns
  * from `navigation.config.ts` (empty columns are skipped, so tool links appear
- * as the tools go live), trust badges and copyright.
+ * as the tools go live), trust badges, copyright and the GeoNames credit.
  */
-export function Footer({ locale, dict }: FooterProps) {
+export async function Footer({ locale, dict }: FooterProps) {
+  const names = await getAstroNames(locale);
   const { contact } = siteConfig;
   const { address } = contact;
 
@@ -57,10 +61,17 @@ export function Footer({ locale, dict }: FooterProps) {
                 href: `/services/${service.slug}/`,
               }))
             : []
-          : visibleNavItems(column.links).map<FooterLink>((item) => ({
-              label: dict.nav[item.label],
-              href: item.href,
-            })),
+          : column.links === "rashis"
+            ? isFeatureOn("horoscope")
+              ? names.rashis.map<FooterLink>((rashi, index) => ({
+                  label: rashi.name,
+                  href: `/horoscope/today/${at(rashiSlugs, index)}/`,
+                }))
+              : []
+            : visibleNavItems(column.links).map<FooterLink>((item) => ({
+                label: dict.nav[item.label],
+                href: item.href,
+              })),
     }))
     .filter((column) => column.links.length > 0);
 
@@ -108,7 +119,7 @@ export function Footer({ locale, dict }: FooterProps) {
         <Container>
           <nav
             aria-label={dict.a11y.footerNavigation}
-            className="grid grid-cols-2 gap-x-6 gap-y-10 border-t border-border py-12 md:grid-cols-4"
+            className="grid grid-cols-2 gap-x-6 gap-y-10 border-t border-border py-12 md:grid-cols-3 lg:grid-cols-5"
           >
             {columns.map((column) => (
               <div key={column.title}>
@@ -157,7 +168,17 @@ export function Footer({ locale, dict }: FooterProps) {
           <p>
             © {new Date().getFullYear()} {siteConfig.name} · {siteConfig.practice}. {dict.footer.rights}
           </p>
-          <p>{dict.brand.byline}</p>
+          <p>
+            {dict.brand.byline}
+            {isFeatureOn("kundli") ? (
+              <>
+                {" · "}
+                <a href="https://www.geonames.org" className="underline-offset-4 hover:underline">
+                  {dict.footer.placesCredit}
+                </a>
+              </>
+            ) : null}
+          </p>
         </Container>
       </div>
     </footer>

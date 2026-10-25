@@ -14,6 +14,16 @@ export const heroSchema = z.object({
   secondaryCta: ctaSchema.optional(),
   /** Up to four short trust facts shown under the buttons. Real facts only. */
   highlights: z.array(z.string().min(1)).max(4).default([]),
+  /** The Quick Kundli card beside the headline (shown while the Kundli tool is on). */
+  quickKundli: z
+    .object({
+      title: z.string().min(1),
+      text: z.string().min(1).optional(),
+      submit: z.string().min(1),
+      /** Privacy line under the button. */
+      note: z.string().min(1),
+    })
+    .optional(),
 });
 
 export type HeroContent = z.infer<typeof heroSchema>;

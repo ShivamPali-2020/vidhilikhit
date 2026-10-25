@@ -1,0 +1,52 @@
+{
+  "meta": {
+    "title": "Rashifal — Daily, Weekly & Monthly Horoscope for Every Rashi",
+    "description": "Free Rashifal for all 12 rashis — today, tomorrow, this week and this month — written from the real positions of the Moon and planets, in English, Hindi and Marathi.",
+    "breadcrumb": "Rashifal"
+  },
+  "sections": {
+    "hero": {
+      "eyebrow": "Daily · Weekly · Monthly",
+      "title": "Rashifal",
+      "subtitle": "Readings for every Moon sign, worked out from where the Moon and planets really are — not copied from a book."
+    },
+    "rashis": {
+      "title": "Choose your rashi",
+      "subtitle": "Your rashi is your Moon sign. Not sure of yours? The free Kundli shows it.",
+      "note": "Daily readings follow the Moon's transit through the houses from your rashi; weekly ones add any planet changing sign or direction; monthly ones follow the Sun, Jupiter, Saturn and Rahu. A personal reading from your own chart is always more precise."
+    },
+    "faq": {
+      "eyebrow": "Questions",
+      "title": "About the Rashifal",
+      "subtitle": "How these readings are made.",
+      "items": [
+        {
+          "question": "Is Rashifal based on the Moon sign or the Sun sign?",
+          "answer": "Vedic Rashifal uses the Moon sign (rashi): the sign the Moon was in when you were born. It is often different from the western Sun sign."
+        },
+        {
+          "question": "How do I find my rashi?",
+          "answer": "Make your free Kundli and look at \"Moon sign (Rashi)\". You need your date, time and place of birth."
+        },
+        {
+          "question": "How are these readings written?",
+          "answer": "From the real sky. Each day the Moon's house from your rashi, the day's nakshatra and weekday choose the passages; weekly and monthly readings add planets changing sign or direction."
+        },
+        {
+          "question": "Can a Rashifal predict my life?",
+          "answer": "It describes the general weather of a period for everyone with the same Moon sign. For your own life, a reading of your full birth chart is far more precise."
+        }
+      ]
+    },
+    "ask": {
+      "eyebrow": "Ask the stars",
+      "title": "Want a reading just for you?",
+      "subtitle": "A Rashifal is shared by everyone of your rashi. Siddhesh reads your own chart.",
+      "primaryCta": {
+        "label": "Book a consultation",
+        "href": "/services/"
+      },
+      "whatsappLabel": "Message on WhatsApp"
+    }
+  }
+}

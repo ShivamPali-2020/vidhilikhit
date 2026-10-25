@@ -1,10 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { getSectionDefinition } from "@/components/section/registry";
 import { i18nConfig } from "@/config/i18n.config";
+import { rashifalDetailSchema } from "@/components/section/rashifal-detail/rashifal-detail.schema";
 import { aboutPageConfig } from "@/config/pages/about.config";
 import { contactPageConfig } from "@/config/pages/contact.config";
 import { homePageConfig } from "@/config/pages/home.config";
+import { horoscopePageConfig, horoscopeRashiPageConfig } from "@/config/pages/horoscope.config";
+import { kundliMatchingPageConfig } from "@/config/pages/kundli-matching.config";
+import { kundliPageConfig } from "@/config/pages/kundli.config";
 import { legalPageConfig } from "@/config/pages/legal.config";
+import { manglikPageConfig } from "@/config/pages/manglik.config";
+import { panchangPageConfig } from "@/config/pages/panchang.config";
 import { remediesPageConfig } from "@/config/pages/remedies.config";
 import { reviewsPageConfig } from "@/config/pages/reviews.config";
 import { servicePageConfig } from "@/config/pages/service.config";
@@ -12,6 +18,7 @@ import { servicesPageConfig } from "@/config/pages/services.config";
 import { remediesConfig } from "@/config/remedies.config";
 import { servicesConfig } from "@/config/services.config";
 import { getRemedies, getReviews, getServices } from "@/lib/catalog/get-catalog";
+import { getAstroNames, getRashifalTemplates } from "@/lib/content/get-astro-content";
 import { getPageContent } from "@/lib/content/get-page-content";
 import { getDictionary } from "@/lib/i18n/dictionary";
 import type { PageConfig, PageKey } from "@/types";
@@ -35,6 +42,12 @@ const pages: [PageKey, PageConfig][] = [
   ["terms", legalPageConfig],
   ["refund", legalPageConfig],
   ["disclaimer", legalPageConfig],
+  ["kundli", kundliPageConfig],
+  ["kundliMatching", kundliMatchingPageConfig],
+  ["manglik", manglikPageConfig],
+  ["panchang", panchangPageConfig],
+  ["horoscope", horoscopePageConfig],
+  ["horoscopeRashi", horoscopeRashiPageConfig],
 ];
 
 const slugs = new Set<string>(servicesConfig.map((service) => service.slug));
@@ -54,6 +67,23 @@ describe("content files", () => {
         const result = getSectionDefinition(section.type).schema.safeParse(sections[section.id]);
         expect(result.success, `${page} (${locale}) → ${section.id}: ${result.error?.message ?? ""}`).toBe(true);
       }
+    }
+  });
+
+  it("has valid words around each Rashifal reading in every language", async () => {
+    for (const locale of i18nConfig.locales) {
+      const { sections } = await getPageContent("horoscopeRashi", locale);
+      const result = rashifalDetailSchema.safeParse(sections.reading);
+      expect(result.success, `horoscope-rashi (${locale}): ${result.error?.message ?? ""}`).toBe(true);
+    }
+  });
+
+  it("has a complete astrology vocabulary and Rashifal library in every language", async () => {
+    const english = keyPaths(await getRashifalTemplates("en")).sort();
+    for (const locale of i18nConfig.locales) {
+      // Both loaders validate against their schemas and throw on a broken file.
+      await expect(getAstroNames(locale)).resolves.toBeDefined();
+      expect(keyPaths(await getRashifalTemplates(locale)).sort(), `rashifal.json (${locale})`).toEqual(english);
     }
   });
 

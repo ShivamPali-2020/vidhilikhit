@@ -25,15 +25,16 @@ Browser ──► Cloudflare (static files from `out/`)
 | Path | What goes there |
 |---|---|
 | `src/app/` | Routes only, kept thin. `[lang]/` = public pages (root layout per language). `(language-redirect)/` = `/` → language. `global-not-found.tsx`, `robots.ts`, `sitemap.ts`. |
-| `src/components/common/` | Shared building blocks: `Button`, `Container`, `LocalizedLink`, `SectionHeading`, `Eyebrow`, `Breadcrumbs`, `JsonLd`, `ServiceIcon`, `WhatsAppButton`, `logo/`, `art/` (GrahaOrbits, RemedyArt, LotusConstellation), `layout/` (Header, MobileMenu, Footer, MobileTabBar), `motion/`, `providers/`, `page/` (`createSectionPage`), `SectionRenderer`. |
+| `src/components/common/` | Shared building blocks: `Button`, `Container`, `LocalizedLink`, `SectionHeading`, `Eyebrow`, `Breadcrumbs`, `JsonLd`, `ServiceIcon`, `WhatsAppButton`, `logo/`, `art/` (GrahaOrbits, RemedyArt, LotusConstellation), `layout/` (Header, MobileMenu, Footer, MobileTabBar), `motion/`, `providers/`, `page/` (`createSectionPage`), `form/` (field styles), `astro/` (birth form, place search, charts, PDF report, Rashifal widgets — `docs/astro-engine/SKILL.md`), `SectionRenderer`. |
 | `src/components/section/<name>/` | One folder per page section: component, `*.schema.ts`, `index.ts` (registry entry). Registered in `section/registry.ts`. |
-| `src/config/` | Config-driven behaviour: `site`, `i18n`, `features`, `navigation` (header, mobile menu, tab bar, footer), `theme`, `env`, `services`, `remedies`, `pages/*.config.ts` (+ `pages/index.ts` for the sitemap). |
-| `src/content/<lang>/` | Text per language: `ui.json` (labels), `<page>.json` (meta + section content), catalogs `services.json` / `remedies.json`. `src/content/reviews.json` holds reviews in the clients' own words. |
-| `src/lib/` | Logic without UI: `i18n/`, `content/`, `catalog/` (services, remedies, reviews), `seo/` (metadata, JSON-LD), `api/` (backend client), `utils/`, `booking.ts` (WhatsApp/booking links), `format.ts` (₹, dates, templates), `fonts.ts`, `navigation.ts`. |
+| `src/config/` | Config-driven behaviour: `site`, `i18n`, `features`, `navigation` (header, mobile menu, tab bar, footer), `theme`, `env`, `services`, `remedies`, `astro`, `horoscope`, `pages/*.config.ts` (+ `pages/index.ts` for the sitemap). |
+| `src/content/<lang>/` | Text per language: `ui.json` (labels), `<page>.json` (meta + section content), catalogs `services.json` / `remedies.json`, `astro.json` (astrology names), `rashifal.json` (Rashifal text library). `src/content/reviews.json` holds reviews in the clients' own words. |
+| `src/lib/` | Logic without UI: `astro/` (the astrology engine + tests), `pdf/` (PDF download, report theme), `i18n/`, `content/`, `catalog/` (services, remedies, reviews), `seo/` (metadata, JSON-LD), `api/` (backend client), `utils/`, `booking.ts` (WhatsApp/booking links), `format.ts` (₹, dates, times, templates), `fonts.ts`, `navigation.ts`. |
 | `src/hooks/` | Reusable React hooks. |
 | `src/types/` | Every shared TypeScript type, one file per domain, re-exported from `src/types/index.ts`. |
 | `supabase/functions/` | The backend (`api/index.ts` entry + `_shared/` code). |
-| `public/` | Static files copied as-is: `brand/` (logo sprite), `images/` (pre-optimised photos), `og/` (share image), `_headers`, `_redirects` (old Wix URLs). |
+| `public/` | Static files copied as-is: `brand/` (logo sprite), `images/` (pre-optimised photos), `og/` (share image), `data/places-v1.json` (birth places), `_headers`, `_redirects` (old Wix URLs). |
+| `scripts/` | One-off build scripts run by hand (`build-places.mjs`). |
 | `docs/` | These skills + `PLAN.md`. |
 
 ## Static export rules (Next 16)
@@ -53,6 +54,7 @@ Read `node_modules/next/dist/docs/` before using any Next.js API — this versio
 
 - Server Components by default; add `"use client"` only for state, effects, browser APIs or Framer Motion.
 - Section components never fetch data; they get validated `content` props (so the dashboard can preview them).
+- Heavy libraries load on demand with `import()`: the astrology engine when a tool calculates, `html-to-image` + `jspdf` when a PDF is downloaded, the place list when a place field is focused. Big client sections load through `.lazy.tsx` wrappers (`docs/sections/SKILL.md`).
 - No hard-coded copy in components: text comes from `src/content/<lang>/`.
 - `npm run check` (lint with zero warnings + typecheck + tests) must pass before any commit.
 - JSDoc on every exported function/component/type; inline comments only where the *why* isn't obvious.

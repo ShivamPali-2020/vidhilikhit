@@ -5,11 +5,19 @@ import { faqSection } from "./faq";
 import { finalCtaSection } from "./final-cta";
 import { heroSection } from "./hero";
 import { journeySection } from "./journey";
+import { kundliToolSection } from "./kundli-tool";
 import { legalSection } from "./legal";
+import { manglikToolSection } from "./manglik-tool";
 import { meetSiddheshSection } from "./meet-siddhesh";
+import { milanToolSection } from "./milan-tool";
 import { pageHeroSection } from "./page-hero";
+import { panchangToolSection } from "./panchang-tool";
+import { rashifalHubSection } from "./rashifal-hub";
+import { rashifalWheelSection } from "./rashifal-wheel";
 import { remediesSection } from "./remedies";
 import { reviewsSection } from "./reviews";
+import { skyTodaySection } from "./sky-today";
+import { toolkitSection } from "./toolkit";
 
 /**
  * Every section the site can render, keyed by type. TypeScript fails the build
@@ -28,6 +36,14 @@ export const sectionRegistry: { [K in SectionType]: SectionDefinition<SectionCon
   "final-cta": finalCtaSection,
   contact: contactSection,
   legal: legalSection,
+  "kundli-tool": kundliToolSection,
+  "manglik-tool": manglikToolSection,
+  "milan-tool": milanToolSection,
+  "panchang-tool": panchangToolSection,
+  "rashifal-hub": rashifalHubSection,
+  "rashifal-wheel": rashifalWheelSection,
+  "sky-today": skyTodaySection,
+  toolkit: toolkitSection,
 };
 
 /**

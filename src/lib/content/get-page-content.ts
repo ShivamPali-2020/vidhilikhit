@@ -61,6 +61,36 @@ const pageContent: Record<PageKey, Record<Locale, () => Promise<unknown>>> = {
     hi: () => import("@/content/hi/disclaimer.json").then((m) => m.default),
     mr: () => import("@/content/mr/disclaimer.json").then((m) => m.default),
   },
+  kundli: {
+    en: () => import("@/content/en/kundli.json").then((m) => m.default),
+    hi: () => import("@/content/hi/kundli.json").then((m) => m.default),
+    mr: () => import("@/content/mr/kundli.json").then((m) => m.default),
+  },
+  kundliMatching: {
+    en: () => import("@/content/en/kundli-matching.json").then((m) => m.default),
+    hi: () => import("@/content/hi/kundli-matching.json").then((m) => m.default),
+    mr: () => import("@/content/mr/kundli-matching.json").then((m) => m.default),
+  },
+  manglik: {
+    en: () => import("@/content/en/manglik.json").then((m) => m.default),
+    hi: () => import("@/content/hi/manglik.json").then((m) => m.default),
+    mr: () => import("@/content/mr/manglik.json").then((m) => m.default),
+  },
+  panchang: {
+    en: () => import("@/content/en/panchang.json").then((m) => m.default),
+    hi: () => import("@/content/hi/panchang.json").then((m) => m.default),
+    mr: () => import("@/content/mr/panchang.json").then((m) => m.default),
+  },
+  horoscope: {
+    en: () => import("@/content/en/horoscope.json").then((m) => m.default),
+    hi: () => import("@/content/hi/horoscope.json").then((m) => m.default),
+    mr: () => import("@/content/mr/horoscope.json").then((m) => m.default),
+  },
+  horoscopeRashi: {
+    en: () => import("@/content/en/horoscope-rashi.json").then((m) => m.default),
+    hi: () => import("@/content/hi/horoscope-rashi.json").then((m) => m.default),
+    mr: () => import("@/content/mr/horoscope-rashi.json").then((m) => m.default),
+  },
 };
 
 /** Shape every page file must have; section content is validated by each section's schema. */

@@ -25,7 +25,7 @@ Before changing an area, read its skill in `docs/` (also linked into `.claude/sk
 | `docs/seo/SKILL.md` | Metadata, sitemap, robots, structured data |
 | `docs/deployment/SKILL.md` | Cloudflare, environment variables, go-live |
 | `docs/supabase/SKILL.md` | Database, auth, storage, cron |
-| `docs/astro-engine/SKILL.md` | Kundli / panchang / rashifal calculations (planned) |
+| `docs/astro-engine/SKILL.md` | Kundli / milan / manglik / panchang / rashifal calculations, the free tools, birth places, PDFs |
 | `docs/booking-payments/SKILL.md` | Booking and Razorpay (planned) |
 | `docs/dashboard/SKILL.md` | Siddhesh's dashboard (planned) |
 

@@ -1,0 +1,64 @@
+{
+  "meta": {
+    "title": "Manglik Dosha Check — Free Mangal Dosha Calculator",
+    "description": "Check Manglik (Mangal / Kuja) dosha for free from your birth details: Mars in the 1st, 4th, 7th, 8th or 12th house from the ascendant, with traditional cancellations explained. Download as PDF.",
+    "breadcrumb": "Manglik Check"
+  },
+  "sections": {
+    "hero": {
+      "eyebrow": "Free · PDF",
+      "title": "Manglik Dosha Check",
+      "subtitle": "Find out whether Mars makes a chart Manglik, how strong it is, and whether a traditional rule cancels it."
+    },
+    "tool": {
+      "form": {
+        "title": "Enter birth details",
+        "text": "The ascendant changes every two hours, so an accurate birth time matters.",
+        "submit": "Check Manglik",
+        "privacy": "Calculated in your browser. Nothing you enter is sent to or stored on our servers."
+      },
+      "resultsTitle": "Manglik check for {name}",
+      "resultsTitleNoName": "Your Manglik check",
+      "kundliLink": "Open the full Kundli",
+      "cta": {
+        "title": "Worried about Manglik dosha?",
+        "text": "Most Manglik charts have cancellations or simple remedies. Siddhesh looks at the whole chart before giving any advice.",
+        "label": "Ask Siddhesh",
+        "href": "/services/love-relationship-solutions/"
+      }
+    },
+    "faq": {
+      "eyebrow": "Questions",
+      "title": "About Manglik dosha",
+      "subtitle": "What it is and why it is often less serious than people fear.",
+      "items": [
+        {
+          "question": "What is Manglik dosha?",
+          "answer": "A chart is called Manglik when Mars sits in the 1st, 4th, 7th, 8th or 12th house from the ascendant. Tradition links this placement to friction in married life. Some South Indian traditions add the 2nd house."
+        },
+        {
+          "question": "Do you count from the Moon and Venus too?",
+          "answer": "This check follows the classic rule and counts from the ascendant, which decides whether a chart is Manglik. Some astrologers also count from the Moon and Venus; Siddhesh looks at those in a consultation."
+        },
+        {
+          "question": "Can Manglik dosha be cancelled?",
+          "answer": "Yes. Mars in its own sign or exalted, Mars in certain signs for a given house, or Jupiter joining or aspecting Mars are among the traditional cancellations. Marrying another Manglik is also considered balancing."
+        },
+        {
+          "question": "Does Manglik dosha fade after 28?",
+          "answer": "A popular belief says so, but the classical texts don't. It is better to judge the actual chart than rely on age."
+        }
+      ]
+    },
+    "ask": {
+      "eyebrow": "Ask the stars",
+      "title": "Get clarity before you decide",
+      "subtitle": "Siddhesh explains Manglik dosha in your full chart and suggests remedies only where they are needed.",
+      "primaryCta": {
+        "label": "Book a consultation",
+        "href": "/services/"
+      },
+      "whatsappLabel": "Message on WhatsApp"
+    }
+  }
+}

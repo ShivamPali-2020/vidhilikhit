@@ -1,6 +1,7 @@
 /**
  * Types for the files in `src/config/`.
  */
+import type { GeoPlace, ManglikRule, NodeType } from "./astro";
 import type { UiDictionary } from "./content";
 
 /** Contact details shown in the footer, contact page and structured data. */
@@ -82,10 +83,10 @@ export type FooterBadgeKey = keyof UiDictionary["footer"]["badges"];
 /** Icon names for footer trust badges (mapped to lucide icons in the footer). */
 export type BadgeIcon = "lock" | "video" | "shield" | "languages";
 
-/** One footer column: fixed links, or `"services"` to list every consultation. */
+/** One footer column: fixed links, `"services"` to list every consultation or `"rashis"` for the twelve Rashifal pages. */
 export type FooterColumn = {
   title: FooterColumnKey;
-  links: NavItem[] | "services";
+  links: NavItem[] | "services" | "rashis";
 };
 
 /** A trust badge under the footer columns. Hidden while its feature is off. */
@@ -107,4 +108,16 @@ export type NavigationConfig = {
     columns: FooterColumn[];
     badges: FooterBadge[];
   };
+};
+
+/** Settings for the astrology engine (`src/config/astro.config.ts`). */
+export type AstroConfig = {
+  nodeType: NodeType;
+  /** Days in a Vimshottari dasha year. */
+  dashaYearDays: number;
+  /** IANA zone that defines "today", "this week" and "this month" for the Rashifal. */
+  timeZone: string;
+  /** Starting place for the Panchang and "Today in the Sky". */
+  defaultPlace: GeoPlace;
+  manglik: ManglikRule;
 };

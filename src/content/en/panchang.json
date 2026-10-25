@@ -1,0 +1,57 @@
+{
+  "meta": {
+    "title": "Panchang Today — Tithi, Nakshatra, Rahu Kaal for Any City",
+    "description": "Today's panchang for Pusad or any city: tithi, nakshatra, yoga, karana, sunrise and sunset, moonrise, Rahu Kaal, Yamaganda, Gulika and Abhijit muhurta. Download as PDF.",
+    "breadcrumb": "Panchang"
+  },
+  "sections": {
+    "hero": {
+      "eyebrow": "Free · PDF · Any date, any city",
+      "title": "Daily Panchang",
+      "subtitle": "The five limbs of the Hindu day with sunrise, moonrise and the times to use or avoid, for any date and place."
+    },
+    "tool": {
+      "title": "Panchang for {date}, {place}",
+      "note": "Calculated with the Lahiri ayanamsa; sunrise and sunset use the upper edge of the Sun with standard refraction, as Drik panchangs do. Months follow the Amanta calendar used in Maharashtra; the Purnimanta name is shown where it differs.",
+      "cta": {
+        "title": "Choosing a muhurta?",
+        "text": "For weddings, griha pravesh, a new business or travel, Siddhesh can choose a time that suits your own chart.",
+        "label": "Ask Siddhesh",
+        "href": "/services/prasna-analysis/"
+      }
+    },
+    "faq": {
+      "eyebrow": "Questions",
+      "title": "About the Panchang",
+      "subtitle": "What each part of the day's panchang means.",
+      "items": [
+        {
+          "question": "What are the five limbs?",
+          "answer": "Tithi (lunar day), vara (weekday), nakshatra (the Moon's star), yoga (from the Sun and Moon together) and karana (half a tithi). Together they describe the quality of the day."
+        },
+        {
+          "question": "Why does the tithi change in the middle of the day?",
+          "answer": "A tithi is 12° of the Moon's movement away from the Sun, which takes about 19 to 26 hours. The tithi at sunrise names the day, and the panchang shows when it ends."
+        },
+        {
+          "question": "What is Rahu Kaal?",
+          "answer": "One of eight equal parts of the daytime, fixed by the weekday. It is traditionally avoided for starting new work. Yamaganda and Gulika are counted the same way."
+        },
+        {
+          "question": "Why are times different from another panchang?",
+          "answer": "Sunrise depends on the exact place, so a city's centre and its outskirts can differ by a minute or two. Different traditions also define sunrise slightly differently."
+        }
+      ]
+    },
+    "ask": {
+      "eyebrow": "Ask the stars",
+      "title": "Plan important days wisely",
+      "subtitle": "Siddhesh can read the day's panchang against your own chart for a muhurta that suits you.",
+      "primaryCta": {
+        "label": "Book a consultation",
+        "href": "/services/"
+      },
+      "whatsappLabel": "Message on WhatsApp"
+    }
+  }
+}

@@ -23,8 +23,10 @@ English (`en`), Hindi (`hi`), Marathi (`mr`). Config: `src/config/i18n.config.ts
 - Page content: `src/content/<lang>/<page>.json` via `getPageContent(page, locale)`.
 - Catalogs: `src/content/<lang>/services.json` and `remedies.json` (`docs/catalogs/SKILL.md`). Reviews stay in the language the client wrote them (`lang` field).
 - WhatsApp messages (`ui.json` → `booking`) are written per language and avoid gendered verb forms where possible (e.g. "मुझे … बुक करना है").
-- Prices use Western digits in every language (`formatInr`); dates are formatted with `Intl` in the page language (`formatDate`).
-- `npm test` fails if the three `ui.json` files don't have identical keys, if any page's section content is invalid in any language, if a consultation or remedy is missing in a language, or if a policy has a different number of sections in one language.
+- Prices use Western digits in every language (`formatInr`); dates and times are formatted with `Intl` in the page language (`formatDate`, `formatTime`, `formatPeriod`… in `src/lib/format.ts`).
+- Astrology vocabulary (`astro.json`) and the Rashifal library (`rashifal.json`) exist per language. Marathi uses its own forms: पक्ष **शुद्ध / वद्य**, **तूळ**, **शततारका**, **राशीभविष्य** (as in the navigation), house ordinals in the oblique case ("पहिल्या स्थानात"); Hindi uses शुक्ल/कृष्ण and "पहले भाव में". Graha names are masculine in both, which the event templates rely on.
+- Rashifal event dates show day and month only: a Hindi short weekday ("शनि") would read as Saturn.
+- `npm test` fails if the three `ui.json` files don't have identical keys, if any page's section content is invalid in any language, if a consultation or remedy is missing in a language, if a policy has a different number of sections in one language, or if `astro.json` / `rashifal.json` are invalid or differ in keys.
 - Hindi/Marathi seed text was drafted by the developer; Siddhesh reviews and edits it (dashboard, Phase 5).
 - Use natural phrasing, not word-for-word translation. Brand name stays "Vidhilikhit" in Latin script in the logo.
 

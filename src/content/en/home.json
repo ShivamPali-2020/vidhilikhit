@@ -13,14 +13,66 @@
         "href": "/services/"
       },
       "secondaryCta": {
-        "label": "Meet Siddhesh",
-        "href": "/about/"
+        "label": "Get your free Kundli",
+        "href": "/kundli/"
       },
       "highlights": [
         "10+ years of practice",
         "English · हिंदी · मराठी",
         "Sessions on Google Meet",
         "Vedic Jyotish & Vastu"
+      ],
+      "quickKundli": {
+        "title": "Quick Kundli",
+        "text": "Your birth chart in seconds, free.",
+        "submit": "See my Kundli",
+        "note": "Calculated on your device. Nothing is stored."
+      }
+    },
+    "sky": {
+      "title": "Today in the Sky",
+      "placeLine": "for {place}",
+      "cta": {
+        "label": "Full panchang",
+        "href": "/panchang/"
+      }
+    },
+    "tools": {
+      "eyebrow": "Cosmic toolkit",
+      "title": "Free tools, calculated precisely",
+      "subtitle": "Checked against established astronomical software. Every result can be downloaded as a PDF.",
+      "badge": "Free · PDF",
+      "tiles": [
+        {
+          "tool": "kundli",
+          "title": "Free Janam Kundli",
+          "text": "Ascendant, Moon sign and nakshatra, North and South Indian charts, Navamsa and your dasha periods.",
+          "href": "/kundli/"
+        },
+        {
+          "tool": "kundliMatching",
+          "title": "Kundli Milan",
+          "text": "Guna matching out of 36 with a Manglik check for both.",
+          "href": "/kundli-matching/"
+        },
+        {
+          "tool": "manglik",
+          "title": "Manglik Check",
+          "text": "Mars from the ascendant, with traditional cancellations.",
+          "href": "/manglik-dosha/"
+        },
+        {
+          "tool": "panchang",
+          "title": "Panchang",
+          "text": "Tithi, nakshatra, Rahu Kaal and muhurta for any day and city.",
+          "href": "/panchang/"
+        },
+        {
+          "tool": "horoscope",
+          "title": "Rashifal",
+          "text": "Today, tomorrow, weekly and monthly for all 12 rashis.",
+          "href": "/horoscope/"
+        }
       ]
     },
     "consultations": {
@@ -33,6 +85,15 @@
         "href": "/services/"
       },
       "limit": 6
+    },
+    "rashifal": {
+      "eyebrow": "Rashifal",
+      "title": "What the stars say today",
+      "subtitle": "Choose your rashi. Readings are written from the Moon's real position, every day.",
+      "cta": {
+        "label": "All rashis and periods",
+        "href": "/horoscope/"
+      }
     },
     "meet-siddhesh": {
       "eyebrow": "Meet your astrologer",

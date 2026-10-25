@@ -1,0 +1,24 @@
+---
+name: vidhilikhit-section-rashifal-wheel
+description: The homepage Rashifal wheel — twelve glyphs on a turning ring, today/tomorrow readings with meters and lucky colour, remembered rashi.
+---
+
+# Rashifal wheel (`rashifal-wheel`)
+
+Files: `src/components/section/rashifal-wheel/` — `RashifalWheel.tsx` (server: builds today's and tomorrow's readings), `RashifalWheelView.tsx` (client, via `.lazy.tsx`).
+
+## Content
+
+| Field | Type | Notes |
+|---|---|---|
+| `eyebrow`, `title`, `subtitle` | string | Heading block |
+| `cta` | `{ label, href }` | Link to the hub (`/horoscope/`) |
+
+Readings come from the Rashifal generator (`docs/astro-engine/SKILL.md` → Rashifal); labels from `ui.json` → `horoscope`.
+
+## Behaviour
+
+- From `md`: a ring of twelve glyph buttons (`role="group"`, `aria-pressed`); choosing one springs the ring the short way round until it is at the top. Phones: a swipeable chip row.
+- Panel: Today/Tomorrow toggle, opening paragraph, four meters, lucky colour and number, link to the full reading.
+- The choice is remembered in `localStorage` (`vl-rashi`, wrapped in try/catch).
+- Baked readings are refreshed in the browser when the build is older than today (`useLiveRashifal`).

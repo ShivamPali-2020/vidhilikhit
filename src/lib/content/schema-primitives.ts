@@ -20,3 +20,24 @@ export const ctaSchema = z.object({
 });
 
 export type Cta = z.infer<typeof ctaSchema>;
+
+/** The form card of a free tool. */
+export const toolFormSchema = z.object({
+  title: z.string().min(1),
+  text: z.string().min(1).optional(),
+  /** Submit button. */
+  submit: z.string().min(1),
+  /** Reassurance under the button (calculated in the browser, nothing stored). */
+  privacy: z.string().min(1),
+});
+
+/** The "talk to Siddhesh" card under a tool's results. */
+export const toolCtaSchema = z.object({
+  title: z.string().min(1),
+  text: z.string().min(1),
+  label: z.string().min(1),
+  href: hrefSchema,
+});
+
+export type ToolForm = z.infer<typeof toolFormSchema>;
+export type ToolCta = z.infer<typeof toolCtaSchema>;

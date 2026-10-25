@@ -3,7 +3,7 @@
 Rebuild of https://www.vidhilikhit.in (Wix) as a fast, creative, multilingual astrology site for **Vidhilikhit by Nakshatra Astrology** (Siddhesh, Pusad, Maharashtra).
 Inspiration: https://astrotalk.com (structure and free-tool UX), adapted for a single astrologer.
 
-Status: **Phase 1 (public site) built on branch `phase-1-public-site` (uncommitted)** — home, consultations + 9 consultation pages, about, remedies, reviews, contact and 4 policy pages in English, Hindi and Marathi; booking goes through WhatsApp until Phase 4. The free-tools grid, "Today in the Sky", the Rashifal wheel and the Quick Kundli card move to Phase 2 with the astrology engine. Phase 2 next.
+Status: **Phase 2 (astro engine + tools) built on branch `phase-2-astro-engine` (uncommitted)** — in-house engine checked against 50 Swiss Ephemeris reference charts; Free Kundli, Kundli Milan, Manglik check, Panchang and Rashifal (hub + 48 pages per language) with PDFs in English, Hindi and Marathi; home gains the Quick Kundli card, "Today in the Sky", the free-tools grid and the Rashifal wheel. Phase 1 (public site) is committed. Booking goes through WhatsApp until Phase 4. Phase 3 (Supabase + login) next.
 
 ---
 

@@ -21,6 +21,7 @@ Rules:
 - **No copy in code**: every visible string comes from `content` (or `ui.json` for generic labels).
 - **Links** in content are language-free; render them with `ButtonLink` / `LocalizedLink` and pass `locale`.
 - Server Component unless it needs interactivity or Framer Motion; split interactive parts into small `"use client"` children.
+- **Heavy client parts load lazily.** The registry is imported by every page, so every client component it reaches ships on every page. A big interactive child (a tool, the Rashifal wheel) gets a `<Name>.lazy.tsx` wrapper — `dynamic(() => import("./<Name>").then((m) => m.<Name>))` in a `"use client"` file — and the section renders the wrapper. It is still in the HTML (server-rendered), but its code downloads only on pages that show it. `next/dynamic` in the registry itself does **not** split (Next's documented limitation for Server Components).
 - Root element: `<section id={id}>` so `#id` links work.
 - Tailwind classes only; theme tokens (`bg-surface`, `text-muted`, `text-accent-ink`…). See `docs/design-system/SKILL.md`.
 - Above the fold: CSS entrance (`motion-safe:animate-rise`); the page's `<h1>` uses `motion-safe:animate-settle` (slide without fade, so it counts for LCP). Below the fold: `Reveal` / `StaggerGroup` from `components/common/motion`.
@@ -44,7 +45,7 @@ Rules:
 
 ## Pages
 
-Pages are built by `createSectionPage({ page, path, config, jsonLd? })` (`src/components/common/page/create-section-page.tsx`): metadata, breadcrumbs (visible + JSON-LD, injected into the first `page-hero`) and `SectionRenderer`. A route file is three lines (see `src/app/[lang]/about/page.tsx`). Consultation pages use their own route (`docs/sections/service-detail/SKILL.md`).
+Pages are built by `createSectionPage({ page, path, config, jsonLd? })` (`src/components/common/page/create-section-page.tsx`): metadata, breadcrumbs (visible + JSON-LD, injected into the first `page-hero`) and `SectionRenderer`. A route file is three lines (see `src/app/[lang]/about/page.tsx`). Consultation pages and the 48 Rashifal pages use their own routes (`docs/sections/service-detail/SKILL.md`, `docs/sections/rashifal-detail/SKILL.md`).
 
 ## Sections
 
@@ -61,6 +62,15 @@ Pages are built by `createSectionPage({ page, path, config, jsonLd? })` (`src/co
 | `final-cta` | `docs/sections/final-cta/SKILL.md` | Most pages |
 | `contact` | `docs/sections/contact/SKILL.md` | Contact |
 | `legal` | `docs/sections/legal/SKILL.md` | Policies |
+| `sky-today` | `docs/sections/sky-today/SKILL.md` | Home |
+| `toolkit` | `docs/sections/toolkit/SKILL.md` | Home |
+| `rashifal-wheel` | `docs/sections/rashifal-wheel/SKILL.md` | Home |
+| `kundli-tool` | `docs/sections/kundli-tool/SKILL.md` | Free Kundli |
+| `milan-tool` | `docs/sections/milan-tool/SKILL.md` | Kundli Milan |
+| `manglik-tool` | `docs/sections/manglik-tool/SKILL.md` | Manglik check |
+| `panchang-tool` | `docs/sections/panchang-tool/SKILL.md` | Panchang |
+| `rashifal-hub` | `docs/sections/rashifal-hub/SKILL.md` | Rashifal hub |
 | *(page part)* service detail | `docs/sections/service-detail/SKILL.md` | `/services/<slug>/` |
+| *(page part)* Rashifal reading | `docs/sections/rashifal-detail/SKILL.md` | `/horoscope/<period>/<rashi>/` |
 
-Planned for Phase 2 with the astrology engine (docs/PLAN.md §6): `sky-today`, `toolkit` (free-tools bento), `rashifal-wheel`, and the hero's Quick Kundli card.
+The tools share building blocks in `src/components/common/astro/` (birth form, place search, charts, PDF report frame, actions); see `docs/astro-engine/SKILL.md` → "Tool building blocks".

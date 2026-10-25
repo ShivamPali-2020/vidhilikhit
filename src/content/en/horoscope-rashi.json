@@ -1,0 +1,46 @@
+{
+  "meta": {
+    "title": "{rashi} Rashifal",
+    "description": "{rashi} ({western}) Rashifal: love, career, health and money, from the real positions of the Moon and planets.",
+    "breadcrumb": "{rashi}"
+  },
+  "sections": {
+    "reading": {
+      "titles": {
+        "today": "{rashi} Rashifal Today",
+        "tomorrow": "{rashi} Rashifal Tomorrow",
+        "weekly": "{rashi} Weekly Rashifal",
+        "monthly": "{rashi} Monthly Rashifal"
+      },
+      "metaTitles": {
+        "today": "{rashi} Rashifal Today — {western} Daily Horoscope",
+        "tomorrow": "{rashi} Rashifal Tomorrow — {western} Horoscope",
+        "weekly": "{rashi} Weekly Rashifal — {western} Horoscope This Week",
+        "monthly": "{rashi} Monthly Rashifal — {western} Horoscope This Month"
+      },
+      "metaDescriptions": {
+        "today": "Today's {rashi} ({western}) Rashifal: love, career, health and money, lucky colour and number, from the Moon's real transit.",
+        "tomorrow": "Tomorrow's {rashi} ({western}) Rashifal: love, career, health and money, lucky colour and number.",
+        "weekly": "{rashi} ({western}) Rashifal for this week: best days, planets changing sign, and love, career, health and money.",
+        "monthly": "{rashi} ({western}) Rashifal for this month: the Sun, Jupiter, Saturn and Rahu through your houses, with love, career, health and money."
+      },
+      "basedOn": "Written from the real sky: the Moon's house from {rashi}, the nakshatra and the planets' movements.",
+      "personal": {
+        "title": "This reading is for every {rashi} native",
+        "text": "Your own chart shows far more. Siddhesh reads it personally.",
+        "label": "Book a consultation",
+        "href": "/services/"
+      }
+    },
+    "ask": {
+      "eyebrow": "Ask the stars",
+      "title": "Ask about your own chart",
+      "subtitle": "Rashifal is the weather for your Moon sign. A consultation looks at your whole birth chart.",
+      "primaryCta": {
+        "label": "Book a consultation",
+        "href": "/services/"
+      },
+      "whatsappLabel": "Message on WhatsApp"
+    }
+  }
+}

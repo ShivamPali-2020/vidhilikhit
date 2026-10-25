@@ -39,6 +39,7 @@ export const navigationConfig = {
           { label: "horoscope", href: "/horoscope/", feature: "horoscope" },
         ],
       },
+      { title: "rashifal", links: "rashis" },
       { title: "consultations", links: "services" },
       {
         title: "company",

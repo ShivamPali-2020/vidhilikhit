@@ -13,7 +13,15 @@ import type { FaqContent } from "@/components/section/faq/faq.schema";
 import type { FinalCtaContent } from "@/components/section/final-cta/final-cta.schema";
 import type { HeroContent } from "@/components/section/hero/hero.schema";
 import type { JourneyContent } from "@/components/section/journey/journey.schema";
+import type { KundliToolContent } from "@/components/section/kundli-tool/kundli-tool.schema";
 import type { LegalContent } from "@/components/section/legal/legal.schema";
+import type { ManglikToolContent } from "@/components/section/manglik-tool/manglik-tool.schema";
+import type { MilanToolContent } from "@/components/section/milan-tool/milan-tool.schema";
+import type { PanchangToolContent } from "@/components/section/panchang-tool/panchang-tool.schema";
+import type { RashifalHubContent } from "@/components/section/rashifal-hub/rashifal-hub.schema";
+import type { RashifalWheelContent } from "@/components/section/rashifal-wheel/rashifal-wheel.schema";
+import type { SkyTodayContent } from "@/components/section/sky-today/sky-today.schema";
+import type { ToolkitContent } from "@/components/section/toolkit/toolkit.schema";
 import type { MeetSiddheshContent } from "@/components/section/meet-siddhesh/meet-siddhesh.schema";
 import type { PageHeroContent } from "@/components/section/page-hero/page-hero.schema";
 import type { RemediesContent } from "@/components/section/remedies/remedies.schema";
@@ -36,6 +44,14 @@ export type SectionContentMap = {
   "final-cta": FinalCtaContent;
   contact: ContactContent;
   legal: LegalContent;
+  "kundli-tool": KundliToolContent;
+  "manglik-tool": ManglikToolContent;
+  "milan-tool": MilanToolContent;
+  "panchang-tool": PanchangToolContent;
+  "rashifal-hub": RashifalHubContent;
+  "rashifal-wheel": RashifalWheelContent;
+  "sky-today": SkyTodayContent;
+  toolkit: ToolkitContent;
 };
 
 /** Every section type the site knows about. */
@@ -82,9 +98,17 @@ export type {
   FinalCtaContent,
   HeroContent,
   JourneyContent,
+  KundliToolContent,
   LegalContent,
+  ManglikToolContent,
   MeetSiddheshContent,
+  MilanToolContent,
   PageHeroContent,
+  PanchangToolContent,
+  RashifalHubContent,
+  RashifalWheelContent,
   RemediesContent,
   ReviewsContent,
+  SkyTodayContent,
+  ToolkitContent,
 };

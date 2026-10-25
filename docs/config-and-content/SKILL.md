@@ -16,6 +16,8 @@ Everything a non-developer might want to change lives in data, not in components
 | `features.config.ts` | On/off switch per feature. Off → its links disappear everywhere |
 | `navigation.config.ts` | Header links, mobile-menu extras, mobile tab bar (shown once 3+ items are live), header CTA, footer columns and trust badges (hrefs are language-free) |
 | `services.config.ts` / `remedies.config.ts` | Consultation prices, lengths and life areas; remedy → consultation links (see `docs/catalogs/SKILL.md`) |
+| `astro.config.ts` | Astrology engine settings: node type, dasha year, Rashifal time zone, default place (Pusad) — see `docs/astro-engine/SKILL.md` |
+| `horoscope.config.ts` | Rashi URL slugs, period order, lucky-colour swatches, graha colours and numbers |
 | `theme.config.ts` | Colour tokens for light/dark (see `docs/design-system/SKILL.md`) |
 | `env.ts` | Validated public settings from `NEXT_PUBLIC_*` env vars |
 | `pages/<page>.config.ts` | A page's sections, in order: `{ id, type, variant, enabled }`. `pages/index.ts` lists every page path for the sitemap |
@@ -27,7 +29,10 @@ All config objects use `as const satisfies <Type>` so typos fail the type check.
 - `ui.json`: interface labels (nav, theme, footer, accessibility). English defines the shape; a test (`src/content/content.test.ts`) fails if Hindi or Marathi miss or add a key.
 - `<page>.json`: `{ "meta": { title, description, breadcrumb? }, "sections": { "<section id>": { …content } } }`.
   - `meta.description` ≤ 200 characters; `meta.breadcrumb` is the short name in breadcrumbs (defaults to `title`).
-  - Files: `home`, `services-page`, `service-page` (shared part of every consultation page; `meta.title` uses `{service}`), `about`, `remedies-page`, `reviews-page`, `contact`, `privacy`, `terms`, `refund`, `disclaimer`.
+  - Files: `home`, `services-page`, `service-page` (shared part of every consultation page; `meta.title` uses `{service}`), `about`, `remedies-page`, `reviews-page`, `contact`, `privacy`, `terms`, `refund`, `disclaimer`, `kundli`, `kundli-matching`, `manglik`, `panchang`, `horoscope`, `horoscope-rashi` (shared words of the 48 Rashifal pages; `{rashi}`, `{western}`).
+- `astro.json`: names of grahas, rashis, nakshatras, tithis, yogas, karanas, months, kootas, house themes… (`astroNamesSchema`).
+- `rashifal.json`: the Rashifal text library (`rashifalTemplatesSchema`); keys must match across languages (tested). Edit passages freely; keep `{placeholders}`.
+- `ui.json` → `tools` (form, results, PDF labels shared by the free tools) and `horoscope` (periods, areas, colours).
 - Catalogs (`services.json`, `remedies.json`, `../reviews.json`): see `docs/catalogs/SKILL.md`.
   - Each section's content is validated by that section's zod schema at build time — invalid content **fails the build**.
 

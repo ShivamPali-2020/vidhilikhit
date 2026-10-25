@@ -122,3 +122,18 @@ export const faqJsonLd = (items: { question: string; answer: string }[]) => ({
     acceptedAnswer: { "@type": "Answer", text: item.answer },
   })),
 });
+
+/** A free tool page (Kundli, Milan, Manglik, Panchang): a free web application by the practice. */
+export const toolJsonLd = (locale: Locale, path: string, name: string, description: string) => ({
+  "@context": CONTEXT,
+  "@type": "WebApplication",
+  name,
+  description,
+  url: absolute(localizedHref(locale, path)),
+  applicationCategory: "LifestyleApplication",
+  operatingSystem: "Any",
+  inLanguage: i18nConfig.settings[locale].intl,
+  isAccessibleForFree: true,
+  offers: { "@type": "Offer", price: 0, priceCurrency: "INR" },
+  provider: { "@id": businessId() },
+});
