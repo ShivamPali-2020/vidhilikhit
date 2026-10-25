@@ -25,15 +25,15 @@ Browser ──► Cloudflare (static files from `out/`)
 | Path | What goes there |
 |---|---|
 | `src/app/` | Routes only, kept thin. `[lang]/` = public pages (root layout per language). `(language-redirect)/` = `/` → language. `global-not-found.tsx`, `robots.ts`, `sitemap.ts`. |
-| `src/components/common/` | Shared building blocks: `Button`, `Container`, `LocalizedLink`, `logo/`, `layout/` (Header, Footer, MobileTabBar), `motion/`, `providers/`, `SectionRenderer`. |
+| `src/components/common/` | Shared building blocks: `Button`, `Container`, `LocalizedLink`, `SectionHeading`, `Eyebrow`, `Breadcrumbs`, `JsonLd`, `ServiceIcon`, `WhatsAppButton`, `logo/`, `art/` (GrahaOrbits, RemedyArt, LotusConstellation), `layout/` (Header, MobileMenu, Footer, MobileTabBar), `motion/`, `providers/`, `page/` (`createSectionPage`), `SectionRenderer`. |
 | `src/components/section/<name>/` | One folder per page section: component, `*.schema.ts`, `index.ts` (registry entry). Registered in `section/registry.ts`. |
-| `src/config/` | Config-driven behaviour: `site`, `i18n`, `features`, `navigation`, `theme`, `env`, `pages/*.config.ts`. |
-| `src/content/<lang>/` | Text per language: `ui.json` (labels) and `<page>.json` (meta + section content). |
-| `src/lib/` | Logic without UI: `i18n/`, `content/`, `seo/`, `api/` (backend client), `utils/`, `fonts.ts`, `navigation.ts`. |
+| `src/config/` | Config-driven behaviour: `site`, `i18n`, `features`, `navigation` (header, mobile menu, tab bar, footer), `theme`, `env`, `services`, `remedies`, `pages/*.config.ts` (+ `pages/index.ts` for the sitemap). |
+| `src/content/<lang>/` | Text per language: `ui.json` (labels), `<page>.json` (meta + section content), catalogs `services.json` / `remedies.json`. `src/content/reviews.json` holds reviews in the clients' own words. |
+| `src/lib/` | Logic without UI: `i18n/`, `content/`, `catalog/` (services, remedies, reviews), `seo/` (metadata, JSON-LD), `api/` (backend client), `utils/`, `booking.ts` (WhatsApp/booking links), `format.ts` (₹, dates, templates), `fonts.ts`, `navigation.ts`. |
 | `src/hooks/` | Reusable React hooks. |
 | `src/types/` | Every shared TypeScript type, one file per domain, re-exported from `src/types/index.ts`. |
 | `supabase/functions/` | The backend (`api/index.ts` entry + `_shared/` code). |
-| `public/` | Static files copied as-is: `brand/` (logo sprite), `_headers`. |
+| `public/` | Static files copied as-is: `brand/` (logo sprite), `images/` (pre-optimised photos), `og/` (share image), `_headers`, `_redirects` (old Wix URLs). |
 | `docs/` | These skills + `PLAN.md`. |
 
 ## Static export rules (Next 16)

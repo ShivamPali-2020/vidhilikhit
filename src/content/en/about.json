@@ -1,0 +1,89 @@
+{
+  "meta": {
+    "title": "About Siddhesh — Vedic Astrologer",
+    "description": "Siddhesh is a Vedic astrologer from Pusad, Maharashtra, with 10+ years of practice, carrying forward his family's tradition of priests from East Maharashtra.",
+    "breadcrumb": "About"
+  },
+  "sections": {
+    "hero": {
+      "eyebrow": "About",
+      "title": "Astrology as a family dharma",
+      "subtitle": "Siddhesh brings an engineer's clarity to a tradition his family has served for generations."
+    },
+    "story": {
+      "eyebrow": "His story",
+      "title": "Finding deeper meaning through astrology",
+      "intro": "Siddhesh is a Vedic astrologer from Pusad, Maharashtra, with more than ten years of practice — an engineer by training who reads every chart with method and honesty.",
+      "image": {
+        "src": "/images/siddhesh.webp",
+        "alt": "Portrait of Siddhesh, Vedic astrologer"
+      },
+      "badge": {
+        "value": "10+",
+        "label": "years of practice"
+      },
+      "timeline": [
+        {
+          "title": "A family of priests",
+          "text": "His ancestors served as priests in East Maharashtra and devoted their lives to astrological guidance."
+        },
+        {
+          "title": "Drawn to the stars since school",
+          "text": "From childhood he studied the horas and the constellations with real curiosity."
+        },
+        {
+          "title": "Engineer and astrologer",
+          "text": "Today he brings an engineer's clarity to Vedic astrology, with more than ten years of practice."
+        },
+        {
+          "title": "Guiding people online",
+          "text": "From Pusad, he consults with people across India and abroad on Google Meet."
+        }
+      ],
+      "specialitiesLabel": "Areas of guidance",
+      "specialities": [
+        "Birth charts",
+        "Career",
+        "Marriage & matching",
+        "Vastu Shastra",
+        "Gemstones",
+        "Prasna"
+      ],
+      "languages": "Consults in English, हिंदी and मराठी",
+      "cta": {
+        "label": "Book a consultation",
+        "href": "/services/"
+      },
+      "story": [
+        "For generations, Siddhesh's family served as priests in East Maharashtra. They gave the greater part of their lives to astrological guidance, seeing it as a dharma-karya — a sacred duty and an expression of Hindu culture.",
+        "From his school days, Siddhesh was drawn to the same sky: analysing the horas, learning the nakshatras and studying the constellations. Alongside, he trained as an engineer, and that discipline shapes how he reads a chart — methodically, honestly, and with practical advice you can act on.",
+        "Today, from Pusad in Maharashtra, he guides people across India and abroad, online, in English, Hindi and Marathi."
+      ],
+      "quote": "I consider myself blessed. I believe God has given me the duty to work in the field of astrology and the stars."
+    },
+    "reviews": {
+      "eyebrow": "Client stories",
+      "title": "What clients say",
+      "subtitle": "Real words from people Siddhesh has guided.",
+      "share": {
+        "title": "Had a session with Siddhesh?",
+        "text": "Your experience helps others take their first step. Share a few words on WhatsApp.",
+        "label": "Share your experience"
+      },
+      "cta": {
+        "label": "Read all reviews",
+        "href": "/reviews/"
+      }
+    },
+    "ask": {
+      "eyebrow": "Ask the stars",
+      "title": "Your question deserves a clear answer",
+      "subtitle": "Book a one-to-one consultation, or send Siddhesh a message on WhatsApp — in English, हिंदी or मराठी.",
+      "primaryCta": {
+        "label": "Book a consultation",
+        "href": "/services/"
+      },
+      "whatsappLabel": "Message on WhatsApp"
+    }
+  }
+}

@@ -18,6 +18,9 @@ Source of truth: `src/config/theme.config.ts`. `tailwind.config.ts` turns each t
 | `accent` / `on-accent` | Decorative fills and glows — **never small text** |
 | `accent-ink` | Gold that's safe as text (AA contrast on `bg`/`subtle`) |
 | `brand.indigo`, `brand.gold` | Fixed brand colours (logo, illustrations), same in both themes |
+| `brand.ivory`, `brand.lavender` | Text on the fixed indigo band (final call to action) |
+| `brand.whatsapp` | WhatsApp buttons (white icon passes 3:1) |
+| `graha.*` | The nine grahas in the hero illustration (`bg-graha-surya` …) |
 
 Every text pair has been checked to WCAG AA (≥ 4.5:1). Re-check if you change a value.
 
@@ -32,9 +35,11 @@ Use: `bg-surface`, `text-muted`, `border-border/60`, `text-accent-ink`, `bg-[rad
 | Tailwind | Fonts |
 |---|---|
 | `font-display` | Cormorant Garamond (Latin) → Tiro Devanagari Hindi or Marathi (Devanagari, chosen by `<html lang>`) |
-| `font-sans` (default) | Mukta (Latin + Devanagari) |
+| `font-sans` (default) | Mukta (Latin + Devanagari), weights 400/500/600 |
 
-Tiro has one weight; `font-synthesis-weight: none` on `.font-display` stops fake bold, so Devanagari headings render at their designed weight.
+Tiro has one weight; `font-synthesis-weight: none` on `.font-display` stops fake bold, so Devanagari headings render at their designed weight. `.font-display` also uses lining numerals (Cormorant's default old-style figures made "10+" read as "IO+").
+
+Performance: only Latin files are preloaded (Cormorant 600 normal + italic, Mukta 400/500/600 — 5 files). Devanagari files are declared with `unicode-range` and load when Hindi/Marathi text appears. Add a weight only if the design really uses it.
 
 ## Logo (`components/common/logo/Logo.tsx`)
 
@@ -61,4 +66,6 @@ Traced once from the original 5000 px PNG into `public/brand/logo-sprite.svg` (s
 - Components: `Reveal` (single block), `StaggerGroup` + `StaggerItem` (lists).
 - Above the fold, use CSS (`motion-safe:animate-rise` + `[animation-delay:…]`) so content shows before JavaScript.
 - Animate only `transform` and `opacity`.
-- Tailwind keyframes: `rise`, `twinkle`, `orbit-slow(er)`, `float`, `shimmer`.
+- Tailwind keyframes: `rise`, `settle` (rise without fade — use for the page `<h1>`, the LCP element), `twinkle`, `orbit-slow(er)`, `orbit-inner/middle/outer` (graha rings), `float`, `shimmer`, `marquee` (reviews rows), `scroll-cue`.
+- 3D flips (remedy cards) use arbitrary properties (`[transform-style:preserve-3d]`, `[backface-visibility:hidden]`) and `motion-reduce:transition-none`.
+- Art lives in `components/common/art/` as SVG using `currentColor`, so it follows the theme.

@@ -1,0 +1,74 @@
+{
+  "meta": {
+    "title": "Terms of Service",
+    "description": "The terms that apply when you use the Vidhilikhit website and book a consultation with Siddhesh.",
+    "breadcrumb": "Terms of Service"
+  },
+  "sections": {
+    "hero": {
+      "title": "Terms of Service",
+      "subtitle": "The simple rules that apply when you use this site or book a consultation."
+    },
+    "policy": {
+      "updated": "2026-10-25",
+      "updatedLabel": "Last updated",
+      "contentsLabel": "On this page",
+      "intro": "By using this website or booking a consultation, you agree to these terms. Please read them together with our Privacy Policy, Refund & Cancellation Policy and Disclaimer.",
+      "sections": [
+        {
+          "heading": "Consultations",
+          "list": [
+            "Consultations are one-to-one sessions with Siddhesh, held online on Google Meet at a confirmed time in Indian Standard Time (IST).",
+            "Each consultation has a fixed length and price, shown on its page. Prices are in Indian rupees (₹).",
+            "A booking is confirmed only when Siddhesh confirms the time.",
+            "Please join on time; sessions end at the scheduled time."
+          ]
+        },
+        {
+          "heading": "Your responsibilities",
+          "list": [
+            "Give accurate birth details — readings depend on them.",
+            "Be respectful during sessions.",
+            "Use the guidance for your own personal purposes."
+          ]
+        },
+        {
+          "heading": "The nature of astrological guidance",
+          "paragraphs": [
+            "Astrology offers perspective and guidance, not certainty. Readings are not a substitute for professional medical, legal, financial or psychological advice, and the decisions you make remain your own. Please read our Disclaimer."
+          ]
+        },
+        {
+          "heading": "Payments",
+          "paragraphs": [
+            "Payment is due when you book. Online payments, when available, are processed securely by Razorpay. Refunds follow our Refund & Cancellation Policy."
+          ]
+        },
+        {
+          "heading": "Content and reports",
+          "paragraphs": [
+            "The website's text, design, logo and reports belong to Vidhilikhit. You may download and keep your own reports for personal use, but you may not copy or resell the site's content."
+          ]
+        },
+        {
+          "heading": "Limitation of liability",
+          "paragraphs": [
+            "To the extent permitted by law, our liability for any consultation is limited to the amount you paid for it."
+          ]
+        },
+        {
+          "heading": "Governing law",
+          "paragraphs": [
+            "These terms are governed by the laws of India, and the courts of Yavatmal district, Maharashtra, have jurisdiction."
+          ]
+        },
+        {
+          "heading": "Contact",
+          "paragraphs": [
+            "Questions about these terms? Write to nakshatraastrology106@gmail.com or message +91 83295 59951 on WhatsApp."
+          ]
+        }
+      ]
+    }
+  }
+}

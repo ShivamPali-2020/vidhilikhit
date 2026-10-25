@@ -44,6 +44,24 @@ export const themeConfig = {
   brand: {
     indigo: "#16003B",
     gold: "#F6AC0B",
+    /** Text on the fixed indigo bands (final call to action) in both themes. */
+    ivory: "#FFFBF2",
+    /** Secondary text on indigo bands (11.5:1 on `indigo`). */
+    lavender: "#CFC4E6",
+    /** WhatsApp button fill; white icon on it passes the 3:1 contrast needed for icons. */
+    whatsapp: "#1DA851",
+  },
+  /** The nine grahas in the hero's orbit illustration, roughly their traditional colours. */
+  graha: {
+    surya: "#F6AC0B",
+    chandra: "#E9E4F5",
+    mangal: "#E0533D",
+    budh: "#3FAE6A",
+    guru: "#F2C14E",
+    shukra: "#F4D8E8",
+    shani: "#5B6CC9",
+    rahu: "#7A6699",
+    ketu: "#A8826F",
   },
   colors: {
     /** "Dawn" — ivory and indigo. */

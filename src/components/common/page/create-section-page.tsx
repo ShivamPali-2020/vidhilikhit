@@ -1,0 +1,85 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { isLocale } from "@/config/i18n.config";
+import { getPageContent } from "@/lib/content/get-page-content";
+import { getDictionary } from "@/lib/i18n/dictionary";
+import { breadcrumbJsonLd } from "@/lib/seo/json-ld";
+import { buildPageMetadata } from "@/lib/seo/metadata";
+import type { Breadcrumbs, Locale, PageConfig, PageContent, PageKey } from "@/types";
+import { JsonLd } from "../JsonLd";
+import { SectionRenderer } from "../SectionRenderer";
+
+/** Route params every page under `[lang]` receives. */
+type LangParams = { params: Promise<{ lang: string }> };
+
+type SectionPageOptions = {
+  /** Content file: `src/content/<lang>/<page>.json`. */
+  page: PageKey;
+  /** Language-free path, e.g. "/about/" (canonical URL, hreflang, breadcrumbs). */
+  path: string;
+  /** Sections in order (`src/config/pages/<page>.config.ts`). */
+  config: PageConfig;
+  /** Extra structured data for this page (business, person…). */
+  jsonLd?: (locale: Locale, content: PageContent) => object[];
+};
+
+/**
+ * Gives the first page-hero section the breadcrumb trail. Breadcrumbs are
+ * derived from the page title, so content files never repeat them.
+ */
+const withBreadcrumbs = (
+  sections: Record<string, unknown>,
+  config: PageConfig,
+  breadcrumbs: Breadcrumbs,
+): Record<string, unknown> => {
+  const hero = config.sections.find((section) => section.enabled && section.type === "page-hero");
+  const heroContent = hero ? sections[hero.id] : undefined;
+  if (!hero || !heroContent || typeof heroContent !== "object") return sections;
+  return { ...sections, [hero.id]: { ...heroContent, breadcrumbs } };
+};
+
+/**
+ * Builds a config-driven page: metadata (title, description, canonical,
+ * hreflang), breadcrumbs (visible + structured data) and its sections.
+ * Each route file then only says which content and config to use:
+ *
+ * ```ts
+ * const page = createSectionPage({ page: "about", path: "/about/", config: aboutPageConfig });
+ * export const generateMetadata = page.generateMetadata;
+ * export default page.Page;
+ * ```
+ */
+export const createSectionPage = ({ page, path, config, jsonLd }: SectionPageOptions) => {
+  const generateMetadata = async ({ params }: LangParams): Promise<Metadata> => {
+    const { lang } = await params;
+    if (!isLocale(lang)) return {};
+    const { meta } = await getPageContent(page, lang);
+    return buildPageMetadata(lang, path, meta);
+  };
+
+  async function Page({ params }: LangParams) {
+    const { lang } = await params;
+    if (!isLocale(lang)) notFound();
+    const [content, dict] = await Promise.all([getPageContent(page, lang), getDictionary(lang)]);
+
+    const isHome = path === "/";
+    const trail: Breadcrumbs = {
+      label: dict.a11y.breadcrumb,
+      items: [{ label: dict.nav.home, href: "/" }, { label: content.meta.breadcrumb ?? content.meta.title }],
+    };
+    const sections = isHome ? content.sections : withBreadcrumbs(content.sections, config, trail);
+    const structuredData = [
+      ...(isHome ? [] : [breadcrumbJsonLd(lang, trail.items, path)]),
+      ...(jsonLd ? jsonLd(lang, content) : []),
+    ];
+
+    return (
+      <>
+        {structuredData.length > 0 ? <JsonLd data={structuredData} /> : null}
+        <SectionRenderer sections={config.sections} content={sections} locale={lang} />
+      </>
+    );
+  }
+
+  return { generateMetadata, Page };
+};

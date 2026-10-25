@@ -4,6 +4,7 @@ import { Footer } from "@/components/common/layout/Footer";
 import { Header } from "@/components/common/layout/Header";
 import { MobileTabBar } from "@/components/common/layout/MobileTabBar";
 import { Providers } from "@/components/common/providers/Providers";
+import { WhatsAppButton } from "@/components/common/WhatsAppButton";
 import { i18nConfig, isLocale } from "@/config/i18n.config";
 import { fontVariables } from "@/lib/fonts";
 import { getDictionary } from "@/lib/i18n/dictionary";
@@ -55,6 +56,7 @@ export default async function LanguageLayout({ children, params }: LayoutProps<"
           <Header locale={lang} dict={dict} />
           <main id="main">{children}</main>
           <Footer locale={lang} dict={dict} />
+          <WhatsAppButton label={dict.a11y.whatsapp} message={dict.booking.general} aboveTabBar={hasMobileTabBar()} />
           <MobileTabBar locale={lang} dict={dict} />
         </Providers>
       </body>

@@ -1,0 +1,75 @@
+{
+  "meta": {
+    "title": "{service} — Vedic Astrology with Siddhesh",
+    "description": "A one-to-one Vedic astrology consultation with Siddhesh, online, in English, Hindi or Marathi."
+  },
+  "sections": {
+    "journey": {
+      "eyebrow": "How it works",
+      "title": "Your consultation, step by step",
+      "subtitle": "Simple from the first message to the remedies you take home.",
+      "steps": [
+        {
+          "title": "Choose",
+          "text": "Pick the consultation that fits your question."
+        },
+        {
+          "title": "Share details",
+          "text": "Send your birth details and confirm the payment."
+        },
+        {
+          "title": "Get a time",
+          "text": "Siddhesh confirms a time that suits you both."
+        },
+        {
+          "title": "Meet online",
+          "text": "Talk one-to-one on Google Meet, from anywhere."
+        },
+        {
+          "title": "Take it home",
+          "text": "Keep your notes and remedies to follow at your own pace."
+        }
+      ]
+    },
+    "faq": {
+      "eyebrow": "Questions",
+      "title": "Good to know",
+      "items": [
+        {
+          "question": "What do I need for a consultation?",
+          "answer": "Your date, exact time and place of birth — a time from your birth certificate is best. Prasna Analysis needs no birth details, and for Vastu please keep your floor plan ready."
+        },
+        {
+          "question": "How are sessions held?",
+          "answer": "Online, one-to-one, on Google Meet — so you can consult from anywhere in India or abroad. Times are in Indian Standard Time (IST)."
+        },
+        {
+          "question": "How do I pay?",
+          "answer": "For now, Siddhesh shares the payment details on WhatsApp when he confirms your time. Online payment by card and UPI is coming soon."
+        },
+        {
+          "question": "Can I change my appointment?",
+          "answer": "Yes. Let Siddhesh know at least 24 hours before your session and he will offer you a new time. See the Refund & Cancellation Policy for details."
+        },
+        {
+          "question": "Is my information kept private?",
+          "answer": "Yes. Your birth details and everything you discuss stay between you and Siddhesh, and are used only to prepare your reading."
+        }
+      ],
+      "cta": {
+        "label": "Ask a question",
+        "href": "/contact/"
+      }
+    },
+    "ask": {
+      "eyebrow": "Ask the stars",
+      "title": "Your question deserves a clear answer",
+      "subtitle": "Book a one-to-one consultation, or send Siddhesh a message on WhatsApp — in English, हिंदी or मराठी.",
+      "primaryCta": {
+        "label": "Book a consultation",
+        "href": "/services/"
+      },
+      "whatsappLabel": "Message on WhatsApp"
+    }
+  }
+}

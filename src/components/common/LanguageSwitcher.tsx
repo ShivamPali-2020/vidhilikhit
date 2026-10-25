@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { i18nConfig } from "@/config/i18n.config";
 import { switchLocaleInPath } from "@/lib/i18n/paths";
+import { rememberLocale } from "@/lib/i18n/remember-locale";
 import { cn } from "@/lib/utils/cn";
 import type { Locale } from "@/types";
 import { EASE_OUT_SOFT } from "./motion/presets";
@@ -15,15 +16,6 @@ type LanguageSwitcherProps = {
   /** Accessible name, e.g. "Language". */
   label: string;
   className?: string;
-};
-
-/** Remembers the choice so `/` sends the visitor straight to their language next time. */
-const rememberLocale = (locale: Locale) => {
-  try {
-    window.localStorage.setItem(i18nConfig.storageKey, locale);
-  } catch {
-    // Storage can be blocked (private mode); the switch still works without it.
-  }
 };
 
 /**

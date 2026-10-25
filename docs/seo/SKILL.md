@@ -16,13 +16,22 @@ description: SEO and AI-agent readiness for Vidhilikhit — page metadata, canon
 - **`sitemap.xml`** (`src/app/sitemap.ts`): every page × language with alternates. Add new paths to `PAGES`.
 - **Icons**: `src/app/icon.svg`, `apple-icon.png`, `favicon.ico`.
 
+## In place (Phase 1)
+
+- **JSON-LD** (`src/lib/seo/json-ld.ts`, rendered by `<JsonLd>`; facts from config so they never drift):
+  - Home: `ProfessionalService` (address, phone, email, ₹ price range, languages) + `WebSite`. Contact: `ProfessionalService`.
+  - About: `Person` (Siddhesh). Consultation pages: `Service` + `Offer` (₹).
+  - Every inner page: `BreadcrumbList` (from `createSectionPage`). FAQ sections: `FAQPage` from the same items shown.
+- **Share image**: `public/og/vidhilikhit.jpg` (1200×630, from the logo) on every page via `buildSiteMetadata`/`buildPageMetadata`, plus `summary_large_image` for X.
+- **Old Wix URLs**: `public/_redirects` sends every known old address (consultations, readings, testimonials, policies, shop, members) to its new page with a 301.
+- **Sitemap** is generated from `src/config/pages/index.ts` + every consultation, skipping features that are off.
+- Lighthouse (mobile, production settings): SEO 100, accessibility 100, best practices 100 on all page types.
+
 ## Planned
 
-- **JSON-LD** (Phase 1/6): `ProfessionalService` (address Pusad, phone), `Person` (Siddhesh), `Service` + `Offer` (₹ prices), `FAQPage`, `BreadcrumbList`, `WebSite`. Read `node_modules/next/dist/docs/01-app/02-guides/json-ld.md` first.
 - **`/llms.txt` + `/llms-full.txt`** (Phase 6): generated from config — services, prices, booking steps, policies.
-- **Open Graph images** per page, generated at build.
-- **301 redirects** for old Wix URLs in `public/_redirects`.
-- At launch: turn off Cloudflare's default AI-crawler block.
+- Per-page share images (Phase 6), if useful.
+- At launch: turn off Cloudflare's default AI-crawler block; set `NEXT_PUBLIC_SITE_ENV=production`.
 
 ## Rules
 

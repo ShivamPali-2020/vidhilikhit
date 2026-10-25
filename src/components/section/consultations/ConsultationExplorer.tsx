@@ -1,0 +1,95 @@
+"use client";
+
+import { m } from "motion/react";
+import { useState } from "react";
+import { inViewOnce, riseVariants, staggerVariants } from "@/components/common/motion/presets";
+import { cn } from "@/lib/utils/cn";
+import type { Locale, ServiceCategory } from "@/types";
+import { ConsultationCard } from "./ConsultationCard";
+import type { ConsultationCardData, ConsultationLabels } from "./types";
+
+type Filter = ServiceCategory | "all";
+
+type ConsultationExplorerProps = {
+  cards: ConsultationCardData[];
+  labels: ConsultationLabels;
+  /** Chips to offer; empty hides the filter row. */
+  categories: readonly ServiceCategory[];
+  layout: "carousel" | "grid";
+  /** Cards shown while the "All" chip is selected. */
+  limit?: number;
+  locale: Locale;
+};
+
+/**
+ * Filter chips + consultation cards. Choosing a life area re-reveals the
+ * matching cards with a short stagger. In `carousel` layout the cards are a
+ * swipeable, snapping row on phones and a grid from `md` up.
+ */
+export function ConsultationExplorer({ cards, labels, categories, layout, limit, locale }: ConsultationExplorerProps) {
+  const [filter, setFilter] = useState<Filter>("all");
+  const visible =
+    filter === "all" ? cards.slice(0, limit ?? cards.length) : cards.filter((card) => card.categories.includes(filter));
+  const chips: Filter[] = categories.length > 0 ? ["all", ...categories] : [];
+
+  return (
+    <div className="mt-12">
+      {chips.length > 0 ? (
+        <div
+          role="group"
+          aria-label={labels.filter}
+          // Bleeds to the screen edge on phones so the chip row can scroll sideways.
+          className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:justify-center sm:px-0"
+        >
+          {chips.map((chip) => {
+            const active = chip === filter;
+            const count = chip === "all" ? cards.length : cards.filter((card) => card.categories.includes(chip)).length;
+            return (
+              <button
+                key={chip}
+                type="button"
+                onClick={() => setFilter(chip)}
+                aria-pressed={active}
+                className={cn(
+                  "inline-flex h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors duration-300",
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+                  active
+                    ? "border-primary bg-primary text-on-primary"
+                    : "border-border bg-surface text-muted hover:border-accent-ink/50 hover:text-fg",
+                )}
+              >
+                {labels.categories[chip]}
+                <span className={cn("text-xs", active ? "opacity-80" : "opacity-60")}>{count}</span>
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+
+      <m.ul
+        // A new list per filter, so the matching cards animate in afresh.
+        key={filter}
+        variants={staggerVariants(0.06)}
+        initial="hidden"
+        whileInView="visible"
+        viewport={inViewOnce}
+        className={cn(
+          "mt-8",
+          layout === "carousel"
+            ? "-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-4 pt-3 [scrollbar-width:none] md:mx-0 md:grid md:grid-cols-2 md:gap-6 md:overflow-visible md:px-0 lg:grid-cols-3"
+            : "grid gap-6 pt-3 sm:grid-cols-2 lg:grid-cols-3",
+        )}
+      >
+        {visible.map((card) => (
+          <m.li
+            key={card.slug}
+            variants={riseVariants}
+            className={cn(layout === "carousel" && "w-[85%] shrink-0 snap-center sm:w-[60%] md:w-auto")}
+          >
+            <ConsultationCard card={card} labels={labels} locale={locale} />
+          </m.li>
+        ))}
+      </m.ul>
+    </div>
+  );
+}

@@ -8,20 +8,37 @@
     "skipToContent": "मुख्य सामग्री पर जाएँ",
     "home": "विधिलिखित होम",
     "mainNavigation": "मुख्य नेविगेशन",
-    "mobileNavigation": "त्वरित नेविगेशन"
+    "mobileNavigation": "त्वरित नेविगेशन",
+    "footerNavigation": "साइट लिंक",
+    "openMenu": "मेनू खोलें",
+    "closeMenu": "मेनू बंद करें",
+    "breadcrumb": "आप यहाँ हैं",
+    "whatsapp": "व्हाट्सऐप पर सिद्धेश से बात करें"
   },
   "nav": {
     "home": "होम",
     "services": "परामर्श",
     "kundli": "मुफ़्त कुंडली",
     "kundliMatching": "कुंडली मिलान",
+    "manglik": "मांगलिक जाँच",
     "horoscope": "राशिफल",
     "panchang": "पंचांग",
     "remedies": "उपाय",
     "about": "परिचय",
+    "reviews": "समीक्षाएँ",
+    "contact": "संपर्क",
+    "privacy": "गोपनीयता नीति",
+    "terms": "सेवा की शर्तें",
+    "refund": "रिफ़ंड और रद्दीकरण",
+    "disclaimer": "अस्वीकरण",
     "book": "बुक करें",
     "account": "खाता",
     "bookNow": "अभी बुक करें"
+  },
+  "menu": {
+    "title": "मेनू",
+    "talk": "सिद्धेश से बात करें",
+    "call": "कॉल करें"
   },
   "theme": {
     "label": "रंग थीम",
@@ -31,12 +48,53 @@
   "language": {
     "label": "भाषा"
   },
+  "services": {
+    "duration": "{minutes} मिनट",
+    "price": "शुल्क",
+    "length": "अवधि",
+    "mode": "माध्यम",
+    "online": "ऑनलाइन",
+    "book": "व्हाट्सऐप पर बुक करें",
+    "bookShort": "बुक करें",
+    "details": "विवरण",
+    "whatYouGet": "आपको क्या मिलेगा",
+    "showLess": "कम दिखाएँ",
+    "keepReady": "तैयार रखें",
+    "featured": "सबसे संपूर्ण",
+    "filter": "जीवन के क्षेत्र के अनुसार परामर्श चुनें",
+    "about": "इस परामर्श के बारे में",
+    "related": "ये भी देखें",
+    "allConsultations": "सभी परामर्श"
+  },
+  "booking": {
+    "whatsappMessage": "नमस्ते सिद्धेश जी, मुझे {service} ({duration}, {price}) बुक करना है। कृपया उपलब्ध समय बताएँ।",
+    "general": "नमस्ते सिद्धेश जी, मुझे परामर्श के बारे में जानकारी चाहिए।",
+    "review": "नमस्ते सिद्धेश जी, परामर्श का मेरा अनुभव:"
+  },
+  "remedies": {
+    "reveal": "जानें",
+    "back": "वापस",
+    "related": "इस परामर्श में सुझाया जाता है",
+    "practices": "किन रूपों में"
+  },
   "footer": {
     "contactHeading": "संपर्क",
     "phone": "फ़ोन",
     "whatsapp": "व्हाट्सऐप",
     "email": "ईमेल",
     "address": "पता",
-    "rights": "सर्वाधिकार सुरक्षित।"
+    "rights": "सर्वाधिकार सुरक्षित।",
+    "columns": {
+      "tools": "मुफ़्त टूल",
+      "consultations": "परामर्श",
+      "company": "विधिलिखित",
+      "legal": "नीतियाँ"
+    },
+    "badges": {
+      "private": "निजी और गोपनीय",
+      "meet": "Google Meet पर सत्र",
+      "languages": "English · हिंदी · मराठी",
+      "razorpay": "Razorpay से सुरक्षित भुगतान"
+    }
   }
 }

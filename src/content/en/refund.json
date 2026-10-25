@@ -1,0 +1,60 @@
+{
+  "meta": {
+    "title": "Refund & Cancellation Policy",
+    "description": "When you can cancel or reschedule a consultation with Siddhesh, and how refunds are paid.",
+    "breadcrumb": "Refunds & Cancellations"
+  },
+  "sections": {
+    "hero": {
+      "title": "Refund & Cancellation Policy",
+      "subtitle": "Clear rules for cancelling, rescheduling and refunds."
+    },
+    "policy": {
+      "updated": "2026-10-25",
+      "updatedLabel": "Last updated",
+      "contentsLabel": "On this page",
+      "intro": "We want every consultation to be worthwhile. This policy explains when you can cancel or reschedule, and when you receive a refund.",
+      "sections": [
+        {
+          "heading": "If Siddhesh cannot take your booking",
+          "paragraphs": [
+            "Every booking waits for Siddhesh to confirm it. If he declines it, or if it has not been confirmed 2 hours before the requested time, it is cancelled and you receive a full refund."
+          ]
+        },
+        {
+          "heading": "Rescheduling",
+          "list": [
+            "You can ask to reschedule once, free of charge, up to 24 hours before your session.",
+            "If Siddhesh needs to reschedule, he will offer you a new time. If none suits you, you receive a full refund."
+          ]
+        },
+        {
+          "heading": "If you cancel",
+          "list": [
+            "24 hours or more before the session: full refund.",
+            "Less than 24 hours before the session: 50% refund, or one free reschedule.",
+            "Missed session without notice: no refund."
+          ]
+        },
+        {
+          "heading": "Completed consultations",
+          "paragraphs": [
+            "A consultation is a personal service delivered in full during the session, so completed sessions are not refundable."
+          ]
+        },
+        {
+          "heading": "How refunds are paid",
+          "paragraphs": [
+            "Refunds go back to the original payment method. Once a refund is issued, banks usually take 5–7 working days to show the amount."
+          ]
+        },
+        {
+          "heading": "How to ask",
+          "paragraphs": [
+            "Message Siddhesh on WhatsApp at +91 83295 59951, or email nakshatraastrology106@gmail.com, with your name and booking details."
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -17,13 +17,14 @@ src/components/section/<name>/
 ```
 
 Rules:
-- **Pure**: no data fetching, no server-only APIs. Everything comes from `content` (validated), `variant`, `locale`, `id`. This lets the dashboard preview drafts with the same component.
+- **Pure**: no network fetching. Everything comes from `content` (validated), `variant`, `locale`, `id`. Sections that show a shared catalog (consultations, remedies, reviews) or generic labels may be `async` Server Components that call `getServices()` / `getDictionary(locale)` — static, build-time reads. This keeps the dashboard able to preview drafts with the same component.
 - **No copy in code**: every visible string comes from `content` (or `ui.json` for generic labels).
 - **Links** in content are language-free; render them with `ButtonLink` / `LocalizedLink` and pass `locale`.
 - Server Component unless it needs interactivity or Framer Motion; split interactive parts into small `"use client"` children.
 - Root element: `<section id={id}>` so `#id` links work.
 - Tailwind classes only; theme tokens (`bg-surface`, `text-muted`, `text-accent-ink`…). See `docs/design-system/SKILL.md`.
-- Above the fold: CSS entrance (`motion-safe:animate-rise`). Below the fold: `Reveal` / `StaggerGroup` from `components/common/motion`.
+- Above the fold: CSS entrance (`motion-safe:animate-rise`); the page's `<h1>` uses `motion-safe:animate-settle` (slide without fade, so it counts for LCP). Below the fold: `Reveal` / `StaggerGroup` from `components/common/motion`.
+- Root element: `aria-labelledby` pointing at the heading id (`${id}-title`); headings via `SectionHeading` (eyebrow + `<h2>` + subtitle).
 
 ## Add a section
 
@@ -41,10 +42,25 @@ Rules:
 7. Write `docs/sections/<name>/SKILL.md` (purpose, content fields, variants) and list it below.
 8. `npm run check`.
 
+## Pages
+
+Pages are built by `createSectionPage({ page, path, config, jsonLd? })` (`src/components/common/page/create-section-page.tsx`): metadata, breadcrumbs (visible + JSON-LD, injected into the first `page-hero`) and `SectionRenderer`. A route file is three lines (see `src/app/[lang]/about/page.tsx`). Consultation pages use their own route (`docs/sections/service-detail/SKILL.md`).
+
 ## Sections
 
-| Section | Doc | Status |
+| Section | Doc | Used on |
 |---|---|---|
-| `hero` | `docs/sections/hero/SKILL.md` | Phase 0 version; full "Cosmic Lotus" in Phase 1 |
+| `hero` | `docs/sections/hero/SKILL.md` | Home |
+| `page-hero` | `docs/sections/page-hero/SKILL.md` | Every inner page |
+| `consultations` | `docs/sections/consultations/SKILL.md` | Home, Consultations |
+| `meet-siddhesh` | `docs/sections/meet-siddhesh/SKILL.md` | Home, About |
+| `journey` | `docs/sections/journey/SKILL.md` | Home, Consultations, consultation pages |
+| `reviews` | `docs/sections/reviews/SKILL.md` | Home, About, Reviews |
+| `remedies` | `docs/sections/remedies/SKILL.md` | Home, Remedies |
+| `faq` | `docs/sections/faq/SKILL.md` | Most pages |
+| `final-cta` | `docs/sections/final-cta/SKILL.md` | Most pages |
+| `contact` | `docs/sections/contact/SKILL.md` | Contact |
+| `legal` | `docs/sections/legal/SKILL.md` | Policies |
+| *(page part)* service detail | `docs/sections/service-detail/SKILL.md` | `/services/<slug>/` |
 
-Planned for Phase 1 (docs/PLAN.md §6): sky-today, toolkit, consultations, rashifal-wheel, meet-siddhesh, journey, reviews, remedies, faq, final-cta.
+Planned for Phase 2 with the astrology engine (docs/PLAN.md §6): `sky-today`, `toolkit` (free-tools bento), `rashifal-wheel`, and the hero's Quick Kundli card.

@@ -1,0 +1,81 @@
+{
+  "meta": {
+    "title": "Contact Siddhesh",
+    "description": "Reach Siddhesh on WhatsApp, phone or email for Vedic astrology and Vastu consultations. Based in Pusad, Maharashtra; sessions are online.",
+    "breadcrumb": "Contact"
+  },
+  "sections": {
+    "hero": {
+      "eyebrow": "Contact",
+      "title": "Let's talk",
+      "subtitle": "WhatsApp is the quickest way to reach Siddhesh, and he replies personally. Consultations are held online, so you can reach him from anywhere."
+    },
+    "reach": {
+      "title": "Reach Siddhesh",
+      "subtitle": "Choose whatever is easiest for you.",
+      "methods": {
+        "whatsapp": {
+          "title": "WhatsApp",
+          "text": "Quickest for bookings and questions",
+          "action": "Start a chat"
+        },
+        "call": {
+          "title": "Call",
+          "text": "Speak to Siddhesh directly",
+          "action": "Call now"
+        },
+        "email": {
+          "title": "Email",
+          "text": "For detailed questions or documents",
+          "action": "Write an email"
+        },
+        "visit": {
+          "title": "Pusad, Maharashtra",
+          "text": "Consultations are held online",
+          "action": "Open in Google Maps"
+        }
+      },
+      "form": {
+        "title": "Send a message",
+        "text": "Write your question here and it opens in WhatsApp, ready to send.",
+        "nameLabel": "Your name",
+        "topicLabel": "Topic",
+        "topics": [
+          "Booking a consultation",
+          "A question about my chart",
+          "Vastu",
+          "Match making",
+          "Something else"
+        ],
+        "messageLabel": "Message",
+        "messagePlaceholder": "Tell Siddhesh how he can help…",
+        "submitLabel": "Continue in WhatsApp",
+        "emailLabel": "Send by email instead",
+        "template": "Namaste Siddhesh, I am {name}.\nTopic: {topic}\n\n{message}",
+        "note": "Nothing is stored on this website — your message is sent from your own WhatsApp or email."
+      }
+    },
+    "faq": {
+      "eyebrow": "Questions",
+      "title": "Before you write",
+      "items": [
+        {
+          "question": "Can I meet Siddhesh in person?",
+          "answer": "Consultations are held online on Google Meet, so you can consult from anywhere in India or abroad."
+        },
+        {
+          "question": "I live outside India. Can I consult?",
+          "answer": "Yes. Sessions are online, and times are confirmed in Indian Standard Time (IST)."
+        },
+        {
+          "question": "Which languages can I consult in?",
+          "answer": "English, Hindi and Marathi."
+        },
+        {
+          "question": "Is my information kept private?",
+          "answer": "Yes. Your birth details and everything you discuss stay between you and Siddhesh, and are used only to prepare your reading."
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,124 @@
+import { getPublicEnv } from "@/config/env";
+import { i18nConfig } from "@/config/i18n.config";
+import { servicesConfig } from "@/config/services.config";
+import { siteConfig } from "@/config/site.config";
+import { localizedHref } from "@/lib/i18n/paths";
+import type { BreadcrumbItem, Locale, Service } from "@/types";
+
+/**
+ * schema.org structured data builders (rendered with `<JsonLd>`). They help
+ * search engines and AI agents understand who Siddhesh is, what he offers and
+ * at what price. Facts come from config, so they never drift from the page.
+ */
+
+const CONTEXT = "https://schema.org";
+
+/** Absolute URL for a site path. */
+const absolute = (path: string): string => `${getPublicEnv().siteUrl}${path}`;
+
+/** Stable ids so the objects on different pages refer to the same business and person. */
+const businessId = () => absolute("/#business");
+const personId = () => absolute("/#siddhesh");
+
+const prices = servicesConfig.map((service) => service.priceInr);
+
+/** The practice itself: contact details, address and price range. */
+export const businessJsonLd = (locale: Locale) => {
+  const { contact } = siteConfig;
+  return {
+    "@context": CONTEXT,
+    "@type": "ProfessionalService",
+    "@id": businessId(),
+    name: `${siteConfig.name} · ${siteConfig.practice}`,
+    url: absolute(localizedHref(locale, "/")),
+    logo: absolute("/brand/logo-full.svg"),
+    image: absolute("/images/siddhesh.webp"),
+    telephone: contact.phoneE164,
+    email: contact.email,
+    priceRange: `₹${Math.min(...prices)}–₹${Math.max(...prices)}`,
+    currenciesAccepted: "INR",
+    address: {
+      "@type": "PostalAddress",
+      streetAddress: contact.address.street,
+      addressLocality: contact.address.city,
+      addressRegion: contact.address.region,
+      postalCode: contact.address.postalCode,
+      addressCountry: contact.address.country,
+    },
+    areaServed: { "@type": "Country", name: "India" },
+    availableLanguage: ["English", "Hindi", "Marathi"],
+    founder: { "@id": personId() },
+    sameAs: siteConfig.social.map((profile) => profile.url),
+  };
+};
+
+/** The website, in the page's language. */
+export const websiteJsonLd = (locale: Locale) => ({
+  "@context": CONTEXT,
+  "@type": "WebSite",
+  name: siteConfig.name,
+  url: absolute(localizedHref(locale, "/")),
+  inLanguage: i18nConfig.settings[locale].intl,
+  publisher: { "@id": businessId() },
+});
+
+/** Siddhesh, for the About page. */
+export const personJsonLd = (description: string) => ({
+  "@context": CONTEXT,
+  "@type": "Person",
+  "@id": personId(),
+  name: siteConfig.astrologer.name,
+  jobTitle: "Vedic Astrologer",
+  description,
+  image: absolute("/images/siddhesh.webp"),
+  worksFor: { "@id": businessId() },
+  knowsLanguage: ["en", "hi", "mr"],
+  address: {
+    "@type": "PostalAddress",
+    addressLocality: siteConfig.contact.address.city,
+    addressRegion: siteConfig.contact.address.region,
+    addressCountry: siteConfig.contact.address.country,
+  },
+});
+
+/** Breadcrumb trail for an inner page. */
+export const breadcrumbJsonLd = (locale: Locale, items: BreadcrumbItem[], currentPath: string) => ({
+  "@context": CONTEXT,
+  "@type": "BreadcrumbList",
+  itemListElement: items.map((item, index) => ({
+    "@type": "ListItem",
+    position: index + 1,
+    name: item.label,
+    item: absolute(localizedHref(locale, item.href ?? currentPath)),
+  })),
+});
+
+/** One consultation with its price, for its own page. */
+export const serviceJsonLd = (locale: Locale, service: Service) => ({
+  "@context": CONTEXT,
+  "@type": "Service",
+  name: service.name,
+  description: service.summary,
+  serviceType: "Vedic astrology consultation",
+  url: absolute(localizedHref(locale, `/services/${service.slug}/`)),
+  provider: { "@id": businessId() },
+  areaServed: { "@type": "Country", name: "India" },
+  availableChannel: { "@type": "ServiceChannel", serviceUrl: absolute(localizedHref(locale, "/services/")) },
+  offers: {
+    "@type": "Offer",
+    price: service.priceInr,
+    priceCurrency: "INR",
+    availability: "https://schema.org/InStock",
+  },
+});
+
+/** Questions and answers shown on the page. */
+export const faqJsonLd = (items: { question: string; answer: string }[]) => ({
+  "@context": CONTEXT,
+  "@type": "FAQPage",
+  mainEntity: items.map((item) => ({
+    "@type": "Question",
+    name: item.question,
+    acceptedAnswer: { "@type": "Answer", text: item.answer },
+  })),
+});

@@ -23,9 +23,10 @@ Variants: `default`.
 ## Behaviour
 
 - Server Component; no client JavaScript of its own.
-- Entrance animation is CSS (`motion-safe:animate-rise` with staggered delays) so the hero is visible before JavaScript loads (good LCP). Reduced-motion visitors see it without movement.
-- Background: radial glow, `StarField`, and the logo mandala very large and faint, turning (`animate-orbit-slower`). Gold in both themes.
+- Entrance is CSS (`motion-safe:animate-rise` with staggered delays; the `<h1>` uses `animate-settle`, a slide without fade, so it counts for LCP). Reduced-motion visitors see it still.
+- Background ("Cosmic Lotus"): radial glow, `StarField`, the nine grahas on three gold rings (`components/common/art/GrahaOrbits.tsx` — CSS-only, each ring at its own speed, the outer ring with Rahu and Ketu turning backwards, Rahu and Ketu always opposite), and the logo mandala turning inside them. Planets are dimmer on phones where they cross the text. A chevron cue at the bottom.
+- Graha colours come from `themeConfig.graha` (`bg-graha-surya` …).
 
-## Phase 1 ("Cosmic Lotus", docs/PLAN.md §6.1)
+## Phase 2
 
-Nine grahas orbiting on gold rings, gentle parallax, a glass **Quick Kundli** card, and CTAs to booking and the free Kundli once those features are on. Keep the content schema backward-compatible (add optional fields).
+Quick Kundli card (name, date, time, place → results) and a "Get free Kundli" secondary button. Keep the content schema backward-compatible (add optional fields).

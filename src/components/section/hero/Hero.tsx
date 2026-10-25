@@ -1,17 +1,18 @@
-import { Sparkle } from "lucide-react";
+import { ChevronDown, Sparkle } from "lucide-react";
 import { ButtonLink } from "@/components/common/Button";
+import { GrahaOrbits } from "@/components/common/art/GrahaOrbits";
 import { Container } from "@/components/common/Container";
 import { Logo } from "@/components/common/logo/Logo";
 import { StarField } from "@/components/common/StarField";
 import type { HeroContent, SectionProps } from "@/types";
 
 /**
- * Opening section: headline, calls to action and trust facts over a slowly
- * turning mandala and a star field.
+ * "Cosmic Lotus" opening section: headline, calls to action and trust facts
+ * over the logo mandala, the nine grahas on their rings and a star field.
  *
- * Phase 0 version — Phase 1 replaces it with the full "Cosmic Lotus" hero
- * (orbiting grahas, parallax, Quick Kundli card; docs/PLAN.md §6).
- * Entrance animation is CSS (`animate-rise`) so the hero shows before JavaScript loads.
+ * Server Component with CSS-only animation (`animate-rise` entrances, orbiting
+ * rings), so it shows before JavaScript loads and keeps the page fast.
+ * The Quick Kundli card joins it in Phase 2 (docs/PLAN.md §6).
  */
 export function Hero({ id, content, locale }: SectionProps<HeroContent>) {
   const { eyebrow, title, subtitle, primaryCta, secondaryCta, highlights } = content;
@@ -27,17 +28,18 @@ export function Hero({ id, content, locale }: SectionProps<HeroContent>) {
         className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(70%_55%_at_50%_0%,rgb(var(--c-accent)/0.22),transparent_70%)]"
       />
       <StarField className="-z-10" />
-      {/* The logo mandala, very large and faint, turning slowly. */}
+      {/* The logo mandala, large and faint, turning slowly inside the grahas' orbits. */}
       <div
         aria-hidden
-        className="pointer-events-none absolute left-1/2 top-1/2 -z-10 w-[min(130vw,58rem)] -translate-x-1/2 -translate-y-1/2 opacity-[0.18] dark:opacity-[0.12]"
+        className="pointer-events-none absolute left-1/2 top-1/2 -z-10 w-[min(165vw,66rem)] -translate-x-1/2 -translate-y-1/2"
       >
-        <Logo
-          variant="mark"
-          markClassName="text-brand-gold"
-          className="w-full motion-safe:animate-orbit-slower"
-        />
+        <GrahaOrbits className="w-full opacity-60 md:opacity-90" />
+        <div className="absolute inset-[27%] opacity-[0.2] dark:opacity-[0.14]">
+          <Logo variant="mark" markClassName="text-brand-gold" className="w-full motion-safe:animate-orbit-slower" />
+        </div>
       </div>
+      {/* Fade into the page at the bottom so the next section starts cleanly. */}
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-32 bg-gradient-to-b from-transparent to-bg" />
 
       <Container className="flex flex-col items-center text-center">
         {eyebrow ? (
@@ -46,7 +48,7 @@ export function Hero({ id, content, locale }: SectionProps<HeroContent>) {
           </p>
         ) : null}
 
-        <h1 className="mt-6 max-w-4xl text-balance font-display text-5xl font-semibold leading-[1.08] tracking-tight text-fg motion-safe:animate-rise motion-safe:[animation-delay:90ms] sm:text-6xl md:text-7xl">
+        <h1 className="mt-6 max-w-4xl text-balance font-display text-5xl font-semibold leading-[1.08] tracking-tight text-fg motion-safe:animate-settle motion-safe:[animation-delay:90ms] sm:text-6xl md:text-7xl">
           {title}
         </h1>
 
@@ -76,6 +78,11 @@ export function Hero({ id, content, locale }: SectionProps<HeroContent>) {
           </ul>
         ) : null}
       </Container>
+
+      {/* Wrapper centres the cue; the icon's own transform is left free for the animation. */}
+      <span aria-hidden className="absolute bottom-6 left-1/2 -translate-x-1/2">
+        <ChevronDown className="size-6 text-accent-ink motion-safe:animate-scroll-cue" />
+      </span>
     </section>
   );
 }
