@@ -16,7 +16,7 @@ export const featuresConfig = {
   about: true,
   reviews: true,
   contact: true,
-  account: false,
+  account: true,
 } as const satisfies FeatureFlags;
 
 /** True when the feature is switched on, or when no feature is given. */

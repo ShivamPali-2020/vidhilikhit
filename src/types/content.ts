@@ -56,4 +56,5 @@ export type PageKey =
   | "manglik"
   | "panchang"
   | "horoscope"
-  | "horoscopeRashi";
+  | "horoscopeRashi"
+  | "account";

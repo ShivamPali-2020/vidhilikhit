@@ -3,7 +3,16 @@
 Rebuild of https://www.vidhilikhit.in (Wix) as a fast, creative, multilingual astrology site for **Vidhilikhit by Nakshatra Astrology** (Siddhesh, Pusad, Maharashtra).
 Inspiration: https://astrotalk.com (structure and free-tool UX), adapted for a single astrologer.
 
-Status: **Phase 2 (astro engine + tools) built on branch `phase-2-astro-engine` (uncommitted)** — in-house engine checked against 50 Swiss Ephemeris reference charts; Free Kundli, Kundli Milan, Manglik check, Panchang and Rashifal (hub + 48 pages per language) with PDFs in English, Hindi and Marathi; home gains the Quick Kundli card, "Today in the Sky", the free-tools grid and the Rashifal wheel. Phase 1 (public site) is committed. Booking goes through WhatsApp until Phase 4. Phase 3 (Supabase + login) next.
+Status: **Phase 3 (Supabase + login) built on branch `phase-3-supabase-auth` (uncommitted).**
+- Schema and row-level security: profiles, admin emails, bookings (read side), saved kundlis. Policies are tested in PGlite by `npm test`.
+- Passwordless sign-in by emailed code or Google; guest bookings join the account once its email is proven.
+- `/account/`: "For you" (rashi + today's reading), bookings, saved kundlis, profile (with gender, and a phone number with its country code). "Save to my account" on the Kundli.
+- Welcome email (backend `POST /api/account/welcome`, once per account) and a one-tap Sign in button in the code email.
+- Personal touches when signed in: header initial, hero greeting, "your rashi" in the menu and Rashifal, Kundli Milan fills your side.
+- New menu: "Free tools" panel on desktop, a bottom sheet on phones (tab bar → Menu). Branded PDF reports with "Send PDF".
+- Waiting on the owner: apply both migrations and the settings in `docs/supabase/SKILL.md` (URLs, email template, Resend SMTP, Google, first owner, welcome email secrets + function deploy).
+
+Phases 1–2 are committed. Booking goes through WhatsApp until Phase 4.
 
 ---
 

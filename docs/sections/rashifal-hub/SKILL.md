@@ -16,4 +16,4 @@ Files: `src/components/section/rashifal-hub/` — `RashifalHub.tsx` (server: sum
 
 ## Behaviour
 
-Tabs Today · Tomorrow · This week · This month switch the grid (each period's grid is keyed, so it refreshes independently). Cards show glyph, name, opening lines, four meters and link to `/horoscope/<period>/<rashi>/`.
+Tabs Today · Tomorrow · This week · This month switch the grid (each period's grid is keyed, so it refreshes independently). Cards show glyph, name, opening lines, four meters and link to `/horoscope/<period>/<rashi>/`. A signed-in visitor's own rashi gets a gold ring and a "Your rashi" badge (`ui.json` → `horoscope.yourRashi`, from `useMe`).

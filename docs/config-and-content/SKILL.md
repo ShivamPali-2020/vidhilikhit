@@ -11,10 +11,10 @@ Everything a non-developer might want to change lives in data, not in components
 
 | File | Controls |
 |---|---|
-| `site.config.ts` | Brand name, practice, astrologer (years of practice), contact details, social links |
+| `site.config.ts` | Brand name, practice, astrologer (years of practice), contact details, the phone field's countries (`phoneCountries`: where it starts, which come first), social links |
 | `i18n.config.ts` | Languages, default language, labels, `isLocale()` |
 | `features.config.ts` | On/off switch per feature. Off → its links disappear everywhere |
-| `navigation.config.ts` | Header links, mobile-menu extras, mobile tab bar (shown once 3+ items are live), header CTA, footer columns and trust badges (hrefs are language-free) |
+| `navigation.config.ts` | Header links (`"tools"` marks where "Free tools ▾" sits), the free `tools` (desktop panel and the menu sheet's tiles), the sheet's "More" links, phones' tab bar (shown once 3+ items are live; "Menu" is added after them), header CTA, footer columns and trust badges (hrefs are language-free) |
 | `services.config.ts` / `remedies.config.ts` | Consultation prices, lengths and life areas; remedy → consultation links (see `docs/catalogs/SKILL.md`) |
 | `astro.config.ts` | Astrology engine settings: node type, dasha year, Rashifal time zone, default place (Pusad) — see `docs/astro-engine/SKILL.md` |
 | `horoscope.config.ts` | Rashi URL slugs, period order, lucky-colour swatches, graha colours and numbers |

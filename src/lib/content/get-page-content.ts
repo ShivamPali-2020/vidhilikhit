@@ -91,6 +91,11 @@ const pageContent: Record<PageKey, Record<Locale, () => Promise<unknown>>> = {
     hi: () => import("@/content/hi/horoscope-rashi.json").then((m) => m.default),
     mr: () => import("@/content/mr/horoscope-rashi.json").then((m) => m.default),
   },
+  account: {
+    en: () => import("@/content/en/account.json").then((m) => m.default),
+    hi: () => import("@/content/hi/account.json").then((m) => m.default),
+    mr: () => import("@/content/mr/account.json").then((m) => m.default),
+  },
 };
 
 /** Shape every page file must have; section content is validated by each section's schema. */

@@ -6,6 +6,7 @@ import { MobileTabBar } from "@/components/common/layout/MobileTabBar";
 import { Providers } from "@/components/common/providers/Providers";
 import { WhatsAppButton } from "@/components/common/WhatsAppButton";
 import { i18nConfig, isLocale } from "@/config/i18n.config";
+import { getAstroNames } from "@/lib/content/get-astro-content";
 import { fontVariables } from "@/lib/fonts";
 import { getDictionary } from "@/lib/i18n/dictionary";
 import { hasMobileTabBar } from "@/lib/navigation";
@@ -35,7 +36,7 @@ export async function generateMetadata({ params }: LayoutProps<"/[lang]">): Prom
 export default async function LanguageLayout({ children, params }: LayoutProps<"/[lang]">) {
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
-  const dict = await getDictionary(lang);
+  const [dict, names] = await Promise.all([getDictionary(lang), getAstroNames(lang)]);
 
   return (
     // `suppressHydrationWarning`: next-themes adds the theme class before React loads.
@@ -53,7 +54,7 @@ export default async function LanguageLayout({ children, params }: LayoutProps<"
           >
             {dict.a11y.skipToContent}
           </a>
-          <Header locale={lang} dict={dict} />
+          <Header locale={lang} dict={dict} rashiNames={names.rashis.map((rashi) => rashi.name)} />
           <main id="main">{children}</main>
           <Footer locale={lang} dict={dict} />
           <WhatsAppButton label={dict.a11y.whatsapp} message={dict.booking.general} aboveTabBar={hasMobileTabBar()} />

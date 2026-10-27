@@ -10,6 +10,7 @@ import { RashiGlyph } from "@/components/common/astro/RashiGlyph";
 import { ButtonLink } from "@/components/common/Button";
 import { LocalizedLink } from "@/components/common/LocalizedLink";
 import { rashiSlugs } from "@/config/horoscope.config";
+import { meSnapshot, parseMe } from "@/lib/account/me";
 import { summarize } from "@/lib/astro/rashifal-summary";
 import { at } from "@/lib/utils/at";
 import { cn } from "@/lib/utils/cn";
@@ -32,7 +33,7 @@ const SPRING = { type: "spring", stiffness: 70, damping: 16 } as const;
  * The wheel: twelve glyphs on a ring. Choosing one turns the wheel (a spring)
  * until it sits at the top, and shows its reading for today or tomorrow.
  * Phones get a swipeable row of chips instead of the ring. The choice is
- * remembered in this browser.
+ * remembered in this browser; a signed-in visitor starts on their own rashi.
  */
 export function RashifalWheelView({ today, tomorrow, names, labels, locale, cta }: RashifalWheelViewProps) {
   const [selected, setSelected] = useState(0);
@@ -48,7 +49,9 @@ export function RashifalWheelView({ today, tomorrow, names, labels, locale, cta 
 
   const restore = useEffectEvent(() => {
     try {
-      const saved = Number(window.localStorage.getItem(STORAGE_KEY));
+      // The visitor's last choice; otherwise, when signed in, their own Moon sign.
+      const stored = window.localStorage.getItem(STORAGE_KEY);
+      const saved = stored === null ? (parseMe(meSnapshot())?.moonSign ?? 0) : Number(stored);
       if (Number.isInteger(saved) && saved > 0 && saved < 12) {
         setSelected(saved);
         setTurn(-saved * 30);

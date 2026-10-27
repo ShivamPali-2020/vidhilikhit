@@ -1,5 +1,5 @@
 import { getPublicEnv } from "@/config/env";
-import type { ApiErrorBody, HealthResponse } from "@/types";
+import type { ApiErrorBody, HealthResponse, WelcomeResponse } from "@/types";
 
 /** Error thrown when the backend answers with a non-2xx status. */
 export class ApiError extends Error {
@@ -34,4 +34,7 @@ const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
 export const api = {
   /** Checks the backend is reachable. */
   health: () => request<HealthResponse>("/health"),
+  /** Asks for the welcome email (it goes once per account); `token` is the visitor's access token. */
+  welcome: (token: string) =>
+    request<WelcomeResponse>("/account/welcome", { method: "POST", headers: { Authorization: `Bearer ${token}` } }),
 };

@@ -3,7 +3,7 @@ import { tithiName } from "@/lib/astro/names";
 import { grahaOf, nakshatraLord, signLord } from "@/lib/astro/zodiac";
 import { fillTemplate, formatClockTime, formatLongDate } from "@/lib/format";
 import { at } from "@/lib/utils/at";
-import type { AstroNames, GrahaId, Kundli, Locale, UiDictionary } from "@/types";
+import type { AstroNames, BirthDetails, GrahaId, Kundli, Locale, UiDictionary } from "@/types";
 import type { ChartProps } from "./charts/chart-types";
 
 /**
@@ -26,6 +26,13 @@ export const formatUtcOffset = (minutes: number): string => {
 /** `{ d: 19.91, e: 77.58 }` → "19.91° N, 77.58° E". */
 export const formatCoordinates = (latitude: number, longitude: number): string =>
   `${Math.abs(latitude).toFixed(2)}° ${latitude >= 0 ? "N" : "S"}, ${Math.abs(longitude).toFixed(2)}° ${longitude >= 0 ? "E" : "W"}`;
+
+/** Birth date, time and place as short strings ("12 May 1990", "2:30 PM", "Pusad, …"), e.g. for PDF chips. */
+export const birthSummary = (birth: BirthDetails, labels: ToolLabels, locale: Locale): string[] => [
+  formatLongDate(birth.date, locale),
+  formatClockTime(birth.time, labels.form.picker),
+  birth.place.name,
+];
 
 /** Short graha names, keyed by id. */
 export const shortNames = (names: AstroNames): Record<GrahaId, string> =>

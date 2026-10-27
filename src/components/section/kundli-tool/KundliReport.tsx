@@ -3,6 +3,7 @@ import { FactList } from "@/components/common/astro/FactList";
 import {
   attributeFacts,
   birthFacts,
+  birthSummary,
   chartFor,
   keyFacts,
   planetRows,
@@ -11,7 +12,7 @@ import {
 import { PlanetTable } from "@/components/common/astro/PlanetTable";
 import { ReportPage } from "@/components/common/astro/report/ReportPage";
 import { activePeriod } from "@/lib/astro/dasha";
-import { fillTemplate, formatClockTime, formatMonthYearOf } from "@/lib/format";
+import { fillTemplate, formatMonthYearOf } from "@/lib/format";
 import { reportPalette } from "@/lib/pdf/report-theme";
 import { at } from "@/lib/utils/at";
 import { cn } from "@/lib/utils/cn";
@@ -40,8 +41,7 @@ export function KundliReport({
   now,
 }: KundliReportProps) {
   const k = labels.kundli;
-  const subtitle = `${kundli.birth.date} · ${formatClockTime(kundli.birth.time, labels.form.picker)} · ${kundli.birth.place.name}`;
-  const page = { title, subtitle, pages: 2, generatedOn, labels: labels.pdf };
+  const page = { title, details: birthSummary(kundli.birth, labels, locale), pages: 2, generatedOn, labels: labels.pdf };
   const maha = activePeriod(kundli.dasha, now) ?? at(kundli.dasha, 0);
   const period = (start: string, end: string) =>
     fillTemplate(k.period, { from: formatMonthYearOf(start, locale), to: formatMonthYearOf(end, locale) });
@@ -93,7 +93,7 @@ export function KundliReport({
       <ReportPage {...page} page={2}>
         <p className="font-display text-lg font-semibold text-fg">{k.planets}</p>
         <PlanetTable rows={planetRows(kundli, names, labels)} labels={k} dense className="mt-2" />
-        <div className="mt-6 grid grid-cols-2 gap-8">
+        <div className="mt-5 grid grid-cols-2 gap-8">
           <div>
             <p className="font-display text-lg font-semibold text-fg">{k.dasha}</p>
             <ul className="mt-2 text-sm">
@@ -101,7 +101,7 @@ export function KundliReport({
                 <li
                   key={entry.start}
                   className={cn(
-                    "flex justify-between border-b border-border/70 py-1.5",
+                    "flex justify-between border-b border-border/70 py-1",
                     entry === maha ? "font-semibold text-fg" : "text-muted",
                   )}
                 >
@@ -117,7 +117,7 @@ export function KundliReport({
             </p>
             <ul className="mt-2 text-sm">
               {maha.antardashas.map((entry) => (
-                <li key={entry.start} className="flex justify-between border-b border-border/70 py-1.5 text-muted">
+                <li key={entry.start} className="flex justify-between border-b border-border/70 py-1 text-muted">
                   <span>{names.grahas[entry.lord].name}</span>
                   <span>{period(entry.start, entry.end)}</span>
                 </li>
@@ -125,7 +125,7 @@ export function KundliReport({
             </ul>
           </div>
         </div>
-        <div className="mt-6 rounded-2xl border border-border p-4">
+        <div className="mt-4 rounded-2xl border border-border px-4 py-3">
           <p className="font-display text-lg font-semibold text-fg">
             {labels.manglik.title}: {labels.manglik.levels[kundli.manglik.level]}
           </p>

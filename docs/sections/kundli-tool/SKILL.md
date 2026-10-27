@@ -33,3 +33,6 @@ All other labels: `ui.json` → `tools` (form, actions, kundli, manglik, pdf).
   7. Vimshottari dasha accordion (running period open, colour dots).
   8. Manglik summary and the booking card.
 - Download PDF renders `KundliReport` off screen and saves it; Share uses the share sheet or copies the link.
+- "Save to my account" (`common/astro/SaveToAccount.tsx`, behind the `account` flag):
+  - signed in: saves the chart to `saved_kundlis`;
+  - signed out: goes to `/account/?next=` this chart and comes back after sign-in.

@@ -1,0 +1,95 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { PGlite } from "@electric-sql/pglite";
+
+/**
+ * A throwaway Postgres (PGlite, in memory) shaped like a Supabase project, so
+ * the migrations and their row-level security can be tested in `npm test`
+ * without Docker or the real database.
+ *
+ * It recreates only what the migrations rely on: the `anon`, `authenticated`
+ * and `service_role` roles, `auth.users`, `auth.uid()` (read from the request's
+ * JWT `sub`, as Supabase does), and Supabase's default grants, which give the
+ * API roles everything on new tables — so the tests also prove the migrations
+ * take those grants back.
+ */
+
+const SUPABASE_STUB = `
+  create role anon nologin;
+  create role authenticated nologin;
+  create role service_role nologin bypassrls;
+
+  create schema auth;
+  create table auth.users (
+    id uuid primary key default gen_random_uuid(),
+    email text,
+    email_confirmed_at timestamptz,
+    raw_user_meta_data jsonb default '{}'::jsonb
+  );
+  create function auth.uid() returns uuid language sql stable as $$
+    select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
+  $$;
+  grant usage on schema auth to anon, authenticated, service_role;
+  grant execute on function auth.uid() to anon, authenticated, service_role;
+
+  grant usage on schema public to anon, authenticated, service_role;
+  alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+  alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
+  alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
+`;
+
+const MIGRATIONS = join(import.meta.dirname, "..", "migrations");
+
+/** A fresh database with every migration in `supabase/migrations/` applied, in order. */
+export const createTestDatabase = async () => {
+  const db = new PGlite();
+  await db.exec(SUPABASE_STUB);
+  for (const file of readdirSync(MIGRATIONS).filter((name) => name.endsWith(".sql")).sort()) {
+    await db.exec(readFileSync(join(MIGRATIONS, file), "utf8"));
+  }
+
+  /** Runs as the database owner (like the SQL editor or the backend's secret key): no row-level security. */
+  const asOwner = async () => {
+    await db.exec("reset role; select set_config('request.jwt.claim.sub', '', false);");
+  };
+
+  /** Runs as a signed-in visitor, the way the website's requests arrive. */
+  const asUser = async (id: string) => {
+    await db.exec(`reset role; select set_config('request.jwt.claim.sub', '${id}', false); set role authenticated;`);
+  };
+
+  /** Runs as a visitor who isn't signed in. */
+  const asAnon = async () => {
+    await db.exec("reset role; select set_config('request.jwt.claim.sub', '', false); set role anon;");
+  };
+
+  /** Creates an account the way Supabase Auth does; `confirmed` = the email is proven. */
+  const createUser = async (email: string, options: { confirmed?: boolean; meta?: object } = {}) => {
+    await asOwner();
+    const { rows } = await db.query<{ id: string }>(
+      "insert into auth.users (email, email_confirmed_at, raw_user_meta_data) values ($1, $2, $3) returning id",
+      [email, options.confirmed === false ? null : new Date().toISOString(), JSON.stringify(options.meta ?? {})],
+    );
+    const id = rows[0]?.id;
+    if (!id) throw new Error("user not created");
+    return id;
+  };
+
+  /** Adds a booking the way the backend will (Phase 4): as a guest unless `userId` is given. */
+  const createBooking = async (email: string, userId: string | null = null) => {
+    await asOwner();
+    const { rows } = await db.query<{ id: string }>(
+      `insert into public.bookings (service_slug, starts_at, ends_at, contact_name, contact_email, amount_paise, user_id)
+       values ('match-making', now() + interval '2 days', now() + interval '2 days 30 minutes', 'Guest', $1, 219900, $2)
+       returning id`,
+      [email, userId],
+    );
+    const id = rows[0]?.id;
+    if (!id) throw new Error("booking not created");
+    return id;
+  };
+
+  return { db, asOwner, asUser, asAnon, createUser, createBooking };
+};
+
+export type TestDatabase = Awaited<ReturnType<typeof createTestDatabase>>;

@@ -25,6 +25,10 @@ export const siteConfig = {
       country: "IN",
     },
   },
+  phoneCountries: {
+    default: "IN",
+    popular: ["IN", "AE", "US", "GB", "CA", "AU", "NZ", "SG", "SA", "QA", "KW", "OM"],
+  },
   // Empty until Siddhesh shares his profiles; typed so code can read it before then.
   social: [] as SiteConfig["social"],
   since: 2026,

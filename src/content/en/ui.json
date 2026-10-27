@@ -18,6 +18,7 @@
   "nav": {
     "home": "Home",
     "services": "Consultations",
+    "tools": "Free tools",
     "kundli": "Free Kundli",
     "kundliMatching": "Kundli Milan",
     "manglik": "Manglik Check",
@@ -38,7 +39,21 @@
   "menu": {
     "title": "Menu",
     "talk": "Talk to Siddhesh",
-    "call": "Call"
+    "call": "Call",
+    "toolsNote": "Free, and calculated on your device.",
+    "more": "More",
+    "signIn": "Sign in",
+    "signInText": "Save kundlis and see your bookings",
+    "greeting": "Namaste, {name}",
+    "myAccount": "My account",
+    "rashiToday": "{rashi} today",
+    "toolHints": {
+      "kundli": "Birth chart, dasha and a PDF",
+      "kundliMatching": "Guna milan out of 36",
+      "manglik": "Is there Mangal dosha?",
+      "horoscope": "Today's reading for every rashi",
+      "panchang": "Tithi, nakshatra, Rahu Kaal"
+    }
   },
   "theme": {
     "label": "Colour theme",
@@ -47,6 +62,12 @@
   },
   "language": {
     "label": "Language"
+  },
+  "phone": {
+    "country": "Country code",
+    "popular": "Popular",
+    "all": "All countries",
+    "invalid": "A mobile number in {country} has {digits} digits."
   },
   "services": {
     "duration": "{minutes} min",
@@ -151,8 +172,14 @@
       "copied": "Link copied",
       "edit": "Change details",
       "pdfError": "Couldn't create the PDF. Please try again.",
+      "pdfSaved": "PDF saved. You'll find it in your Downloads.",
+      "sendPdf": "Send PDF",
       "calculating": "Calculating…",
-      "error": "Something went wrong with these details. Please check them and try again."
+      "error": "Something went wrong with these details. Please check them and try again.",
+      "saveToAccount": "Save to my account",
+      "savingToAccount": "Saving…",
+      "savedToAccount": "Saved to your account",
+      "saveToAccountError": "Couldn't save. Please try again."
     },
     "kundli": {
       "basics": "Birth details",
@@ -313,6 +340,7 @@
     },
     "saved": {
       "restored": "Welcome back! Your last details are filled in.",
+      "ownSide": "Your details are filled in as the {side}. Now add the other person's.",
       "clear": "Clear details"
     },
     "caution": {
@@ -362,6 +390,7 @@
     "dontKnow": "Don't know your rashi? Your free Kundli shows it.",
     "periodNav": "Reading period",
     "rashiNav": "Rashis",
-    "refreshing": "Updating for today…"
+    "refreshing": "Updating for today…",
+    "yourRashi": "Your rashi"
   }
 }

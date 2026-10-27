@@ -21,6 +21,8 @@ type SectionPageOptions = {
   config: PageConfig;
   /** Extra structured data for this page (business, person…). */
   jsonLd?: (locale: Locale, content: PageContent) => object[];
+  /** Keep the page out of search results (the account page); it is also left out of the sitemap. */
+  noindex?: boolean;
 };
 
 /**
@@ -49,12 +51,13 @@ const withBreadcrumbs = (
  * export default page.Page;
  * ```
  */
-export const createSectionPage = ({ page, path, config, jsonLd }: SectionPageOptions) => {
+export const createSectionPage = ({ page, path, config, jsonLd, noindex }: SectionPageOptions) => {
   const generateMetadata = async ({ params }: LangParams): Promise<Metadata> => {
     const { lang } = await params;
     if (!isLocale(lang)) return {};
     const { meta } = await getPageContent(page, lang);
-    return buildPageMetadata(lang, path, meta);
+    const metadata = buildPageMetadata(lang, path, meta);
+    return noindex ? { ...metadata, robots: { index: false, follow: false } } : metadata;
   };
 
   async function Page({ params }: LangParams) {

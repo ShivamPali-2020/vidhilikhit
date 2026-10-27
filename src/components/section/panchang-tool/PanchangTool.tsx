@@ -149,7 +149,10 @@ export function PanchangTool({ content, initial, names, labels, locale }: Pancha
             labels={labels.actions}
             shareTitle={title}
             onDownload={() =>
-              download(`panchang-${panchang.date}-${fileSlug(panchang.place.name.split(",")[0] ?? "")}.pdf`)
+              download(
+                `vidhilikhit-panchang-${panchang.date}-${fileSlug(panchang.place.name.split(",")[0] ?? "")}.pdf`,
+                title,
+              )
             }
           />
         </div>
@@ -177,7 +180,7 @@ export function PanchangTool({ content, initial, names, labels, locale }: Pancha
         <ReportSheet ref={reportRef} lang={locale}>
           <ReportPage
             title={title}
-            subtitle={fillTemplate(p.times, { place: panchang.place.name })}
+            details={[fillTemplate(p.times, { place: panchang.place.name })]}
             page={1}
             pages={1}
             generatedOn={formatLongDate(localDateKey(new Date(), panchang.place.timeZone), locale)}

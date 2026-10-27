@@ -43,7 +43,14 @@ Sizes after the switch from Cormorant (2026-10-25): page `<h1>` `text-[2.125rem]
 
 Performance: only Latin files are preloaded (Jakarta variable + Poppins 400/500/600 — 4 files). Poppins's Devanagari files are declared with `unicode-range` and load when Hindi/Marathi text (or ₹) appears. Add a weight only if the design really uses it.
 
-Header: the desktop links show from `xl` (1280 px); below that the menu button and the "Book Now" button. Poppins is wider than the old Mukta, and seven links don't fit at `lg`. The logo is `h-7` under 360px wide, so the header fits the smallest phones (320px).
+Header and menu (`components/common/layout/`):
+- **Desktop (from `lg`):** four links — Consultations, **Free tools ▾**, Remedies, About — then language, theme, the account button and "Book Now". "Free tools" opens `ToolsMenu`: a panel of tool tiles (indigo square with a gold icon, name, a one-line hint from `ui.json` → `menu.toolHints`) with "Book Now" as the last tile.
+- **Below `lg`:** `MenuSheet`, a `<dialog>` that slides up from the bottom on phones (`animate-sheet-up`, grab handle, max 88dvh) and in from the right on tablets (`animate-sheet-left`). Top to bottom: the visitor (greeting and "your rashi today", or "Sign in"), the tools as a 3-column grid of tiles with booking last (gold), "More" links, WhatsApp and call, then language and theme. A tap on the dimmed page closes it.
+- **Phones** open the sheet from the tab bar's last item, "Menu" (`openMenu()` in `menu-events.ts`); the header shows only the logo, language and the account button. Tablets use the header's menu button.
+- **Account button** (`AccountButton`): a person icon, or once signed in a gold circle with the person's initial (`useMe`).
+- The logo is `h-7` under 360px wide, so the header fits the smallest phones (320px).
+
+Phone numbers use `PhoneField` (`components/common/form/`): the flag and code in front, the phone's own country list laid invisibly over them (`siteConfig.phoneCountries.popular` first, then every country by name in the page's language), then the number. Typing or pasting "+44…" picks the country; a number of the wrong length gets "A mobile number in India has 10 digits" after leaving the field or on saving. Save `completePhone(value)` (`src/lib/phone/`): `"+919876543210"`, `""` when empty, `null` when it needs checking. Country codes and mobile lengths come from Google's libphonenumber data (`scripts/build-phone-countries.mjs`; the site doesn't load that library).
 
 Form fields that get focus (inputs, selects) use 16px text on phones, because iPhones zoom into anything smaller and jump the page. Long unbreakable text (email addresses) gets `[overflow-wrap:anywhere]`, so nothing pushes the page wider than the screen.
 
@@ -72,7 +79,7 @@ Traced once from the original 5000 px PNG into `public/brand/logo-sprite.svg` (s
 - Components: `Reveal` (single block), `StaggerGroup` + `StaggerItem` (lists).
 - Above the fold, use CSS (`motion-safe:animate-rise` + `[animation-delay:…]`) so content shows before JavaScript.
 - Animate only `transform` and `opacity`.
-- Tailwind keyframes: `rise`, `settle` (rise without fade — use for the page `<h1>`, the LCP element), `twinkle`, `orbit-slow(er)`, `orbit-inner/middle/outer` (graha rings), `float`, `shimmer`, `marquee` (Today in the Sky strip on phones), `scroll-cue`, `draw` (an SVG path with `pathLength={1}` and `strokeDasharray={1}` drawing itself — the hero's brush stroke), `nudge` (an arrow leaning on) and `halo` (a gold ring breathing out) — both on the journey cards.
+- Tailwind keyframes: `rise`, `settle` (rise without fade — use for the page `<h1>`, the LCP element), `twinkle`, `orbit-slow(er)`, `orbit-inner/middle/outer` (graha rings), `float`, `shimmer`, `marquee` (Today in the Sky strip on phones), `scroll-cue`, `draw` (an SVG path with `pathLength={1}` and `strokeDasharray={1}` drawing itself — the hero's brush stroke), `nudge` (an arrow leaning on) and `halo` (a gold ring breathing out) — both on the journey cards — and `sheet-up` / `sheet-left` (the menu sheet arriving).
 - 3D flips (remedy cards) use arbitrary properties (`[transform-style:preserve-3d]`, `[backface-visibility:hidden]`) and `motion-reduce:transition-none`.
 - Art lives in `components/common/art/` as SVG using `currentColor`, so it follows the theme. `ZodiacWheel` (hero): dial ticks, the twelve `RashiGlyph`s in a turning ring, `GrahaOrbits` inside and the logo mandala at the centre.
 - Tool drawings: rashi glyphs are our own SVGs (`components/common/astro/RashiGlyph.tsx`, never Unicode zodiac symbols, which phones show as emoji); toolkit tiles draw themselves once (`ToolArt`, `pathLength`); the Rashifal wheel turns on a spring the short way round.

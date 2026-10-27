@@ -8,15 +8,22 @@ import type { NavigationConfig } from "@/types";
 export const navigationConfig = {
   header: [
     { label: "services", href: "/services/", feature: "services" },
-    { label: "kundli", href: "/kundli/", feature: "kundli" },
-    { label: "kundliMatching", href: "/kundli-matching/", feature: "kundliMatching" },
-    { label: "horoscope", href: "/horoscope/", feature: "horoscope" },
-    { label: "panchang", href: "/panchang/", feature: "panchang" },
+    "tools",
     { label: "remedies", href: "/remedies/", feature: "remedies" },
     { label: "about", href: "/about/", feature: "about" },
   ],
+  tools: [
+    { label: "kundli", href: "/kundli/", feature: "kundli", icon: "sparkles" },
+    { label: "kundliMatching", href: "/kundli-matching/", feature: "kundliMatching", icon: "heart" },
+    { label: "manglik", href: "/manglik-dosha/", feature: "manglik", icon: "shield" },
+    { label: "horoscope", href: "/horoscope/", feature: "horoscope", icon: "sun" },
+    { label: "panchang", href: "/panchang/", feature: "panchang", icon: "calendar" },
+  ],
   mobileMenuExtras: [
+    { label: "services", href: "/services/", feature: "services" },
+    { label: "remedies", href: "/remedies/", feature: "remedies" },
     { label: "reviews", href: "/reviews/", feature: "reviews" },
+    { label: "about", href: "/about/", feature: "about" },
     { label: "contact", href: "/contact/", feature: "contact" },
   ],
   mobileTabBar: [
@@ -24,7 +31,6 @@ export const navigationConfig = {
     { label: "kundli", href: "/kundli/", feature: "kundli", icon: "sparkles" },
     { label: "horoscope", href: "/horoscope/", feature: "horoscope", icon: "sun" },
     { label: "book", href: "/services/", feature: "services", icon: "calendar" },
-    { label: "account", href: "/account/", feature: "account", icon: "user" },
   ],
   headerCta: { label: "bookNow", href: "/services/", feature: "services" },
   footer: {

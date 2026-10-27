@@ -3,6 +3,7 @@ import { getSectionDefinition } from "@/components/section/registry";
 import { i18nConfig } from "@/config/i18n.config";
 import { rashifalDetailSchema } from "@/components/section/rashifal-detail/rashifal-detail.schema";
 import { aboutPageConfig } from "@/config/pages/about.config";
+import { accountPageConfig } from "@/config/pages/account.config";
 import { contactPageConfig } from "@/config/pages/contact.config";
 import { homePageConfig } from "@/config/pages/home.config";
 import { horoscopePageConfig, horoscopeRashiPageConfig } from "@/config/pages/horoscope.config";
@@ -32,6 +33,7 @@ const keyPaths = (value: unknown, prefix = ""): string[] =>
 /** Each content file and the page layout that renders it. */
 const pages: [PageKey, PageConfig][] = [
   ["home", homePageConfig],
+  ["account", accountPageConfig],
   ["services", servicesPageConfig],
   ["service", servicePageConfig],
   ["about", aboutPageConfig],

@@ -14,7 +14,9 @@ Live: `https://jvafbdaadvygldiergic.supabase.co/functions/v1/api` (try `/health`
 supabase/functions/
   api/index.ts      Deno entry — the ONLY Deno-specific file: Deno.serve(app.fetch)
   api/deno.json     import map: bare specifiers → npm: packages (hono, hono/cors, …)
-  _shared/app.ts    createApp(env): the Hono app, all routes under /api
+  _shared/app.ts    createApp(env, fetch?): the Hono app, all routes under /api
+  _shared/account.ts  routes for signed-in visitors (POST /api/account/welcome)
+  _shared/emails/   emails as code: brand.ts (theme colours, escaping), welcome-copy.ts (en/hi/mr), welcome-email.ts
   _shared/env.ts    readEnv(source, runtime): typed settings from raw env vars
   _shared/*.test.ts Vitest tests — run the app in Node
 supabase/config.toml  [functions.api] verify_jwt = false (routes check auth themselves)
@@ -47,7 +49,23 @@ Shared types come straight from `src/types/` (e.g. `../../../src/types/api.ts`);
 | Deploy | `npm run functions:deploy` (bundled server-side, no Docker) |
 | Set a secret | `npx supabase secrets set NAME=value --project-ref jvafbdaadvygldiergic` |
 
-Secrets in use: `ALLOWED_ORIGINS` (comma-separated browser origins allowed by CORS — the website and local dev). Never commit secrets; never put them in `NEXT_PUBLIC_*`.
+Secrets in use:
+- `ALLOWED_ORIGINS`: comma-separated browser origins allowed by CORS (the website and local dev).
+- `RESEND_API_KEY`: Resend key with sending access (emails are off without it; the route answers 503).
+- `SITE_URL`: the website, for links and images in emails.
+- `EMAIL_FROM` (optional): the sender; defaults to Resend's test sender until the domain is verified.
+- Provided by Supabase itself: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEYS` (JSON; `default` is used).
+
+Never commit secrets; never put them in `NEXT_PUBLIC_*`.
+
+## Routes
+
+| Route | Who | What |
+|---|---|---|
+| `GET /api/health` | anyone | Is the backend up |
+| `POST /api/account/welcome` | signed-in visitor (`Authorization: Bearer <access token>`) | Sends the welcome email once per account (`docs/supabase/SKILL.md` → Welcome email). Acts with the visitor's own session; tests stand in for Supabase and Resend through the `fetch` passed to `createApp` |
+
+Emails are built in code (tables and inline styles, `color-scheme: light`), take colours from `src/config/theme.config.ts`, and are sent through Resend's HTTP API with an idempotency key (Edge Functions can't use SMTP ports). Preview one by rendering it to a file and opening it in a browser.
 
 ## Migrating later
 

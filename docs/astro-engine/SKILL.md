@@ -77,7 +77,9 @@ Pages bake the build day's readings; `useLiveRashifal` recalculates in the brows
 - Charts: `NorthIndianChart`, `SouthIndianChart` (`ChartView` adds the remembered style toggle), `RashiGlyph` (own SVG glyphs, not emoji).
 - `kundli-view.ts`: Kundli → display text, shared by screen and PDF.
 - PDF: `report/ReportPage.tsx` (`ReportSheet` off-screen, light-themed; `ReportPage` A4 frame) + `use-pdf-download.ts` → `src/lib/pdf/download-pdf.ts` (`html-to-image` + `jspdf`, both loaded on click). The browser draws each page, so Devanagari shapes correctly.
-- **PDF rules:** report layouts use fixed columns, never screen breakpoints (a phone would otherwise reflow the A4 page); SVG shapes inside a report take explicit colours (`palette={reportPalette}`), because the renderer ignores CSS on shapes inside an `<svg>`; no `dark:` classes in anything a report renders.
+- **PDF rules:** report layouts use fixed columns, never screen breakpoints (a phone would otherwise reflow the A4 page); SVG shapes inside a report take explicit colours (`palette={reportPalette}`), because the renderer ignores CSS on shapes inside an `<svg>`; no `dark:` classes in anything a report renders; glows are gradients, not `blur` (Safari's renderer drops filters).
+- **PDF look:** every page opens with a night-sky band like the results on screen (brand, title, `details` chips such as the formatted birth date, time and place from `birthSummary()`, the gold mandala) and closes with the disclaimer and page number. A page clips whatever runs past its foot, so check the longest language (Marathi) whenever a report grows. The Kundli is two pages, the others one.
+- **PDF download:** files are named `vidhilikhit-<tool>-<name>.pdf` and carry a title and author. `downloadPdf` saves the file and returns it; `ToolActions` then says where it went ("PDF saved…", `tools.actions.pdfSaved`) and, where the phone can share files, offers **Send PDF** (`navigator.share` with the file: WhatsApp, Drive…).
 - Rashifal UI: `rashifal/AreaMeters`, `LuckyChips`, `RashifalCard`, `use-live-rashifal.ts`.
 
 ## Adding a tool

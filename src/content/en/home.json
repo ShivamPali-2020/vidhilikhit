@@ -7,6 +7,7 @@
   "sections": {
     "hero": {
       "eyebrow": "Vidhilikhit by Nakshatra Astrology",
+      "greeting": "Namaste, {name}. Welcome back",
       "title": "Let the stars guide you",
       "titleHighlight": "guide you",
       "subtitle": "Personal Vedic astrology consultations with Siddhesh — 10+ years of practice, rooted in a family tradition of priests from East Maharashtra.",

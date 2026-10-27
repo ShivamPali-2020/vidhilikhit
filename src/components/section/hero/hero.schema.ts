@@ -9,6 +9,8 @@ export const heroSchema = z
   .object({
     /** Small line above the title. */
     eyebrow: z.string().min(1).optional(),
+    /** Replaces the eyebrow for a signed-in visitor; "{name}" is their first name. */
+    greeting: z.string().min(1).optional(),
     title: z.string().min(1),
     /** Words of the title drawn in gold with a brush stroke under them; must appear in `title`. */
     titleHighlight: z.string().min(1).optional(),

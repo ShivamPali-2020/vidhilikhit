@@ -25,3 +25,13 @@ export type ApiErrorBody = {
     message: string;
   };
 };
+
+/**
+ * Response of `POST /api/account/welcome` (called after signing in, with the
+ * visitor's session). `sent` is false when the welcome already went out, or
+ * their email isn't verified yet.
+ */
+export type WelcomeResponse = {
+  ok: true;
+  sent: boolean;
+};

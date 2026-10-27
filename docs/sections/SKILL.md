@@ -64,6 +64,7 @@ Pages are built by `createSectionPage({ page, path, config, jsonLd? })` (`src/co
 | `legal` | `docs/sections/legal/SKILL.md` | Policies |
 | `sky-today` | `docs/sections/sky-today/SKILL.md` | Home |
 | `toolkit` | `docs/sections/toolkit/SKILL.md` | Home |
+| `account` | `docs/sections/account/SKILL.md` | Account (`/account/`) |
 | `rashifal-wheel` | `docs/sections/rashifal-wheel/SKILL.md` | Home |
 | `kundli-tool` | `docs/sections/kundli-tool/SKILL.md` | Free Kundli |
 | `milan-tool` | `docs/sections/milan-tool/SKILL.md` | Kundli Milan |

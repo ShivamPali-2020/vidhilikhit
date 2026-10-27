@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import type { ApiErrorBody, HealthResponse } from "../../../src/types/api.ts";
+import { accountRoutes, type Fetch } from "./account.ts";
 import type { BackendEnv } from "./env.ts";
 
 /**
@@ -14,7 +15,7 @@ export const API_BASE_PATH = "/api";
  * The backend app. Routes are added here (or in modules it mounts) as phases
  * progress: bookings, payments, Google, emails, cron (docs/PLAN.md §8).
  */
-export const createApp = (env: BackendEnv) => {
+export const createApp = (env: BackendEnv, fetcher: Fetch = fetch) => {
   const app = new Hono().basePath(API_BASE_PATH);
 
   // Only the website (and local dev) may call the API from a browser.
@@ -37,6 +38,8 @@ export const createApp = (env: BackendEnv) => {
     };
     return c.json(body);
   });
+
+  app.route("/account", accountRoutes(env, fetcher));
 
   app.notFound((c) => {
     const body: ApiErrorBody = {

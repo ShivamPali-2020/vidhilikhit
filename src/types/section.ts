@@ -7,6 +7,7 @@
  */
 import type { ComponentType } from "react";
 import type { ZodType } from "zod";
+import type { AccountContent } from "@/components/section/account/account.schema";
 import type { ConsultationsContent } from "@/components/section/consultations/consultations.schema";
 import type { ContactContent } from "@/components/section/contact/contact.schema";
 import type { FaqContent } from "@/components/section/faq/faq.schema";
@@ -52,6 +53,7 @@ export type SectionContentMap = {
   "rashifal-wheel": RashifalWheelContent;
   "sky-today": SkyTodayContent;
   toolkit: ToolkitContent;
+  account: AccountContent;
 };
 
 /** Every section type the site knows about. */
@@ -92,6 +94,7 @@ export type SectionDefinition<TContent = unknown> = {
 };
 
 export type {
+  AccountContent,
   ConsultationsContent,
   ContactContent,
   FaqContent,

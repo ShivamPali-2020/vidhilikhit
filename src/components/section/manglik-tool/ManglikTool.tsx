@@ -3,7 +3,7 @@
 import { ArrowRight } from "lucide-react";
 import { BirthFields } from "@/components/common/astro/BirthFields";
 import { Chart, ChartStyleToggle, useChartStyle } from "@/components/common/astro/ChartView";
-import { chartFor, type ToolLabels } from "@/components/common/astro/kundli-view";
+import { birthSummary, chartFor, type ToolLabels } from "@/components/common/astro/kundli-view";
 import { ManglikCard } from "@/components/common/astro/ManglikCard";
 import { ReportPage, ReportSheet } from "@/components/common/astro/report/ReportPage";
 import { usePdfDownload } from "@/components/common/astro/report/use-pdf-download";
@@ -18,7 +18,7 @@ import { writeBirth } from "@/lib/astro/birth-link";
 import { deviceDateKey } from "@/lib/astro/time";
 import { fileSlug } from "@/lib/pdf/download-pdf";
 import { reportPalette } from "@/lib/pdf/report-theme";
-import { fillTemplate, formatClockTime, formatLongDate } from "@/lib/format";
+import { fillTemplate, formatLongDate } from "@/lib/format";
 import type { AstroNames, Locale, ManglikToolContent } from "@/types";
 import { ManglikBand } from "./ManglikBand";
 
@@ -89,7 +89,9 @@ export function ManglikTool({ content, names, labels, locale }: ManglikToolProps
             <ToolActions
               labels={labels.actions}
               shareTitle={title(result.kundli.birth.name)}
-              onDownload={() => download(`manglik-${fileSlug(result.kundli.birth.name)}.pdf`)}
+              onDownload={() =>
+                download(`vidhilikhit-manglik-${fileSlug(result.kundli.birth.name)}.pdf`, title(result.kundli.birth.name))
+              }
               onEdit={editDetails}
             />
           </div>
@@ -143,7 +145,7 @@ export function ManglikTool({ content, names, labels, locale }: ManglikToolProps
         <ReportSheet ref={reportRef} lang={locale}>
           <ReportPage
             title={title(result.kundli.birth.name)}
-            subtitle={`${result.kundli.birth.date} · ${formatClockTime(result.kundli.birth.time, labels.form.picker)} · ${result.kundli.birth.place.name}`}
+            details={birthSummary(result.kundli.birth, labels, locale)}
             page={1}
             pages={1}
             generatedOn={formatLongDate(deviceDateKey(result.at), locale)}

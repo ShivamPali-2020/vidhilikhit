@@ -37,6 +37,13 @@ export type SiteConfig = {
     yearsOfPractice: number;
   };
   contact: ContactDetails;
+  /** The phone field's country list (`src/lib/phone/`), as ISO codes. */
+  phoneCountries: {
+    /** Chosen when the field starts empty. */
+    default: string;
+    /** Listed first, where most clients call from. */
+    popular: readonly string[];
+  };
   /** Social profile URLs (empty until accounts exist). */
   social: { platform: string; url: string }[];
   /** Calendar year the site was first published, for the copyright line. */
@@ -65,7 +72,7 @@ export type FeatureFlags = Record<FeatureKey, boolean>;
 export type NavLabelKey = keyof UiDictionary["nav"];
 
 /** Icon names the navigation may use (mapped to lucide icons in the components). */
-export type NavIcon = "home" | "sparkles" | "sun" | "calendar" | "user" | "heart";
+export type NavIcon = "home" | "sparkles" | "sun" | "calendar" | "user" | "heart" | "shield";
 
 /** One navigation link. `href` is language-free ("/kundli/"); the locale is added when rendered. */
 export type NavItem = {
@@ -100,9 +107,13 @@ export type FooterBadge = {
 
 /** Navigation for header, mobile menu, mobile tab bar and footer. */
 export type NavigationConfig = {
-  header: NavItem[];
-  /** Extra links shown under the header links in the mobile menu. */
+  /** Header links (from `lg`); `"tools"` is where the "Free tools" menu sits among them. */
+  header: (NavItem | "tools")[];
+  /** The free tools: a panel under "Free tools" on desktop, a grid of tiles in the menu sheet. */
+  tools: NavItem[];
+  /** The menu sheet's "More" links, under the tools. */
   mobileMenuExtras: NavItem[];
+  /** Phones' bottom bar; a "Menu" button that opens the menu sheet is added after these. */
   mobileTabBar: NavItem[];
   /** Gold "Book Now" button in the header. */
   headerCta: NavItem;

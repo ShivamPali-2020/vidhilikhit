@@ -2,8 +2,8 @@
 
 import { CircleAlert, CircleCheck, Info } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { BirthFields, completeBirth } from "@/components/common/astro/BirthFields";
-import type { ToolLabels } from "@/components/common/astro/kundli-view";
+import { BirthFields, completeBirth, emptyBirth } from "@/components/common/astro/BirthFields";
+import { birthSummary, type ToolLabels } from "@/components/common/astro/kundli-view";
 import { ManglikCard } from "@/components/common/astro/ManglikCard";
 import { ReportPage, ReportSheet } from "@/components/common/astro/report/ReportPage";
 import { usePdfDownload } from "@/components/common/astro/report/use-pdf-download";
@@ -12,15 +12,17 @@ import { ToolActions } from "@/components/common/astro/ToolActions";
 import { ToolCaution } from "@/components/common/astro/ToolCaution";
 import { ToolFormCard } from "@/components/common/astro/ToolFormCard";
 import { scrollBehavior } from "@/components/common/astro/use-birth-tool";
-import { SAVED_KEYS, useSavedDrafts } from "@/components/common/astro/use-saved-drafts";
+import { loadDrafts } from "@/components/common/astro/saved-birth";
+import { SAVED_KEYS, SELF, useSavedDrafts } from "@/components/common/astro/use-saved-drafts";
 import { ButtonLink } from "@/components/common/Button";
+import { meSnapshot, parseMe } from "@/lib/account/me";
 import { clearHash, hashParams, readBirth, replaceHash, writeBirth } from "@/lib/astro/birth-link";
 import { deviceDateKey } from "@/lib/astro/time";
 import { grahaOf } from "@/lib/astro/zodiac";
-import { fillTemplate, formatClockTime, formatLongDate } from "@/lib/format";
+import { fillTemplate, formatLongDate } from "@/lib/format";
 import { fileSlug } from "@/lib/pdf/download-pdf";
 import { cn } from "@/lib/utils/cn";
-import type { AstroNames, BirthDetails, Kundli, Locale, MilanResult, MilanToolContent } from "@/types";
+import type { AstroNames, BirthDetails, Gender, Kundli, Locale, MilanResult, MilanToolContent } from "@/types";
 import { kootaValue } from "./koota-values";
 import { KootaCards } from "./KootaCards";
 import { MatchBand } from "./MatchBand";
@@ -41,13 +43,18 @@ const PREFIX = { boy: "b", girl: "g" } as const;
 
 const isManglik = (kundli: Kundli) => kundli.manglik.level === "strong" || kundli.manglik.level === "mild";
 
+/** The side of the form that is the signed-in person's own, from the gender in their profile. */
+const SIDE_OF: Record<Gender, Person> = { male: "boy", female: "girl" };
+
 /**
  * Kundli Milan: Ashtakoota guna matching out of 36 plus a Manglik check for
  * both partners. Calculated in the browser; shareable through the URL hash.
  * What the visitor types is remembered on this device (`useSavedDrafts`,
  * never sent anywhere), so coming back later finds the form filled in;
  * "Clear details" forgets it. A shared link opens its result without
- * overwriting the visitor's own saved details.
+ * overwriting the visitor's own saved details. With nothing saved yet, a
+ * signed-in person who gave their gender finds their own details already on
+ * their side (from this device's "your details").
  */
 export function MilanTool({ content, names, labels, locale }: MilanToolProps) {
   const saved = useSavedDrafts(SAVED_KEYS.milan, PEOPLE);
@@ -56,6 +63,8 @@ export function MilanTool({ content, names, labels, locale }: MilanToolProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showErrors, setShowErrors] = useState(false);
+  // Which side was filled in with the person's own details (says so above the form).
+  const [ownSide, setOwnSide] = useState<Person | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
   const { printing, ref: reportRef, download } = usePdfDownload();
@@ -97,7 +106,13 @@ export function MilanTool({ content, names, labels, locale }: MilanToolProps) {
       void calculate(boyBirth, girlBirth);
       return;
     }
-    saved.restore();
+    if (saved.restore()) return;
+    const gender = parseMe(meSnapshot())?.gender;
+    const own = loadDrafts(SAVED_KEYS.self, SELF)?.self;
+    if (!gender || !own) return;
+    const side = SIDE_OF[gender];
+    saved.show({ boy: emptyBirth(), girl: emptyBirth(), [side]: own });
+    setOwnSide(side);
   });
   useEffect(() => {
     const frame = requestAnimationFrame(() => restore());
@@ -106,6 +121,7 @@ export function MilanTool({ content, names, labels, locale }: MilanToolProps) {
 
   const clearDetails = () => {
     saved.clear();
+    setOwnSide(null);
     setMatch(null);
     setShowErrors(false);
     setError(null);
@@ -196,7 +212,13 @@ export function MilanTool({ content, names, labels, locale }: MilanToolProps) {
         className="mx-auto max-w-5xl"
       >
         {saved.hasDetails ? (
-          <SavedDetailsBar restored={saved.restored} labels={labels.saved} onClear={clearDetails} className="mb-6" />
+          <SavedDetailsBar
+            restored={saved.restored || ownSide !== null}
+            message={ownSide ? fillTemplate(labels.saved.ownSide, { side: labels.form[ownSide] }) : undefined}
+            labels={labels.saved}
+            onClear={clearDetails}
+            className="mb-6"
+          />
         ) : null}
         <div className="grid gap-8 lg:grid-cols-2">
           {PEOPLE.map((person) => (
@@ -231,7 +253,10 @@ export function MilanTool({ content, names, labels, locale }: MilanToolProps) {
               labels={labels.actions}
               shareTitle={title(match)}
               onDownload={() =>
-                download(`kundli-milan-${fileSlug(`${match.boy.birth.name} ${match.girl.birth.name}`)}.pdf`)
+                download(
+                  `vidhilikhit-kundli-milan-${fileSlug(`${match.boy.birth.name} ${match.girl.birth.name}`)}.pdf`,
+                  title(match),
+                )
               }
               onEdit={() => formRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: "start" })}
             />
@@ -315,7 +340,10 @@ export function MilanTool({ content, names, labels, locale }: MilanToolProps) {
         <ReportSheet ref={reportRef} lang={locale}>
           <ReportPage
             title={title(match)}
-            subtitle={`${nameOf(match.boy, labels.form.boy)} · ${nameOf(match.girl, labels.form.girl)}`}
+            details={[
+              `${labels.form.boy}: ${nameOf(match.boy, labels.form.boy)}`,
+              `${labels.form.girl}: ${nameOf(match.girl, labels.form.girl)}`,
+            ]}
             page={1}
             pages={1}
             generatedOn={formatLongDate(deviceDateKey(match.at), locale)}
@@ -348,9 +376,7 @@ export function MilanTool({ content, names, labels, locale }: MilanToolProps) {
                   <p className="font-semibold text-fg">
                     {nameOf(kundli, index === 0 ? labels.form.boy : labels.form.girl)}
                   </p>
-                  <p className="text-muted">
-                    {kundli.birth.date} · {formatClockTime(kundli.birth.time, labels.form.picker)} · {kundli.birth.place.name}
-                  </p>
+                  <p className="text-muted">{birthSummary(kundli.birth, labels, locale).join(" · ")}</p>
                   <p className="mt-1 text-fg">
                     {labels.manglik.title}: {labels.manglik.levels[kundli.manglik.level]}
                   </p>

@@ -1,4 +1,5 @@
 import type { SectionContentMap, SectionDefinition, SectionType } from "@/types";
+import { accountSection } from "./account";
 import { consultationsSection } from "./consultations";
 import { contactSection } from "./contact";
 import { faqSection } from "./faq";
@@ -44,6 +45,7 @@ export const sectionRegistry: { [K in SectionType]: SectionDefinition<SectionCon
   "rashifal-wheel": rashifalWheelSection,
   "sky-today": skyTodaySection,
   toolkit: toolkitSection,
+  account: accountSection,
 };
 
 /**

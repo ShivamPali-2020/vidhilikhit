@@ -18,6 +18,7 @@ Everything is on free plans (docs/PLAN.md §17).
 - `wrangler.jsonc`: assets-only Worker; `name` **must** stay `vidhilikhit` (matches the dashboard). `html_handling: auto-trailing-slash`, `not_found_handling: 404-page`.
 - `public/_headers`: security headers, long caching for `/_next/static/*`, a day for `/brand/*`, `/images/*`, `/og/*`, a week for `/data/*` (the birth-place list; rename it `places-v2.json` if its format changes). `public/_redirects`: 301s from the old Wix URLs (checked with `npm run preview`).
 - Local check exactly as Cloudflare serves it: `npm run preview` → http://localhost:8787.
+- **Database first.** When a change adds a migration, apply it (`npx supabase db push`, `docs/supabase/SKILL.md`) before deploying the site or the function, and before trying it on `npm run dev`. The website reads the new columns straight away; on the old schema the account page can't load ("Couldn't load your account").
 
 ### Automatic deploys (Workers Builds)
 
@@ -57,4 +58,6 @@ Secrets (Supabase secret key, Razorpay key secret, Resend key, Google client sec
 - [ ] Google Business Profile "Vidhilikhit by Nakshatra Astrology" (Pusad) with the site link; add social profiles to `siteConfig.social`.
 - [x] `public/_redirects` for every old Wix URL (301) — done in Phase 1; re-check against the Wix sitemap at launch.
 - [ ] Razorpay live keys (Siddhesh's account) + webhook; Resend domain verified; Google OAuth app published.
+- [ ] Function secrets: `SITE_URL` → the real domain; `EMAIL_FROM` → `Vidhilikhit <no-reply@vidhilikhit.in>` once Resend has verified the domain (it needs an MX record on `send.vidhilikhit.in`, which Wix DNS can't hold). Redeploy the function.
+- [ ] Supabase Auth: add the real domain to Site URL and Redirect URLs, and to the Google OAuth client's JavaScript origins (`docs/supabase/SKILL.md`).
 - [ ] Daily rebuild at 00:05 IST (Supabase `pg_cron` → Cloudflare deploy hook) so Rashifal and Panchang HTML match the day; readings already refresh in the browser without it.

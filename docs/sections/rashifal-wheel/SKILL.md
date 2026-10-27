@@ -20,5 +20,5 @@ Readings come from the Rashifal generator (`docs/astro-engine/SKILL.md` → Rash
 
 - From `md`: a ring of twelve glyph buttons (`role="group"`, `aria-pressed`); choosing one springs the ring the short way round until it is at the top. Phones: a swipeable chip row.
 - Panel: Today/Tomorrow toggle, opening paragraph, four meters, lucky colour and number, link to the full reading.
-- The choice is remembered in `localStorage` (`vl-rashi`, wrapped in try/catch).
+- The choice is remembered in `localStorage` (`vl-rashi`, wrapped in try/catch). Before any choice, a signed-in visitor starts on their own Moon sign (`Me.moonSign`).
 - Baked readings are refreshed in the browser when the build is older than today (`useLiveRashifal`).

@@ -12,6 +12,7 @@ Files: `src/components/section/hero/` (`Hero.tsx`, `hero.schema.ts`, `index.ts`)
 | Field | Type | Notes |
 |---|---|---|
 | `eyebrow` | string, optional | Brand pill above the title, with the logo mandala ("Vidhilikhit by Nakshatra Astrology" — also gives search engines the brand name as visible text) |
+| `greeting` | string, optional | Replaces the pill's text for a signed-in visitor once the page loads ("Namaste, {name}. Welcome back"; `HeroGreeting`, from `useMe`). The page's HTML always has the eyebrow. |
 | `title` | string | The `<h1>` — one per page |
 | `titleHighlight` | string, optional | Words of `title` drawn in `accent-ink` with a gold brush stroke that draws itself; must be part of `title` (validated) |
 | `subtitle` | string | One or two sentences |

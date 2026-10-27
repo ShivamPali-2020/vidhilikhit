@@ -5,6 +5,8 @@ import type { UiDictionary } from "@/types";
 type SavedDetailsBarProps = {
   /** The form was filled from this device: say so. */
   restored: boolean;
+  /** Said instead of the usual "Welcome back" line (e.g. Kundli Milan filling in your own side). */
+  message?: string;
   labels: UiDictionary["tools"]["saved"];
   onClear: () => void;
   className?: string;
@@ -15,7 +17,7 @@ type SavedDetailsBarProps = {
  * details are filled in." when they came from this device, and always a
  * "Clear details" button that forgets them.
  */
-export function SavedDetailsBar({ restored, labels, onClear, className }: SavedDetailsBarProps) {
+export function SavedDetailsBar({ restored, message, labels, onClear, className }: SavedDetailsBarProps) {
   return (
     <div
       className={cn(
@@ -27,7 +29,7 @@ export function SavedDetailsBar({ restored, labels, onClear, className }: SavedD
       {restored ? (
         <p className="flex items-center gap-2 text-fg">
           <History className="size-4 shrink-0 text-accent-ink" aria-hidden />
-          {labels.restored}
+          {message ?? labels.restored}
         </p>
       ) : null}
       <button

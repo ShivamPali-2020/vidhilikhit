@@ -102,6 +102,15 @@ const config: Config = {
           "0%": { boxShadow: `0 0 0 0 rgb(${toRgbChannels(themeConfig.brand.gold)} / 0.5)` },
           "70%, 100%": { boxShadow: `0 0 0 14px rgb(${toRgbChannels(themeConfig.brand.gold)} / 0)` },
         },
+        // The menu sheet: up from the bottom on phones, in from the right on tablets.
+        "sheet-up": {
+          from: { transform: "translateY(100%)" },
+          to: { transform: "translateY(0)" },
+        },
+        "sheet-left": {
+          from: { transform: "translateX(100%)" },
+          to: { transform: "translateX(0)" },
+        },
         // Hero's "scroll down" cue.
         "scroll-cue": {
           "0%": { opacity: "0", transform: "translateY(-4px)" },
@@ -126,6 +135,8 @@ const config: Config = {
         draw: "draw 1.1s cubic-bezier(0.65, 0, 0.35, 1) 0.6s both",
         nudge: "nudge 1.8s ease-in-out infinite",
         halo: "halo 2.6s ease-out infinite",
+        "sheet-up": "sheet-up 0.38s cubic-bezier(0.22, 1, 0.36, 1) both",
+        "sheet-left": "sheet-left 0.38s cubic-bezier(0.22, 1, 0.36, 1) both",
       },
     },
   },

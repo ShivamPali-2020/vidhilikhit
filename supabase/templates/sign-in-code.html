@@ -1,0 +1,63 @@
+<!--
+  Supabase Auth email for signing in. Paste everything below this comment into BOTH
+  Dashboard → Authentication → Emails → Templates → "Magic Link" and "Confirm signup"
+  (first-time visitors get the second one). Subject for both:
+  Your Vidhilikhit sign-in code · साइन-इन कोड
+  {{ .Token }} is the 6-digit code to type. The button opens the page the visitor
+  came from ({{ .RedirectTo }}: the account page, sent by the website) with
+  #token_hash={{ .TokenHash }}, which signs them in without typing (AccountView).
+  English, Hindi and Marathi together: Supabase sends one template to everyone.
+  Colours match src/config/theme.config.ts (and the welcome email).
+-->
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light only">
+<meta name="supported-color-schemes" content="light only">
+</head>
+<body style="margin:0;padding:0;background:#FFFBF2">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0">Your code: {{ .Token }} · Tap Sign in, or type the code on the website.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#FFFBF2" style="background:#FFFBF2">
+  <tr>
+    <td align="center" style="padding:24px 12px">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#FFFFFF" style="max-width:480px;border-radius:24px;overflow:hidden;border:1px solid #E6DCCB">
+        <tr>
+          <td align="center" bgcolor="#16003B" style="padding:28px 24px 26px;background-color:#16003B;background-image:radial-gradient(70% 80% at 50% 0%,rgba(246,172,11,0.28),rgba(22,0,59,0) 70%)">
+            <img src="{{ .SiteURL }}/email/mandala-gold.png" width="56" height="56" alt="" style="display:block;margin:0 auto 12px;width:56px;height:56px;border:0">
+            <p style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:12px;font-weight:bold;color:#F6AC0B"><span style="letter-spacing:4px">VIDHILIKHIT</span> &middot; <span style="font-size:13px">विधिलिखित</span></p>
+            <h1 style="margin:10px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:24px;line-height:30px;color:#FFFBF2">Your sign-in code</h1>
+            <p style="margin:4px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:20px;color:#CFC4E6">आपका साइन-इन कोड · तुमचा साइन-इन कोड</p>
+          </td>
+        </tr>
+        <tr>
+          <td align="center" style="padding:26px 24px 8px">
+            <p style="margin:0;padding:16px 8px;background:#F7F0E1;border:1px dashed #E6DCCB;border-radius:16px;font-family:'Courier New',Courier,monospace;font-size:36px;font-weight:bold;letter-spacing:10px;color:#2A0F5C;text-align:center;-webkit-user-select:all;user-select:all">{{ .Token }}</p>
+            <p style="margin:12px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:21px;color:#5B4E72">Type this code on the website, or tap the button to sign in straight away.</p>
+            <p style="margin:4px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:21px;color:#5B4E72">यह कोड वेबसाइट पर लिखें, या सीधे साइन इन के लिए बटन दबाएँ। · हा कोड वेबसाइटवर टाका, किंवा थेट साइन इनसाठी बटण दाबा.</p>
+          </td>
+        </tr>
+        <tr>
+          <td align="center" style="padding:18px 24px 6px">
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                <td bgcolor="#2A0F5C" style="border-radius:999px;background:#2A0F5C">
+                  <a href="{{ .RedirectTo }}#token_hash={{ .TokenHash }}" target="_blank" style="display:inline-block;padding:14px 30px;font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:bold;line-height:20px;color:#FFFBF2;text-decoration:none;border-radius:999px">Sign in &middot; साइन इन</a>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:20px 24px 24px">
+            <p style="margin:0;border-top:1px solid #E6DCCB;padding-top:16px;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#5B4E72">It works once and expires in 10 minutes. If you didn't ask for it, you can ignore this email.<br>यह कोड एक ही बार और 10 मिनट तक चलता है। यदि आपने नहीं माँगा, तो इस ईमेल को अनदेखा करें।<br>हा कोड एकदाच आणि 10 मिनिटे चालतो. तुम्ही मागितला नसल्यास, या ईमेलकडे दुर्लक्ष करा.</p>
+          </td>
+        </tr>
+      </table>
+      <p style="max-width:480px;margin:14px auto 0;text-align:center;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#5B4E72">Vidhilikhit by Nakshatra Astrology · Pusad, Maharashtra</p>
+    </td>
+  </tr>
+</table>
+</body>
+</html>

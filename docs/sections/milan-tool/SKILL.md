@@ -36,6 +36,7 @@ Labels: `ui.json` → `tools.milan`, which includes `legend` (full / some / no p
 What the visitor types is saved on every edit in `localStorage` (`SAVED_KEYS.milan`, through `common/astro/use-saved-drafts.ts`) and never sent anywhere. `SavedDetailsBar` shows the note and the button.
 - **Coming back:** on a later visit the form is filled in, with a "Welcome back" line. "Clear details" empties the form and the result, and removes the saved entry and the hash.
 - **Shared links:** a shared link opens its result but is not saved over the visitor's own details. Only their edits are saved.
+- **Your own side:** with nothing saved for Milan yet, a signed-in visitor whose profile gives their gender finds their own details (this device's `SAVED_KEYS.self`) already filled in on that side: male → boy, female → girl. The bar says so (`tools.saved.ownSide`). It's remembered once they edit the form.
 - **Safety:** every saved field is checked when it is read back (bad fields come back empty). Blocked storage just means nothing is remembered.
 - **Privacy policy:** the "Cookies and local storage" section (`privacy.json`) mentions this. Keep it in step if more tools start remembering details.
 

@@ -8,6 +8,7 @@ import { isFeatureOn } from "@/config/features.config";
 import { getDictionary } from "@/lib/i18n/dictionary";
 import { cn } from "@/lib/utils/cn";
 import type { HeroContent, SectionProps } from "@/types";
+import { HeroGreeting } from "./HeroGreeting";
 import { QuickKundliCardLazy } from "./QuickKundliCard.lazy";
 
 /** The title with its highlighted words in gold over a hand-drawn brush stroke. */
@@ -53,7 +54,7 @@ function HeroTitle({ title, highlight }: { title: string; highlight?: string }) 
  * fast. Without the Kundli tool the wheel stands alone as the illustration.
  */
 export async function Hero({ id, content, locale }: SectionProps<HeroContent>) {
-  const { eyebrow, title, titleHighlight, subtitle, primaryCta, secondaryCta, stats, quickKundli } = content;
+  const { eyebrow, greeting, title, titleHighlight, subtitle, primaryCta, secondaryCta, stats, quickKundli } = content;
   const card = quickKundli && isFeatureOn("kundli") ? quickKundli : null;
   const dict = card ? await getDictionary(locale) : null;
 
@@ -77,7 +78,7 @@ export async function Hero({ id, content, locale }: SectionProps<HeroContent>) {
               <span className="grid size-7 place-items-center rounded-full bg-brand-indigo">
                 <Logo variant="mark" markClassName="text-brand-gold" className="size-5" />
               </span>
-              {eyebrow}
+              <HeroGreeting eyebrow={eyebrow} greeting={greeting} />
             </p>
           ) : null}
 
