@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { getSectionDefinition } from "@/components/section/registry";
 import { i18nConfig } from "@/config/i18n.config";
+import { getDashboardContent } from "@/components/dashboard/dashboard.schema";
 import { bookingSchema } from "@/components/section/booking/booking.schema";
 import { rashifalDetailSchema } from "@/components/section/rashifal-detail/rashifal-detail.schema";
 import { aboutPageConfig } from "@/config/pages/about.config";
@@ -86,6 +87,14 @@ describe("content files", () => {
       const { sections } = await getPageContent("book", locale);
       const result = bookingSchema.safeParse(sections.booking);
       expect(result.success, `book (${locale}): ${result.error?.message ?? ""}`).toBe(true);
+    }
+  });
+
+  it("has the dashboard's words, with a line for every kind of booking change the backend records", () => {
+    const kinds = getDashboardContent().booking.history.kinds;
+    const recorded = ["payment_authorized", "hold_expired", "order_failed", "confirmed", "confirmed_new_time", "rescheduled"];
+    for (const kind of [...recorded, "declined", "auto_declined", "cancelled_by_client", "refund_processed", "refund_failed", "completed"]) {
+      expect(kinds[kind], kind).toBeTruthy();
     }
   });
 

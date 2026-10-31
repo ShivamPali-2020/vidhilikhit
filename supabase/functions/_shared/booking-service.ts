@@ -17,6 +17,7 @@ import {
   bookingConfirmedEmail,
   bookingDeclinedEmail,
   bookingLocale,
+  bookingMovedEmail,
   bookingReceivedEmail,
   ownerCancelledEmail,
   ownerNewBookingEmail,
@@ -40,6 +41,8 @@ export type BookingRow = {
   service_slug: string;
   starts_at: string;
   ends_at: string;
+  /** `ends_at` plus the gap after the session. */
+  busy_until: string;
   status: BookingStatus;
   contact_name: string;
   contact_email: string;
@@ -82,6 +85,17 @@ export class BookingProblem extends Error {
 const iso = (instant: number) => new Date(instant).toISOString();
 const q = encodeURIComponent;
 
+/** Busy intervals with one stretch cut out (a booking's own calendar event, when moving it). */
+const withoutStretch = (busy: BusyInterval[], start: number, end: number): BusyInterval[] =>
+  busy.flatMap((interval) =>
+    interval.end <= start || interval.start >= end
+      ? [interval]
+      : [
+          ...(interval.start < start ? [{ start: interval.start, end: start }] : []),
+          ...(interval.end > end ? [{ start: end, end: interval.end }] : []),
+        ],
+  );
+
 /** Whether the details match what the consultation asks for. */
 const detailsComplete = (asks: ServiceConfig["asks"], details: BookingDetailsInput): boolean => {
   switch (asks) {
@@ -97,11 +111,14 @@ const detailsComplete = (asks: ServiceConfig["asks"], details: BookingDetailsInp
 };
 
 /**
- * Everything a booking goes through, shared by the routes: open times, holding
- * a time while the client pays, the payment being authorised (held), the
- * owner confirming (charged, Google Calendar event with Meet) or declining,
- * the client cancelling (refund under the policy), refunds settling, and the
- * scheduled sweep. Bookings change status only through `move_booking()`, so
+ * Everything a booking goes through, shared by the routes: open times, the
+ * client's request and payment being authorised (held), the owner confirming
+ * (charged, Google Calendar event with Meet) — at the asked time or another —
+ * declining or rescheduling, the client cancelling (refund under the policy),
+ * refunds settling, and the scheduled sweep.
+ *
+ * Only confirmed sessions take a time: several clients may request the same
+ * one, and the owner picks. Bookings change only through `move_booking()`, so
  * every change is recorded and two changes can't cross.
  */
 export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () => number = Date.now) => {
@@ -109,6 +126,8 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
   const razorpay = createRazorpay(env, fetcher);
   const google = createGoogle(env, fetcher, db);
   const rules = bookingConfig;
+  /** The owner may move a booking to any open time, however soon. */
+  const ownerRules = { ...rules, minNoticeMinutes: 0 };
 
   const serviceOf = (slug: string): ServiceConfig | undefined => servicesConfig.find((service) => service.slug === slug);
 
@@ -165,22 +184,23 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
     }
   };
 
-  /** Times already taken (live bookings with their gap; a lapsed hold no longer counts). */
-  const takenTimes = async (from: number, to: number): Promise<BusyInterval[]> => {
-    const rows = await db.select<{ starts_at: string; busy_until: string; status: BookingStatus; hold_expires_at: string | null }>(
-      `bookings?select=starts_at,busy_until,status,hold_expires_at&status=in.(held,awaiting_approval,confirmed)&busy_until=gt.${q(iso(from))}&starts_at=lt.${q(iso(to))}`,
+  /** Times taken by confirmed sessions (with their gap). Requests don't block anyone. */
+  const takenTimes = async (from: number, to: number, except?: string): Promise<BusyInterval[]> => {
+    const rows = await db.select<{ id: string; starts_at: string; busy_until: string }>(
+      `bookings?select=id,starts_at,busy_until&status=eq.confirmed&busy_until=gt.${q(iso(from))}&starts_at=lt.${q(iso(to))}`,
     );
-    const at = now();
-    return rows
-      .filter((row) => row.status !== "held" || !row.hold_expires_at || Date.parse(row.hold_expires_at) > at)
-      .map((row) => ({ start: Date.parse(row.starts_at), end: Date.parse(row.busy_until) }));
+    return rows.filter((row) => row.id !== except).map((row) => ({ start: Date.parse(row.starts_at), end: Date.parse(row.busy_until) }));
   };
 
-  /** Taken times plus Google Calendar busy times. If Google can't be reached, bookings still work (Siddhesh confirms each one). */
-  const busyTimes = async (): Promise<BusyInterval[]> => {
+  /**
+   * Confirmed sessions plus Google Calendar busy times. When moving a booking,
+   * its own time and calendar event don't count. If Google can't be reached,
+   * times are offered without it (Siddhesh confirms each one).
+   */
+  const busyTimes = async (moving?: BookingRow): Promise<BusyInterval[]> => {
     const { from, to } = bookingWindow(rules, now());
     const [taken, calendar] = await Promise.all([
-      takenTimes(from, to),
+      takenTimes(from, to, moving?.id),
       google.configured
         ? google.busy(from, to).catch((error: unknown) => {
             console.error("Google free/busy failed; offering times without it", error);
@@ -188,8 +208,26 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
           })
         : Promise.resolve([]),
     ]);
-    return [...taken, ...calendar];
+    const own = moving?.calendar_event_id ? withoutStretch(calendar, Date.parse(moving.starts_at), Date.parse(moving.ends_at)) : calendar;
+    return [...taken, ...own];
   };
+
+  const durationOf = (booking: BookingRow) => Date.parse(booking.ends_at) - Date.parse(booking.starts_at);
+
+  /** Open times the owner can move a booking to (no minimum notice). */
+  const ownerTimesFor = async (booking: BookingRow): Promise<AvailabilityDay[]> =>
+    openSlots({ rules: ownerRules, durationMinutes: durationOf(booking) / MINUTE, now: now(), busy: await busyTimes(booking) });
+
+  /** The confirmed session (other than this booking) already in a stretch of time, gap included. */
+  const confirmedIn = async (bookingId: string, start: number, busyUntil: number) =>
+    (
+      await db.select<{ id: string }>(
+        `bookings?select=id&status=eq.confirmed&starts_at=lt.${q(iso(busyUntil))}&busy_until=gt.${q(iso(start))}`,
+      )
+    ).find((row) => row.id !== bookingId) ?? null;
+
+  /** The gap kept after a booking's session. */
+  const gapOf = (booking: BookingRow) => Date.parse(booking.busy_until) - Date.parse(booking.ends_at);
 
   const toPublic = (booking: BookingRow, payment: PaymentRow | null): PublicBooking => ({
     id: booking.id,
@@ -261,7 +299,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       return openSlots({ rules, durationMinutes: service.durationMinutes, now: now(), busy: await busyTimes() });
     },
 
-    /** Holds the time and creates the Razorpay order the client pays against. */
+    /** Records the request and creates the Razorpay order the client pays against (the time stays open to others). */
     createOrder: async (input: CreateOrderRequest, userId: string | null): Promise<CreateOrderResponse> => {
       const service = serviceOf(input.service);
       if (!service) throw new BookingProblem(404, "unknown_service", "No such consultation.");
@@ -274,27 +312,21 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
 
       const start = Date.parse(input.startsAt);
       const amountPaise = service.priceInr * 100;
-      let booking: BookingRow;
-      try {
-        booking = await db.insert<BookingRow>("bookings", {
-          user_id: userId,
-          service_slug: service.slug,
-          starts_at: iso(start),
-          ends_at: iso(start + service.durationMinutes * MINUTE),
-          gap_minutes: rules.gapMinutes,
-          status: "held",
-          hold_expires_at: iso(now() + rules.holdMinutes * MINUTE),
-          contact_name: input.contact.name.trim(),
-          contact_email: input.contact.email.trim().toLowerCase(),
-          contact_phone: input.contact.phone,
-          locale: input.locale,
-          details: input.details,
-          amount_paise: amountPaise,
-        });
-      } catch (error) {
-        if (error instanceof DbError && error.code === OVERLAP) throw new BookingProblem(409, "slot_taken", "That time is no longer available.");
-        throw error;
-      }
+      const booking = await db.insert<BookingRow>("bookings", {
+        user_id: userId,
+        service_slug: service.slug,
+        starts_at: iso(start),
+        ends_at: iso(start + service.durationMinutes * MINUTE),
+        gap_minutes: rules.gapMinutes,
+        status: "held",
+        hold_expires_at: iso(now() + rules.holdMinutes * MINUTE),
+        contact_name: input.contact.name.trim(),
+        contact_email: input.contact.email.trim().toLowerCase(),
+        contact_phone: input.contact.phone,
+        locale: input.locale,
+        details: input.details,
+        amount_paise: amountPaise,
+      });
 
       let orderId: string;
       try {
@@ -327,7 +359,9 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
     /**
      * The client paid and Razorpay holds the money (from Checkout's handler or
      * the `payment.authorized` webhook, whichever comes first; the second
-     * changes nothing). The booking waits for Siddhesh; both sides get an email.
+     * changes nothing). The request waits for Siddhesh, even if he has since
+     * confirmed someone else at that time (he can confirm it at another time);
+     * both sides get an email.
      */
     recordAuthorization: async (orderId: string, paymentId: string, method: string | null): Promise<PublicBooking | null> => {
       const payment = (await db.select<PaymentRow>(`payments?select=*&razorpay_order_id=eq.${q(orderId)}`))[0];
@@ -342,21 +376,15 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       const booking = await bookingById(payment.booking_id);
       if (!booking) return null;
       if (booking.status === "held" || booking.status === "expired") {
-        try {
-          const moved = await move(booking, ["held", "expired"], "awaiting_approval", "payment_authorized", {
-            note: paymentId,
-            patch: { confirm_by: confirmDeadline(booking.starts_at, now(), rules) },
-          });
-          if (moved) {
-            await send(moved.contact_email, bookingReceivedEmail(context(moved)), `received-${moved.id}`);
-            await emailOwners((locale) => ownerNewBookingEmail({ ...context(moved), locale }), `owner-new-${moved.id}`);
-            return toPublic(moved, await paymentOf(moved.id));
-          }
-        } catch (error) {
-          // Paid after the hold ran out and someone else took the time: the
-          // held money goes back by itself when Razorpay's window ends.
-          if (!(error instanceof DbError && error.code === OVERLAP)) throw error;
-          console.error(`late payment for ${booking.id}: time taken, payment will be released`);
+        const moved = await move(booking, ["held", "expired"], "awaiting_approval", "payment_authorized", {
+          note: paymentId,
+          patch: { confirm_by: confirmDeadline(booking.starts_at, now(), rules) },
+        });
+        if (moved) {
+          const taken = Boolean(await confirmedIn(moved.id, Date.parse(moved.starts_at), Date.parse(moved.busy_until)));
+          await send(moved.contact_email, bookingReceivedEmail(context(moved)), `received-${moved.id}`);
+          await emailOwners((locale) => ownerNewBookingEmail({ ...context(moved), locale, taken }), `owner-new-${moved.id}`);
+          return toPublic(moved, await paymentOf(moved.id));
         }
       }
       return publicById(booking.id);
@@ -398,6 +426,11 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       if (terms.kind === "release") {
         const moved = await move(booking, ["awaiting_approval"], "cancelled", "cancelled_by_client");
         if (!moved) throw new BookingProblem(409, "cannot_cancel", "This booking just changed. Please reload.");
+      } else if (terms.amountPaise === 0) {
+        // Less than 24 hours before: cancelled without a refund, under the policy.
+        const moved = await move(booking, ["confirmed"], "cancelled", "cancelled_by_client", { note: "no refund (late)" });
+        if (!moved) throw new BookingProblem(409, "cannot_cancel", "This booking just changed. Please reload.");
+        await removeCalendarEvent(booking);
       } else {
         const moved = await move(booking, ["confirmed"], "refund_pending", "cancelled_by_client", { note: `refund ${terms.percent}%` });
         if (!moved) throw new BookingProblem(409, "cannot_cancel", "This booking just changed. Please reload.");
@@ -417,18 +450,43 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       return { booking: await publicById(booking.id), terms };
     },
 
+    /** Times a request or confirmed session can move to (for the owner). */
+    ownerTimes: async (bookingId: string): Promise<AvailabilityDay[]> => {
+      const booking = await bookingById(bookingId);
+      if (!booking) throw new BookingProblem(404, "not_found", "No such booking.");
+      if (booking.status !== "awaiting_approval" && booking.status !== "confirmed") {
+        throw new BookingProblem(409, "not_movable", "This booking can't be moved now.");
+      }
+      return ownerTimesFor(booking);
+    },
+
     /**
-     * Siddhesh confirms: the held payment is charged, the session goes into
+     * Siddhesh confirms a request, at the asked time or at `startsAt` (agreed
+     * with the client): the held payment is charged, the session goes into
      * his Google Calendar with a Meet link (Google invites the client), and
-     * the client gets the confirmation email.
+     * the client gets the confirmation email. A time already confirmed for
+     * someone else is refused before anything is charged.
      */
-    confirm: async (bookingId: string): Promise<{ booking: PublicBooking; calendar: "added" | "not_connected" | "failed" }> => {
+    confirm: async (
+      bookingId: string,
+      startsAt?: string,
+    ): Promise<{ booking: PublicBooking; calendar: "added" | "not_connected" | "failed" }> => {
       const booking = await bookingById(bookingId);
       if (!booking) throw new BookingProblem(404, "not_found", "No such booking.");
       if (booking.status !== "awaiting_approval") throw new BookingProblem(409, "not_awaiting", "This booking isn't waiting for confirmation.");
       const payment = await paymentOf(booking.id);
       if (!payment?.razorpay_payment_id || payment.status !== "authorized") {
         throw new BookingProblem(409, "no_payment", "This booking has no held payment to charge.");
+      }
+
+      const moving = startsAt !== undefined && Date.parse(startsAt) !== Date.parse(booking.starts_at);
+      if (moving && !(await ownerTimesFor(booking)).some((day) => day.slots.some((slot) => Date.parse(slot) === Date.parse(startsAt)))) {
+        throw new BookingProblem(409, "time_unavailable", "That time isn't free any more. Please choose another.");
+      }
+      const start = moving ? Date.parse(startsAt) : Date.parse(booking.starts_at);
+      const end = start + durationOf(booking);
+      if (await confirmedIn(booking.id, start, end + gapOf(booking))) {
+        throw new BookingProblem(409, "time_taken", "Another session is already confirmed at this time. Confirm this one at another time, or decline it.");
       }
 
       try {
@@ -442,18 +500,18 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
 
       const locale = bookingLocale(booking.locale);
       let calendar: "added" | "not_connected" | "failed" = "not_connected";
-      let patch: Record<string, string | null> = {};
+      let patch: Record<string, string | null> = moving ? { starts_at: iso(start), ends_at: iso(end) } : {};
       if (google.configured && (await google.status()).connected) {
         try {
           const event = await google.createMeetEvent({
             requestId: booking.id,
             summary: `${serviceName(booking.service_slug, locale)} · ${booking.contact_name}`,
             description: [`Vidhilikhit · ${booking.reference}`, booking.contact_phone].filter(Boolean).join("\n"),
-            start: booking.starts_at,
-            end: booking.ends_at,
+            start: iso(start),
+            end: iso(end),
             attendee: booking.contact_email,
           });
-          patch = { meet_url: event.meetUrl, calendar_event_id: event.eventId };
+          patch = { ...patch, meet_url: event.meetUrl, calendar_event_id: event.eventId };
           calendar = "added";
         } catch (error) {
           console.error("calendar event failed", error);
@@ -461,9 +519,69 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
         }
       }
 
-      const moved = await move(booking, ["awaiting_approval"], "confirmed", "confirmed", { patch });
+      let moved: BookingRow | null;
+      try {
+        moved = await move(booking, ["awaiting_approval"], "confirmed", moving ? "confirmed_new_time" : "confirmed", {
+          note: moving ? booking.starts_at : undefined,
+          patch,
+        });
+      } catch (error) {
+        if (!(error instanceof DbError && error.code === OVERLAP)) throw error;
+        // Another session was confirmed in this time a moment ago: give the money back.
+        console.error(`confirm raced for ${booking.id}; refunding`);
+        if (typeof patch.calendar_event_id === "string") await google.deleteEvent(patch.calendar_event_id).catch(() => undefined);
+        await refund(booking, { ...payment, status: "captured" }, payment.amount_paise, "time_taken");
+        throw new BookingProblem(409, "time_taken", "Another session was just confirmed at this time.");
+      }
       if (!moved) throw new BookingProblem(409, "not_awaiting", "This booking just changed. Please reload.");
-      await send(moved.contact_email, bookingConfirmedEmail(context(moved)), `confirmed-${moved.id}`);
+      await send(moved.contact_email, bookingConfirmedEmail({ ...context(moved), previous: moving ? booking.starts_at : undefined }), `confirmed-${moved.id}`);
+      return { booking: toPublic(moved, await paymentOf(moved.id)), calendar };
+    },
+
+    /**
+     * Siddhesh moves a confirmed session to another open time (agreed with the
+     * client). The calendar event moves too (Google tells the client), and the
+     * client gets an email with the new time.
+     */
+    reschedule: async (bookingId: string, startsAt: string): Promise<{ booking: PublicBooking; calendar: "moved" | "not_connected" | "failed" }> => {
+      const booking = await bookingById(bookingId);
+      if (!booking) throw new BookingProblem(404, "not_found", "No such booking.");
+      if (booking.status !== "confirmed") {
+        throw new BookingProblem(409, "not_confirmed", "Only a confirmed session can be moved. Confirm a request at another time instead.");
+      }
+      if (Date.parse(booking.starts_at) <= now()) throw new BookingProblem(409, "started", "This session has already started.");
+      if (Date.parse(startsAt) === Date.parse(booking.starts_at)) return { booking: await publicById(booking.id), calendar: "not_connected" };
+      if (!(await ownerTimesFor(booking)).some((day) => day.slots.some((slot) => Date.parse(slot) === Date.parse(startsAt)))) {
+        throw new BookingProblem(409, "time_unavailable", "That time isn't free any more. Please choose another.");
+      }
+
+      const start = Date.parse(startsAt);
+      const end = start + durationOf(booking);
+      let moved: BookingRow | null;
+      try {
+        moved = await move(booking, ["confirmed"], "confirmed", "rescheduled", {
+          note: booking.starts_at,
+          patch: { starts_at: iso(start), ends_at: iso(end) },
+        });
+      } catch (error) {
+        if (error instanceof DbError && error.code === OVERLAP) {
+          throw new BookingProblem(409, "time_taken", "Another session was just confirmed at this time.");
+        }
+        throw error;
+      }
+      if (!moved) throw new BookingProblem(409, "not_confirmed", "This booking just changed. Please reload.");
+
+      let calendar: "moved" | "not_connected" | "failed" = "not_connected";
+      if (booking.calendar_event_id) {
+        try {
+          await google.moveEvent(booking.calendar_event_id, iso(start), iso(end));
+          calendar = "moved";
+        } catch (error) {
+          console.error("calendar event not moved", error);
+          calendar = "failed";
+        }
+      }
+      await send(moved.contact_email, bookingMovedEmail({ ...context(moved), previous: booking.starts_at }), `moved-${moved.id}-${start}`);
       return { booking: toPublic(moved, await paymentOf(moved.id)), calendar };
     },
 

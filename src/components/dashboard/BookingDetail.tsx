@@ -1,0 +1,261 @@
+"use client";
+
+import { ArrowLeft, RotateCw } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
+import { Button } from "@/components/common/Button";
+import { loadBooking } from "@/lib/dashboard/dashboard-data";
+import { requestStanding } from "@/lib/dashboard/standing";
+import { fillTemplate, formatDateTime, formatPaise, formatWeekdayDateTime } from "@/lib/format";
+import type { BookingHistoryEntry, DashboardBooking, DashboardRefund, RequestStanding } from "@/types";
+import { BookingActions, type ActionResult } from "./BookingActions";
+import type { DashboardContent } from "./dashboard.schema";
+import { useDashboard } from "./DashboardShell";
+import { BookingFacts, ContactLinks, IST, Notice, StatusPill } from "./parts";
+import { StandingChips } from "./RequestCard";
+
+type Loaded = {
+  booking: DashboardBooking;
+  history: BookingHistoryEntry[];
+  refunds: DashboardRefund[];
+  standing: RequestStanding;
+  loadedAt: number;
+};
+
+type Load = { status: "waiting" } | { status: "loading" } | { status: "missing" } | { status: "error" } | ({ status: "ready" } & Loaded);
+
+/** Kinds whose note is the booking's earlier time. */
+const TIME_NOTES = new Set(["confirmed_new_time", "rescheduled"]);
+/** Kinds whose note is only for the system (a Razorpay id). */
+const QUIET_NOTES = new Set(["payment_authorized", "refund_processed"]);
+
+/** One line of history: what happened, with the earlier time or the note where they help. */
+const historyLine = (entry: BookingHistoryEntry, labels: DashboardContent["booking"]["history"]) => {
+  const from = entry.note && TIME_NOTES.has(entry.kind) && !Number.isNaN(Date.parse(entry.note)) ? formatWeekdayDateTime(entry.note, "en", IST) : "";
+  return fillTemplate(labels.kinds[entry.kind] ?? labels.other, { from });
+};
+
+/** The payment's state in words. */
+const paymentStatus = (booking: DashboardBooking, labels: DashboardContent["booking"]["payment"]) => {
+  const payment = booking.payment;
+  if (!payment) return labels.created;
+  if (payment.status === "refunded") return ["declined", "cancelled", "expired"].includes(booking.status) ? labels.released : labels.refunded;
+  if (payment.status === "captured" && payment.refundedPaise > 0) return fillTemplate(labels.partlyRefunded, { amount: formatPaise(payment.refundedPaise, "en") });
+  return labels[payment.status];
+};
+
+/** A titled card on the booking page. */
+function Card({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="rounded-3xl border border-border bg-surface p-5">
+      <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-accent-ink">{title}</h2>
+      <div className="mt-3">{children}</div>
+    </section>
+  );
+}
+
+/**
+ * One booking (`/dashboard/booking/?id=…`, the link in the owner's emails):
+ * when and what, how its time stands, the actions, what the client shared,
+ * how to reach them, the payment and refunds, and its whole history.
+ */
+export function BookingDetail({ serviceNames }: { serviceNames: Record<string, string> }) {
+  const { content } = useDashboard();
+  const b = content.booking;
+  const [id, setId] = useState<string | null>(null);
+  const [load, setLoad] = useState<Load>({ status: "waiting" });
+  const [attempt, setAttempt] = useState(0);
+  const [notice, setNotice] = useState<ActionResult | null>(null);
+
+  const readAddress = useEffectEvent(() => {
+    const value = new URLSearchParams(window.location.search).get("id");
+    setId(value);
+    if (!value) setLoad({ status: "missing" });
+  });
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => readAddress());
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  useEffect(() => {
+    if (!id) return;
+    let active = true;
+    loadBooking(id).then(
+      (found) => {
+        if (!active) return;
+        if (!found) {
+          setLoad({ status: "missing" });
+          return;
+        }
+        setLoad({
+          status: "ready",
+          booking: found.booking,
+          history: found.history,
+          refunds: found.refunds,
+          standing: requestStanding(found.booking, found.requests, found.confirmed),
+          loadedAt: Date.now(),
+        });
+      },
+      () => active && setLoad({ status: "error" }),
+    );
+    return () => {
+      active = false;
+    };
+  }, [id, attempt]);
+
+  const reload = () => setAttempt((count) => count + 1);
+  const acted = (result: ActionResult) => {
+    setNotice(result);
+    reload();
+  };
+
+  const back = (
+    <Link href="/dashboard/bookings/" className="inline-flex items-center gap-1.5 text-sm font-medium text-muted transition-colors hover:text-fg">
+      <ArrowLeft className="size-4" aria-hidden />
+      {b.back}
+    </Link>
+  );
+
+  if (load.status === "waiting" || load.status === "loading") {
+    return (
+      <div className="space-y-4">
+        {back}
+        <p role="status" className="py-16 text-center text-muted">
+          {b.loading}
+        </p>
+      </div>
+    );
+  }
+  if (load.status === "missing" || load.status === "error") {
+    return (
+      <div className="space-y-4">
+        {back}
+        <div role="alert" className="rounded-3xl border border-border bg-surface p-6 text-center">
+          <p className="text-fg">{load.status === "missing" ? b.notFound : content.gate.error}</p>
+          {load.status === "error" ? (
+            <Button variant="secondary" className="mt-4" onClick={reload}>
+              <RotateCw className="size-4" aria-hidden />
+              {content.gate.retry}
+            </Button>
+          ) : null}
+        </div>
+      </div>
+    );
+  }
+
+  const { booking, history, refunds, standing, loadedAt } = load;
+  const isRequest = booking.status === "awaiting_approval";
+  const language = b.languages[booking.locale as keyof typeof b.languages] ?? booking.locale;
+
+  return (
+    <div className="space-y-5">
+      {back}
+
+      <section className="rounded-3xl border border-border bg-surface p-5 sm:p-6">
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="min-w-0 break-words font-display text-2xl font-semibold text-fg sm:text-3xl">{booking.contactName}</h1>
+          <StatusPill status={booking.status} labels={b.statuses} />
+        </div>
+        <p className="mt-1 text-sm text-muted">
+          {serviceNames[booking.serviceSlug] ?? booking.serviceSlug} · {formatPaise(booking.amountPaise, "en")} · {booking.reference}
+        </p>
+        <p className="mt-4 font-display text-xl font-semibold text-fg">{formatWeekdayDateTime(booking.startsAt, "en", IST)}</p>
+        {isRequest ? (
+          <div className="mt-2">
+            <StandingChips booking={booking} standing={standing} labels={b} />
+            {standing.takenBy ? <p className="mt-2 text-sm text-muted">{fillTemplate(b.takenText, { name: standing.takenBy.contactName })}</p> : null}
+          </div>
+        ) : null}
+        {notice ? (
+          <div className="mt-4">
+            <Notice text={notice.text} error={notice.error} />
+          </div>
+        ) : null}
+        <div className="mt-5">
+          <BookingActions booking={booking} takenBy={standing.takenBy} onDone={acted} now={loadedAt} />
+        </div>
+      </section>
+
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        <div className="space-y-5">
+          <Card title={b.details.title}>
+            <BookingFacts booking={booking} labels={b.details} />
+          </Card>
+          <Card title={content.booking.history.title}>
+            <ol className="space-y-3">
+              <li className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-3 text-sm">
+                <span className="tabular-nums text-muted">{formatDateTime(booking.createdAt, "en", IST)}</span>
+                <span className="text-fg">{b.history.created}</span>
+              </li>
+              {history.map((entry) => (
+                <li key={entry.id} className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-3 text-sm">
+                  <span className="tabular-nums text-muted">{formatDateTime(entry.createdAt, "en", IST)}</span>
+                  <span className="text-fg">
+                    {historyLine(entry, b.history)}
+                    {entry.note && !TIME_NOTES.has(entry.kind) && !QUIET_NOTES.has(entry.kind) ? (
+                      <span className="block text-muted [overflow-wrap:anywhere]">{fillTemplate(b.history.note, { note: entry.note })}</span>
+                    ) : null}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </Card>
+        </div>
+
+        <div className="space-y-5">
+          <Card title={b.contact.title}>
+            <p className="font-semibold text-fg">{booking.contactName}</p>
+            <p className="mt-1 text-sm text-fg [overflow-wrap:anywhere]">{booking.contactPhone}</p>
+            <p className="text-sm text-fg [overflow-wrap:anywhere]">{booking.contactEmail}</p>
+            <p className="mt-1 text-xs text-muted">{fillTemplate(b.language, { language })}</p>
+            <div className="mt-4">
+              <ContactLinks booking={booking} labels={b.contact} />
+            </div>
+          </Card>
+          <Card title={b.payment.title}>
+            <dl className="space-y-1.5 text-sm">
+              <div className="flex justify-between gap-3">
+                <dt className="text-muted">{b.payment.amount}</dt>
+                <dd className="font-semibold text-fg">{formatPaise(booking.amountPaise, "en")}</dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-muted">{b.payment.status}</dt>
+                <dd className="text-right text-fg">{paymentStatus(booking, b.payment)}</dd>
+              </div>
+              {booking.payment?.method ? (
+                <div className="flex justify-between gap-3">
+                  <dt className="text-muted">{b.payment.method}</dt>
+                  <dd className="text-fg">{booking.payment.method}</dd>
+                </div>
+              ) : null}
+              {booking.payment?.razorpayPaymentId ? (
+                <div className="flex justify-between gap-3">
+                  <dt className="text-muted">{b.payment.razorpay}</dt>
+                  <dd className="font-mono text-xs text-fg [overflow-wrap:anywhere]">{booking.payment.razorpayPaymentId}</dd>
+                </div>
+              ) : null}
+            </dl>
+            {refunds.length > 0 ? (
+              <>
+                <h3 className="mt-4 text-sm font-semibold text-fg">{b.payment.refunds}</h3>
+                <ul className="mt-1 space-y-1 text-sm">
+                  {refunds.map((refund) => (
+                    <li key={refund.id} className="flex justify-between gap-3">
+                      <span className="text-muted">
+                        {formatDateTime(refund.createdAt, "en", IST)}
+                        {refund.reason === "released" ? ` · ${b.payment.released}` : ""}
+                      </span>
+                      <span className="text-fg">
+                        {formatPaise(refund.amountPaise, "en")} · {b.payment.refundStatuses[refund.status]}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : null}
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}

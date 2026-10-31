@@ -1,9 +1,12 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import type {
+  ConfirmRequest,
   GoogleConnectResponse,
   GoogleStatusResponse,
   OwnerActionResponse,
+  OwnerTimesResponse,
+  RescheduleRequest,
 } from "../../../src/types/api.ts";
 import type { BookingService } from "./booking-service.ts";
 import type { BackendEnv } from "./env.ts";
@@ -13,6 +16,9 @@ import { isAdmin, visitorFrom } from "./supabase.ts";
 
 /** The connect step must finish within this long. */
 const CONNECT_MINUTES = 10;
+
+const confirmBody = z.object({ startsAt: z.iso.datetime().optional() }) satisfies z.ZodType<ConfirmRequest>;
+const rescheduleBody = z.object({ startsAt: z.iso.datetime() }) satisfies z.ZodType<RescheduleRequest>;
 
 /** Only pages of the website (or local development) may be returned to after connecting Google. */
 const allowedReturn = (env: BackendEnv, returnTo: string): string | null => {
@@ -28,7 +34,10 @@ const allowedReturn = (env: BackendEnv, returnTo: string): string | null => {
 /**
  * The owner's and admins' routes (`/admin/*`), each checked with the
  * person's session and `is_admin()`:
- * - `POST /admin/bookings/:id/confirm`, `POST /admin/bookings/:id/decline`
+ * - `POST /admin/bookings/:id/confirm` (optionally `{ startsAt }`: confirm at another time)
+ * - `POST /admin/bookings/:id/reschedule` (`{ startsAt }`: move a confirmed session)
+ * - `GET /admin/bookings/:id/times`: open times the booking can move to
+ * - `POST /admin/bookings/:id/decline`
  * - `GET /admin/google`, `POST /admin/google/connect`, `POST /admin/google/disconnect`
  */
 export const ownerRoutes = (env: BackendEnv, fetcher: Fetch, service: BookingService) => {
@@ -48,8 +57,25 @@ export const ownerRoutes = (env: BackendEnv, fetcher: Fetch, service: BookingSer
   app.post("/bookings/:id/confirm", async (c) => {
     const id = c.req.param("id");
     if (!UUID.test(id)) return c.json(failure("not_found", "No such booking."), 404);
-    const { booking, calendar } = await service.confirm(id);
+    const body = confirmBody.safeParse(await c.req.json().catch(() => ({})));
+    if (!body.success) return c.json(failure("bad_request", "That time isn't valid."), 400);
+    const { booking, calendar } = await service.confirm(id, body.data.startsAt);
     return c.json({ ok: true, booking, calendar } satisfies OwnerActionResponse);
+  });
+
+  app.post("/bookings/:id/reschedule", async (c) => {
+    const id = c.req.param("id");
+    if (!UUID.test(id)) return c.json(failure("not_found", "No such booking."), 404);
+    const body = rescheduleBody.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json(failure("bad_request", "Choose the new time."), 400);
+    const { booking, calendar } = await service.reschedule(id, body.data.startsAt);
+    return c.json({ ok: true, booking, calendar } satisfies OwnerActionResponse);
+  });
+
+  app.get("/bookings/:id/times", async (c) => {
+    const id = c.req.param("id");
+    if (!UUID.test(id)) return c.json(failure("not_found", "No such booking."), 404);
+    return c.json({ ok: true, days: await service.ownerTimes(id) } satisfies OwnerTimesResponse);
   });
 
   app.post("/bookings/:id/decline", async (c) => {
@@ -85,15 +111,15 @@ export const ownerRoutes = (env: BackendEnv, fetcher: Fetch, service: BookingSer
 
 /**
  * `GET /google/callback`: where Google sends the owner back. The signed
- * `state` proves the connect step started on our account page (by an admin,
- * in the last 10 minutes); the page is then reopened with `?google=…`.
+ * `state` proves the connect step started on our dashboard (by an admin, in
+ * the last 10 minutes); the page is then reopened with `?google=…`.
  */
 export const googleCallbackRoutes = (env: BackendEnv, service: BookingService) => {
   const app = new Hono();
 
   app.get("/callback", async (c) => {
     const state = await readState(env, c.req.query("state") ?? "", Date.now());
-    if (!state) return c.redirect(`${env.siteUrl}/en/account/?google=failed`, 302);
+    if (!state) return c.redirect(`${env.siteUrl}/dashboard/?google=failed`, 302);
     const back = (result: string) => {
       const url = new URL(state.returnTo);
       url.searchParams.set("google", result);

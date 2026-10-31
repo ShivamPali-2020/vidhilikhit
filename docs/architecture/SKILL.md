@@ -24,7 +24,8 @@ Browser ──► Cloudflare (static files from `out/`)
 
 | Path | What goes there |
 |---|---|
-| `src/app/` | Routes only, kept thin. `[lang]/` = public pages (root layout per language). `(language-redirect)/` = `/` → language. `global-not-found.tsx`, `robots.ts`, `sitemap.ts`. |
+| `src/app/` | Routes only, kept thin. `[lang]/` = public pages (root layout per language). `dashboard/` = Siddhesh's dashboard (its own root layout, English, `docs/dashboard/SKILL.md`). `(language-redirect)/` = `/` → language. `global-not-found.tsx`, `robots.ts`, `sitemap.ts`. |
+| `src/components/dashboard/` | The dashboard's shell, pages and pieces, and `dashboard.schema.ts` (its words in `src/content/dashboard.json`). |
 | `src/components/common/` | Shared building blocks: `Button`, `Container`, `LocalizedLink`, `SectionHeading`, `Eyebrow`, `Breadcrumbs`, `JsonLd`, `ServiceIcon`, `WhatsAppButton`, `logo/`, `art/` (GrahaOrbits, RemedyArt, LotusConstellation), `layout/` (Header, ToolsMenu, MenuSheet, AccountButton, Footer, MobileTabBar), `motion/`, `providers/`, `page/` (`createSectionPage`), `form/` (field styles), `astro/` (birth form, place search, charts, PDF report, Rashifal widgets — `docs/astro-engine/SKILL.md`), `SectionRenderer`. |
 | `src/components/section/<name>/` | One folder per page section: component, `*.schema.ts`, `index.ts` (registry entry). Registered in `section/registry.ts`. |
 | `src/config/` | Config-driven behaviour: `site`, `i18n`, `features`, `navigation` (header, tools, menu sheet, tab bar, footer), `theme`, `env`, `services`, `booking` (hours, notice, holds, refunds), `remedies`, `astro`, `horoscope`, `pages/*.config.ts` (+ `pages/index.ts` for the sitemap). `services` and `booking` are also read by the backend, so they import types by relative path only. |

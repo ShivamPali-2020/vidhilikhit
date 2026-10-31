@@ -66,6 +66,8 @@ export const accountSchema = z.object({
     signOut: text,
     roles: z.object({ owner: text, admin: text }),
     adminNote: text,
+    /** Owner and admins: the link to `/dashboard/`. */
+    openDashboard: text,
     loading: text,
     loadError: text,
     retry: text,
@@ -96,12 +98,15 @@ export const accountSchema = z.object({
       cancelRelease: text,
       /** After confirmation: "{amount}", "{percent}" refunded. */
       cancelRefund: text,
-      /** Under 24 hours: half back, or move it once for free. */
+      /** Under 24 hours: nothing back. */
+      cancelNoRefund: text,
+      /** Under 24 hours: move it once for free instead. */
       cancelLate: text,
       moveInstead: text,
       /** Pre-filled WhatsApp message; "{reference}". */
       moveMessage: text,
       cancelConfirm: text,
+      cancelConfirmNoRefund: text,
       keep: text,
       cancelling: text,
       cancelDone: text,
@@ -109,46 +114,6 @@ export const accountSchema = z.object({
       /** "{deadline}". */
       confirmBy: text,
       payment: z.object({ held: text, charged: text, refunded: text, released: text, failed: text }),
-    }),
-    /** Owner and admins: bookings to confirm, upcoming sessions, Google Calendar. */
-    owner: z.object({
-      title: text,
-      text: text,
-      toConfirm: text,
-      noneToConfirm: text,
-      upcoming: text,
-      noneUpcoming: text,
-      confirmBy: text,
-      held: text,
-      confirm: text,
-      decline: text,
-      declineNote: text,
-      declineNotePlaceholder: text,
-      declineConfirm: text,
-      cancelRefund: text,
-      cancelRefundConfirm: text,
-      back: text,
-      working: text,
-      done: z.object({ confirmed: text, confirmedNoMeet: text, confirmedCalendarFailed: text, declined: text, refunded: text }),
-      error: text,
-      call: text,
-      whatsapp: text,
-      birth: text,
-      partner: text,
-      property: text,
-      question: text,
-      join: text,
-      calendar: z.object({
-        title: text,
-        connected: text,
-        notConnected: text,
-        connect: text,
-        reconnect: text,
-        disconnect: text,
-        opening: text,
-        notSetUp: text,
-        results: z.object({ connected: text, denied: text, missing_scope: text, failed: text }),
-      }),
     }),
     kundlis: z.object({
       title: text,

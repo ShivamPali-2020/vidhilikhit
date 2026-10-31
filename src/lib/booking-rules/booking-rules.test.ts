@@ -95,9 +95,9 @@ describe("cancellationTerms", () => {
     expect(terms("awaiting_approval", 3)).toEqual({ kind: "release", percent: 100, amountPaise: 219_900 });
   });
 
-  it("refunds everything 24 hours or more before a confirmed session, half after that", () => {
+  it("refunds everything 24 hours or more before a confirmed session, nothing after that", () => {
     expect(terms("confirmed", 24)).toEqual({ kind: "refund", percent: 100, amountPaise: 219_900 });
-    expect(terms("confirmed", 23)).toEqual({ kind: "refund", percent: 50, amountPaise: 109_950 });
+    expect(terms("confirmed", 23)).toEqual({ kind: "refund", percent: 0, amountPaise: 0 });
   });
 
   it("can't cancel once the session has started, or a booking that is already closed", () => {

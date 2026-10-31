@@ -3,9 +3,10 @@
 Rebuild of https://www.vidhilikhit.in (Wix) as a fast, creative, multilingual astrology site for **Vidhilikhit by Nakshatra Astrology** (Siddhesh, Pusad, Maharashtra).
 Inspiration: https://astrotalk.com (structure and free-tool UX), adapted for a single astrologer.
 
-Status: **Phases 3 (Supabase + login) and 4 (booking + payments) built on branch `phase-3-supabase-auth` (uncommitted).**
-- Phase 4: `/book/<slug>/` (time → details → contact → pay), Razorpay with held payments charged only when Siddhesh confirms, status page, owner desk (confirm / decline / Google Calendar), Meet links, cancellations and refunds under the policy, webhook, 5-minute sweep (`docs/booking-payments/SKILL.md`). On in preview builds with test keys.
-- Waiting on the owner for Phase 4: push the bookings migration, deploy the function, add `payment.authorized` to the Razorpay webhook, connect Google Calendar.
+Status: **Phases 3 (Supabase + login) and 4 (booking + payments) built, and Phase 5 (dashboard) started, on branch `phase-3-supabase-auth` (uncommitted).**
+- Phase 4: `/book/<slug>/` (time → details → contact → pay), Razorpay with held payments charged only when Siddhesh confirms, status page, Meet links, cancellations and refunds under the policy (≥ 24 h full refund; later none, one free reschedule), webhook, 5-minute sweep (`docs/booking-payments/SKILL.md`). Only confirmed sessions take a time: many clients may request one and Siddhesh picks. On in preview builds with test keys.
+- Phase 5 so far: `/dashboard/` (owner and admins, English): requests to confirm with clashes shown, confirm at another time, reschedule, decline, cancel and refund, the bookings list and a booking's page, Google Calendar (`docs/dashboard/SKILL.md`).
+- Waiting on the owner: push the `booking_requests` migration and deploy the function.
 - Schema and row-level security: profiles, admin emails, bookings (read side), saved kundlis. Policies are tested in PGlite by `npm test`.
 - Passwordless sign-in by emailed code or Google; guest bookings join the account once its email is proven.
 - `/account/`: "For you" (rashi + today's reading), bookings, saved kundlis, profile (with gender, and a phone number with its country code). "Save to my account" on the Kundli.

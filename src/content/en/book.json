@@ -69,8 +69,8 @@
         "title": "Check and pay",
         "points": [
           "You're charged only when Siddhesh confirms, within 24 hours. Until then the amount is only held.",
-          "If he can't take this time, the hold is released by itself.",
-          "Cancel 24 hours or more before the session for a full refund.",
+          "If this time doesn't suit him, he'll get in touch to agree another, or the hold is released by itself.",
+          "Cancel 24 hours or more before for a full refund. Later than that, you can move it once, free.",
           "Your Google Meet link arrives by email once he confirms."
         ],
         "agree": "By paying you agree to the {terms} and the {refund}.",
@@ -78,13 +78,13 @@
         "refund": "refund policy",
         "button": "Pay {amount}",
         "secure": "Secure payment by Razorpay: UPI, cards, net banking and wallets.",
-        "held": "Your time is held for {time}.",
+        "held": "Finish paying within {time}.",
         "resume": "Pay now",
-        "expired": "The hold has ended and the time was released. Please choose a time again.",
-        "preparing": "Holding your time…",
+        "expired": "The payment window has closed. Please choose a time again.",
+        "preparing": "Getting your payment ready…",
         "verifying": "Confirming your payment…",
         "errors": {
-          "slotTaken": "Someone just booked that time. Please choose another.",
+          "slotTaken": "That time was just confirmed for someone else. Please choose another.",
           "payment": "Your payment couldn't be confirmed. If money left your account, it will be returned. Please try again.",
           "checkout": "The payment window couldn't open. Check your connection and try again.",
           "network": "Something went wrong. Please try again.",
@@ -124,11 +124,11 @@
           "cancelled": "Booking cancelled",
           "refund_pending": "Refund on its way",
           "refunded": "Refunded",
-          "expired": "Time released"
+          "expired": "Payment not completed"
         },
         "texts": {
           "held": "We're waiting for Razorpay to confirm your payment. This page updates by itself.",
-          "awaiting_approval": "Your time is held, and your payment is held, not charged. You'll get an email the moment he confirms.",
+          "awaiting_approval": "Your request is with Siddhesh, and your payment is held, not charged. If this time doesn't suit him, he'll get in touch to agree another. You'll get an email the moment he confirms.",
           "confirmed": "Siddhesh has confirmed your consultation. Join with Google Meet at the time below.",
           "completed": "Thank you for consulting Siddhesh. We hope it helped.",
           "no_show": "This session was missed. Message Siddhesh if you'd like another time.",
@@ -136,9 +136,10 @@
           "cancelled": "This booking is cancelled. You haven't been charged; the held amount is released by itself.",
           "refund_pending": "This booking is cancelled and the refund has started. Banks usually show it within 5–7 working days.",
           "refunded": "This booking is cancelled and the refund is complete.",
-          "expired": "The payment didn't finish in time, so this time was released. If money left your account, it's returned by itself."
+          "expired": "The payment didn't finish in time. If money left your account, it's returned by itself."
         },
         "confirmBy": "Siddhesh confirms by {deadline}.",
+        "cancelledLate": "This booking is cancelled. It was less than 24 hours before the session, so no refund applies.",
         "timeline": { "paid": "Booked and paid", "confirm": "Siddhesh confirms", "session": "Your session" },
         "payment": {
           "held": "Held, not charged: {amount}",

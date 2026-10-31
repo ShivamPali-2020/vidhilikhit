@@ -17,7 +17,7 @@ supabase/functions/
   _shared/app.ts    createApp(env, fetch?, now?): the Hono app, all routes under /api
   _shared/account.ts  routes for signed-in visitors (POST /api/account/welcome)
   _shared/bookings.ts  public booking routes (availability, order, verify, status, cancel)
-  _shared/owner.ts  /admin/* (confirm, decline, Google connect) and GET /google/callback
+  _shared/owner.ts  /admin/* (confirm, reschedule, times, decline, Google connect) and GET /google/callback
   _shared/jobs.ts   POST /webhooks/razorpay and POST /cron/sweep
   _shared/booking-service.ts  what a booking goes through (shared by the routes above)
   _shared/supabase.ts  REST access with the secret key; who a token belongs to; is_admin()
@@ -89,11 +89,14 @@ Never commit secrets; never put them in `NEXT_PUBLIC_*`.
 | `POST /api/bookings/verify` | anyone | Checkout's result; signature checked; booking → awaiting approval, emails client + owners |
 | `GET /api/bookings/:id` | anyone with the id | The status page's view (no contact details) |
 | `POST /api/bookings/:id/cancel` | the booking's own account | Releases a held payment or refunds a charged one under the policy |
-| `POST /api/admin/bookings/:id/confirm` / `decline` | owner and admins (`is_admin()`) | Capture + Google event with Meet; or decline (note) / cancel-and-refund a confirmed one |
+| `POST /api/admin/bookings/:id/confirm` | owner and admins (`is_admin()`) | Capture + Google event with Meet. Optional `{ startsAt }` confirms at another open time; a time already confirmed for someone else is refused (`time_taken`) before charging |
+| `POST /api/admin/bookings/:id/reschedule` | owner and admins | `{ startsAt }`: moves a confirmed session to another open time, moves its calendar event, emails the client |
+| `GET /api/admin/bookings/:id/times` | owner and admins | Open times the booking can move to (no minimum notice; its own time and calendar event don't count) |
+| `POST /api/admin/bookings/:id/decline` | owner and admins | Decline a request (note), or cancel-and-refund a confirmed session |
 | `GET /api/admin/google`, `POST /api/admin/google/connect` / `disconnect` | owner and admins | The calendar connection; connect returns Google's consent URL |
 | `GET /api/google/callback` | Google (signed `state`) | Saves the connection (encrypted) and returns to the account page with `?google=…` |
 | `POST /api/webhooks/razorpay` | Razorpay (signature) | Payment authorised / captured / failed, refunds settling |
-| `POST /api/cron/sweep` | `pg_cron` (`x-cron-secret`) | Lapsed holds, overdue confirmations, finished sessions; keeps the project awake |
+| `POST /api/cron/sweep` | `pg_cron` (`x-cron-secret`) | Unpaid orders, overdue confirmations, finished sessions; keeps the project awake |
 
 Booking errors are thrown as `BookingProblem(status, code, message)` and turned into `ApiErrorBody` centrally (`app.onError`). Details: `docs/booking-payments/SKILL.md`.
 

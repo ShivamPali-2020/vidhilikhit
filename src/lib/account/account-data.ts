@@ -1,6 +1,6 @@
 import { isLocale } from "@/config/i18n.config";
 import { getSupabase } from "@/lib/supabase/client";
-import type { AccountBooking, AccountProfile, AccountRole, BirthDetails, Gender, Json, Locale, OwnerBooking, PaymentStatus, SavedKundli } from "@/types";
+import type { AccountBooking, AccountProfile, AccountRole, BirthDetails, Gender, Json, Locale, PaymentStatus, SavedKundli } from "@/types";
 import { birthFromJson, birthToJson } from "./birth-json";
 
 /**
@@ -17,12 +17,9 @@ export type AccountData = {
   /** The person's own bookings. */
   bookings: AccountBooking[];
   kundlis: SavedKundli[];
-  /** Owner and admins only: every client's bookings waiting for confirmation, and confirmed ones still to come. */
-  owner: { pending: OwnerBooking[]; upcoming: OwnerBooking[] } | null;
 };
 
 const BOOKING_COLUMNS = "id, reference, service_slug, starts_at, ends_at, status, amount_paise, meet_url, confirm_by";
-const OWNER_COLUMNS = `${BOOKING_COLUMNS}, contact_name, contact_email, contact_phone, details`;
 
 type BookingRowLite = {
   id: string;
@@ -51,23 +48,6 @@ const bookingFrom = (row: BookingRowLite, payments: Payments): AccountBooking =>
   payment: payments.get(row.id) ?? null,
 });
 
-const ownerBookingFrom = (
-  row: BookingRowLite & { contact_name: string; contact_email: string; contact_phone: string; details: Json },
-  payments: Payments,
-): OwnerBooking => {
-  const details = (row.details && typeof row.details === "object" && !Array.isArray(row.details) ? row.details : {}) as Record<string, Json | undefined>;
-  return {
-    ...bookingFrom(row, payments),
-    contactName: row.contact_name,
-    contactEmail: row.contact_email,
-    contactPhone: row.contact_phone,
-    birth: birthFromJson(details.birth),
-    partner: birthFromJson(details.partner),
-    address: typeof details.address === "string" ? details.address : "",
-    question: typeof details.question === "string" ? details.question : "",
-  };
-};
-
 /** The payments of some bookings, by booking id (row-level security shows only the ones this person may see). */
 const loadPayments = async (bookingIds: string[]): Promise<Payments> => {
   if (bookingIds.length === 0) return new Map();
@@ -75,28 +55,6 @@ const loadPayments = async (bookingIds: string[]): Promise<Payments> => {
   const { data, error } = await supabase.from("payments").select("booking_id, status, refunded_paise").in("booking_id", bookingIds);
   if (error) throw error;
   return new Map((data ?? []).map((row) => [row.booking_id, { status: row.status, refundedPaise: row.refunded_paise }]));
-};
-
-/** Owner and admins: bookings to confirm (soonest deadline first) and confirmed sessions to come. */
-const loadOwnerDesk = async (): Promise<NonNullable<AccountData["owner"]>> => {
-  const supabase = await getSupabase();
-  const [pending, upcoming] = await Promise.all([
-    supabase.from("bookings").select(OWNER_COLUMNS).eq("status", "awaiting_approval").order("confirm_by", { ascending: true }),
-    supabase
-      .from("bookings")
-      .select(OWNER_COLUMNS)
-      .eq("status", "confirmed")
-      .gte("ends_at", new Date().toISOString())
-      .order("starts_at", { ascending: true })
-      .limit(50),
-  ]);
-  for (const result of [pending, upcoming]) if (result.error) throw result.error;
-  const rows = [...(pending.data ?? []), ...(upcoming.data ?? [])];
-  const payments = await loadPayments(rows.map((row) => row.id));
-  return {
-    pending: (pending.data ?? []).map((row) => ownerBookingFrom(row, payments)),
-    upcoming: (upcoming.data ?? []).map((row) => ownerBookingFrom(row, payments)),
-  };
 };
 
 const PROFILE_COLUMNS = "id, email, full_name, phone, locale, birth_details, gender";
@@ -141,24 +99,19 @@ export const loadAccount = async (userId: string): Promise<AccountData> => {
   const [profile, role, bookings, kundlis] = await Promise.all([
     supabase.from("profiles").select(PROFILE_COLUMNS).eq("id", userId).single(),
     supabase.rpc("my_role"),
-    // Only the person's own: admins can read every booking, which belong on the owner desk instead.
+    // Only the person's own: admins can read every booking, which belong in the dashboard instead.
     supabase.from("bookings").select(BOOKING_COLUMNS).eq("user_id", userId).order("starts_at", { ascending: false }),
     supabase.from("saved_kundlis").select("id, label, birth, created_at").order("created_at", { ascending: false }),
   ]);
   for (const result of [profile, role, bookings, kundlis]) if (result.error) throw result.error;
   if (!profile.data) throw new Error("profile missing");
 
-  const roleName: AccountRole = role.data ?? "client";
-  const [payments, owner] = await Promise.all([
-    loadPayments((bookings.data ?? []).map((row) => row.id)),
-    roleName === "client" ? Promise.resolve(null) : loadOwnerDesk(),
-  ]);
+  const payments = await loadPayments((bookings.data ?? []).map((row) => row.id));
 
   return {
     profile: profileFrom(profile.data),
-    role: roleName,
+    role: role.data ?? "client",
     bookings: (bookings.data ?? []).map((row) => bookingFrom(row, payments)),
-    owner,
     kundlis: (kundlis.data ?? []).flatMap((row) => {
       const birth = birthFromJson(row.birth);
       return birth ? [{ id: row.id, label: row.label, birth, createdAt: row.created_at }] : [];

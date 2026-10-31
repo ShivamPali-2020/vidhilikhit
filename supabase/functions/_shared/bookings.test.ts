@@ -7,6 +7,7 @@ import type {
   CreateOrderResponse,
   GoogleConnectResponse,
   OwnerActionResponse,
+  OwnerTimesResponse,
   SweepResponse,
 } from "../../../src/types/api.ts";
 import { createApp } from "./app.ts";
@@ -67,27 +68,42 @@ const post = (path: string, body: unknown, token?: string, headers: Record<strin
     body: typeof body === "string" ? body : JSON.stringify(body),
   });
 
-/** Books Tuesday 10:00 and pays (Checkout's handler), returning the booking id. */
-const bookAndPay = async (token?: string) => {
-  const created = (await (await post("/bookings/order", order(), token)).json()) as CreateOrderResponse;
-  const signature = await hmacHex("razorpay-secret", `${created.orderId}|pay_TESTPAY01`);
-  await post("/bookings/verify", { bookingId: created.bookingId, orderId: created.orderId, paymentId: "pay_TESTPAY01", signature });
+/** Books (Tuesday 10:00 unless told otherwise) and pays (Checkout's handler), returning the booking id. */
+const bookAndPay = async (token?: string, overrides: Partial<CreateOrderRequest> = {}, paymentId = "pay_TESTPAY01") => {
+  const created = (await (await post("/bookings/order", order(overrides), token)).json()) as CreateOrderResponse;
+  const signature = await hmacHex("razorpay-secret", `${created.orderId}|${paymentId}`);
+  await post("/bookings/verify", { bookingId: created.bookingId, orderId: created.orderId, paymentId, signature });
   return created.bookingId;
 };
+
+/** A second client asking for the same time. */
+const ravi = { contact: { name: "Ravi Deshmukh", email: "ravi@example.com", phone: "+919800000000" } };
+
+const connectGoogle = async () =>
+  world.tables.google_connection!.push({ id: true, email: "calendar@example.com", refresh_token: await encryptText(TOKEN_KEY, "refresh"), connected_at: "x" });
+
+const slotsOn = async (date: string) =>
+  ((await (await app.request("/api/bookings/availability?service=career-consultation")).json()) as AvailabilityResponse).days.find(
+    (day) => day.date === date,
+  )!.slots;
+
+const errorCode = async (response: Response) => ((await response.json()) as { error: { code: string } }).error.code;
 
 const bookingRow = (id: string) => world.tables.bookings!.find((row) => row.id === id)!;
 const paymentRow = (id: string) => world.tables.payments!.find((row) => row.booking_id === id)!;
 
 describe("availability", () => {
-  it("offers open times minus taken bookings and Google Calendar busy time", async () => {
-    world.tables.google_connection!.push({ id: true, email: "calendar@example.com", refresh_token: await encryptText(TOKEN_KEY, "refresh"), connected_at: "x" });
+  it("offers open times minus confirmed sessions and Google Calendar busy time; requests take nothing", async () => {
+    await connectGoogle();
     world.settings.calendarBusy = [{ start: "2026-11-03T05:30:00Z", end: "2026-11-03T06:30:00Z" }]; // 11:00–12:00 IST
-    await post("/bookings/order", order());
     const response = await app.request("/api/bookings/availability?service=career-consultation");
-    const body = (await response.json()) as AvailabilityResponse;
-    expect(body.days).toHaveLength(31);
-    const tuesday = body.days.find((day) => day.date === "2026-11-03")!.slots;
-    expect(tuesday).not.toContain(TUESDAY_10); // just held
+    expect(((await response.json()) as AvailabilityResponse).days).toHaveLength(31);
+
+    const id = await bookAndPay();
+    expect(await slotsOn("2026-11-03")).toContain(TUESDAY_10); // only requested: still open to others
+    await post(`/admin/bookings/${id}/confirm`, {}, "owner-token");
+    const tuesday = await slotsOn("2026-11-03");
+    expect(tuesday).not.toContain(TUESDAY_10); // confirmed
     expect(tuesday).not.toContain("2026-11-03T05:00:00.000Z"); // 10:30: inside the gap
     expect(tuesday).not.toContain("2026-11-03T05:30:00.000Z"); // 11:00: Google busy
     expect(tuesday).toContain("2026-11-03T06:30:00.000Z"); // 12:00
@@ -124,12 +140,14 @@ describe("POST /bookings/order", () => {
     expect(bookingRow(body.bookingId).user_id).toBe("user-client");
   });
 
-  it("refuses a time that isn't offered, or was just taken", async () => {
+  it("welcomes several requests for one time, but refuses a time that isn't offered or is confirmed", async () => {
     expect((await post("/bookings/order", order({ startsAt: "2026-11-03T04:45:00.000Z" }))).status).toBe(409);
-    await post("/bookings/order", order());
-    const second = await post("/bookings/order", order({ contact: { name: "Ravi", email: "ravi@example.com", phone: "+919800000000" } }));
-    expect(second.status).toBe(409);
-    expect(((await second.json()) as { error: { code: string } }).error.code).toBe("slot_taken");
+    const first = await bookAndPay();
+    expect((await post("/bookings/order", order(ravi))).status).toBe(200);
+    await post(`/admin/bookings/${first}/confirm`, {}, "owner-token");
+    const late = await post("/bookings/order", order({ contact: { name: "Meera", email: "meera@example.com", phone: "+919811111111" } }));
+    expect(late.status).toBe(409);
+    expect(await errorCode(late)).toBe("slot_taken");
   });
 
   it("asks for what the consultation needs", async () => {
@@ -235,6 +253,103 @@ describe("the owner", () => {
     await post(`/admin/bookings/${id}/confirm`, {}, "owner-token");
     expect((await post(`/admin/bookings/${id}/confirm`, {}, "owner-token")).status).toBe(409);
   });
+
+  it("picks one of several requests for a time; another can't be confirmed there, and nothing is charged for trying", async () => {
+    const asha = await bookAndPay();
+    const second = await bookAndPay(undefined, ravi, "pay_TESTPAY02");
+    expect((await post(`/admin/bookings/${asha}/confirm`, {}, "owner-token")).status).toBe(200);
+    const refused = await post(`/admin/bookings/${second}/confirm`, {}, "owner-token");
+    expect(refused.status).toBe(409);
+    expect(await errorCode(refused)).toBe("time_taken");
+    expect(world.razorpay.filter((call) => call.path.endsWith("/capture"))).toHaveLength(1);
+    expect(bookingRow(second).status).toBe("awaiting_approval");
+    expect(paymentRow(second).status).toBe("authorized");
+  });
+
+  it("warns the owner when a payment arrives for a time that's been confirmed since", async () => {
+    const created = (await (await post("/bookings/order", order(ravi))).json()) as CreateOrderResponse;
+    const asha = await bookAndPay(undefined, {}, "pay_TESTPAY05");
+    await post(`/admin/bookings/${asha}/confirm`, {}, "owner-token");
+    const signature = await hmacHex("razorpay-secret", `${created.orderId}|pay_TESTPAY06`);
+    await post("/bookings/verify", { bookingId: created.bookingId, orderId: created.orderId, paymentId: "pay_TESTPAY06", signature });
+    expect(bookingRow(created.bookingId).status).toBe("awaiting_approval");
+    expect(world.emails.at(-1)?.html).toContain("already confirmed for another session");
+  });
+
+  it("confirms a request at another time agreed with the client", async () => {
+    await connectGoogle();
+    const asha = await bookAndPay();
+    const second = await bookAndPay(undefined, ravi, "pay_TESTPAY02");
+    await post(`/admin/bookings/${asha}/confirm`, {}, "owner-token");
+
+    const taken = await post(`/admin/bookings/${second}/confirm`, { startsAt: TUESDAY_10 }, "owner-token");
+    expect(await errorCode(taken)).toBe("time_taken");
+    const offGrid = await post(`/admin/bookings/${second}/confirm`, { startsAt: "2026-11-03T06:40:00.000Z" }, "owner-token");
+    expect(await errorCode(offGrid)).toBe("time_unavailable");
+    expect(world.razorpay.filter((call) => call.path.endsWith("/capture"))).toHaveLength(1);
+
+    const noon = "2026-11-03T06:30:00.000Z";
+    const body = (await (await post(`/admin/bookings/${second}/confirm`, { startsAt: noon }, "owner-token")).json()) as OwnerActionResponse;
+    expect(body.booking).toMatchObject({ status: "confirmed", startsAt: noon, endsAt: "2026-11-03T06:55:00.000Z" });
+    expect(world.google.filter((call) => call.url.includes("/events?")).at(-1)?.body).toMatchObject({ start: { dateTime: noon } });
+    expect(world.emails.at(-1)).toMatchObject({ to: "ravi@example.com", key: `confirmed-${second}` });
+    expect(world.emails.at(-1)?.html).toContain("you first asked for");
+    expect(world.tables.booking_events!.at(-1)).toMatchObject({ kind: "confirmed_new_time", note: TUESDAY_10 });
+  });
+
+  it("lists the times a booking can move to: no minimum notice, its own time free, confirmed sessions taken", async () => {
+    await connectGoogle();
+    const asha = await bookAndPay();
+    const second = await bookAndPay(undefined, { ...ravi, startsAt: "2026-11-03T06:30:00.000Z" }, "pay_TESTPAY02");
+    await post(`/admin/bookings/${asha}/confirm`, {}, "owner-token");
+    await post(`/admin/bookings/${second}/confirm`, {}, "owner-token");
+    // Google reports both sessions as busy, plus 5–6 pm.
+    world.settings.calendarBusy = [
+      { start: "2026-11-03T04:30:00Z", end: "2026-11-03T04:55:00Z" },
+      { start: "2026-11-03T06:30:00Z", end: "2026-11-03T06:55:00Z" },
+      { start: "2026-11-03T11:30:00Z", end: "2026-11-03T12:30:00Z" },
+    ];
+    const response = await app.request(`/api/admin/bookings/${asha}/times`, { headers: { Authorization: "Bearer owner-token" } });
+    const days = ((await response.json()) as OwnerTimesResponse).days;
+    const tuesday = days.find((day) => day.date === "2026-11-03")!.slots;
+    expect(tuesday).toContain(TUESDAY_10); // its own time
+    expect(tuesday).not.toContain("2026-11-03T06:30:00.000Z"); // Ravi's session
+    expect(tuesday).not.toContain("2026-11-03T11:30:00.000Z"); // busy in Google
+    expect(days.find((day) => day.date === "2026-11-02")!.slots).toContain("2026-11-02T04:30:00.000Z"); // today 10:00: no notice needed
+    expect(await slotsOn("2026-11-02")).not.toContain("2026-11-02T04:30:00.000Z"); // clients need 6 hours
+    expect((await app.request(`/api/admin/bookings/${asha}/times`, { headers: { Authorization: "Bearer client-token" } })).status).toBe(403);
+  });
+
+  it("reschedules a confirmed session: new time, calendar event moved, client told", async () => {
+    await connectGoogle();
+    const id = await bookAndPay();
+    expect(await errorCode(await post(`/admin/bookings/${id}/reschedule`, { startsAt: "2026-11-04T04:30:00.000Z" }, "owner-token"))).toBe("not_confirmed");
+    await post(`/admin/bookings/${id}/confirm`, {}, "owner-token");
+
+    const wednesday = "2026-11-04T04:30:00.000Z";
+    const body = (await (await post(`/admin/bookings/${id}/reschedule`, { startsAt: wednesday }, "owner-token")).json()) as OwnerActionResponse;
+    expect(body).toMatchObject({ calendar: "moved", booking: { status: "confirmed", startsAt: wednesday, meetUrl: "https://meet.google.com/abc-defg-hij" } });
+    const patch = world.google.find((call) => call.url.includes("/events/event-1?sendUpdates=all"));
+    expect(patch?.body).toMatchObject({ start: { dateTime: wednesday } });
+    expect(world.emails.at(-1)).toMatchObject({ to: "asha@example.com" });
+    expect(world.emails.at(-1)?.subject).toContain("New time");
+    expect(world.tables.booking_events!.at(-1)).toMatchObject({ kind: "rescheduled", note: TUESDAY_10 });
+    expect(await slotsOn("2026-11-03")).toContain(TUESDAY_10); // the old time is free again
+  });
+
+  it("cancels a confirmed session with a full refund, settled when Razorpay's webhook says so", async () => {
+    const id = await bookAndPay();
+    await post(`/admin/bookings/${id}/confirm`, {}, "owner-token");
+    world.settings.refundStatus = "pending";
+    const body = (await (await post(`/admin/bookings/${id}/decline`, {}, "owner-token")).json()) as OwnerActionResponse;
+    expect(body.booking.status).toBe("refund_pending");
+
+    const refund = world.tables.refunds![0]!;
+    const event = JSON.stringify({ event: "refund.processed", payload: { refund: { entity: { id: refund.razorpay_refund_id, payment_id: "pay_TESTPAY01", amount: 329_900, status: "processed" } } } });
+    await post("/webhooks/razorpay", event, undefined, { "X-Razorpay-Signature": await hmacHex("webhook-secret", event) });
+    expect(bookingRow(id).status).toBe("refunded");
+    expect(paymentRow(id)).toMatchObject({ status: "refunded", refunded_paise: 329_900 });
+  });
 });
 
 describe("the client cancels", () => {
@@ -260,19 +375,16 @@ describe("the client cancels", () => {
     expect(body.booking).toMatchObject({ status: "refunded", payment: { status: "refunded", refundedPaise: 329_900 } });
   });
 
-  it("later than that: half back, settled when Razorpay's webhook says so", async () => {
+  it("less than 24 hours before: cancelled without a refund, and the time freed", async () => {
     const id = await confirmed();
     clock = Date.parse(TUESDAY_10) - 5 * HOUR;
-    world.settings.refundStatus = "pending";
+    const before = world.razorpay.length;
     const body = (await (await post(`/bookings/${id}/cancel`, {}, "client-token")).json()) as CancelBookingResponse;
-    expect(body.terms).toEqual({ kind: "refund", percent: 50, amountPaise: 164_950 });
-    expect(body.booking.status).toBe("refund_pending");
-
-    const refund = world.tables.refunds![0]!;
-    const event = JSON.stringify({ event: "refund.processed", payload: { refund: { entity: { id: refund.razorpay_refund_id, payment_id: "pay_TESTPAY01", amount: 164_950, status: "processed" } } } });
-    await post("/webhooks/razorpay", event, undefined, { "X-Razorpay-Signature": await hmacHex("webhook-secret", event) });
-    expect(bookingRow(id).status).toBe("refunded");
-    expect(paymentRow(id)).toMatchObject({ status: "captured", refunded_paise: 164_950 });
+    expect(body.terms).toEqual({ kind: "refund", percent: 0, amountPaise: 0 });
+    expect(body.booking).toMatchObject({ status: "cancelled", payment: { status: "captured", refundedPaise: 0 } });
+    expect(world.razorpay).toHaveLength(before);
+    expect(world.emails.at(-2)?.html).toContain("less than 24 hours before the session");
+    expect(world.emails.at(-1)?.html).toContain("nothing goes back under the policy");
   });
 
   it("only their own booking, and only when signed in", async () => {
@@ -301,7 +413,7 @@ describe("the sweep", () => {
 
 describe("connecting Google Calendar", () => {
   it("sends the owner to Google and saves the connection, encrypted, when they come back", async () => {
-    const start = (await (await post("/admin/google/connect", { returnTo: "http://localhost:3000/en/account/" }, "owner-token")).json()) as GoogleConnectResponse;
+    const start = (await (await post("/admin/google/connect", { returnTo: "http://localhost:3000/dashboard/" }, "owner-token")).json()) as GoogleConnectResponse;
     const consent = new URL(start.url);
     expect(consent.origin).toBe("https://accounts.google.com");
     expect(consent.searchParams.get("redirect_uri")).toBe(`${SUPABASE}/functions/v1/api/google/callback`);
@@ -309,7 +421,7 @@ describe("connecting Google Calendar", () => {
 
     const back = await app.request(`/api/google/callback?code=abc&state=${encodeURIComponent(consent.searchParams.get("state") ?? "")}`);
     expect(back.status).toBe(302);
-    expect(back.headers.get("Location")).toBe("http://localhost:3000/en/account/?google=connected");
+    expect(back.headers.get("Location")).toBe("http://localhost:3000/dashboard/?google=connected");
     const saved = world.tables.google_connection![0]!;
     expect(saved.email).toBe("calendar@example.com");
     expect(saved.refresh_token).not.toContain("google-refresh");
@@ -320,9 +432,9 @@ describe("connecting Google Calendar", () => {
   });
 
   it("ignores a callback whose state wasn't signed here or has expired", async () => {
-    const stale = await signState(env, { userId: "user-owner", returnTo: "http://localhost:3000/en/account/", expires: Date.now() - 1 });
+    const stale = await signState(env, { userId: "user-owner", returnTo: "http://localhost:3000/dashboard/", expires: Date.now() - 1 });
     const back = await app.request(`/api/google/callback?code=abc&state=${encodeURIComponent(stale)}`);
-    expect(back.headers.get("Location")).toBe("https://vidhilikhit.example/en/account/?google=failed");
+    expect(back.headers.get("Location")).toBe("https://vidhilikhit.example/dashboard/?google=failed");
     expect(world.tables.google_connection).toHaveLength(0);
   });
 });

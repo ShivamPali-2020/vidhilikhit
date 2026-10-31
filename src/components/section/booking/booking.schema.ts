@@ -124,6 +124,8 @@ export const bookingSchema = z.object({
     texts: perStatus,
     /** "Siddhesh confirms by {deadline}." */
     confirmBy: text,
+    /** A confirmed session cancelled too late for a refund (status `cancelled`, payment charged). */
+    cancelledLate: text,
     timeline: z.object({ paid: text, confirm: text, session: text }),
     payment: z.object({ held: text, charged: text, refunded: text, released: text, failed: text, pending: text }),
     join: text,

@@ -182,7 +182,9 @@ export function BookingStatusView({ content, serviceNames, locale }: BookingStat
           <Icon className={cn("size-8", booking.status === "held" && "animate-spin")} />
         </span>
         <h1 className="mt-4 font-display text-3xl font-semibold md:text-4xl">{s.titles[booking.status]}</h1>
-        <p className="mx-auto mt-3 max-w-xl text-pretty text-brand-lavender">{s.texts[booking.status]}</p>
+        <p className="mx-auto mt-3 max-w-xl text-pretty text-brand-lavender">
+          {booking.status === "cancelled" && booking.payment?.status === "captured" ? s.cancelledLate : s.texts[booking.status]}
+        </p>
         {booking.status === "awaiting_approval" && booking.confirmBy ? (
           <p className="mx-auto mt-4 inline-flex rounded-full bg-brand-ivory/10 px-4 py-1.5 text-sm font-medium text-brand-ivory ring-1 ring-brand-ivory/15">
             {fillTemplate(s.confirmBy, { deadline: formatFullDateTime(booking.confirmBy, locale, IST) })}

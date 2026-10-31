@@ -55,7 +55,7 @@ Also in `ui.json` → `tools.actions`: `saveToAccount`, `savingToAccount`, `save
      - Details (the status page), and a Google Meet button for a confirmed upcoming session;
      - **Cancel booking**, which first says what goes back under the policy (with "Ask to move it" on WhatsApp when it's under 24 h).
 
-     Owner and admins also get **Your desk** above everything (`OwnerDesk.tsx`): the Google Calendar connection, bookings to confirm (Confirm / Decline with a note) and upcoming sessions (Cancel and refund). See `docs/booking-payments/SKILL.md`.
+     Owner and admins also get an **Open dashboard** button in the welcome band: bookings are managed in `/dashboard/` (`docs/dashboard/SKILL.md`).
   4. Saved kundlis: Open goes to `/kundli/#…`; Remove.
   5. Profile: name, gender (optional: male / female toggles; Kundli Milan puts their details on that side), WhatsApp number with its country code (`PhoneField`, see `docs/design-system/SKILL.md`; saved as "+919876543210", and a number saved earlier without a code opens on India), language for emails, and own birth details. Saving also fills this device's tool forms.
   6. On load: the account claims guest bookings, copies the account's birth details to a device that has none, and remembers the person on this device (`Me`, below).

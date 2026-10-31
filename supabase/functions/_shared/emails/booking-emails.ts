@@ -205,7 +205,10 @@ const clientFacts = ({ booking }: Context, locale: BookingLocale, amountPaise = 
 
 const statusPage = ({ booking, siteUrl }: Context, locale: BookingLocale) => `${siteUrl}/${locale}/book/status/?id=${booking.id}`;
 
-/** To the client after paying: the time is held, the money held (not charged), Siddhesh will confirm. */
+/** The booking in the owner's dashboard (English only, so no language in the address). */
+const dashboardPage = ({ booking, siteUrl }: Context) => `${siteUrl}/dashboard/booking/?id=${booking.id}`;
+
+/** To the client after paying: the request is in, the money held (not charged), Siddhesh will confirm. */
 export const bookingReceivedEmail = (context: Context): RenderedEmail => {
   const locale = bookingLocale(context.booking.locale);
   const c = BOOKING_COPY[locale].received;
@@ -225,11 +228,14 @@ export const bookingReceivedEmail = (context: Context): RenderedEmail => {
   );
 };
 
-/** To the client once Siddhesh confirms: the Meet link (Google also sends the invitation). */
-export const bookingConfirmedEmail = (context: Context): RenderedEmail => {
+/**
+ * To the client once Siddhesh confirms: the Meet link (Google also sends the
+ * invitation). `previous` when he confirmed it at another time than asked.
+ */
+export const bookingConfirmedEmail = (context: Context & { previous?: string }): RenderedEmail => {
   const locale = bookingLocale(context.booking.locale);
   const c = BOOKING_COPY[locale].confirmed;
-  const v = values(context, locale);
+  const v = values(context, locale, { previous: context.previous ? formatWhen(context.previous, locale) : "" });
   const meet = context.booking.meet_url;
   return render(
     {
@@ -238,7 +244,29 @@ export const bookingConfirmedEmail = (context: Context): RenderedEmail => {
       preview: c.preview,
       badge: c.badge,
       title: fill(c.title, v),
-      paragraphs: [c.intro, meet ? c.meet : c.noMeet, c.prepare],
+      paragraphs: [c.intro, ...(context.previous ? [fill(c.moved, v)] : []), meet ? c.meet : c.noMeet, c.prepare],
+      facts: clientFacts(context, locale),
+      button: meet ? { label: c.button, href: meet } : { label: c.status, href: statusPage(context, locale) },
+      link: meet ? { label: c.status, href: statusPage(context, locale) } : undefined,
+    },
+    context.siteUrl,
+  );
+};
+
+/** To the client when Siddhesh moves a confirmed session (agreed with them): the new time, the same Meet link. */
+export const bookingMovedEmail = (context: Context & { previous: string }): RenderedEmail => {
+  const locale = bookingLocale(context.booking.locale);
+  const c = BOOKING_COPY[locale].moved;
+  const v = values(context, locale, { previous: formatWhen(context.previous, locale) });
+  const meet = context.booking.meet_url;
+  return render(
+    {
+      locale,
+      subject: fill(c.subject, v),
+      preview: c.preview,
+      badge: c.badge,
+      title: c.title,
+      paragraphs: [fill(c.intro, v), fill(c.previous, v), meet ? c.meet : c.noMeet],
       facts: clientFacts(context, locale),
       button: meet ? { label: c.button, href: meet } : { label: c.status, href: statusPage(context, locale) },
       link: meet ? { label: c.status, href: statusPage(context, locale) } : undefined,
@@ -279,7 +307,7 @@ export const bookingDeclinedEmail = (context: Context & { note?: string; late?: 
   );
 };
 
-/** To the client after they cancel: the hold released, or what is refunded under the policy. */
+/** To the client after they cancel: the hold released, what is refunded under the policy, or that nothing is (too late). */
 export const bookingCancelledEmail = (context: Context & { terms: { kind: "release" | "refund"; percent: number; amountPaise: number } }): RenderedEmail => {
   const locale = bookingLocale(context.booking.locale);
   const c = BOOKING_COPY[locale].cancelled;
@@ -294,7 +322,7 @@ export const bookingCancelledEmail = (context: Context & { terms: { kind: "relea
       preview: c.preview,
       badge: c.badge,
       title: c.title,
-      paragraphs: [fill(c.intro, v), fill(context.terms.kind === "release" ? c.release : c.refund, v)],
+      paragraphs: [fill(c.intro, v), fill(context.terms.kind === "release" ? c.release : context.terms.amountPaise > 0 ? c.refund : c.none, v)],
       facts: clientFacts(context, locale),
       button: { label: c.button, href: `${context.siteUrl}/${locale}/book/${context.booking.service_slug}/` },
     },
@@ -302,8 +330,8 @@ export const bookingCancelledEmail = (context: Context & { terms: { kind: "relea
   );
 };
 
-/** To the owner: a paid booking to confirm, with everything the client gave. */
-export const ownerNewBookingEmail = (context: Context & { locale: BookingLocale }): RenderedEmail => {
+/** To the owner: a paid request to confirm, with everything the client gave; `taken` when the time is already confirmed for someone else. */
+export const ownerNewBookingEmail = (context: Context & { locale: BookingLocale; taken?: boolean }): RenderedEmail => {
   const { locale, booking } = context;
   const c = BOOKING_COPY[locale].owner;
   const f = BOOKING_COPY[locale].facts;
@@ -331,9 +359,9 @@ export const ownerNewBookingEmail = (context: Context & { locale: BookingLocale 
       preview: fill(c.preview, v),
       badge: c.badge,
       title: c.title,
-      paragraphs: [fill(c.intro, v)],
+      paragraphs: [fill(c.intro, v), ...(context.taken ? [c.taken] : [])],
       facts,
-      button: { label: c.button, href: `${context.siteUrl}/${locale}/account/#owner-desk` },
+      button: { label: c.button, href: dashboardPage(context) },
     },
     context.siteUrl,
   );
@@ -351,9 +379,9 @@ export const ownerCancelledEmail = (context: Context & { locale: BookingLocale; 
       preview: fill(c.cancelledIntro, v),
       badge: BOOKING_COPY[locale].cancelled.badge,
       title: c.cancelledTitle,
-      paragraphs: [fill(c.cancelledIntro, v), fill(c.cancelledRefund, v)],
+      paragraphs: [fill(c.cancelledIntro, v), context.returnedPaise > 0 ? fill(c.cancelledRefund, v) : c.cancelledNone],
       facts: clientFacts(context, locale),
-      button: { label: c.open, href: `${context.siteUrl}/${locale}/account/#owner-desk` },
+      button: { label: c.open, href: dashboardPage(context) },
     },
     context.siteUrl,
   );

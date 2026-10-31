@@ -5,6 +5,7 @@ import {
   bookingCancelledEmail,
   bookingConfirmedEmail,
   bookingDeclinedEmail,
+  bookingMovedEmail,
   bookingReceivedEmail,
   ownerNewBookingEmail,
   serviceName,
@@ -83,10 +84,23 @@ describe("booking emails", () => {
     expect(email.html).toContain('href="https://meet.google.com/abc-defg-hij"');
   });
 
-  it("says what goes back: a released hold, or a part refund", () => {
+  it("says what goes back: a released hold, a refund, or nothing when it's too late", () => {
     expect(bookingDeclinedEmail({ booking: { ...booking, locale: "en" }, siteUrl, late: true }).text).toContain("You haven't been charged");
     const cancelled = bookingCancelledEmail({ booking: { ...booking, locale: "en" }, siteUrl, terms: { kind: "refund", percent: 50, amountPaise: 109_950 } });
     expect(cancelled.text).toContain("₹1,099.50 (50% of your payment)");
+    const late = bookingCancelledEmail({ booking: { ...booking, locale: "en" }, siteUrl, terms: { kind: "refund", percent: 0, amountPaise: 0 } });
+    expect(late.text).toContain("no refund applies");
+  });
+
+  it("tells the client a session's new time, in their language, with the same Meet link", () => {
+    const moved = bookingMovedEmail({
+      booking: { ...booking, locale: "mr", meet_url: "https://meet.google.com/abc-defg-hij" },
+      siteUrl,
+      previous: "2026-11-03T04:30:00.000Z",
+    });
+    expect(moved.subject).toContain("नवी वेळ");
+    expect(moved.html).toContain("https://meet.google.com/abc-defg-hij");
+    expect(moved.text).toContain("आधी तो");
   });
 
   it("gives the owner every detail the client entered, safely escaped", () => {
@@ -95,7 +109,7 @@ describe("booking emails", () => {
     expect(email.html).not.toContain("Asha <Patil>");
     expect(email.html).toContain("+919876543210");
     expect(email.html).toContain("Nagpur");
-    expect(email.html).toContain(`${siteUrl}/en/account/#owner-desk`);
+    expect(email.html).toContain(`${siteUrl}/dashboard/booking/?id=${booking.id}`);
   });
 
   it("names every consultation in every language", () => {

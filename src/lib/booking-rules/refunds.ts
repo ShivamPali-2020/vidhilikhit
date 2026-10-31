@@ -28,7 +28,7 @@ export const confirmDeadline = (startsAt: string, authorizedAt: number, rules: B
 /**
  * What cancelling returns:
  * - `release`: the payment was only held (not confirmed yet), so all of it goes back.
- * - `refund`: a confirmed session; `percent` of it goes back (full early, part late).
+ * - `refund`: a confirmed session; `percent` of it goes back (all of it early, nothing late).
  */
 export type CancellationTerms = { kind: "release" | "refund"; percent: number; amountPaise: number };
 

@@ -72,7 +72,8 @@ const paymentLabel = (booking: AccountBooking, labels: AccountContent["account"]
  * (latest first). Each shows its status and payment, a link to its status
  * page, the Google Meet button once confirmed, and — while it can still be
  * cancelled — "Cancel booking", which first says exactly what goes back
- * under the refund policy.
+ * under the refund policy (under 24 hours: nothing, so it offers the free
+ * move on WhatsApp first).
  */
 export function AccountBookings({ bookings, content, serviceNames, locale, now, token, onChange }: AccountBookingsProps) {
   const [cancelling, setCancelling] = useState<string | null>(null);
@@ -125,6 +126,8 @@ export function AccountBookings({ bookings, content, serviceNames, locale, now, 
               : null;
             const payment = paymentLabel(booking, content.payment, locale);
             const open = cancelling === booking.id;
+            // Under 24 hours: nothing back, so moving it (free, once) comes first.
+            const late = terms?.kind === "refund" && terms.amountPaise === 0;
             return (
               <li
                 key={booking.id}
@@ -187,31 +190,36 @@ export function AccountBookings({ bookings, content, serviceNames, locale, now, 
                     <p className="mt-1 text-sm text-fg">
                       {terms.kind === "release"
                         ? fillTemplate(content.cancelRelease, { amount: formatPaise(terms.amountPaise, locale) })
-                        : fillTemplate(content.cancelRefund, { amount: formatPaise(terms.amountPaise, locale), percent: terms.percent })}
+                        : terms.amountPaise > 0
+                          ? fillTemplate(content.cancelRefund, { amount: formatPaise(terms.amountPaise, locale), percent: terms.percent })
+                          : content.cancelNoRefund}
                     </p>
-                    {terms.kind === "refund" && terms.percent < 100 ? (
-                      <p className="mt-2 text-sm text-muted">
-                        {content.cancelLate}{" "}
+                    {late ? <p className="mt-1 text-sm text-muted">{content.cancelLate}</p> : null}
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {late ? (
                         <a
                           href={whatsappHref(fillTemplate(content.moveMessage, { reference: booking.reference }))}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 font-semibold text-accent-ink underline-offset-4 hover:underline"
+                          className="inline-flex h-10 items-center gap-2 rounded-full bg-primary px-4 text-sm font-semibold text-on-primary transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                         >
-                          <MessageCircle className="size-3.5" aria-hidden />
+                          <MessageCircle className="size-4" aria-hidden />
                           {content.moveInstead}
                         </a>
-                      </p>
-                    ) : null}
-                    <div className="mt-3 flex flex-wrap gap-2">
+                      ) : null}
                       <button
                         type="button"
                         disabled={busy}
                         onClick={() => cancel(booking)}
-                        className="inline-flex h-10 items-center gap-2 rounded-full bg-rose-700 px-4 text-sm font-semibold text-white transition-colors hover:bg-rose-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60"
+                        className={cn(
+                          "inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60",
+                          late
+                            ? "border border-rose-600/40 text-rose-700 hover:bg-rose-600/10 dark:text-rose-300"
+                            : "bg-rose-700 text-white hover:bg-rose-800",
+                        )}
                       >
                         {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
-                        {busy ? content.cancelling : content.cancelConfirm}
+                        {busy ? content.cancelling : late ? content.cancelConfirmNoRefund : content.cancelConfirm}
                       </button>
                       <button
                         type="button"

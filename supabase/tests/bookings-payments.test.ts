@@ -1,7 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestDatabase, type TestDatabase } from "./harness";
 
-/** `20261031100000_bookings_payments.sql`: no overlapping bookings, payments, refunds, the Google connection and the backend's functions. */
+/**
+ * `20261031100000_bookings_payments.sql` and `20261031150000_booking_requests.sql`: no overlapping
+ * confirmed sessions, payments, refunds, the Google connection and the backend's functions.
+ */
 describe("bookings and payments", () => {
   let t: TestDatabase;
 
@@ -37,18 +40,20 @@ describe("bookings and payments", () => {
       expect(new Date(busy_until).toISOString()).toBe("2030-01-07T05:05:00.000Z");
     });
 
-    it("refuses a second live booking in the same time, gap included", async () => {
-      await book("2030-01-08T04:30:00Z", 25); // 10:00–10:25 IST, free again at 10:35
-      await expect(book("2030-01-08T05:00:00Z", 25)).rejects.toThrow(/bookings_no_overlap/); // 10:30
-      await expect(book("2030-01-08T04:00:00Z", 25)).rejects.toThrow(/bookings_no_overlap/); // 9:30, its gap runs to 10:05
-      await book("2030-01-08T05:30:00Z", 25); // 11:00 is fine
+    it("refuses a second confirmed session in the same time, gap included", async () => {
+      const confirmed = { status: "confirmed" };
+      await book("2030-01-08T04:30:00Z", 25, confirmed); // 10:00–10:25 IST, free again at 10:35
+      await expect(book("2030-01-08T05:00:00Z", 25, confirmed)).rejects.toThrow(/bookings_no_overlap/); // 10:30
+      await expect(book("2030-01-08T04:00:00Z", 25, confirmed)).rejects.toThrow(/bookings_no_overlap/); // 9:30, its gap runs to 10:05
+      await book("2030-01-08T05:30:00Z", 25, confirmed); // 11:00 is fine
     });
 
-    it("lets a new booking take a time whose earlier booking expired, was declined or cancelled", async () => {
-      for (const status of ["expired", "declined", "cancelled"]) {
-        await book("2030-01-09T04:30:00Z", 25, { status });
-      }
+    it("lets several clients request the same time; only one can be confirmed", async () => {
       await book("2030-01-09T04:30:00Z", 25);
+      await book("2030-01-09T04:30:00Z", 25, { status: "awaiting_approval" });
+      await book("2030-01-09T04:30:00Z", 25, { status: "awaiting_approval" });
+      await book("2030-01-09T04:30:00Z", 25, { status: "confirmed" });
+      await book("2030-01-09T04:30:00Z", 25, { status: "awaiting_approval" }); // still welcome as a request
       await expect(book("2030-01-09T04:30:00Z", 25, { status: "confirmed" })).rejects.toThrow(/bookings_no_overlap/);
     });
   });
@@ -80,11 +85,34 @@ describe("bookings and payments", () => {
       ]);
     });
 
-    it("refuses to bring back an expired booking whose time someone else took", async () => {
+    it("brings back an expired booking as a request even when the time is taken, but won't confirm it there", async () => {
       const { id } = await book("2030-02-02T04:30:00Z", 25, { status: "expired" });
-      await book("2030-02-02T04:30:00Z", 25);
+      await book("2030-02-02T04:30:00Z", 25, { status: "confirmed" });
       await t.asOwner();
-      await expect(move(id, ["expired"], "awaiting_approval")).rejects.toThrow(/bookings_no_overlap/);
+      expect((await move(id, ["expired"], "awaiting_approval")).rows[0]?.status).toBe("awaiting_approval");
+      await expect(move(id, ["awaiting_approval"], "confirmed")).rejects.toThrow(/bookings_no_overlap/);
+    });
+
+    it("changes a booking's time (confirming at another time, rescheduling), gap kept, never onto a confirmed session", async () => {
+      const { id } = await book("2030-02-04T04:30:00Z", 25, { status: "awaiting_approval" });
+      await book("2030-02-04T06:30:00Z", 25, { status: "confirmed" }); // 12:00 IST is taken
+      await t.asOwner();
+      const atNoon = { starts_at: "2030-02-04T06:30:00Z", ends_at: "2030-02-04T06:55:00Z" };
+      await expect(move(id, ["awaiting_approval"], "confirmed", atNoon)).rejects.toThrow(/bookings_no_overlap/);
+
+      const moved = await t.db.query<{ status: string; starts_at: string; busy_until: string }>(
+        "select status, starts_at, busy_until from public.move_booking($1, '{awaiting_approval}', 'confirmed', 'confirmed', null, $2)",
+        [id, JSON.stringify({ starts_at: "2030-02-04T05:30:00Z", ends_at: "2030-02-04T05:55:00Z" })],
+      );
+      expect(moved.rows[0]?.status).toBe("confirmed");
+      expect(new Date(moved.rows[0]?.starts_at ?? "").toISOString()).toBe("2030-02-04T05:30:00.000Z");
+      expect(new Date(moved.rows[0]?.busy_until ?? "").toISOString()).toBe("2030-02-04T06:05:00.000Z");
+
+      // Rescheduling a confirmed session keeps its status and records the change.
+      const later = await move(id, ["confirmed"], "confirmed", { starts_at: "2030-02-04T11:30:00Z", ends_at: "2030-02-04T11:55:00Z" });
+      expect(later.rows[0]?.status).toBe("confirmed");
+      const kinds = await t.db.query("select from_status, to_status from public.booking_events where booking_id = $1 order by id", [id]);
+      expect(kinds.rows.at(-1)).toEqual({ from_status: "confirmed", to_status: "confirmed" });
     });
 
     it("can't be called from the website", async () => {

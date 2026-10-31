@@ -1,0 +1,209 @@
+{
+  "meta": {
+    "title": "Dashboard",
+    "description": "Booking requests, sessions and the calendar for Vidhilikhit by Nakshatra Astrology."
+  },
+  "brand": "Dashboard",
+  "nav": {
+    "label": "Dashboard sections",
+    "home": "Home",
+    "bookings": "Bookings",
+    "site": "View site",
+    "signOut": "Sign out"
+  },
+  "gate": {
+    "checking": "Checking your access…",
+    "signedOutTitle": "Sign in to open the dashboard",
+    "signedOutText": "Use the email address that has owner or admin access.",
+    "signIn": "Sign in",
+    "notAllowedTitle": "This page is for Siddhesh and his team",
+    "notAllowedText": "You're signed in as {email}, which doesn't have access. Ask Siddhesh to add it, or sign in with another address.",
+    "account": "Go to my account",
+    "error": "Couldn't load the dashboard. Check your connection and try again.",
+    "retry": "Try again"
+  },
+  "home": {
+    "greeting": "Namaste, {name}",
+    "greetingNoName": "Namaste",
+    "loading": "Loading your bookings…",
+    "stats": {
+      "requests": "To confirm",
+      "today": "Sessions today",
+      "week": "Next 7 days"
+    },
+    "requests": {
+      "title": "Requests to confirm",
+      "text": "Soonest deadline first. Several clients may ask for the same time: confirm one, then confirm the others at another time or decline them.",
+      "empty": "No requests waiting. You get an email for each new one."
+    },
+    "sessions": {
+      "title": "Coming up",
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "empty": "No sessions today or tomorrow.",
+      "all": "All upcoming sessions"
+    }
+  },
+  "calendar": {
+    "title": "Google Calendar",
+    "connected": "Connected: {email}. Busy times are skipped and confirmed sessions get Meet links.",
+    "notConnected": "Not connected. Connect it so your busy times are skipped and confirmed sessions get Google Meet links.",
+    "connect": "Connect Google Calendar",
+    "reconnect": "Reconnect",
+    "disconnect": "Disconnect",
+    "opening": "Opening Google…",
+    "loading": "Checking the calendar…",
+    "notSetUp": "Google Calendar isn't set up on the server yet.",
+    "error": "Couldn't check the calendar connection.",
+    "results": {
+      "connected": "Google Calendar connected.",
+      "denied": "Google access wasn't given.",
+      "missing_scope": "Please allow both calendar permissions, then try again.",
+      "failed": "Couldn't connect Google Calendar. Please try again."
+    }
+  },
+  "bookings": {
+    "title": "Bookings",
+    "text": "Every paid booking. Unfinished payments aren't listed.",
+    "search": "Search by name, phone, email or reference",
+    "tabs": {
+      "requests": "Requests",
+      "upcoming": "Upcoming",
+      "past": "Past",
+      "closed": "Cancelled"
+    },
+    "empty": "Nothing here yet.",
+    "noMatch": "No bookings match “{query}”.",
+    "loading": "Loading bookings…"
+  },
+  "booking": {
+    "back": "All bookings",
+    "loading": "Loading the booking…",
+    "notFound": "This booking doesn't exist, or you can't see it.",
+    "statuses": {
+      "held": "Paying",
+      "awaiting_approval": "To confirm",
+      "confirmed": "Confirmed",
+      "completed": "Completed",
+      "no_show": "Missed",
+      "declined": "Declined",
+      "cancelled": "Cancelled",
+      "refund_pending": "Refund pending",
+      "refunded": "Refunded",
+      "expired": "Not paid"
+    },
+    "when": "When",
+    "service": "Consultation",
+    "language": "Emails in {language}",
+    "languages": { "en": "English", "hi": "Hindi", "mr": "Marathi" },
+    "confirmBy": "Confirm by {deadline}",
+    "taken": "Already confirmed for {name}",
+    "takenText": "This time is already confirmed for {name}. Call the client to agree another time and confirm it there, or decline.",
+    "othersOne": "1 other request for this time",
+    "othersMany": "{count} other requests for this time",
+    "contact": {
+      "title": "Client",
+      "call": "Call",
+      "whatsapp": "WhatsApp",
+      "email": "Email"
+    },
+    "details": {
+      "title": "What they shared",
+      "birth": "Birth",
+      "partner": "Partner",
+      "property": "Property",
+      "question": "Question",
+      "none": "No other details."
+    },
+    "payment": {
+      "title": "Payment",
+      "amount": "Amount",
+      "status": "Status",
+      "created": "Not paid",
+      "authorized": "Held, not charged",
+      "captured": "Charged",
+      "failed": "Failed",
+      "refunded": "Returned in full",
+      "partlyRefunded": "Charged · {amount} refunded",
+      "razorpay": "Razorpay payment",
+      "method": "Method",
+      "refunds": "Refunds",
+      "refundStatuses": { "pending": "Pending", "processed": "Done", "failed": "Failed" },
+      "released": "Hold released"
+    },
+    "history": {
+      "title": "History",
+      "created": "Request made",
+      "kinds": {
+        "payment_authorized": "Paid (held, not charged)",
+        "hold_expired": "Payment not finished",
+        "order_failed": "Payment couldn't start",
+        "confirmed": "Confirmed",
+        "confirmed_new_time": "Confirmed at a new time (asked for {from})",
+        "rescheduled": "Moved from {from}",
+        "declined": "Declined",
+        "auto_declined": "Declined by itself: not confirmed in time",
+        "cancelled_by_client": "Cancelled by the client",
+        "refund_processed": "Refund completed",
+        "refund_failed": "Refund failed",
+        "completed": "Session completed"
+      },
+      "other": "Status changed",
+      "note": "Note: {note}"
+    },
+    "actions": {
+      "confirm": "Confirm",
+      "confirmAt": "Confirm at another time",
+      "decline": "Decline",
+      "reschedule": "Move to another time",
+      "cancelRefund": "Cancel and refund",
+      "join": "Join Meet",
+      "details": "Details",
+      "back": "Back",
+      "working": "Working…",
+      "agreeFirst": "Agree the new time with the client first. They get an email with it, and the calendar invitation updates.",
+      "confirmAtButton": "Confirm at {time}",
+      "rescheduleButton": "Move to {time}",
+      "chooseTime": "Choose a time above",
+      "declineNote": "Note for the client (optional)",
+      "declineNotePlaceholder": "For example: I'm travelling that day; please choose another time.",
+      "declineConfirm": "Decline and release the payment",
+      "cancelRefundText": "The client gets a full refund, and the calendar event is removed.",
+      "cancelRefundConfirm": "Cancel and refund in full"
+    },
+    "done": {
+      "confirmed": "Confirmed. The client has their Google Meet link.",
+      "confirmedNoMeet": "Confirmed. Connect Google Calendar to add Meet links automatically; for now, send this client the link yourself.",
+      "confirmedCalendarFailed": "Confirmed, but the calendar event couldn't be made. Send the client the Meet link yourself.",
+      "moved": "Moved. The client has been emailed the new time.",
+      "movedCalendarFailed": "Moved and the client emailed, but the calendar event couldn't be updated. Change it in Google Calendar too.",
+      "declined": "Declined. The client's payment is released.",
+      "refunded": "Cancelled and refunded in full."
+    },
+    "errors": {
+      "time_taken": "Another session is already confirmed at this time. Confirm it at another time, or decline.",
+      "time_unavailable": "That time isn't free any more. Please choose another.",
+      "generic": "That didn't work. Please try again."
+    }
+  },
+  "time": {
+    "dayLabel": "Choose a day",
+    "timeLabel": "Choose a time",
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "morning": "Morning",
+    "afternoon": "Afternoon",
+    "evening": "Evening",
+    "zone": "India time (IST). Confirmed sessions and busy calendar times are left out.",
+    "yourTime": "That's {time} where you are.",
+    "openCount": "{count} open times",
+    "closed": "No free times on this day.",
+    "noneAtAll": "No free times in the next 30 days.",
+    "whatsapp": "WhatsApp",
+    "loading": "Finding free times…",
+    "error": "Couldn't load the times.",
+    "retry": "Try again",
+    "earlier": "Earlier days",
+    "later": "Later days"
+  }
+}

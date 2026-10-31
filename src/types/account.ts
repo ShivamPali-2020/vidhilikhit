@@ -52,17 +52,6 @@ export type AccountBooking = {
   payment: { status: PaymentStatus; refundedPaise: number } | null;
 };
 
-/** A booking as the owner sees it on the account page: with the client's contact and details. */
-export type OwnerBooking = AccountBooking & {
-  contactName: string;
-  contactEmail: string;
-  contactPhone: string;
-  birth: BirthDetails | null;
-  partner: BirthDetails | null;
-  address: string;
-  question: string;
-};
-
 /** A chart kept in the account. */
 export type SavedKundli = {
   id: string;

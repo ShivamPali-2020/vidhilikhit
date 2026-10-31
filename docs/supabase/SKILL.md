@@ -13,7 +13,7 @@ description: Supabase in Vidhilikhit — project details, the schema and row-lev
 
 | Path | What |
 |---|---|
-| `supabase/migrations/*.sql` | The schema, in order. `20261026120000_accounts.sql` = Phase 3; `20261027090000_profile_gender_welcome.sql` = gender + the welcome email; `20261031100000_bookings_payments.sql` = Phase 4 (no overlaps, payments, refunds, Google connection, the sweep) |
+| `supabase/migrations/*.sql` | The schema, in order. `20261026120000_accounts.sql` = Phase 3; `20261027090000_profile_gender_welcome.sql` = gender + the welcome email; `20261031100000_bookings_payments.sql` = Phase 4 (payments, refunds, Google connection, the sweep); `20261031150000_booking_requests.sql` = only confirmed sessions take a time, and `move_booking` can change a booking's time |
 | `supabase/tests/` | `harness.ts` (PGlite shaped like Supabase) + a test file per migration, run by `npm test` |
 | `supabase/templates/sign-in-code.html` | The sign-in email (en + hi + mr): the code, and a Sign in button |
 | `supabase/config.toml` | Local settings (auth URLs, code length, templates); the hosted project is set in the dashboard |
@@ -32,7 +32,7 @@ Row-level security is on for every table. Signed-out visitors (`anon`) get no ac
 |---|---|---|---|
 | `profiles` | One per account: email, name, phone, locale, own birth details, gender, `welcomed_at` | Reads and edits **own** row; only `full_name`, `phone`, `locale`, `birth_details` and `gender` can change | Read all |
 | `admin_emails` | Emails allowed into the dashboard; `is_owner` for Siddhesh | — | Read; only the **owner** adds or removes non-owner admins |
-| `bookings` | Bookings, written only by the backend (secret key). `gap_minutes` / `busy_until` (end + gap), `confirm_by`, `calendar_event_id`. Live ones (`held`, `awaiting_approval`, `confirmed`) can't overlap (exclusion constraint) | Reads **own** | Read all |
+| `bookings` | Bookings, written only by the backend (secret key). `gap_minutes` / `busy_until` (end + gap), `confirm_by`, `calendar_event_id`. Confirmed sessions can't overlap (exclusion constraint); requests may | Reads **own** | Read all |
 | `payments` | One Razorpay order per booking: `authorized` (held) → `captured` (charged) / `refunded`, `refunded_paise` | Reads payments of own bookings | Read all |
 | `refunds` | Each refund (or a released hold: reason `released`) and its status | Reads refunds of own payments | Read all |
 | `google_connection` | One row: the Google account whose calendar takes bookings; refresh token encrypted by the backend | — | — (backend only) |
@@ -45,7 +45,7 @@ Functions:
 - `claim_my_bookings()` (see below).
 - `claim_welcome()`: marks the person's profile as welcomed and returns its email, name, language and gender — once, and only after the email is proven. `release_welcome()` gives a claim from the last 10 minutes back (when the email couldn't be sent).
 
-- Backend only (`service_role`): `move_booking(id, from[], to, kind, note, patch)` moves a booking and records it in `booking_events` in one step (nothing if it already moved; it refuses an overlap); `expire_stale_holds()`; `complete_past_bookings()`.
+- Backend only (`service_role`): `move_booking(id, from[], to, kind, note, patch)` moves a booking and records it in `booking_events` in one step (nothing if it already moved; `p_patch` may also set a new `starts_at` / `ends_at`; it refuses to confirm onto another confirmed session); `expire_stale_holds()`; `complete_past_bookings()`.
 
 Internal functions (`attach_guest_bookings`, the trigger functions) can't be called from the website.
 

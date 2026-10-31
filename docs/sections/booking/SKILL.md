@@ -1,6 +1,6 @@
 ---
 name: vidhilikhit-section-booking
-description: The booking page (/book/<slug>/) and booking status page (/book/status/?id=) in Vidhilikhit — the four-step flow, the time picker, filling in saved details, Razorpay Checkout and the hold countdown, the status card and timeline, and their content (book.json). Use before changing either page.
+description: The booking page (/book/<slug>/) and booking status page (/book/status/?id=) in Vidhilikhit — the four-step flow, the time picker, filling in saved details, Razorpay Checkout and the time-to-pay countdown, the status card and timeline, and their content (book.json). Use before changing either page.
 ---
 
 # Booking pages (page part)
@@ -15,7 +15,7 @@ Rules, states and payments: `docs/booking-payments/SKILL.md`. These are page par
 | `src/app/[lang]/book/status/page.tsx` | The status page; the booking id comes from `?id=` in the browser (static export) |
 | `src/components/section/booking/booking.schema.ts` | `bookingSchema`: every word of both pages (`book.json` → `sections.booking`) |
 | `BookingPage.tsx` | Server part: breadcrumbs, title, price, length, Google Meet and "charged only when confirmed" chips; then the flow |
-| `BookingFlow.tsx` (+ `.lazy.tsx`) | The four steps, saved details, order + Checkout, hold countdown |
+| `BookingFlow.tsx` (+ `.lazy.tsx`) | The four steps, saved details, order + Checkout, time-to-pay countdown |
 | `TimePicker.tsx` | Day strip (31 days, closed/full dimmed, "Today"/"Tomorrow") and that day's times by morning / afternoon / evening; the visitor's own time when abroad |
 | `BookingSummary.tsx` | Sticky summary beside the steps on large screens |
 | `BookingStatusPage.tsx`, `BookingStatusView.tsx` | Status card (refreshes every 6 s while waiting), details, payment line, timeline, actions |
@@ -29,9 +29,10 @@ Rules, states and payments: `docs/booking-payments/SKILL.md`. These are page par
   - `vl-booking-contact` (a guest's last contact details, saved when they create an order).
 - **Filled in when signed in:** name and phone from the profile, and the account email. A note says the booking will appear in the account; guests get a "Sign in" link that returns here (`?next=`).
 - **Paying:**
-  - "Pay ₹…" creates the order, then opens Razorpay Checkout. Its `timeout` is the hold's remaining time.
-  - If the window is closed: a countdown ("Your time is held for 08:42") and "Pay now" reuse the same order.
-  - When the hold ends: back to step 1 with fresh times.
+  - "Pay ₹…" creates the order, then opens Razorpay Checkout. Its `timeout` is the time left to pay (10 minutes).
+  - If the window is closed: a countdown ("Finish paying within 08:42") and "Pay now" reuse the same order.
+  - When the time runs out: back to step 1 with fresh times.
+  - The request doesn't block the time for others; only a confirmed session does. "Slot taken" means the time was confirmed for someone else (or is busy in the calendar) since the page loaded.
   - "Slot taken": back to step 1 with a message.
   - On success: verify, then go to the status page. The webhook covers a failed verify.
 - **No times, or booking not set up:** a WhatsApp button with the consultation's message filled in.
@@ -44,7 +45,7 @@ Rules, states and payments: `docs/booking-payments/SKILL.md`. These are page par
   - `time`: picker labels, the zone note, `yourTime`, the empty and error states;
   - `details`: per `asks`, plus the optional note and `fromSaved`;
   - `contact`: the fields, errors, and the signed-in / guest notes;
-  - `pay`: the reassurance points, the agree line with `{terms}` / `{refund}` links, the button, the hold texts, errors, and Checkout's description;
+  - `pay`: the reassurance points, the agree line with `{terms}` / `{refund}` links, the button, the time-to-pay texts, errors, and Checkout's description;
   - `summary`: the aside;
   - `statusMeta`;
   - `status`: titles and texts per booking status, `confirmBy`, timeline, payment lines, actions, `localTime`.

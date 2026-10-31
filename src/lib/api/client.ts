@@ -10,6 +10,7 @@ import type {
   GoogleStatusResponse,
   HealthResponse,
   OwnerActionResponse,
+  OwnerTimesResponse,
   VerifyPaymentRequest,
   WelcomeResponse,
 } from "@/types";
@@ -73,8 +74,15 @@ export const api = {
   /** Cancels the visitor's own booking (released or refunded under the policy). */
   cancelBooking: (id: string, token: string) => post<CancelBookingResponse>(`/bookings/${encodeURIComponent(id)}/cancel`, {}, token),
 
-  /** Owner: confirms a booking (charges it, adds the Meet event). */
-  confirmBooking: (id: string, token: string) => post<OwnerActionResponse>(`/admin/bookings/${encodeURIComponent(id)}/confirm`, {}, token),
+  /** Owner: confirms a request (charges it, adds the Meet event), at its own time or at `startsAt`. */
+  confirmBooking: (id: string, token: string, startsAt?: string) =>
+    post<OwnerActionResponse>(`/admin/bookings/${encodeURIComponent(id)}/confirm`, startsAt ? { startsAt } : {}, token),
+  /** Owner: moves a confirmed session to another open time (the client is emailed). */
+  rescheduleBooking: (id: string, startsAt: string, token: string) =>
+    post<OwnerActionResponse>(`/admin/bookings/${encodeURIComponent(id)}/reschedule`, { startsAt }, token),
+  /** Owner: the open times a booking can move to (no minimum notice). */
+  ownerTimes: (id: string, token: string) =>
+    request<OwnerTimesResponse>(`/admin/bookings/${encodeURIComponent(id)}/times`, { headers: auth(token) }),
   /** Owner: declines a booking, with an optional note for the client. */
   declineBooking: (id: string, note: string, token: string) =>
     post<OwnerActionResponse>(`/admin/bookings/${encodeURIComponent(id)}/decline`, { note }, token),

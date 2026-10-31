@@ -94,6 +94,18 @@ export const formatDateTime = (instant: string | Date, locale: Locale, timeZone:
     timeZone,
   }).format(new Date(instant));
 
+/** An instant → "Tue, 3 Nov, 10:00 am" on the clock of `timeZone` (lists where the weekday matters). */
+export const formatWeekdayDateTime = (instant: string | Date, locale: Locale, timeZone: string): string =>
+  new Intl.DateTimeFormat(intl(locale), {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+    numberingSystem: "latn",
+    timeZone,
+  }).format(new Date(instant));
+
 /** An instant → "Oct 2031" style month and year (dasha dates). */
 export const formatMonthYearOf = (instant: string, locale: Locale): string =>
   new Intl.DateTimeFormat(intl(locale), {

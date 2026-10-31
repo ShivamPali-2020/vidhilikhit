@@ -202,6 +202,15 @@ export const createGoogle = (env: BackendEnv, fetcher: Fetch, db: Db) => {
       return { eventId: created.body.id, meetUrl };
     },
 
+    /** Moves a session's event to a new time; Google tells the client. */
+    moveEvent: async (eventId: string, start: string, end: string) => {
+      const { status } = await calendar(`/calendars/primary/events/${encodeURIComponent(eventId)}?sendUpdates=all`, {
+        method: "PATCH",
+        body: { start: { dateTime: start, timeZone: "Asia/Kolkata" }, end: { dateTime: end, timeZone: "Asia/Kolkata" } },
+      });
+      if (status !== 200) throw new Error(`Google move failed: ${status}`);
+    },
+
     /** Removes a session's event; Google tells the client it's cancelled. */
     deleteEvent: async (eventId: string) => {
       const { status } = await calendar(`/calendars/primary/events/${encodeURIComponent(eventId)}?sendUpdates=all`, { method: "DELETE" });

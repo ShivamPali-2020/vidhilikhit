@@ -1,7 +1,8 @@
 "use client";
 
 import type { Session } from "@supabase/supabase-js";
-import { LogOut, RotateCw, ShieldCheck } from "lucide-react";
+import { LayoutDashboard, LogOut, RotateCw, ShieldCheck } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { NightBand } from "@/components/common/astro/NightBand";
 import { loadDrafts, saveDrafts } from "@/components/common/astro/saved-birth";
@@ -14,7 +15,6 @@ import { fillTemplate } from "@/lib/format";
 import type { AccountBooking, AccountProfile, BirthDetails, SavedKundli } from "@/types";
 import { AccountBookings } from "./AccountBookings";
 import { AccountForYou } from "./AccountForYou";
-import { OwnerDesk } from "./OwnerDesk";
 import type { AccountViewProps } from "./AccountView";
 import { AccountLoading } from "./AccountView";
 import { ProfileForm } from "./ProfileForm";
@@ -132,9 +132,16 @@ export function AccountHome({
           </button>
         </div>
         {role !== "client" ? (
-          <p className="mt-6 rounded-2xl bg-brand-ivory/[0.06] px-4 py-3 text-sm text-brand-lavender ring-1 ring-brand-ivory/10">
-            {a.adminNote}
-          </p>
+          <div className="mt-6 flex flex-col gap-3 rounded-2xl bg-brand-ivory/[0.06] px-4 py-3 ring-1 ring-brand-ivory/10 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-brand-lavender">{a.adminNote}</p>
+            <Link
+              href="/dashboard/"
+              className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-brand-gold px-5 text-sm font-semibold text-brand-indigo transition-colors hover:bg-brand-gold/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ivory"
+            >
+              <LayoutDashboard className="size-4" aria-hidden />
+              {a.openDashboard}
+            </Link>
+          </div>
         ) : null}
       </NightBand>
 
@@ -147,18 +154,6 @@ export function AccountHome({
             {a.retry}
           </Button>
         </div>
-      ) : null}
-      {load.status === "ready" && load.data.owner ? (
-        <OwnerDesk
-          pending={load.data.owner.pending}
-          upcoming={load.data.owner.upcoming}
-          content={a.owner}
-          serviceNames={serviceNames}
-          picker={formLabels.picker}
-          locale={locale}
-          token={session.access_token}
-          onChange={() => setAttempt((count) => count + 1)}
-        />
       ) : null}
       {load.status === "ready" ? (
         <div className="grid items-start gap-6 lg:grid-cols-[1.3fr_1fr]">

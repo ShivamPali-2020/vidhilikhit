@@ -26,7 +26,7 @@ Before changing an area, read its skill in `docs/` (also linked into `.claude/sk
 | `docs/deployment/SKILL.md` | Cloudflare, environment variables, go-live |
 | `docs/supabase/SKILL.md` | Database, auth, storage, cron |
 | `docs/astro-engine/SKILL.md` | Kundli / milan / manglik / panchang / rashifal calculations, the free tools, birth places, PDFs |
-| `docs/booking-payments/SKILL.md` | Booking pages, Razorpay (held payments), owner desk, Google Calendar, refunds |
-| `docs/dashboard/SKILL.md` | Siddhesh's dashboard (planned) |
+| `docs/booking-payments/SKILL.md` | Booking pages, Razorpay (held payments), requests and confirming, rescheduling, Google Calendar, refunds |
+| `docs/dashboard/SKILL.md` | Siddhesh's dashboard at `/dashboard/` (bookings built; more modules planned) |
 
 Ground rules: Tailwind CSS **v3** classes only (no custom CSS), TypeScript with shared types in `src/types/`, Framer Motion via `m.*`, no copy hard-coded in components, everything free-tier, and `npm run check` must pass with zero lint warnings.

@@ -3,15 +3,16 @@
  * everything the backend calls — Supabase's REST API and Auth, Razorpay,
  * Google and Resend — behind one `fetch`. The database part understands the
  * PostgREST filters the backend uses (eq, in, lt, gt) and acts like the
- * migration: live bookings can't overlap, and `move_booking` only moves from
- * the expected status.
+ * migrations: confirmed sessions can't overlap (requests may), and
+ * `move_booking` only moves from the expected status and can change the time.
  */
 
 type Row = Record<string, unknown>;
 
 export const SUPABASE = "https://ref.supabase.co";
 
-const LIVE = ["held", "awaiting_approval", "confirmed"];
+/** Only confirmed sessions take a time. */
+const TAKES_TIME = ["confirmed"];
 
 let counter = 0;
 const nextId = (prefix = "") => `${prefix}${(++counter).toString(16).padStart(8, "0")}-0000-4000-8000-${counter.toString(16).padStart(12, "0")}`;
@@ -60,7 +61,7 @@ export const createWorld = (now: () => number) => {
     tables.bookings!.some(
       (other) =>
         other.id !== ignoreId &&
-        LIVE.includes(String(other.status)) &&
+        TAKES_TIME.includes(String(other.status)) &&
         Date.parse(String(other.starts_at)) < Date.parse(String(candidate.busy_until)) &&
         Date.parse(String(other.busy_until)) > Date.parse(String(candidate.starts_at)),
     );
@@ -76,7 +77,7 @@ export const createWorld = (now: () => number) => {
       ...body,
     };
     row.busy_until = new Date(Date.parse(String(row.ends_at)) + Number(row.gap_minutes ?? 0) * 60_000).toISOString();
-    if (LIVE.includes(String(row.status)) && overlaps(row)) return json({ code: "23P01", message: "bookings_no_overlap" }, 409);
+    if (TAKES_TIME.includes(String(row.status)) && overlaps(row)) return json({ code: "23P01", message: "bookings_no_overlap" }, 409);
     tables.bookings!.push(row);
     return json([row], 201);
   };
@@ -98,10 +99,14 @@ export const createWorld = (now: () => number) => {
       const row = tables.bookings!.find((booking) => booking.id === args.p_id);
       if (!row || !(args.p_from as string[]).includes(String(row.status))) return json([]);
       const to = String(args.p_to);
-      if (LIVE.includes(to) && !LIVE.includes(String(row.status)) && overlaps(row, String(row.id))) {
+      const patch = (args.p_patch ?? {}) as Row;
+      const startsAt = String(patch.starts_at ?? row.starts_at);
+      const endsAt = String(patch.ends_at ?? row.ends_at);
+      const busyUntil = new Date(Date.parse(endsAt) + Number(row.gap_minutes ?? 0) * 60_000).toISOString();
+      if (TAKES_TIME.includes(to) && overlaps({ starts_at: startsAt, busy_until: busyUntil }, String(row.id))) {
         return json({ code: "23P01", message: "bookings_no_overlap" }, 409);
       }
-      const patch = (args.p_patch ?? {}) as Row;
+      Object.assign(row, { starts_at: new Date(startsAt).toISOString(), ends_at: new Date(endsAt).toISOString(), busy_until: busyUntil });
       tables.booking_events!.push({ booking_id: row.id, kind: args.p_kind, from_status: row.status, to_status: to, note: args.p_note });
       row.status = to;
       if (to !== "held") row.hold_expires_at = null;
@@ -195,6 +200,7 @@ export const createWorld = (now: () => number) => {
       if (method === "POST" && url.pathname.endsWith("/events")) {
         return json({ id: "event-1", hangoutLink: "https://meet.google.com/abc-defg-hij" });
       }
+      if (method === "PATCH" && url.pathname.includes("/events/")) return json({ id: url.pathname.split("/").at(-1) });
       if (method === "DELETE") return new Response(null, { status: 204 });
     }
 

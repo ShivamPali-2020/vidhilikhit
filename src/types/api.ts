@@ -101,7 +101,7 @@ export type CreateOrderResponse = {
   currency: "INR";
   /** Razorpay's public key id. */
   keyId: string;
-  /** The time is held until then. */
+  /** The order is open for paying until then. */
   holdExpiresAt: string;
 };
 
@@ -143,12 +143,31 @@ export type CancelBookingResponse = {
   terms: { kind: "release" | "refund"; percent: number; amountPaise: number };
 };
 
-/** Response of the owner's confirm / decline routes. */
+/** Response of the owner's confirm / reschedule / decline routes. */
 export type OwnerActionResponse = {
   ok: true;
   booking: PublicBooking;
-  /** Confirm only: whether the Google Calendar event (with its Meet link) was made. */
-  calendar?: "added" | "not_connected" | "failed";
+  /**
+   * Confirm and reschedule: the Google Calendar event was made (`added`, with
+   * its Meet link) or moved (`moved`), Google isn't connected, or it failed.
+   */
+  calendar?: "added" | "moved" | "not_connected" | "failed";
+};
+
+/** Body of `POST /api/admin/bookings/:id/confirm`: optionally a different start (confirming at another time). */
+export type ConfirmRequest = {
+  startsAt?: string;
+};
+
+/** Body of `POST /api/admin/bookings/:id/reschedule`: the confirmed session's new start. */
+export type RescheduleRequest = {
+  startsAt: string;
+};
+
+/** Response of `GET /api/admin/bookings/:id/times`: times the booking can move to. */
+export type OwnerTimesResponse = {
+  ok: true;
+  days: AvailabilityDay[];
 };
 
 /** Body of `POST /api/admin/bookings/:id/decline`. */

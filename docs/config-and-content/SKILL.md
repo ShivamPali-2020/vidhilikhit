@@ -35,6 +35,7 @@ All config objects use `as const satisfies <Type>` so typos fail the type check.
 - `rashifal.json`: the Rashifal text library (`rashifalTemplatesSchema`); keys must match across languages (tested). Edit passages freely; keep `{placeholders}`.
 - `ui.json` → `tools` (form, results, PDF labels shared by the free tools) and `horoscope` (periods, areas, colours).
 - Catalogs (`services.json`, `remedies.json`, `../reviews.json`): see `docs/catalogs/SKILL.md`.
+- `src/content/dashboard.json`: the dashboard's words, English only (`docs/dashboard/SKILL.md`).
   - Each section's content is validated by that section's zod schema at build time — invalid content **fails the build**.
 
 These JSON files are the seed. In Phase 5 the build reads published content from Supabase (edited in Siddhesh's dashboard) and these files become the initial import.

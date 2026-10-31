@@ -35,7 +35,7 @@ export type BookingRules = {
   refunds: {
     /** Cancelled at least this long before the session: everything back. */
     fullBeforeHours: number;
-    /** Cancelled later: this share back. */
+    /** Cancelled later: this share back (0 = nothing; the policy offers one free reschedule instead). */
     latePercent: number;
   };
 };

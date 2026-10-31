@@ -27,5 +27,7 @@ export const bookingConfig = {
   // declined booking's money returns when this window ends.
   captureWindowMinutes: 24 * 60,
   confirmBeforeMinutes: 2 * 60,
-  refunds: { fullBeforeHours: 24, latePercent: 50 },
+  // The usual astrologer policy: everything back 24 hours or more before;
+  // later, no refund (one free reschedule instead, done by Siddhesh).
+  refunds: { fullBeforeHours: 24, latePercent: 0 },
 } as const satisfies BookingRules;
