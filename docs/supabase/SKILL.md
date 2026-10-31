@@ -13,7 +13,7 @@ description: Supabase in Vidhilikhit — project details, the schema and row-lev
 
 | Path | What |
 |---|---|
-| `supabase/migrations/*.sql` | The schema, in order. `20261026120000_accounts.sql` = Phase 3; `20261027090000_profile_gender_welcome.sql` = gender + the welcome email; `20261031100000_bookings_payments.sql` = Phase 4 (payments, refunds, Google connection, the sweep); `20261031150000_booking_requests.sql` = only confirmed sessions take a time, and `move_booking` can change a booking's time |
+| `supabase/migrations/*.sql` | The schema, in order. `20261026120000_accounts.sql` = Phase 3; `20261027090000_profile_gender_welcome.sql` = gender + the welcome email; `20261031100000_bookings_payments.sql` = Phase 4 (payments, refunds, Google connection, the sweep); `20261031150000_booking_requests.sql` = only confirmed sessions take a time, and `move_booking` can change a booking's time; `20261031180000_availability_team.sql` = Phase 5 hours, time off and the team's names and booking emails; `20261031190000_site_content.sql` = the content store and publishing; `20261031200000_reviews.sql` = client reviews; `20261031210000_notes.sql` = team notes, session notes and the `session-files` bucket; `20261101090000_rashifal_overrides.sql` = Siddhesh's own Rashifal; `20261101100000_session_emails.sql` = reminder and review request emails |
 | `supabase/tests/` | `harness.ts` (PGlite shaped like Supabase) + a test file per migration, run by `npm test` |
 | `supabase/templates/sign-in-code.html` | The sign-in email (en + hi + mr): the code, and a Sign in button |
 | `supabase/config.toml` | Local settings (auth URLs, code length, templates); the hosted project is set in the dashboard |
@@ -31,8 +31,16 @@ Row-level security is on for every table. Signed-out visitors (`anon`) get no ac
 | Table | Holds | Signed-in person | Admins |
 |---|---|---|---|
 | `profiles` | One per account: email, name, phone, locale, own birth details, gender, `welcomed_at` | Reads and edits **own** row; only `full_name`, `phone`, `locale`, `birth_details` and `gender` can change | Read all |
-| `admin_emails` | Emails allowed into the dashboard; `is_owner` for Siddhesh | — | Read; only the **owner** adds or removes non-owner admins |
-| `bookings` | Bookings, written only by the backend (secret key). `gap_minutes` / `busy_until` (end + gap), `confirm_by`, `calendar_event_id`. Confirmed sessions can't overlap (exclusion constraint); requests may | Reads **own** | Read all |
+| `admin_emails` | Emails allowed into the dashboard; `is_owner` for Siddhesh; `name`; `notify` (gets booking emails; null = owners yes, admins no) | — | Read; only the **owner** adds or removes non-owner admins; the owner changes anyone's `name` / `notify`, an admin only their own |
+| `availability` | One row (`id` is always true): weekly `hours` (checked by `valid_hours()`), `gap_minutes`, `step_minutes`, `min_notice_minutes`, `max_days_ahead`; `updated_by` stamped. Until it exists the backend uses `booking.config.ts` | — | Read and write |
+| `time_off` | Days or hours nobody can book (`all_day`, private `note`) | — | Read, add, change, remove |
+| `site_content` | The content store: per document `key` (`site`, `services`, `services:<lang>`, `page:<page>:<lang>`, `layout:<page>`, `rashifal:<lang>`) its changes from the seed files as `draft` and `published`, `has_changes` (generated), `updated_by`, `published_at` | — | Read; save drafts (only `key` and `draft` can be written; `published` changes only through `publish_content()`) |
+| `content_publishes` | Each publish: when, by whom, which keys | — | Read |
+| `team_notes` | Private notes about a client (`client_email`) or one booking (`booking_id`) | — | Read, add, change, delete |
+| `session_notes` | One per booking: what Siddhesh shares with the client (`body`), `shared_at` (when the backend emailed them) | Reads notes on **own** bookings | Read, write |
+| `reviews` | Client reviews: name, text, `lang`, `service_slug`, `place`, `highlight` (must be words of the text), `status` pending / approved / hidden, `source` client / added / imported, private `email`, `booking_id` (reference matched), `position`, `approved_at` | — (they send them through `submit_review()`) | Read, approve, hide, edit, order, delete; add only as `added` or `imported` (never as a client's) |
+| `rashifal_overrides` | Siddhesh's own reading for a `period` (daily / weekly / monthly), `period_key` ("2026-11-01", a Monday, or "2026-11"; checked), `rashi` 0–11 and `lang`: `text` 20–3,000 characters; one per period, key, rashi and language; `updated_by` stamped | Anyone (even signed out) reads the reading columns | Add, change only `text`, remove |
+| `bookings` | Bookings, written only by the backend (secret key). `gap_minutes` / `busy_until` (end + gap), `confirm_by`, `calendar_event_id`, `reminded_for` (the session time last reminded), `review_asked_at`. Confirmed sessions can't overlap (exclusion constraint); requests may | Reads **own** | Read all |
 | `payments` | One Razorpay order per booking: `authorized` (held) → `captured` (charged) / `refunded`, `refunded_paise` | Reads payments of own bookings | Read all |
 | `refunds` | Each refund (or a released hold: reason `released`) and its status | Reads refunds of own payments | Read all |
 | `google_connection` | One row: the Google account whose calendar takes bookings; refresh token encrypted by the backend | — | — (backend only) |
@@ -43,16 +51,21 @@ Functions:
 - `is_admin()` / `is_owner()`: true when the signed-in person's **verified** email is in `admin_emails`.
 - `my_role()`: returns `'owner' | 'admin' | 'client'`.
 - `claim_my_bookings()` (see below).
+- `submit_review(name, text, lang, service, place, email, reference, consent)`: anyone may call it; checks everything, needs consent, ignores the same words twice in a day, refuses while 300 wait, links a matching booking reference. `approved_reviews()`: the approved ones in order, without email (public; the build reads it).
+- `owns_booking(id text)`: the signed-in person's account holds that booking (used by the session notes and Storage policies). Backend only: `mark_session_notes_shared(booking)`.
+- `published_content()`: every document's published changes; callable by anyone (it's the public website's content; the build calls it with the publishable key).
+- Backend only: `publish_content(p_by)` copies every changed draft to `published` in one step, logs it and returns the time and keys (with nothing new it still logs, as a rebuild).
+- `team()`: the team for the dashboard (owners first) with names, booking emails and `last_sign_in_at` from `auth.users`; empty for anyone who isn't an admin. `my_verified_email()`: the signed-in person's proven email.
 - `claim_welcome()`: marks the person's profile as welcomed and returns its email, name, language and gender — once, and only after the email is proven. `release_welcome()` gives a claim from the last 10 minutes back (when the email couldn't be sent).
 
-- Backend only (`service_role`): `move_booking(id, from[], to, kind, note, patch)` moves a booking and records it in `booking_events` in one step (nothing if it already moved; `p_patch` may also set a new `starts_at` / `ends_at`; it refuses to confirm onto another confirmed session); `expire_stale_holds()`; `complete_past_bookings()`.
+- Backend only (`service_role`): `claim_reminders(before, min_ahead)` and `claim_review_requests(after, within, quiet)` mark and return the bookings due each email (`docs/booking-payments/SKILL.md`); `move_booking(id, from[], to, kind, note, patch)` moves a booking and records it in `booking_events` in one step (nothing if it already moved; `p_patch` may also set a new `starts_at` / `ends_at`; it refuses to confirm onto another confirmed session); `expire_stale_holds()`; `complete_past_bookings()`.
 
 Internal functions (`attach_guest_bookings`, the trigger functions) can't be called from the website.
 
 Triggers:
 - `on_auth_user_created`: creates the profile, taking the name from Google or the sign-up data and the visitor's language.
 - `on_auth_user_changed`: keeps the profile email current and attaches guest bookings.
-- `updated_at` on profiles, bookings, payments and refunds.
+- `updated_at` on profiles, bookings, payments and refunds; `stamp_editor()` sets `updated_at` and `updated_by` on `availability` and `time_off`.
 - `bookings_set_busy_until`: `busy_until` = `ends_at` + `gap_minutes`.
 - `saved_kundlis_limit`: stops at 100 saved kundlis per person.
 
@@ -67,8 +80,8 @@ A booking that already belongs to an account is never moved.
 ### Roles
 
 - Siddhesh is the owner. He, and anyone he adds, count as admins once they sign in with that email.
-- For now, admins land on the account page with a note. The dashboard (Phase 5) will check `my_role()`.
-- Security is in the database, not the UI. The backend's admin routes (Phase 4/5) check the same table.
+- Owners and admins see an **Open dashboard** button on their account page; the dashboard checks `my_role()`. The owner adds and removes admins on the dashboard's Team page.
+- Security is in the database, not the UI. The backend's admin routes check the same table.
 - **First owner** (run once in Dashboard → SQL Editor, with his real address):
   `insert into public.admin_emails (email, is_owner) values ('his-email@example.com', true);`
   Never commit real emails into migrations.
@@ -139,7 +152,10 @@ Done once by the owner. The secrets go into the dashboard, never into code or ch
 
    All the steps are in `docs/booking-payments/SKILL.md` and the secrets list in `docs/backend/SKILL.md`.
 
+## Storage
+
+One private bucket, `session-files` (10 MB a file; PDF, JPEG, PNG, WebP, text): files Siddhesh shares after a session, under `<booking id>/<file name>`. Admins upload, list and remove; a client can read the files of their own bookings (`owns_booking`). Files are opened through signed links that last five minutes. The test database stubs `storage.buckets`, `storage.objects` and `storage.foldername()` so the policies are tested too.
+
 ## Still to come
 
-- Phase 5: content, reviews and Rashifal tables for the dashboard; services, hours and days off move from config into tables so Siddhesh can edit them.
-- Storage for session attachments comes with the dashboard.
+- Nothing planned for Phase 5 (hours, time off, the team, the content store, reviews, notes, Rashifal and the session emails are done).

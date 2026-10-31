@@ -35,7 +35,9 @@ type BookingRowLite = {
 
 type Payments = Map<string, { status: PaymentStatus; refundedPaise: number }>;
 
-const bookingFrom = (row: BookingRowLite, payments: Payments): AccountBooking => ({
+type Notes = Map<string, NonNullable<AccountBooking["notes"]>>;
+
+const bookingFrom = (row: BookingRowLite, payments: Payments, notes: Notes = new Map()): AccountBooking => ({
   id: row.id,
   reference: row.reference,
   serviceSlug: row.service_slug,
@@ -46,7 +48,43 @@ const bookingFrom = (row: BookingRowLite, payments: Payments): AccountBooking =>
   meetUrl: row.meet_url,
   confirmBy: row.confirm_by,
   payment: payments.get(row.id) ?? null,
+  notes: notes.get(row.id) ?? null,
 });
+
+/**
+ * What Siddhesh shared after sessions, by booking id: his note and the files
+ * in Storage (`session-files/<booking id>/`). Row-level security and Storage
+ * policies show a person only their own; a failure just leaves notes out.
+ */
+const loadNotes = async (bookings: { id: string; status: string }[]): Promise<Notes> => {
+  const held = bookings.filter((booking) => booking.status === "confirmed" || booking.status === "completed").map((booking) => booking.id);
+  if (held.length === 0) return new Map();
+  try {
+    const supabase = await getSupabase();
+    const [notes, files] = await Promise.all([
+      supabase.from("session_notes").select("booking_id, body").in("booking_id", held),
+      Promise.all(held.map((id) => supabase.storage.from("session-files").list(id).then((result) => [id, result.data ?? []] as const))),
+    ]);
+    const bodies = new Map((notes.data ?? []).map((row) => [row.booking_id, row.body.trim()]));
+    const found: Notes = new Map();
+    for (const [id, list] of files) {
+      const body = bodies.get(id) ?? "";
+      const named = list.filter((item) => item.id).map((item) => ({ path: `${id}/${item.name}`, name: item.name }));
+      if (body || named.length > 0) found.set(id, { body, files: named });
+    }
+    return found;
+  } catch {
+    return new Map();
+  }
+};
+
+/** A short-lived link to one of the person's session files. */
+export const sessionFileUrl = async (path: string): Promise<string> => {
+  const supabase = await getSupabase();
+  const { data, error } = await supabase.storage.from("session-files").createSignedUrl(path, 300);
+  if (error) throw error;
+  return data.signedUrl;
+};
 
 /** The payments of some bookings, by booking id (row-level security shows only the ones this person may see). */
 const loadPayments = async (bookingIds: string[]): Promise<Payments> => {
@@ -106,12 +144,12 @@ export const loadAccount = async (userId: string): Promise<AccountData> => {
   for (const result of [profile, role, bookings, kundlis]) if (result.error) throw result.error;
   if (!profile.data) throw new Error("profile missing");
 
-  const payments = await loadPayments((bookings.data ?? []).map((row) => row.id));
+  const [payments, notes] = await Promise.all([loadPayments((bookings.data ?? []).map((row) => row.id)), loadNotes(bookings.data ?? [])]);
 
   return {
     profile: profileFrom(profile.data),
     role: role.data ?? "client",
-    bookings: (bookings.data ?? []).map((row) => bookingFrom(row, payments)),
+    bookings: (bookings.data ?? []).map((row) => bookingFrom(row, payments, notes)),
     kundlis: (kundlis.data ?? []).flatMap((row) => {
       const birth = birthFromJson(row.birth);
       return birth ? [{ id: row.id, label: row.label, birth, createdAt: row.created_at }] : [];

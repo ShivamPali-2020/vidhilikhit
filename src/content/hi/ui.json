@@ -90,11 +90,11 @@
   },
   "booking": {
     "whatsappMessage": "नमस्ते सिद्धेश जी, मुझे {service} ({duration}, {price}) बुक करना है। कृपया उपलब्ध समय बताएँ।",
-    "general": "नमस्ते सिद्धेश जी, मुझे परामर्श के बारे में जानकारी चाहिए।",
-    "review": "नमस्ते सिद्धेश जी, परामर्श का मेरा अनुभव:"
+    "general": "नमस्ते सिद्धेश जी, मुझे परामर्श के बारे में जानकारी चाहिए।"
   },
   "reviews": {
     "sample": "नमूना",
+    "booked": "परामर्श लिया",
     "readMore": "और पढ़ें",
     "showLess": "कम दिखाएँ"
   },
@@ -111,6 +111,8 @@
     "email": "ईमेल",
     "address": "पता",
     "rights": "सर्वाधिकार सुरक्षित।",
+    "follow": "सिद्धेश को फ़ॉलो करें",
+    "social": { "instagram": "Instagram", "facebook": "Facebook", "youtube": "YouTube", "x": "X", "linkedin": "LinkedIn", "threads": "Threads" },
     "columns": {
       "tools": "मुफ़्त टूल",
       "rashifal": "राशिफल",

@@ -58,4 +58,5 @@ export type PageKey =
   | "horoscope"
   | "horoscopeRashi"
   | "account"
-  | "book";
+  | "book"
+  | "review";

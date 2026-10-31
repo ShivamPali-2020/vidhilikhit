@@ -18,7 +18,7 @@ Browser ──► Cloudflare (static files from `out/`)
 
 - **Website**: Next.js 16 App Router, built with `output: "export"` into plain files. No server at request time.
 - **Backend**: one Hono app in `supabase/functions/`, written to be portable to Node.js / Next.js (see `docs/backend/SKILL.md`).
-- **Data**: Supabase. Content is read at build time; user data is read in the browser under row-level security.
+- **Data**: Supabase. Content is read at build time: `scripts/content.mjs` fetches what's published from the dashboard (`published_content()`) into `src/generated/` before `next build` and `next dev`, and the loaders lay it over the repo's seed files. User data is read in the browser under row-level security.
 
 ## Folders
 
@@ -36,7 +36,8 @@ Browser ──► Cloudflare (static files from `out/`)
 | `supabase/functions/` | The backend (`api/index.ts` entry + `_shared/` code). |
 | `supabase/migrations/`, `supabase/tests/` | Database schema and its row-level security tests (PGlite, in `npm test`). See `docs/supabase/SKILL.md`. |
 | `public/` | Static files copied as-is: `brand/` (logo sprite), `images/` (pre-optimised photos), `og/` (share image), `data/places-v1.json` (birth places), `_headers`, `_redirects` (old Wix URLs). |
-| `scripts/` | One-off build scripts run by hand (`build-places.mjs`, `build-phone-countries.mjs`). |
+| `scripts/` | `content.mjs` (fetches the published content before builds; npm runs it) and one-off build scripts run by hand (`build-places.mjs`, `build-phone-countries.mjs`). |
+| `src/generated/` | Git-ignored output of `scripts/content.mjs`: `published.json` (every published document; server code only, via `src/lib/content/published.ts`) and `site.json` (business details; `site.config.ts` imports it). Empty `{}` when building from the seed. |
 | `docs/` | These skills + `PLAN.md`. |
 
 ## Static export rules (Next 16)

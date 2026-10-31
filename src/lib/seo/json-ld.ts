@@ -1,7 +1,7 @@
 import { getPublicEnv } from "@/config/env";
 import { i18nConfig } from "@/config/i18n.config";
-import { servicesConfig } from "@/config/services.config";
 import { siteConfig } from "@/config/site.config";
+import { getServiceConfigs } from "@/lib/catalog/get-catalog";
 import { localizedHref } from "@/lib/i18n/paths";
 import type { BreadcrumbItem, Locale, Service } from "@/types";
 
@@ -20,7 +20,9 @@ const absolute = (path: string): string => `${getPublicEnv().siteUrl}${path}`;
 const businessId = () => absolute("/#business");
 const personId = () => absolute("/#siddhesh");
 
-const prices = servicesConfig.map((service) => service.priceInr);
+const prices = getServiceConfigs()
+  .filter((service) => !service.hidden)
+  .map((service) => service.priceInr);
 
 /** The practice itself: contact details, address and price range. */
 export const businessJsonLd = (locale: Locale) => {

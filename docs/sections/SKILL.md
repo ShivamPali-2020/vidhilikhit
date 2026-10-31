@@ -38,14 +38,14 @@ Rules:
 2. `<Name>.tsx`: `export function Foo({ id, content, variant, locale }: SectionProps<FooContent>)`.
 3. `index.ts`: `export const fooSection: SectionDefinition<FooContent> = { schema, variants, component }`.
 4. `src/types/section.ts`: add `foo: FooContent` to `SectionContentMap` (and re-export the type).
-5. `src/components/section/registry.ts`: add `foo: fooSection` (TypeScript errors until you do).
+5. `src/components/section/registry.ts`: add `foo: fooSection`, and `src/components/section/schemas.ts`: add `foo: fooSchema` (TypeScript errors until you do; `registry.test.ts` checks they match). The dashboard's page editor builds the section's form from the schema: strings become text fields (long ones and keys like `subtitle`, `text`, `answer` get several lines; `href` a link field; `z.iso.date()` a date), booleans switches, lists of strings and of objects editable lists; enums, literals and keys like `src`, `icon`, `tool` are codes and aren't shown. Name new keys so they read well, or add a friendly name in `dashboard.json` → `pages.fields`.
 6. Add `{ id, type: "foo", enabled: true }` to the page config and its content to all three language files.
 7. Write `docs/sections/<name>/SKILL.md` (purpose, content fields, variants) and list it below.
 8. `npm run check`.
 
 ## Pages
 
-Pages are built by `createSectionPage({ page, path, config, jsonLd? })` (`src/components/common/page/create-section-page.tsx`): metadata, breadcrumbs (visible + JSON-LD, injected into the first `page-hero`) and `SectionRenderer`. A route file is three lines (see `src/app/[lang]/about/page.tsx`). Consultation pages and the 48 Rashifal pages use their own routes (`docs/sections/service-detail/SKILL.md`, `docs/sections/rashifal-detail/SKILL.md`).
+Pages are built by `createSectionPage({ page, path, config, jsonLd? })` (`src/components/common/page/create-section-page.tsx`): metadata, breadcrumbs (visible + JSON-LD, injected into the first `page-hero`) and `SectionRenderer`, with the section order and visibility published from the dashboard (`layout:<page>`, `src/lib/content/page-layout.ts`) and the page's words with its published changes (`getPageContent`). A route file is three lines (see `src/app/[lang]/about/page.tsx`). Consultation pages and the 48 Rashifal pages use their own routes (`docs/sections/service-detail/SKILL.md`, `docs/sections/rashifal-detail/SKILL.md`).
 
 ## Sections
 
@@ -57,6 +57,7 @@ Pages are built by `createSectionPage({ page, path, config, jsonLd? })` (`src/co
 | `meet-siddhesh` | `docs/sections/meet-siddhesh/SKILL.md` | Home, About |
 | `journey` | `docs/sections/journey/SKILL.md` | Home, Consultations, consultation pages |
 | `reviews` | `docs/sections/reviews/SKILL.md` | Home, About, Reviews |
+| `review-form` | `docs/sections/review-form/SKILL.md` | Share your experience (`/review/`) |
 | `remedies` | `docs/sections/remedies/SKILL.md` | Home, Remedies |
 | `faq` | `docs/sections/faq/SKILL.md` | Most pages |
 | `final-cta` | `docs/sections/final-cta/SKILL.md` | Most pages |

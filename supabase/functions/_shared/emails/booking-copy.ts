@@ -35,6 +35,44 @@ export type BookingEmailCopy = {
     /** Confirmed at another time than the client asked for. */
     moved: string;
   };
+  /** Siddhesh shared notes (and maybe files) from the session. */
+  notes: {
+    subject: string;
+    preview: string;
+    badge: string;
+    title: string;
+    intro: string;
+    files: string;
+    button: string;
+  };
+  /** The day before a confirmed session. */
+  reminder: {
+    subject: string;
+    preview: string;
+    badge: string;
+    title: string;
+    intro: string;
+    ready: string;
+    meet: string;
+    noMeet: string;
+    change: string;
+    button: string;
+    status: string;
+    whatsapp: string;
+    /** The WhatsApp message it starts; "{reference}". */
+    whatsappText: string;
+  };
+  /** A few hours after a completed session: would they share a few words? */
+  review: {
+    subject: string;
+    preview: string;
+    badge: string;
+    title: string;
+    intro: string;
+    ask: string;
+    private: string;
+    button: string;
+  };
   /** A confirmed session moved to another time. */
   moved: {
     subject: string;
@@ -134,6 +172,40 @@ export const BOOKING_COPY = {
       status: "See your booking",
       moved: "This is the new time agreed with Siddhesh (you first asked for {previous}).",
     },
+    notes: {
+      subject: "Notes from your session: {service}",
+      preview: "Siddhesh has shared notes from your consultation.",
+      badge: "From Siddhesh",
+      title: "Notes from your session",
+      intro: "Namaste {name}, Siddhesh has written down what to remember from your session, with any remedies.",
+      files: "There are files for you too. They're kept privately in your account.",
+      button: "Read your notes",
+    },
+    reminder: {
+      subject: "Reminder: {service}, {date}",
+      preview: "Your consultation with Siddhesh is coming up.",
+      badge: "Coming up",
+      title: "See you soon, {name}",
+      intro: "This is a reminder of your session with Siddhesh.",
+      ready: "To make the most of it, keep your birth details handy (date, exact time and place of birth) and write down your questions, the most important first.",
+      meet: "Join on Google Meet from a quiet place a few minutes early. It works in the browser on a computer, or in the Meet app on a phone.",
+      noMeet: "Siddhesh will send you the meeting link before the session.",
+      change: "Need another time? Message Siddhesh on WhatsApp as soon as you can.",
+      button: "Join Google Meet",
+      status: "See your booking",
+      whatsapp: "Message on WhatsApp",
+      whatsappText: "Namaste, about the time of my booking {reference}.",
+    },
+    review: {
+      subject: "How was your consultation, {name}?",
+      preview: "A few words from you would mean a lot.",
+      badge: "Your experience",
+      title: "Thank you, {name}",
+      intro: "Thank you for your session with Siddhesh. We hope it brought you clarity.",
+      ask: "If it helped, would you share a few words about it? It takes a minute, and it helps others find the guidance they're looking for.",
+      private: "Siddhesh reads every review before it appears, and your email and phone are never shown.",
+      button: "Share your experience",
+    },
     moved: {
       subject: "New time: {service}, {date}",
       preview: "Your session has moved.",
@@ -227,6 +299,40 @@ export const BOOKING_COPY = {
       button: "Google Meet से जुड़ें",
       status: "अपनी बुकिंग देखें",
       moved: "यह सिद्धेश के साथ तय किया गया नया समय है (आपने पहले {previous} माँगा था)।",
+    },
+    notes: {
+      subject: "आपके सत्र के नोट्स: {service}",
+      preview: "सिद्धेश ने आपके परामर्श के नोट्स भेजे हैं।",
+      badge: "सिद्धेश से",
+      title: "आपके सत्र के नोट्स",
+      intro: "नमस्ते {name}, सिद्धेश ने आपके सत्र की याद रखने योग्य बातें और उपाय लिखकर भेजे हैं।",
+      files: "आपके लिए कुछ फ़ाइलें भी हैं। वे आपके अकाउंट में सुरक्षित रखी गई हैं।",
+      button: "अपने नोट्स पढ़ें",
+    },
+    reminder: {
+      subject: "रिमाइंडर: {service}, {date}",
+      preview: "सिद्धेश के साथ आपका परामर्श जल्द ही है।",
+      badge: "जल्द ही",
+      title: "जल्द मिलते हैं, {name}",
+      intro: "सिद्धेश के साथ आपके सत्र की याद दिला रहे हैं।",
+      ready: "इसका पूरा लाभ लेने के लिए अपना जन्म विवरण (जन्म की तारीख, सही समय और स्थान) पास रखें और अपने प्रश्न लिख लें, सबसे ज़रूरी पहले।",
+      meet: "कुछ मिनट पहले किसी शांत जगह से Google Meet पर जुड़ें। यह कंप्यूटर पर ब्राउज़र में, या फ़ोन पर Meet ऐप में चलता है।",
+      noMeet: "सिद्धेश सत्र से पहले आपको मीटिंग लिंक भेजेंगे।",
+      change: "दूसरा समय चाहिए? जितनी जल्दी हो सके, सिद्धेश को WhatsApp पर संदेश भेजें।",
+      button: "Google Meet से जुड़ें",
+      status: "अपनी बुकिंग देखें",
+      whatsapp: "WhatsApp पर संदेश भेजें",
+      whatsappText: "नमस्ते, मेरी बुकिंग {reference} के समय के बारे में।",
+    },
+    review: {
+      subject: "आपका परामर्श कैसा रहा, {name}?",
+      preview: "आपके कुछ शब्द हमारे लिए बहुत मायने रखते हैं।",
+      badge: "आपका अनुभव",
+      title: "धन्यवाद, {name}",
+      intro: "सिद्धेश के साथ सत्र के लिए धन्यवाद। आशा है कि इससे आपको स्पष्टता मिली होगी।",
+      ask: "अगर इससे आपको मदद मिली हो, तो क्या आप इसके बारे में कुछ शब्द लिखेंगे? इसमें बस एक मिनट लगता है, और इससे दूसरों को सही मार्गदर्शन ढूँढने में मदद मिलती है।",
+      private: "हर समीक्षा दिखने से पहले सिद्धेश उसे स्वयं पढ़ते हैं, और आपका ईमेल या फ़ोन कभी नहीं दिखाया जाता।",
+      button: "अपना अनुभव साझा करें",
     },
     moved: {
       subject: "नया समय: {service}, {date}",
@@ -322,6 +428,40 @@ export const BOOKING_COPY = {
       button: "Google Meet वर सामील व्हा",
       status: "तुमचे बुकिंग पाहा",
       moved: "ही सिद्धेश यांच्याशी ठरलेली नवी वेळ आहे (तुम्ही आधी {previous} ही वेळ मागितली होती).",
+    },
+    notes: {
+      subject: "तुमच्या सत्राच्या नोंदी: {service}",
+      preview: "सिद्धेश यांनी तुमच्या सल्ल्याच्या नोंदी पाठवल्या आहेत.",
+      badge: "सिद्धेश यांच्याकडून",
+      title: "तुमच्या सत्राच्या नोंदी",
+      intro: "नमस्कार {name}, सिद्धेश यांनी तुमच्या सत्रातील लक्षात ठेवण्याजोग्या गोष्टी आणि उपाय लिहून पाठवले आहेत.",
+      files: "तुमच्यासाठी काही फायलीही आहेत. त्या तुमच्या अकाउंटमध्ये सुरक्षित ठेवल्या आहेत.",
+      button: "तुमच्या नोंदी वाचा",
+    },
+    reminder: {
+      subject: "आठवण: {service}, {date}",
+      preview: "सिद्धेश यांच्यासोबतचा तुमचा सल्ला लवकरच आहे.",
+      badge: "लवकरच",
+      title: "लवकरच भेटूया, {name}",
+      intro: "सिद्धेश यांच्यासोबतच्या तुमच्या सत्राची ही आठवण.",
+      ready: "त्याचा पुरेपूर फायदा घेण्यासाठी तुमचा जन्म तपशील (जन्मतारीख, अचूक वेळ आणि ठिकाण) जवळ ठेवा आणि तुमचे प्रश्न लिहून ठेवा, सर्वात महत्त्वाचा आधी.",
+      meet: "काही मिनिटे आधी शांत ठिकाणाहून Google Meet वर सामील व्हा. ते संगणकावर ब्राउझरमध्ये किंवा फोनवर Meet ॲपमध्ये चालते.",
+      noMeet: "सिद्धेश सत्रापूर्वी तुम्हाला मीटिंगची लिंक पाठवतील.",
+      change: "दुसरी वेळ हवी आहे? शक्य तितक्या लवकर सिद्धेश यांना WhatsApp वर संदेश पाठवा.",
+      button: "Google Meet वर सामील व्हा",
+      status: "तुमचे बुकिंग पाहा",
+      whatsapp: "WhatsApp वर संदेश पाठवा",
+      whatsappText: "नमस्कार, माझ्या बुकिंग {reference} च्या वेळेबद्दल.",
+    },
+    review: {
+      subject: "तुमचा सल्ला कसा झाला, {name}?",
+      preview: "तुमचे चार शब्द आमच्यासाठी खूप मोलाचे आहेत.",
+      badge: "तुमचा अनुभव",
+      title: "धन्यवाद, {name}",
+      intro: "सिद्धेश यांच्यासोबतच्या सत्राबद्दल धन्यवाद. त्यातून तुम्हाला स्पष्टता मिळाली असेल अशी आशा आहे.",
+      ask: "त्याचा उपयोग झाला असेल, तर त्याबद्दल चार शब्द लिहाल का? यासाठी फक्त एक मिनिट लागतो, आणि इतरांना योग्य मार्गदर्शन शोधायला मदत होते.",
+      private: "प्रत्येक अभिप्राय दिसण्यापूर्वी सिद्धेश तो स्वतः वाचतात, आणि तुमचा ईमेल किंवा फोन कधीच दाखवला जात नाही.",
+      button: "तुमचा अनुभव सांगा",
     },
     moved: {
       subject: "नवी वेळ: {service}, {date}",

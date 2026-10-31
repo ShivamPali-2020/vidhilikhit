@@ -5,7 +5,6 @@ import { SectionRenderer } from "@/components/common/SectionRenderer";
 import { ServiceDetail } from "@/components/section/service-detail/ServiceDetail";
 import { isLocale } from "@/config/i18n.config";
 import { servicePageConfig } from "@/config/pages/service.config";
-import { servicesConfig } from "@/config/services.config";
 import { getService, getServices, getServicesCatalog } from "@/lib/catalog/get-catalog";
 import { getPageContent } from "@/lib/content/get-page-content";
 import { fillTemplate } from "@/lib/format";
@@ -14,12 +13,12 @@ import { breadcrumbJsonLd, serviceJsonLd } from "@/lib/seo/json-ld";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import type { Breadcrumbs, Locale, Service } from "@/types";
 
-/** Only the configured consultations exist. */
+/** Only the consultations on the site exist (hidden ones are left out). */
 export const dynamicParams = false;
 
-/** One page per consultation, in every language (the language comes from the parent layout). */
+/** One page per consultation shown on the site, in every language (the language comes from the parent layout). */
 export function generateStaticParams() {
-  return servicesConfig.map((service) => ({ slug: service.slug }));
+  return getServices("en").map((service) => ({ slug: service.slug }));
 }
 
 /** Looks up the consultation or 404s. */

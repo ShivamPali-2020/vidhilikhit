@@ -4,20 +4,19 @@ import { BookingPage } from "@/components/section/booking/BookingPage";
 import { bookingSchema } from "@/components/section/booking/booking.schema";
 import { isFeatureOn } from "@/config/features.config";
 import { isLocale } from "@/config/i18n.config";
-import { servicesConfig } from "@/config/services.config";
-import { getService } from "@/lib/catalog/get-catalog";
+import { getService, getServices } from "@/lib/catalog/get-catalog";
 import { getPageContent } from "@/lib/content/get-page-content";
 import { fillTemplate } from "@/lib/format";
 import { getDictionary } from "@/lib/i18n/dictionary";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import type { Locale, Service } from "@/types";
 
-/** Only the configured consultations can be booked. */
+/** Only the consultations on the site can be booked. */
 export const dynamicParams = false;
 
-/** One booking page per consultation, in every language. */
+/** One booking page per consultation shown on the site, in every language. */
 export function generateStaticParams() {
-  return servicesConfig.map((service) => ({ slug: service.slug }));
+  return getServices("en").map((service) => ({ slug: service.slug }));
 }
 
 /** The consultation, or a 404 (also while online booking is switched off). */

@@ -11,6 +11,9 @@ import type {
   HealthResponse,
   OwnerActionResponse,
   OwnerTimesResponse,
+  PublishResponse,
+  PublishStatusResponse,
+  ShareNotesResponse,
   VerifyPaymentRequest,
   WelcomeResponse,
 } from "@/types";
@@ -63,7 +66,7 @@ export const api = {
   welcome: (token: string) =>
     request<WelcomeResponse>("/account/welcome", { method: "POST", headers: { Authorization: `Bearer ${token}` } }),
 
-  /** Open times for a consultation, today and the next 30 days. */
+  /** Open times for a consultation, from today to the end of the booking window. */
   availability: (service: string) => request<AvailabilityResponse>(`/bookings/availability?service=${encodeURIComponent(service)}`),
   /** Holds the chosen time and creates the Razorpay order; signed in, the booking goes into the account. */
   createOrder: (body: CreateOrderRequest, token?: string) => post<CreateOrderResponse>("/bookings/order", body, token),
@@ -86,10 +89,17 @@ export const api = {
   /** Owner: declines a booking, with an optional note for the client. */
   declineBooking: (id: string, note: string, token: string) =>
     post<OwnerActionResponse>(`/admin/bookings/${encodeURIComponent(id)}/decline`, { note }, token),
+  /** Owner: emails the client that their session notes (and `files` files) are ready in their account. */
+  shareNotes: (id: string, files: number, token: string) => post<ShareNotesResponse>(`/admin/bookings/${encodeURIComponent(id)}/notes/share`, { files }, token),
   /** Owner: which Google account takes bookings. */
   googleStatus: (token: string) => request<GoogleStatusResponse>("/admin/google", { headers: auth(token) }),
   /** Owner: Google's consent page; afterwards Google returns to `returnTo` with `?google=…`. */
   googleConnect: (returnTo: string, token: string) => post<GoogleConnectResponse>("/admin/google/connect", { returnTo }, token),
   /** Owner: removes the Google Calendar connection. */
   googleDisconnect: (token: string) => post<GoogleStatusResponse>("/admin/google/disconnect", {}, token),
+
+  /** Admins: whether publishing can rebuild the site (a deploy hook is set). */
+  publishStatus: (token: string) => request<PublishStatusResponse>("/content/publish", { headers: auth(token) }),
+  /** Admins: makes every saved draft live and rebuilds the site. */
+  publish: (token: string) => post<PublishResponse>("/content/publish", {}, token),
 };

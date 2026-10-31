@@ -1,0 +1,52 @@
+import { getSupabase } from "@/lib/supabase/client";
+import type { TeamMember } from "@/types";
+
+/**
+ * The Team page's reads and writes, straight to Supabase. Row-level security
+ * decides who may do what: the owner adds, renames and removes admins and
+ * picks who gets booking emails; an admin can change only their own booking
+ * emails and name; owners are set in the SQL editor. Every function throws on
+ * an error.
+ */
+
+/** Everyone who can open the dashboard, owners first. */
+export const loadTeam = async (): Promise<TeamMember[]> => {
+  const supabase = await getSupabase();
+  const { data, error } = await supabase.rpc("team");
+  if (error) throw error;
+  return (data ?? []).map((row) => ({
+    email: row.email,
+    name: row.name,
+    isOwner: row.is_owner,
+    notify: row.notify,
+    addedAt: row.added_at,
+    lastSignInAt: row.last_sign_in_at,
+  }));
+};
+
+/** Lets an email into the dashboard (owner only). They sign in with it as usual. */
+export const addMember = async (email: string, name: string): Promise<void> => {
+  const supabase = await getSupabase();
+  const { error } = await supabase.from("admin_emails").insert({ email: email.trim().toLowerCase(), name: name.trim() });
+  if (error) throw error;
+};
+
+/** Changes someone's name or booking emails. Resolves false when nothing changed (not allowed). */
+export const updateMember = async (email: string, change: { name?: string; notify?: boolean }): Promise<boolean> => {
+  const supabase = await getSupabase();
+  const { data, error } = await supabase
+    .from("admin_emails")
+    .update({ ...change, ...(change.name === undefined ? {} : { name: change.name.trim() }) })
+    .eq("email", email)
+    .select("email");
+  if (error) throw error;
+  return (data ?? []).length > 0;
+};
+
+/** Takes someone's access away (owner only; owners can't be removed here). */
+export const removeMember = async (email: string): Promise<boolean> => {
+  const supabase = await getSupabase();
+  const { data, error } = await supabase.from("admin_emails").delete().eq("email", email).select("email");
+  if (error) throw error;
+  return (data ?? []).length > 0;
+};

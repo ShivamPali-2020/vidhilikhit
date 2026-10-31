@@ -10,11 +10,12 @@ import type { AccountRole, BookingHistoryEntry, DashboardBooking, DashboardPayme
  */
 
 const COLUMNS =
-  "id, reference, service_slug, starts_at, ends_at, busy_until, status, amount_paise, meet_url, confirm_by, created_at, locale, contact_name, contact_email, contact_phone, details";
+  "id, reference, user_id, service_slug, starts_at, ends_at, busy_until, status, amount_paise, meet_url, confirm_by, created_at, locale, contact_name, contact_email, contact_phone, details";
 
 type Row = {
   id: string;
   reference: string;
+  user_id: string | null;
   service_slug: string;
   starts_at: string;
   ends_at: string;
@@ -36,6 +37,7 @@ const bookingFrom = (row: Row, payments: Map<string, DashboardPayment>): Dashboa
   return {
     id: row.id,
     reference: row.reference,
+    hasAccount: row.user_id !== null,
     serviceSlug: row.service_slug,
     startsAt: row.starts_at,
     endsAt: row.ends_at,
@@ -104,15 +106,12 @@ export const loadDesk = async (): Promise<{ requests: DashboardBooking[]; upcomi
   return { requests: all.filter((item) => item.status === "awaiting_approval"), upcoming: all.filter((item) => item.status === "confirmed") };
 };
 
-/** Every booking that was paid for (unfinished payments left out), latest session first. */
-export const loadBookings = async (): Promise<DashboardBooking[]> => {
+/** Every booking that was paid for (unfinished payments left out), latest session first; one client's when `email` is given. */
+export const loadBookings = async (options: { email?: string; limit?: number } = {}): Promise<DashboardBooking[]> => {
   const supabase = await getSupabase();
-  const { data, error } = await supabase
-    .from("bookings")
-    .select(COLUMNS)
-    .not("status", "in", "(held,expired)")
-    .order("starts_at", { ascending: false })
-    .limit(500);
+  let query = supabase.from("bookings").select(COLUMNS).not("status", "in", "(held,expired)");
+  if (options.email) query = query.eq("contact_email", options.email.toLowerCase());
+  const { data, error } = await query.order("starts_at", { ascending: false }).limit(options.limit ?? 500);
   if (error) throw error;
   return withPayments(data ?? []);
 };
@@ -168,4 +167,27 @@ export const loadBooking = async (
     requests: around.filter((item) => item.status === "awaiting_approval"),
     confirmed: around.filter((item) => item.status === "confirmed"),
   };
+};
+
+/** Requests and confirmed sessions overlapping a stretch of time (the Availability page's preview and time-off warnings). */
+export const loadActiveBetween = async (from: number, to: number): Promise<DashboardBooking[]> => {
+  const supabase = await getSupabase();
+  const { data, error } = await supabase
+    .from("bookings")
+    .select(COLUMNS)
+    .in("status", ["awaiting_approval", "confirmed"])
+    .lt("starts_at", new Date(to).toISOString())
+    .gt("busy_until", new Date(from).toISOString())
+    .order("starts_at", { ascending: true })
+    .limit(500);
+  if (error) throw error;
+  return (data ?? []).map((row) => bookingFrom(row, new Map()));
+};
+
+/** How many requests are waiting for a decision (the navigation's badge). */
+export const countRequests = async (): Promise<number> => {
+  const supabase = await getSupabase();
+  const { count, error } = await supabase.from("bookings").select("id", { count: "exact", head: true }).eq("status", "awaiting_approval");
+  if (error) throw error;
+  return count ?? 0;
 };

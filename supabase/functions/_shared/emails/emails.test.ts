@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { siteConfig } from "../../../../src/config/site.config";
+import { baseSiteConfig } from "../../../../src/config/site.config";
 import { BOOKING_COPY } from "./booking-copy.ts";
 import {
   bookingCancelledEmail,
@@ -8,7 +8,9 @@ import {
   bookingMovedEmail,
   bookingReceivedEmail,
   ownerNewBookingEmail,
+  reviewRequestEmail,
   serviceName,
+  sessionReminderEmail,
 } from "./booking-emails.ts";
 import { EMAIL_BRAND, escapeHtml } from "./brand.ts";
 import { parseSender } from "./send.ts";
@@ -49,7 +51,7 @@ describe("welcome email", () => {
   });
 
   it("uses the site's WhatsApp number", () => {
-    expect(EMAIL_BRAND.whatsapp).toBe(siteConfig.contact.whatsapp);
+    expect(EMAIL_BRAND.whatsapp).toBe(baseSiteConfig.contact.whatsapp);
   });
 });
 
@@ -111,6 +113,31 @@ describe("booking emails", () => {
     expect(email.html).toContain("+919876543210");
     expect(email.html).toContain("Nagpur");
     expect(email.html).toContain(`${siteUrl}/dashboard/booking/?id=${booking.id}`);
+  });
+
+  it("reminds the client the day before in their language, with the Meet link and WhatsApp for another time", () => {
+    for (const locale of ["en", "hi", "mr"] as const) {
+      const email = sessionReminderEmail({ booking: { ...booking, locale }, siteUrl, whatsapp: "919422000000" });
+      expect(email.html).toContain(`lang="${locale}"`);
+      expect(email.subject).toContain(BOOKING_COPY[locale].reminder.subject.split(":")[0]);
+      expect(email.html).toContain('href="https://meet.google.com/abc-defg-hij"');
+      expect(email.html).toContain("https://wa.me/919422000000?text=");
+      expect(email.text).toContain(booking.reference);
+      expect(email.text).not.toMatch(/\{\w+\}/);
+      expect(email.text).not.toContain("₹"); // about the session, not money
+    }
+    const noMeet = sessionReminderEmail({ booking: { ...booking, locale: "en", meet_url: null }, siteUrl, whatsapp: "919422000000" });
+    expect(noMeet.text).toContain(BOOKING_COPY.en.reminder.noMeet);
+    expect(noMeet.html).toContain(`${siteUrl}/en/book/status/?id=${booking.id}`);
+  });
+
+  it("asks for a review with the review page already holding their name, consultation and reference", () => {
+    for (const locale of ["en", "hi", "mr"] as const) {
+      const email = reviewRequestEmail({ booking: { ...booking, locale }, siteUrl });
+      expect(email.html).toContain(`${siteUrl}/${locale}/review/?name=Asha&amp;for=match-making&amp;ref=VL-7K3Q9M`);
+      expect(email.subject).toContain("Asha");
+      expect(email.text).not.toMatch(/\{\w+\}/);
+    }
   });
 
   it("names every consultation in every language", () => {

@@ -34,8 +34,12 @@ const SERVICE_NAMES: Record<BookingLocale, Record<string, { name: string }>> = {
 /** A supported email language ("en" for anything else). */
 export const bookingLocale = (value: string | null | undefined): BookingLocale => (value === "hi" || value === "mr" ? value : "en");
 
+/** Live consultation names by language and slug (the dashboard's published edits); the seed files otherwise. */
+export type ServiceNames = Record<BookingLocale, Record<string, string>>;
+
 /** The consultation's name in a language (its slug if unknown). */
-export const serviceName = (slug: string, locale: BookingLocale): string => SERVICE_NAMES[locale][slug]?.name ?? slug;
+export const serviceName = (slug: string, locale: BookingLocale, names?: ServiceNames): string =>
+  names?.[locale][slug] ?? SERVICE_NAMES[locale][slug]?.name ?? slug;
 
 /** "Tuesday, 3 November 2026 at 10:30 am IST", in the email's language (Western digits). */
 export const formatWhen = (iso: string, locale: BookingLocale): string =>
@@ -144,7 +148,7 @@ const render = ({ locale, subject, preview, badge, title, paragraphs, facts, but
             ? `<tr><td class="vl-pad" align="center" style="padding:20px 32px 6px">
             <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
               <td bgcolor="${C.primary}" style="border-radius:999px;background:${C.primary}">
-                <a href="${button.href}" target="_blank" style="display:inline-block;padding:13px 28px;font-family:${EMAIL_FONTS.body};font-size:15px;font-weight:600;line-height:20px;color:${C.ivory};text-decoration:none;border-radius:999px">${escapeHtml(button.label)}</a>
+                <a href="${escapeHtml(button.href)}" target="_blank" style="display:inline-block;padding:13px 28px;font-family:${EMAIL_FONTS.body};font-size:15px;font-weight:600;line-height:20px;color:${C.ivory};text-decoration:none;border-radius:999px">${escapeHtml(button.label)}</a>
               </td>
             </tr></table>
           </td></tr>`
@@ -152,7 +156,7 @@ const render = ({ locale, subject, preview, badge, title, paragraphs, facts, but
         }
         ${
           link
-            ? `<tr><td class="vl-pad" align="center" style="padding:10px 32px 0"><a href="${link.href}" target="_blank" style="font-family:${EMAIL_FONTS.body};font-size:14px;font-weight:600;color:${C.accentInk};text-decoration:none">${escapeHtml(link.label)}&nbsp;&rarr;</a></td></tr>`
+            ? `<tr><td class="vl-pad" align="center" style="padding:10px 32px 0"><a href="${escapeHtml(link.href)}" target="_blank" style="font-family:${EMAIL_FONTS.body};font-size:14px;font-weight:600;color:${C.accentInk};text-decoration:none">${escapeHtml(link.label)}&nbsp;&rarr;</a></td></tr>`
             : ""
         }
         <tr>
@@ -182,21 +186,21 @@ const render = ({ locale, subject, preview, badge, title, paragraphs, facts, but
   return { subject, html, text };
 };
 
-type Context = { booking: EmailBooking; siteUrl: string };
+type Context = { booking: EmailBooking; siteUrl: string; names?: ServiceNames };
 
-const values = ({ booking }: Context, locale: BookingLocale, extra: Record<string, string> = {}) => ({
+const values = ({ booking, names }: Context, locale: BookingLocale, extra: Record<string, string> = {}) => ({
   name: firstName(booking.contact_name),
-  service: serviceName(booking.service_slug, locale),
+  service: serviceName(booking.service_slug, locale, names),
   date: formatWhen(booking.starts_at, locale),
   amount: formatAmount(booking.amount_paise, locale),
   deadline: booking.confirm_by ? formatWhen(booking.confirm_by, locale) : "",
   ...extra,
 });
 
-const clientFacts = ({ booking }: Context, locale: BookingLocale, amountPaise = booking.amount_paise): [string, string][] => {
+const clientFacts = ({ booking, names }: Context, locale: BookingLocale, amountPaise = booking.amount_paise): [string, string][] => {
   const f = BOOKING_COPY[locale].facts;
   return [
-    [f.service, serviceName(booking.service_slug, locale)],
+    [f.service, serviceName(booking.service_slug, locale, names)],
     [f.when, formatWhen(booking.starts_at, locale)],
     [f.reference, booking.reference],
     [f.amount, formatAmount(amountPaise, locale)],
@@ -248,6 +252,79 @@ export const bookingConfirmedEmail = (context: Context & { previous?: string }):
       facts: clientFacts(context, locale),
       button: meet ? { label: c.button, href: meet } : { label: c.status, href: statusPage(context, locale) },
       link: meet ? { label: c.status, href: statusPage(context, locale) } : undefined,
+    },
+    context.siteUrl,
+  );
+};
+
+/** To the client when Siddhesh shares notes (and maybe files) from their session: they're in the account. */
+export const sessionNotesEmail = (context: Context & { files: number }): RenderedEmail => {
+  const locale = bookingLocale(context.booking.locale);
+  const c = BOOKING_COPY[locale].notes;
+  const v = values(context, locale);
+  return render(
+    {
+      locale,
+      subject: fill(c.subject, v),
+      preview: c.preview,
+      badge: c.badge,
+      title: c.title,
+      paragraphs: [fill(c.intro, v), ...(context.files > 0 ? [c.files] : [])],
+      // The consultation, its time and reference (not the amount: this isn't about money).
+      facts: clientFacts(context, locale).slice(0, 3),
+      button: { label: c.button, href: `${context.siteUrl}/${locale}/account/` },
+    },
+    context.siteUrl,
+  );
+};
+
+/**
+ * To the client the day before a confirmed session: how to get ready, the
+ * Meet link, and WhatsApp (`whatsapp`: digits with the country code) if they
+ * need another time.
+ */
+export const sessionReminderEmail = (context: Context & { whatsapp: string }): RenderedEmail => {
+  const locale = bookingLocale(context.booking.locale);
+  const c = BOOKING_COPY[locale].reminder;
+  const v = values(context, locale);
+  const meet = context.booking.meet_url;
+  const whatsapp = `https://wa.me/${context.whatsapp}?text=${encodeURIComponent(fill(c.whatsappText, { reference: context.booking.reference }))}`;
+  return render(
+    {
+      locale,
+      subject: fill(c.subject, v),
+      preview: c.preview,
+      badge: c.badge,
+      title: fill(c.title, v),
+      paragraphs: [fill(c.intro, v), c.ready, meet ? c.meet : c.noMeet, c.change],
+      facts: clientFacts(context, locale).slice(0, 3),
+      button: meet ? { label: c.button, href: meet } : { label: c.status, href: statusPage(context, locale) },
+      link: { label: c.whatsapp, href: whatsapp },
+    },
+    context.siteUrl,
+  );
+};
+
+/**
+ * To the client a few hours after their session: would they share a few
+ * words? The review page's link already holds their first name, consultation
+ * and booking reference (so the review shows they booked).
+ */
+export const reviewRequestEmail = (context: Context): RenderedEmail => {
+  const locale = bookingLocale(context.booking.locale);
+  const c = BOOKING_COPY[locale].review;
+  const v = values(context, locale);
+  const query = new URLSearchParams({ name: v.name, for: context.booking.service_slug, ref: context.booking.reference });
+  return render(
+    {
+      locale,
+      subject: fill(c.subject, v),
+      preview: c.preview,
+      badge: c.badge,
+      title: fill(c.title, v),
+      paragraphs: [fill(c.intro, v), c.ask, c.private],
+      facts: clientFacts(context, locale).slice(0, 2),
+      button: { label: c.button, href: `${context.siteUrl}/${locale}/review/?${query.toString()}` },
     },
     context.siteUrl,
   );
@@ -338,7 +415,7 @@ export const ownerNewBookingEmail = (context: Context & { locale: BookingLocale;
   const v = values(context, locale, { name: booking.contact_name });
   const details = booking.details;
   const facts: [string, string][] = [
-    [f.service, serviceName(booking.service_slug, locale)],
+    [f.service, serviceName(booking.service_slug, locale, context.names)],
     [f.when, formatWhen(booking.starts_at, locale)],
     [f.confirmBy, v.deadline],
     [f.client, booking.contact_name],

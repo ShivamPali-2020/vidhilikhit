@@ -1,11 +1,10 @@
-import { MessageCircle, Quote, ShieldCheck } from "lucide-react";
-import { buttonClasses, ButtonLink } from "@/components/common/Button";
+import { CalendarCheck, PenLine, Quote, ShieldCheck } from "lucide-react";
+import { ButtonLink } from "@/components/common/Button";
 import { Container } from "@/components/common/Container";
 import { Reveal } from "@/components/common/motion/Reveal";
 import { StaggerGroup, StaggerItem } from "@/components/common/motion/Stagger";
 import { SectionHeading } from "@/components/common/SectionHeading";
 import { i18nConfig } from "@/config/i18n.config";
-import { whatsappHref } from "@/lib/booking";
 import { getReviews, getServices } from "@/lib/catalog/get-catalog";
 import { getDictionary } from "@/lib/i18n/dictionary";
 import { cn } from "@/lib/utils/cn";
@@ -58,6 +57,11 @@ function ReviewCard({ review, serviceName, labels }: ReviewCardProps) {
           <span className="rounded-full border border-dashed border-accent-ink/60 px-2 py-0.5 text-[0.65rem] font-semibold uppercase tracking-wider text-accent-ink">
             {labels.sample}
           </span>
+        ) : review.booked ? (
+          <span className="inline-flex items-center gap-1 rounded-full bg-subtle px-2.5 py-1 text-xs font-medium text-muted">
+            <CalendarCheck className="size-3.5 text-accent-ink" aria-hidden />
+            {labels.booked}
+          </span>
         ) : null}
       </div>
       <blockquote lang={review.lang} className="mt-5 flex-1">
@@ -100,8 +104,8 @@ function ReviewCard({ review, serviceName, labels }: ReviewCardProps) {
 /**
  * Client stories, kept calm so they read as trustworthy: a plain grid of
  * cards (a swipeable row on phones), nothing that moves on its own, and one
- * invitation to share an experience on WhatsApp. Only approved reviews —
- * never invented ones, ratings or counts.
+ * invitation to share an experience (the review page). Only approved
+ * reviews — never invented ones, ratings or counts.
  */
 export async function Reviews({ id, content, variant, locale }: SectionProps<ReviewsContent>) {
   const dict = await getDictionary(locale);
@@ -148,10 +152,10 @@ export async function Reviews({ id, content, variant, locale }: SectionProps<Rev
                   {content.cta.label}
                 </ButtonLink>
               ) : null}
-              <a href={whatsappHref(dict.booking.review)} target="_blank" rel="noopener noreferrer" className={buttonClasses()}>
-                <MessageCircle className="size-4" aria-hidden />
+              <ButtonLink href="/review/" locale={locale}>
+                <PenLine className="size-4" aria-hidden />
                 {content.share.label}
-              </a>
+              </ButtonLink>
             </div>
           </div>
           {promise ? (

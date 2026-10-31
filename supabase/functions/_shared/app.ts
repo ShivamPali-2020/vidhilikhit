@@ -8,6 +8,7 @@ import type { BackendEnv } from "./env.ts";
 import { failure, type Fetch } from "./http.ts";
 import { cronRoutes, webhookRoutes } from "./jobs.ts";
 import { googleCallbackRoutes, ownerRoutes } from "./owner.ts";
+import { publishRoutes } from "./publish.ts";
 
 /**
  * Every route lives under `/api` — the Edge Function's name, which Supabase puts
@@ -18,7 +19,8 @@ export const API_BASE_PATH = "/api";
 
 /**
  * The backend app: account, bookings and payments, the owner's actions,
- * Google Calendar, Razorpay's webhook and the scheduled sweep (docs/backend/SKILL.md).
+ * publishing the dashboard's content, Google Calendar, Razorpay's webhook and
+ * the scheduled sweep (docs/backend/SKILL.md).
  * `now` is injectable so tests can fix the clock.
  */
 export const createApp = (env: BackendEnv, fetcher: Fetch = fetch, now: () => number = Date.now) => {
@@ -49,6 +51,7 @@ export const createApp = (env: BackendEnv, fetcher: Fetch = fetch, now: () => nu
   app.route("/account", accountRoutes(env, fetcher));
   app.route("/bookings", bookingRoutes(env, fetcher, bookings));
   app.route("/admin", ownerRoutes(env, fetcher, bookings));
+  app.route("/content", publishRoutes(env, fetcher));
   app.route("/google", googleCallbackRoutes(env, bookings));
   app.route("/webhooks", webhookRoutes(env, bookings));
   app.route("/cron", cronRoutes(env, bookings));

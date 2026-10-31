@@ -116,7 +116,124 @@ type SavedKundliRow = {
 type AdminEmailRow = {
   email: string;
   is_owner: boolean;
+  /** How the dashboard names this person; empty = show the email. */
+  name: string;
+  /** Gets booking emails; null = the default (owners yes, admins no). */
+  notify: boolean | null;
   created_at: string;
+};
+
+/** The weekly hours and session rules saved in the dashboard (one row, `id` is always true). */
+type AvailabilityRow = {
+  id: boolean;
+  /** Seven weekdays, Sunday first: `[["10:00", "13:00"], …]` each (IST). */
+  hours: Json;
+  gap_minutes: number;
+  step_minutes: number;
+  min_notice_minutes: number;
+  max_days_ahead: number;
+  updated_at: string;
+  updated_by: string | null;
+};
+
+type TimeOffRow = {
+  id: string;
+  starts_at: string;
+  ends_at: string;
+  all_day: boolean;
+  note: string;
+  created_at: string;
+  updated_at: string;
+  updated_by: string | null;
+};
+
+/** A content store document: dashboard edits over the seed files. */
+type SiteContentRow = {
+  key: string;
+  draft: Json;
+  published: Json;
+  /** Generated: saved changes that aren't live yet. */
+  has_changes: boolean;
+  updated_at: string;
+  updated_by: string | null;
+  published_at: string | null;
+};
+
+type ContentPublishRow = {
+  id: number;
+  published_at: string;
+  published_by: string | null;
+  keys: string[];
+};
+
+/** Where a review stands: waiting for approval, on the site, or hidden. */
+export type ReviewStatus = "pending" | "approved" | "hidden";
+
+/** A client review (`public.reviews`). */
+type ReviewRow = {
+  id: string;
+  name: string;
+  text: string;
+  lang: "en" | "hi" | "mr";
+  service_slug: string | null;
+  place: string | null;
+  highlight: string | null;
+  status: ReviewStatus;
+  /** client: through the review page; added: typed in by the team with permission; imported: from the old site. */
+  source: "client" | "added" | "imported";
+  /** Private. */
+  email: string | null;
+  booking_id: string | null;
+  position: number | null;
+  approved_at: string | null;
+  created_at: string;
+  updated_at: string;
+  updated_by: string | null;
+};
+
+/** Siddhesh's own Rashifal for a rashi and period (`public.rashifal_overrides`). */
+type RashifalOverrideRow = {
+  id: string;
+  period: "daily" | "weekly" | "monthly";
+  /** "2026-11-01", the week's Monday, or "2026-11". */
+  period_key: string;
+  rashi: number;
+  lang: "en" | "hi" | "mr";
+  text: string;
+  created_at: string;
+  updated_at: string;
+  updated_by: string | null;
+};
+
+type TeamNoteRow = {
+  id: string;
+  client_email: string;
+  booking_id: string | null;
+  body: string;
+  created_at: string;
+  updated_at: string;
+  updated_by: string | null;
+};
+
+type SessionNoteRow = {
+  booking_id: string;
+  body: string;
+  shared_at: string | null;
+  created_at: string;
+  updated_at: string;
+  updated_by: string | null;
+};
+
+/** One person on the team, from `public.team()`. */
+type TeamRow = {
+  email: string;
+  name: string;
+  is_owner: boolean;
+  /** Gets booking emails (the default already applied). */
+  notify: boolean;
+  added_at: string;
+  /** Null until they have signed in. */
+  last_sign_in_at: string | null;
 };
 
 /** The `public` schema in supabase-js's format. */
@@ -161,8 +278,56 @@ export type Database = {
       };
       admin_emails: {
         Row: AdminEmailRow;
-        Insert: Pick<AdminEmailRow, "email"> & Partial<Pick<AdminEmailRow, "is_owner">>;
+        Insert: Pick<AdminEmailRow, "email"> & Partial<Pick<AdminEmailRow, "is_owner" | "name" | "notify">>;
+        Update: Partial<Pick<AdminEmailRow, "name" | "notify">>;
+        Relationships: [];
+      };
+      availability: {
+        Row: AvailabilityRow;
+        Insert: Omit<AvailabilityRow, "id" | "updated_at" | "updated_by"> & Partial<Pick<AvailabilityRow, "id">>;
+        Update: Partial<Omit<AvailabilityRow, "id" | "updated_at" | "updated_by">>;
+        Relationships: [];
+      };
+      site_content: {
+        Row: SiteContentRow;
+        Insert: Pick<SiteContentRow, "key"> & Partial<Pick<SiteContentRow, "draft">>;
+        Update: Partial<Pick<SiteContentRow, "draft">>;
+        Relationships: [];
+      };
+      content_publishes: {
+        Row: ContentPublishRow;
+        Insert: never;
         Update: never;
+        Relationships: [];
+      };
+      team_notes: {
+        Row: TeamNoteRow;
+        Insert: Pick<TeamNoteRow, "client_email" | "body"> & Partial<Pick<TeamNoteRow, "booking_id">>;
+        Update: Partial<Pick<TeamNoteRow, "body">>;
+        Relationships: [];
+      };
+      session_notes: {
+        Row: SessionNoteRow;
+        Insert: Pick<SessionNoteRow, "booking_id"> & Partial<Pick<SessionNoteRow, "body">>;
+        Update: Partial<Pick<SessionNoteRow, "body">>;
+        Relationships: [];
+      };
+      reviews: {
+        Row: ReviewRow;
+        Insert: Pick<ReviewRow, "name" | "text"> & Partial<Pick<ReviewRow, "lang" | "service_slug" | "place" | "highlight" | "status" | "source" | "position">>;
+        Update: Partial<Pick<ReviewRow, "name" | "text" | "lang" | "service_slug" | "place" | "highlight" | "status" | "position">>;
+        Relationships: [];
+      };
+      rashifal_overrides: {
+        Row: RashifalOverrideRow;
+        Insert: Pick<RashifalOverrideRow, "period" | "period_key" | "rashi" | "lang" | "text">;
+        Update: Partial<Pick<RashifalOverrideRow, "text">>;
+        Relationships: [];
+      };
+      time_off: {
+        Row: TimeOffRow;
+        Insert: Pick<TimeOffRow, "starts_at" | "ends_at"> & Partial<Pick<TimeOffRow, "all_day" | "note">>;
+        Update: Partial<Pick<TimeOffRow, "starts_at" | "ends_at" | "all_day" | "note">>;
         Relationships: [];
       };
     };
@@ -177,6 +342,26 @@ export type Database = {
         Returns: Pick<ProfileRow, "email" | "full_name" | "locale" | "gender">[];
       };
       release_welcome: { Args: Record<string, never>; Returns: undefined };
+      team: { Args: Record<string, never>; Returns: TeamRow[] };
+      submit_review: {
+        Args: {
+          p_name: string;
+          p_text: string;
+          p_lang: string;
+          p_service?: string | null;
+          p_place?: string | null;
+          p_email?: string | null;
+          p_reference?: string | null;
+          p_consent?: boolean;
+        };
+        Returns: boolean;
+      };
+      approved_reviews: {
+        Args: Record<string, never>;
+        Returns: { id: string; name: string; text: string; lang: "en" | "hi" | "mr"; service_slug: string | null; place: string | null; highlight: string | null; booked: boolean }[];
+      };
+      published_content: { Args: Record<string, never>; Returns: { key: string; content: Json; published_at: string | null }[] };
+      my_verified_email: { Args: Record<string, never>; Returns: string | null };
     };
     Enums: { booking_status: BookingStatus; payment_status: PaymentStatus };
     CompositeTypes: { [_ in never]: never };

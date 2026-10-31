@@ -1,5 +1,5 @@
-import { bookingConfig } from "../../../src/config/booking.config.ts";
-import { servicesConfig } from "../../../src/config/services.config.ts";
+import { bookingConfig, sessionEmails } from "../../../src/config/booking.config.ts";
+import { settingsFromRow, withSettings, type AvailabilityRow } from "../../../src/lib/booking-rules/availability.ts";
 import { cancellationTerms, confirmDeadline, type CancellationTerms } from "../../../src/lib/booking-rules/refunds.ts";
 import { bookingWindow, isOpenSlot, openSlots, type BusyInterval } from "../../../src/lib/booking-rules/slots.ts";
 import type {
@@ -10,8 +10,10 @@ import type {
   PublicBooking,
   SweepResponse,
 } from "../../../src/types/api.ts";
+import type { BookingRules } from "../../../src/types/booking.ts";
 import type { BookingStatus, PaymentStatus } from "../../../src/types/database.ts";
 import type { ServiceConfig } from "../../../src/types/service.ts";
+import { createContent } from "./content.ts";
 import {
   bookingCancelledEmail,
   bookingConfirmedEmail,
@@ -20,6 +22,9 @@ import {
   bookingMovedEmail,
   bookingReceivedEmail,
   ownerCancelledEmail,
+  reviewRequestEmail,
+  sessionNotesEmail,
+  sessionReminderEmail,
   ownerNewBookingEmail,
   serviceName,
   type BookingLocale,
@@ -33,6 +38,9 @@ import { createRazorpay, RazorpayError } from "./razorpay.ts";
 import { createDb, DbError, OVERLAP } from "./supabase.ts";
 
 const MINUTE = 60_000;
+
+/** The owner can move a session up to this many days ahead, even when clients can book fewer. */
+const OWNER_DAYS_AHEAD = 60;
 
 /** A `bookings` row as the backend reads it. */
 export type BookingRow = {
@@ -126,11 +134,35 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
   const db = createDb(env, fetcher);
   const razorpay = createRazorpay(env, fetcher);
   const google = createGoogle(env, fetcher, db);
-  const rules = bookingConfig;
-  /** The owner may move a booking to any open time, however soon. */
-  const ownerRules = { ...rules, minNoticeMinutes: 0 };
+  const content = createContent(db);
 
-  const serviceOf = (slug: string): ServiceConfig | undefined => servicesConfig.find((service) => service.slug === slug);
+  /**
+   * The booking rules now: `booking.config.ts` with the hours and session
+   * rules saved in the dashboard laid over it. If they can't be read, the
+   * file's values apply (the booking page keeps working).
+   */
+  const loadRules = async (): Promise<BookingRules> => {
+    try {
+      const [row] = await db.select<AvailabilityRow>("availability?select=hours,gap_minutes,step_minutes,min_notice_minutes,max_days_ahead");
+      const settings = settingsFromRow(row);
+      if (row && !settings) console.error("saved availability doesn't make sense; using booking.config.ts");
+      return withSettings(bookingConfig, settings);
+    } catch (error) {
+      console.error("availability not readable; using booking.config.ts", error);
+      return bookingConfig;
+    }
+  };
+
+  /** The owner may move a booking to any open time, however soon, and further ahead than clients can book. */
+  const ownerRulesOf = (rules: BookingRules): BookingRules => ({
+    ...rules,
+    minNoticeMinutes: 0,
+    maxDaysAhead: Math.max(rules.maxDaysAhead, OWNER_DAYS_AHEAD),
+  });
+
+  /** A consultation that's on the site now (published price and length); hidden ones can't be booked. */
+  const serviceOf = async (slug: string): Promise<ServiceConfig | undefined> =>
+    (await content.services()).find((service) => service.slug === slug && !service.hidden);
 
   const bookingById = async (id: string) => (await db.select<BookingRow>(`bookings?select=*&id=eq.${q(id)}`))[0] ?? null;
   const paymentOf = async (bookingId: string) => (await db.select<PaymentRow>(`payments?select=*&booking_id=eq.${q(bookingId)}`))[0] ?? null;
@@ -158,9 +190,13 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
     await sendEmail(env, fetcher, to, email, key);
   };
 
-  /** The owners' addresses, each with the language of their profile. */
+  /**
+   * Who gets the team's booking emails (`admin_emails.notify`; by default the
+   * owners), each with the language of their profile.
+   */
   const owners = async (): Promise<{ email: string; locale: BookingLocale }[]> => {
-    const rows = await db.select<{ email: string }>("admin_emails?select=email&is_owner=eq.true");
+    const team = await db.select<{ email: string; is_owner: boolean; notify?: boolean | null }>("admin_emails?select=email,is_owner,notify");
+    const rows = team.filter((row) => row.notify ?? row.is_owner);
     if (rows.length === 0) return [];
     const list = rows.map((row) => `"${row.email}"`).join(",");
     const profiles = await db.select<{ email: string; locale: string }>(`profiles?select=email,locale&email=in.(${q(list)})`);
@@ -175,6 +211,72 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
     }
   };
 
+  /**
+   * Emails each claimed booking (`claim` marks them in the database, so a
+   * booking is emailed once); a sent one goes in the booking's history as
+   * `kind`, a failed one is given back for the next sweep. Never throws: these
+   * emails mustn't stop the sweep.
+   */
+  const emailClaimed = async (
+    claim: () => Promise<BookingRow[]>,
+    make: (booking: BookingRow, names: Awaited<ReturnType<typeof content.serviceNames>>) => Promise<RenderedEmail> | RenderedEmail,
+    kind: "reminder_sent" | "review_asked",
+    release: Record<string, null>,
+  ): Promise<number> => {
+    try {
+      const due = await claim();
+      if (due.length === 0) return 0;
+      const names = await content.serviceNames();
+      let sent = 0;
+      for (const booking of due) {
+        const ok = await sendEmail(env, fetcher, booking.contact_email, await make(booking, names), `${kind}-${booking.id}-${booking.starts_at}`);
+        if (ok) {
+          sent += 1;
+          await db.insert("booking_events", { booking_id: booking.id, kind, from_status: booking.status, to_status: booking.status });
+        } else {
+          await db.update(`bookings?id=eq.${q(booking.id)}`, release);
+        }
+      }
+      return sent;
+    } catch (error) {
+      console.error(`${kind} emails failed`, error);
+      return 0;
+    }
+  };
+
+  /** The day before a confirmed session: how to get ready, the Meet link, WhatsApp for another time. */
+  const sendReminders = () => {
+    let whatsapp: Promise<string> | undefined;
+    return emailClaimed(
+      () =>
+        db.rpc<BookingRow[]>("claim_reminders", {
+          p_before: `${sessionEmails.reminderHoursBefore} hours`,
+          p_min_ahead: `${sessionEmails.reminderMinMinutesAhead} minutes`,
+        }),
+      async (booking, names) => sessionReminderEmail({ booking, siteUrl: env.siteUrl, names, whatsapp: await (whatsapp ??= content.whatsapp()) }),
+      "reminder_sent",
+      { reminded_for: null },
+    );
+  };
+
+  /** A few hours after a completed session, in the daytime (India time): would they share a few words? */
+  const askForReviews = async () => {
+    const hour = new Date(now() + bookingConfig.utcOffsetMinutes * MINUTE).getUTCHours();
+    const [from, to] = sessionEmails.reviewSendHours;
+    if (hour < from || hour >= to) return 0;
+    return emailClaimed(
+      () =>
+        db.rpc<BookingRow[]>("claim_review_requests", {
+          p_after: `${sessionEmails.reviewHoursAfter} hours`,
+          p_within: `${sessionEmails.reviewWithinDays} days`,
+          p_quiet: `${sessionEmails.reviewQuietDays} days`,
+        }),
+      (booking, names) => reviewRequestEmail({ booking, siteUrl: env.siteUrl, names }),
+      "review_asked",
+      { review_asked_at: null },
+    );
+  };
+
   /** Times taken by confirmed sessions (with their gap). Requests don't block anyone. */
   const takenTimes = async (from: number, to: number, except?: string): Promise<BusyInterval[]> => {
     const rows = await db.select<{ id: string; starts_at: string; busy_until: string }>(
@@ -183,15 +285,30 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
     return rows.filter((row) => row.id !== except).map((row) => ({ start: Date.parse(row.starts_at), end: Date.parse(row.busy_until) }));
   };
 
+  /** Time off saved in the dashboard (none when it can't be read). */
+  const timeOff = async (from: number, to: number): Promise<BusyInterval[]> => {
+    try {
+      const rows = await db.select<{ starts_at: string; ends_at: string }>(
+        `time_off?select=starts_at,ends_at&ends_at=gt.${q(iso(from))}&starts_at=lt.${q(iso(to))}`,
+      );
+      return rows.map((row) => ({ start: Date.parse(row.starts_at), end: Date.parse(row.ends_at) }));
+    } catch (error) {
+      console.error("time off not readable", error);
+      return [];
+    }
+  };
+
   /**
-   * Confirmed sessions plus Google Calendar busy times. When moving a booking,
-   * its own time and calendar event don't count. If Google can't be reached,
-   * times are offered without it (Siddhesh confirms each one).
+   * Confirmed sessions, time off and Google Calendar busy times, across the
+   * rules' booking window. When moving a booking, its own time and calendar
+   * event don't count. If Google can't be reached, times are offered without
+   * it (Siddhesh confirms each one).
    */
-  const busyTimes = async (moving?: BookingRow): Promise<BusyInterval[]> => {
+  const busyTimes = async (rules: BookingRules, moving?: BookingRow): Promise<BusyInterval[]> => {
     const { from, to } = bookingWindow(rules, now());
-    const [taken, calendar] = await Promise.all([
+    const [taken, away, calendar] = await Promise.all([
       takenTimes(from, to, moving?.id),
+      timeOff(from, to),
       google.configured
         ? google.busy(from, to).catch((error: unknown) => {
             console.error("Google free/busy failed; offering times without it", error);
@@ -200,14 +317,16 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
         : Promise.resolve([]),
     ]);
     const own = moving?.calendar_event_id ? withoutStretch(calendar, Date.parse(moving.starts_at), Date.parse(moving.ends_at)) : calendar;
-    return [...taken, ...own];
+    return [...taken, ...away, ...own];
   };
 
   const durationOf = (booking: BookingRow) => Date.parse(booking.ends_at) - Date.parse(booking.starts_at);
 
   /** Open times the owner can move a booking to (no minimum notice). */
-  const ownerTimesFor = async (booking: BookingRow): Promise<AvailabilityDay[]> =>
-    openSlots({ rules: ownerRules, durationMinutes: durationOf(booking) / MINUTE, now: now(), busy: await busyTimes(booking) });
+  const ownerTimesFor = async (booking: BookingRow): Promise<AvailabilityDay[]> => {
+    const rules = ownerRulesOf(await loadRules());
+    return openSlots({ rules, durationMinutes: durationOf(booking) / MINUTE, now: now(), busy: await busyTimes(rules, booking) });
+  };
 
   /** The confirmed session (other than this booking) already in a stretch of time, gap included. */
   const confirmedIn = async (bookingId: string, start: number, busyUntil: number) =>
@@ -275,7 +394,8 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
     await google.deleteEvent(booking.calendar_event_id).catch((error: unknown) => console.error("calendar event not removed", error));
   };
 
-  const context = (booking: BookingRow) => ({ booking, siteUrl: env.siteUrl });
+  /** What every email needs: the booking, the site's address and the consultations' live names. */
+  const context = async (booking: BookingRow) => ({ booking, siteUrl: env.siteUrl, names: await content.serviceNames() });
 
   return {
     /** Whether payments can be taken (secret key and Razorpay keys set). */
@@ -283,21 +403,23 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
 
     google,
 
-    /** Open start times for a consultation, today and the next 30 days. */
+    /** Open start times for a consultation, from today to the end of the booking window. */
     availability: async (slug: string): Promise<AvailabilityDay[]> => {
-      const service = serviceOf(slug);
+      const service = await serviceOf(slug);
       if (!service) throw new BookingProblem(404, "unknown_service", "No such consultation.");
-      return openSlots({ rules, durationMinutes: service.durationMinutes, now: now(), busy: await busyTimes() });
+      const rules = await loadRules();
+      return openSlots({ rules, durationMinutes: service.durationMinutes, now: now(), busy: await busyTimes(rules) });
     },
 
     /** Records the request and creates the Razorpay order the client pays against (the time stays open to others). */
     createOrder: async (input: CreateOrderRequest, userId: string | null): Promise<CreateOrderResponse> => {
-      const service = serviceOf(input.service);
+      const service = await serviceOf(input.service);
       if (!service) throw new BookingProblem(404, "unknown_service", "No such consultation.");
       if (!detailsComplete(service.asks, input.details)) throw new BookingProblem(400, "missing_details", "Some details are missing.");
 
       await db.rpc("expire_stale_holds");
-      if (!isOpenSlot({ rules, durationMinutes: service.durationMinutes, now: now(), busy: await busyTimes() }, input.startsAt)) {
+      const rules = await loadRules();
+      if (!isOpenSlot({ rules, durationMinutes: service.durationMinutes, now: now(), busy: await busyTimes(rules) }, input.startsAt)) {
         throw new BookingProblem(409, "slot_taken", "That time is no longer available.");
       }
 
@@ -369,12 +491,13 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       if (booking.status === "held" || booking.status === "expired") {
         const moved = await move(booking, ["held", "expired"], "awaiting_approval", "payment_authorized", {
           note: paymentId,
-          patch: { confirm_by: confirmDeadline(booking.starts_at, now(), rules) },
+          patch: { confirm_by: confirmDeadline(booking.starts_at, now(), bookingConfig) },
         });
         if (moved) {
           const taken = Boolean(await confirmedIn(moved.id, Date.parse(moved.starts_at), Date.parse(moved.busy_until)));
-          await send(moved.contact_email, bookingReceivedEmail(context(moved)), `received-${moved.id}`);
-          await emailOwners((locale) => ownerNewBookingEmail({ ...context(moved), locale, taken }), `owner-new-${moved.id}`);
+          const ctx = await context(moved);
+          await send(moved.contact_email, bookingReceivedEmail(ctx), `received-${moved.id}`);
+          await emailOwners((locale) => ownerNewBookingEmail({ ...ctx, locale, taken }), `owner-new-${moved.id}`);
           return toPublic(moved, await paymentOf(moved.id));
         }
       }
@@ -410,7 +533,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
     cancel: async (bookingId: string, userId: string): Promise<{ booking: PublicBooking; terms: CancellationTerms }> => {
       const booking = await bookingById(bookingId);
       if (!booking || booking.user_id !== userId) throw new BookingProblem(404, "not_found", "No such booking.");
-      const terms = cancellationTerms({ status: booking.status, startsAt: booking.starts_at, amountPaise: booking.amount_paise, now: now(), rules });
+      const terms = cancellationTerms({ status: booking.status, startsAt: booking.starts_at, amountPaise: booking.amount_paise, now: now(), rules: bookingConfig });
       if (!terms) throw new BookingProblem(409, "cannot_cancel", "This booking can't be cancelled now.");
       const payment = await paymentOf(booking.id);
 
@@ -436,8 +559,9 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
         await removeCalendarEvent(booking);
       }
 
-      await send(booking.contact_email, bookingCancelledEmail({ ...context(booking), terms }), `cancelled-${booking.id}`);
-      await emailOwners((locale) => ownerCancelledEmail({ ...context(booking), locale, returnedPaise: terms.amountPaise }), `owner-cancelled-${booking.id}`);
+      const ctx = await context(booking);
+      await send(booking.contact_email, bookingCancelledEmail({ ...ctx, terms }), `cancelled-${booking.id}`);
+      await emailOwners((locale) => ownerCancelledEmail({ ...ctx, locale, returnedPaise: terms.amountPaise }), `owner-cancelled-${booking.id}`);
       return { booking: await publicById(booking.id), terms };
     },
 
@@ -496,7 +620,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
         try {
           const event = await google.createMeetEvent({
             requestId: booking.id,
-            summary: `${serviceName(booking.service_slug, locale)} · ${booking.contact_name}`,
+            summary: `${serviceName(booking.service_slug, locale, await content.serviceNames())} · ${booking.contact_name}`,
             description: [`Vidhilikhit · ${booking.reference}`, booking.contact_phone].filter(Boolean).join("\n"),
             start: iso(start),
             end: iso(end),
@@ -525,7 +649,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
         throw new BookingProblem(409, "time_taken", "Another session was just confirmed at this time.");
       }
       if (!moved) throw new BookingProblem(409, "not_awaiting", "This booking just changed. Please reload.");
-      await send(moved.contact_email, bookingConfirmedEmail({ ...context(moved), previous: moving ? booking.starts_at : undefined }), `confirmed-${moved.id}`);
+      await send(moved.contact_email, bookingConfirmedEmail({ ...(await context(moved)), previous: moving ? booking.starts_at : undefined }), `confirmed-${moved.id}`);
       return { booking: toPublic(moved, await paymentOf(moved.id)), calendar };
     },
 
@@ -572,7 +696,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
           calendar = "failed";
         }
       }
-      await send(moved.contact_email, bookingMovedEmail({ ...context(moved), previous: booking.starts_at }), `moved-${moved.id}-${start}`);
+      await send(moved.contact_email, bookingMovedEmail({ ...(await context(moved)), previous: booking.starts_at }), `moved-${moved.id}-${start}`);
       return { booking: toPublic(moved, await paymentOf(moved.id)), calendar };
     },
 
@@ -588,7 +712,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       if (booking.status === "awaiting_approval") {
         const moved = await move(booking, ["awaiting_approval"], "declined", "declined", { note: trimmed || undefined });
         if (!moved) throw new BookingProblem(409, "not_awaiting", "This booking just changed. Please reload.");
-        await send(booking.contact_email, bookingDeclinedEmail({ ...context(booking), note: trimmed }), `declined-${booking.id}`);
+        await send(booking.contact_email, bookingDeclinedEmail({ ...(await context(booking)), note: trimmed }), `declined-${booking.id}`);
       } else if (booking.status === "confirmed") {
         const payment = await paymentOf(booking.id);
         const moved = await move(booking, ["confirmed"], "refund_pending", "declined", { note: trimmed || undefined });
@@ -604,7 +728,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
         await removeCalendarEvent(booking);
         await send(
           booking.contact_email,
-          bookingDeclinedEmail({ ...context(booking), note: trimmed, refundPaise: payment ? payment.amount_paise - payment.refunded_paise : 0 }),
+          bookingDeclinedEmail({ ...(await context(booking)), note: trimmed, refundPaise: payment ? payment.amount_paise - payment.refunded_paise : 0 }),
           `declined-${booking.id}`,
         );
       } else {
@@ -614,8 +738,26 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
     },
 
     /**
+     * Tells the client that Siddhesh shared notes from their session (the
+     * note and files are already saved from the dashboard): an email with a
+     * link to their account, and the time recorded. Each share sends again,
+     * as the notes may have changed.
+     */
+    shareNotes: async (bookingId: string, files: number): Promise<{ sharedAt: string }> => {
+      const booking = await bookingById(bookingId);
+      if (!booking) throw new BookingProblem(404, "not_found", "No such booking.");
+      const [note] = await db.select<{ body: string }>(`session_notes?select=body&booking_id=eq.${q(bookingId)}`);
+      if (!note?.body.trim() && files === 0) throw new BookingProblem(409, "no_notes", "Write a note or add a file first.");
+      const sent = await sendEmail(env, fetcher, booking.contact_email, sessionNotesEmail({ ...(await context(booking)), files }), `notes-${booking.id}-${now()}`);
+      if (!sent) throw new BookingProblem(502, "email_failed", "The email couldn't be sent. Please try again.");
+      await db.rpc("mark_session_notes_shared", { p_booking: bookingId });
+      return { sharedAt: iso(now()) };
+    },
+
+    /**
      * The scheduled sweep: frees lapsed holds, declines bookings not confirmed
-     * in time (their payments are released) and completes finished sessions.
+     * in time (their payments are released), completes finished sessions,
+     * then emails reminders and review requests.
      */
     sweep: async (): Promise<SweepResponse> => {
       const expired = await db.rpc<number>("expire_stale_holds");
@@ -625,10 +767,12 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
         const moved = await move(booking, ["awaiting_approval"], "declined", "auto_declined");
         if (!moved) continue;
         declined += 1;
-        await send(booking.contact_email, bookingDeclinedEmail({ ...context(booking), late: true }), `declined-${booking.id}`);
+        await send(booking.contact_email, bookingDeclinedEmail({ ...(await context(booking)), late: true }), `declined-${booking.id}`);
       }
       const completed = await db.rpc<number>("complete_past_bookings");
-      return { ok: true, expired, declined, completed };
+      const reminded = await sendReminders();
+      const reviewsAsked = await askForReviews();
+      return { ok: true, expired, declined, completed, reminded, reviewsAsked };
     },
   };
 };

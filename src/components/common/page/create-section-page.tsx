@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { isLocale } from "@/config/i18n.config";
 import { getPageContent } from "@/lib/content/get-page-content";
+import { applyLayout } from "@/lib/content/page-layout";
+import { layoutKey } from "@/lib/content/page-seeds";
+import { publishedChanges } from "@/lib/content/published";
 import { getDictionary } from "@/lib/i18n/dictionary";
 import { breadcrumbJsonLd } from "@/lib/seo/json-ld";
 import { buildPageMetadata } from "@/lib/seo/metadata";
@@ -42,7 +45,8 @@ const withBreadcrumbs = (
 
 /**
  * Builds a config-driven page: metadata (title, description, canonical,
- * hreflang), breadcrumbs (visible + structured data) and its sections.
+ * hreflang), breadcrumbs (visible + structured data) and its sections, in the
+ * order and visibility published from the dashboard.
  * Each route file then only says which content and config to use:
  *
  * ```ts
@@ -70,7 +74,9 @@ export const createSectionPage = ({ page, path, config, jsonLd, noindex }: Secti
       label: dict.a11y.breadcrumb,
       items: [{ label: dict.nav.home, href: "/" }, { label: content.meta.breadcrumb ?? content.meta.title }],
     };
-    const sections = isHome ? content.sections : withBreadcrumbs(content.sections, config, trail);
+    // The dashboard can reorder and hide sections (published as `layout:<page>`).
+    const layout = { sections: applyLayout(config.sections, publishedChanges(layoutKey(page))) };
+    const sections = isHome ? content.sections : withBreadcrumbs(content.sections, layout, trail);
     const structuredData = [
       ...(isHome ? [] : [breadcrumbJsonLd(lang, trail.items, path)]),
       ...(jsonLd ? jsonLd(lang, content) : []),
@@ -79,7 +85,7 @@ export const createSectionPage = ({ page, path, config, jsonLd, noindex }: Secti
     return (
       <>
         {structuredData.length > 0 ? <JsonLd data={structuredData} /> : null}
-        <SectionRenderer sections={config.sections} content={sections} locale={lang} />
+        <SectionRenderer sections={layout.sections} content={sections} locale={lang} />
       </>
     );
   }

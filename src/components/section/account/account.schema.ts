@@ -108,6 +108,11 @@ export const accountSchema = z.object({
       cancelConfirm: text,
       cancelConfirmNoRefund: text,
       keep: text,
+      /** What Siddhesh shared after the session: a heading over his note and files; "{name}" in `openFile`. */
+      notesTitle: text,
+      notesFiles: text,
+      openFile: text,
+      fileError: text,
       cancelling: text,
       cancelDone: text,
       cancelError: text,

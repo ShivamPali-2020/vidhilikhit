@@ -53,7 +53,8 @@ Also in `ui.json` → `tools.actions`: `saveToAccount`, `savingToAccount`, `save
   3. Bookings (only the person's own): upcoming soonest first, then past. Each shows:
      - a status pill, the IST date, reference, amount and payment (held / paid / refunded / released);
      - Details (the status page), and a Google Meet button for a confirmed upcoming session;
-     - **Cancel booking**, which first says what goes back under the policy (with "Ask to move it" on WhatsApp when it's under 24 h).
+     - **Cancel booking**, which first says what goes back under the policy (with "Ask to move it" on WhatsApp when it's under 24 h);
+     - **From Siddhesh** (gold box) once he has shared notes from the session: his note and the files, each opened through a five-minute private link (`session_notes` and Storage `session-files/<booking id>/`, read under row-level security; `loadNotes` in `account-data.ts`).
 
      Owner and admins also get an **Open dashboard** button in the welcome band: bookings are managed in `/dashboard/` (`docs/dashboard/SKILL.md`).
   4. Saved kundlis: Open goes to `/kundli/#…`; Remove.

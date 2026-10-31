@@ -119,6 +119,59 @@ describe("availability", () => {
   });
 });
 
+describe("availability saved in the dashboard", () => {
+  const TUESDAY_ONLY = [[], [], [["17:00", "18:00"]], [], [], [], []];
+  const save = (row: Record<string, unknown> = {}) =>
+    world.tables.availability!.push({ id: true, hours: TUESDAY_ONLY, gap_minutes: 0, step_minutes: 15, min_notice_minutes: 0, max_days_ahead: 7, ...row });
+  const days = async () => ((await (await app.request("/api/bookings/availability?service=career-consultation")).json()) as AvailabilityResponse).days;
+
+  it("replaces the hours, start times, notice and booking window in the config", async () => {
+    save();
+    const open = await days();
+    expect(open).toHaveLength(8);
+    expect(open.find((day) => day.date === "2026-11-03")!.slots).toEqual([
+      "2026-11-03T11:30:00.000Z", // 17:00
+      "2026-11-03T11:45:00.000Z", // 17:15
+      "2026-11-03T12:00:00.000Z", // 17:30: a 25-minute session still ends by 18:00
+    ]);
+    expect(open.filter((day) => day.date !== "2026-11-03" && day.date !== "2026-11-10").every((day) => day.slots.length === 0)).toBe(true);
+  });
+
+  it("gives new bookings the saved gap", async () => {
+    save({ hours: [[], [["10:00", "13:00"]], [["10:00", "13:00"]], [], [], [], []], gap_minutes: 20 });
+    const id = await bookAndPay();
+    expect(bookingRow(id)).toMatchObject({ gap_minutes: 20, busy_until: "2026-11-03T05:15:00.000Z" });
+  });
+
+  it("falls back to the config when the saved row doesn't make sense", async () => {
+    save({ hours: [[["13:00", "10:00"]], [], [], [], [], [], []] });
+    expect(await days()).toHaveLength(31);
+    expect(await slotsOn("2026-11-03")).toContain(TUESDAY_10);
+  });
+
+  it("keeps time off closed to clients, and refuses to book into it", async () => {
+    world.tables.time_off!.push({ id: "off-1", starts_at: "2026-11-03T04:30:00Z", ends_at: "2026-11-03T07:30:00Z", all_day: false, note: "" });
+    const tuesday = await slotsOn("2026-11-03");
+    expect(tuesday).not.toContain(TUESDAY_10);
+    expect(tuesday).toContain("2026-11-03T11:30:00.000Z"); // the evening is open
+    const response = await post("/bookings/order", order());
+    expect(response.status).toBe(409);
+    expect(await errorCode(response)).toBe("slot_taken");
+  });
+
+  it("lets the owner move a session past the booking window, but not into time off", async () => {
+    save({ hours: [[], [["10:00", "13:00"]], [["10:00", "13:00"]], [], [], [], []] });
+    world.tables.time_off!.push({ id: "off-2", starts_at: "2026-11-09T18:30:00Z", ends_at: "2026-11-10T18:30:00Z", all_day: true, note: "" });
+    const id = await bookAndPay();
+    const owner = ((await (await app.request(`/api/admin/bookings/${id}/times`, { headers: { Authorization: "Bearer owner-token" } })).json()) as OwnerTimesResponse).days;
+    expect(owner).toHaveLength(61);
+    expect(owner.find((day) => day.date === "2026-11-10")!.slots).toEqual([]); // away all day
+    expect(owner.find((day) => day.date === "2026-12-01")!.slots).toContain("2026-12-01T04:30:00.000Z");
+    const move = await post(`/admin/bookings/${id}/confirm`, { startsAt: "2026-11-10T04:30:00.000Z" }, "owner-token");
+    expect(await errorCode(move)).toBe("time_unavailable");
+  });
+});
+
 describe("POST /bookings/order", () => {
   it("holds the time and makes a manual-capture order for the price in the config", async () => {
     const response = await post("/bookings/order", { ...order(), amountPaise: 100 });
@@ -186,6 +239,16 @@ describe("paying", () => {
     const response = await post("/webhooks/razorpay", event, undefined, { "X-Razorpay-Signature": await hmacHex("webhook-secret", event) });
     expect(response.status).toBe(200);
     expect(world.emails).toHaveLength(2);
+  });
+
+  it("emails the team members who asked for booking emails, and not an owner who turned them off", async () => {
+    world.tables.admin_emails = [
+      { email: "owner@example.com", is_owner: true, notify: false },
+      { email: "priya@example.com", is_owner: false, notify: true },
+      { email: "helper@example.com", is_owner: false, notify: null },
+    ];
+    await bookAndPay();
+    expect(world.emails.map((email) => email.to)).toEqual(["asha@example.com", "priya@example.com"]);
   });
 
   it("records a payment from the webhook alone (the client closed the tab)", async () => {
@@ -352,6 +415,27 @@ describe("the owner", () => {
   });
 });
 
+describe("session notes", () => {
+  it("are announced to the client by email once written, and the time recorded", async () => {
+    const id = await bookAndPay();
+    world.tables.session_notes!.push({ booking_id: id, body: "Chant the Gayatri mantra each morning.", shared_at: null });
+    const response = await post(`/admin/bookings/${id}/notes/share`, { files: 2 }, "owner-token");
+    expect(response.status).toBe(200);
+    const email = world.emails.at(-1)!;
+    expect(email).toMatchObject({ to: "asha@example.com", subject: "Notes from your session: Career Consultation" });
+    expect(email.html).toContain("https://vidhilikhit.example/en/account/");
+    expect(email.html).toContain("There are files for you too");
+    expect(world.tables.session_notes![0]!.shared_at).toBeTruthy();
+  });
+
+  it("need a note or a file, and an admin", async () => {
+    const id = await bookAndPay();
+    expect(await errorCode(await post(`/admin/bookings/${id}/notes/share`, { files: 0 }, "owner-token"))).toBe("no_notes");
+    expect((await post(`/admin/bookings/${id}/notes/share`, { files: 1 }, "client-token")).status).toBe(403);
+    expect((await post(`/admin/bookings/${id}/notes/share`, { files: -1 }, "owner-token")).status).toBe(400);
+  });
+});
+
 describe("the client cancels", () => {
   const confirmed = async () => {
     const id = await bookAndPay("client-token");
@@ -408,6 +492,62 @@ describe("the sweep", () => {
     expect(bookingRow(held.bookingId).status).toBe("expired");
     expect(bookingRow(waiting).status).toBe("declined");
     expect(world.emails.at(-1)).toMatchObject({ to: "asha@example.com", key: `declined-${waiting}` });
+  });
+});
+
+describe("emails around a session", () => {
+  const sweep = async () => (await (await post("/cron/sweep", {}, undefined, { "x-cron-secret": "cron-secret" })).json()) as SweepResponse;
+  const kinds = (id: string) => world.tables.booking_events!.filter((event) => event.booking_id === id).map((event) => event.kind);
+
+  it("reminds a confirmed session the day before, once, with the Meet link and WhatsApp", async () => {
+    const id = await bookAndPay();
+    await post(`/admin/bookings/${id}/confirm`, {}, "owner-token");
+    world.tables.site_content!.push({ key: "site", published: { contact: { whatsapp: "+919422000000" } } });
+    expect((await sweep()).reminded).toBe(0); // 26 hours ahead
+    clock = Date.parse("2026-11-02T11:00:00+05:30"); // 23 hours ahead
+    expect((await sweep()).reminded).toBe(1);
+    const email = world.emails.at(-1)!;
+    expect(email).toMatchObject({ to: "asha@example.com", subject: "Reminder: Career Consultation, Tuesday, 3 November 2026 at 10:00 am IST" });
+    expect(email.html).toContain("https://wa.me/919422000000?text=");
+    expect(kinds(id)).toContain("reminder_sent");
+    expect((await sweep()).reminded).toBe(0);
+  });
+
+  it("doesn't remind a session confirmed within the day", async () => {
+    const id = await bookAndPay();
+    clock = Date.parse("2026-11-02T12:00:00+05:30");
+    await post(`/admin/bookings/${id}/confirm`, {}, "owner-token");
+    expect((await sweep()).reminded).toBe(0);
+  });
+
+  it("asks for a review a few hours after the session, in the daytime only, and retries when the email fails", async () => {
+    const id = await bookAndPay();
+    await post(`/admin/bookings/${id}/confirm`, {}, "owner-token");
+    bookingRow(id).status = "completed";
+    clock = Date.parse("2026-11-03T12:00:00+05:30"); // ended 10:25, too soon
+    expect((await sweep()).reviewsAsked).toBe(0);
+    clock = Date.parse("2026-11-03T21:00:00+05:30"); // late evening: waits for the morning
+    expect((await sweep()).reviewsAsked).toBe(0);
+    clock = Date.parse("2026-11-04T09:10:00+05:30");
+    world.settings.emailDown = true;
+    expect((await sweep()).reviewsAsked).toBe(0);
+    expect(bookingRow(id).review_asked_at).toBeNull();
+    world.settings.emailDown = false;
+    expect((await sweep()).reviewsAsked).toBe(1);
+    const email = world.emails.at(-1)!;
+    expect(email.subject).toBe("How was your consultation, Asha?");
+    expect(email.html).toContain(`/en/review/?name=Asha&amp;for=career-consultation&amp;ref=${bookingRow(id).reference}`);
+    expect(kinds(id)).toContain("review_asked");
+    expect((await sweep()).reviewsAsked).toBe(0);
+  });
+
+  it("doesn't ask a client who already reviewed", async () => {
+    const id = await bookAndPay();
+    await post(`/admin/bookings/${id}/confirm`, {}, "owner-token");
+    bookingRow(id).status = "completed";
+    world.tables.reviews!.push({ email: "asha@example.com", booking_id: null });
+    clock = Date.parse("2026-11-04T10:00:00+05:30");
+    expect((await sweep()).reviewsAsked).toBe(0);
   });
 });
 

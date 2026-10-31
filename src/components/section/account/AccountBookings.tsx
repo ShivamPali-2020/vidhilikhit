@@ -1,10 +1,11 @@
 "use client";
 
-import { CalendarDays, CalendarPlus, ChevronRight, Info, Loader2, MessageCircle, Video } from "lucide-react";
+import { CalendarDays, CalendarPlus, ChevronRight, FileText, Info, Loader2, MessageCircle, Sparkles, Video } from "lucide-react";
 import { useState } from "react";
 import { ButtonLink } from "@/components/common/Button";
 import { LocalizedLink } from "@/components/common/LocalizedLink";
 import { bookingConfig } from "@/config/booking.config";
+import { sessionFileUrl } from "@/lib/account/account-data";
 import { api } from "@/lib/api/client";
 import { whatsappHref } from "@/lib/booking";
 import { cancellationTerms } from "@/lib/booking-rules/refunds";
@@ -66,6 +67,50 @@ const paymentLabel = (booking: AccountBooking, labels: AccountContent["account"]
     ? `${labels.charged} · ${fillTemplate(labels.refunded, { amount: formatPaise(payment.refundedPaise, locale) })}`
     : labels.charged;
 };
+
+/** What Siddhesh shared after the session: his note and the files (opened through short-lived private links). */
+function SharedNotes({ notes, content }: { notes: NonNullable<AccountBooking["notes"]>; content: AccountContent["account"]["bookings"] }) {
+  const [problem, setProblem] = useState(false);
+  const open = async (path: string) => {
+    setProblem(false);
+    try {
+      window.open(await sessionFileUrl(path), "_blank", "noopener,noreferrer");
+    } catch {
+      setProblem(true);
+    }
+  };
+  return (
+    <div className="mt-3 rounded-2xl border border-accent-ink/25 bg-accent/[0.07] p-4">
+      <p className="flex items-center gap-1.5 text-sm font-semibold text-accent-ink">
+        <Sparkles className="size-4" aria-hidden />
+        {content.notesTitle}
+      </p>
+      {notes.body ? <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-fg">{notes.body}</p> : null}
+      {notes.files.length > 0 ? (
+        <ul className="mt-3 flex flex-wrap gap-2" aria-label={content.notesFiles}>
+          {notes.files.map((file) => (
+            <li key={file.path}>
+              <button
+                type="button"
+                onClick={() => open(file.path)}
+                aria-label={fillTemplate(content.openFile, { name: file.name })}
+                className="inline-flex h-9 max-w-full items-center gap-1.5 rounded-full border border-border bg-bg px-3.5 text-sm font-medium text-fg transition-colors hover:border-accent-ink/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                <FileText className="size-4 shrink-0 text-accent-ink" aria-hidden />
+                <span className="truncate">{file.name}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {problem ? (
+        <p role="alert" className="mt-2 text-xs text-rose-700 dark:text-rose-300">
+          {content.fileError}
+        </p>
+      ) : null}
+    </div>
+  );
+}
 
 /**
  * The account's bookings: upcoming first (soonest at the top), then past ones
@@ -149,6 +194,8 @@ export function AccountBookings({ bookings, content, serviceNames, locale, now, 
                     {fillTemplate(content.confirmBy, { deadline: formatDateTime(booking.confirmBy, locale, IST) })}
                   </p>
                 ) : null}
+
+                {booking.notes ? <SharedNotes notes={booking.notes} content={content} /> : null}
 
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   {isUpcoming && booking.status === "confirmed" && booking.meetUrl ? (

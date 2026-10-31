@@ -1,19 +1,40 @@
 ---
 name: vidhilikhit-dashboard
-description: Siddhesh's dashboard at /dashboard (owner and admins, English) — the home page with booking requests to confirm, clashes and other requests for a time, confirm at another time, reschedule, decline, cancel and refund, the bookings list and a booking's page, the Google Calendar connection, access checks, and the planned modules. Use before building or changing dashboard features.
+description: Siddhesh's dashboard at /dashboard (owner and admins, English) — the sidebar and phone tab bar, booking requests to confirm with clashes, confirm at another time, reschedule, decline, cancel and refund, the bookings list and a booking's page, Availability (weekly hours, session rules, time off, live preview), Team (access and booking emails), Rashifal (own readings and the generator's sentences), toasts with Undo, the save bar, access checks, and the planned modules. Use before building or changing dashboard features.
 ---
 
-# Dashboard (Phase 5, in progress)
+# Dashboard (Phase 5)
 
 Design: `docs/PLAN.md` §10. Booking rules and the backend side: `docs/booking-payments/SKILL.md`.
 
-## What's built
+## Frame
+
+- **Computers (from `lg`):** a sidebar (`DashboardSidebar`) with the pages in groups (Bookings: Home, Bookings, Clients, Payments; Website: Consultations, Pages, Reviews, Rashifal; Set-up: Availability, Team, Settings), a gold count of waiting requests on Bookings, the publish card, then View site and the signed-in person with Sign out.
+- **Phones and tablets:** a top bar with the logo and the publish button, and a tab bar (`DashboardTabBar`) with Home, Bookings (with the count) and Clients, plus **More** (a dot when something under it is waiting), a sheet with the other pages, View site and Sign out. New pages go in `NAV` (`DashboardNav.tsx`); the first three are the tabs.
+- The request count (`countRequests()`) refreshes on every page change, when the tab regains focus, and after an action (`refreshRequests()` from `useDashboard()`).
+- **Toasts** (`ui/Toaster.tsx`, `useToast()`): a short message after an action, optionally with **Undo**; they stay while hovered or focused.
+- **Save bar** (`ui/SaveBar.tsx`): slides up while a page has unsaved changes (Discard / Save) and asks before the tab is closed.
+- **Controls** (`ui/controls.tsx`): `Switch`, `ChoiceChips` (one choice as pills), `Segmented` (two or three modes), `Panel` (a titled card).
+
+## Pages
 
 | Page | What |
 |---|---|
 | `/dashboard/` | Three counts (to confirm, sessions today, next 7 days); **Requests to confirm** (soonest deadline first), each with its actions inline; **Coming up** (today and tomorrow, Join Meet); the **Google Calendar** card |
 | `/dashboard/bookings/` | Every paid booking (unfinished payments left out) in four tabs with counts: Requests, Upcoming, Past, Cancelled. Search by name, email, phone or reference across all of them. The tab is kept in `?tab=` |
-| `/dashboard/booking/?id=…` | One booking: time, how its time stands, actions, what the client shared, contact, payment and refunds, and its history. The owner's emails link here |
+| `/dashboard/booking/?id=…` | One booking: time, how its time stands, actions, what the client shared, notes for the client (sessions), contact (the name opens the client), payment and refunds, team notes, and its history. The owner's emails link here |
+| `/dashboard/clients/` | Everyone who booked, by email: sessions, paid, next or last session; search; sort by recent, paid or sessions |
+| `/dashboard/client/?email=…` | One client: contact, account or guest, language, totals, every booking, birth details, team notes, their reviews |
+| `/dashboard/payments/` | Every Razorpay payment: totals for a month (charged, refunded, kept, held now), status filters, search, details and refunds per payment, CSV |
+| `/dashboard/availability/` | Weekly hours, session rules and time off, with a live preview of the times clients see, and the Google Calendar card |
+| `/dashboard/team/` | Who can open the dashboard and who gets booking emails |
+| `/dashboard/services/` | The consultations in website order: reorder, show or hide, feature; Add consultation |
+| `/dashboard/service/?slug=…` (`?new=1`) | One consultation's price, length, booking form, life areas, picture, flags and words in each language, beside a live preview of its card |
+| `/dashboard/settings/` | Business details and social profiles; the Google Calendar card; a link to Team for booking emails |
+| `/dashboard/reviews/` | Client reviews: Waiting, On the website (ordered), Hidden; add one, share the review link, bring in the site's current reviews |
+| `/dashboard/pages/` | Every website page whose words can be edited, in groups (pages, free tools, policies), with "Not live yet" |
+| `/dashboard/page/?page=…` | One page's words in each language, its search result, its sections (reorder and hide on marketing pages), beside the live page |
+| `/dashboard/rashifal/` | **Your readings** (his own reading for any rashi, day, week or month, live at once) and **Sentences** (the generator's text library in each language, live after Publish) |
 
 **Requests and clashes.** Only confirmed sessions take a time, so several clients may request the same one. Each request shows:
 - its deadline ("Confirm by …");
@@ -23,38 +44,128 @@ Design: `docs/PLAN.md` §10. Booking rules and the backend side: `docs/booking-p
 `requestStanding()` (`src/lib/dashboard/standing.ts`) works this out from the loaded bookings; the backend refuses a clash anyway.
 
 **Actions** (`BookingActions.tsx`; each runs on the backend, then the page reloads):
-- request: **Confirm**, **Confirm at another time** (pick from the owner's open times: no minimum notice, confirmed sessions and busy calendar times left out), **Decline** with an optional note;
+- request: **Confirm**, **Confirm at another time** (pick from the owner's open times: no minimum notice, up to 60 days ahead, confirmed sessions, time off and busy calendar times left out), **Decline** with an optional note;
 - confirmed and still to come: **Join Meet**, **Move to another time**, **Cancel and refund** (full refund).
 - Moving always says "Agree the new time with the client first": the client gets an email, and the calendar invitation updates.
+
+### Availability
+
+Saved straight to Supabase (`public.availability`, `public.time_off`); the backend reads them every time it works out open times, so the booking page follows at once (no rebuild). While nothing is saved, the page shows `booking.config.ts`'s values ("These are the starting hours").
+- **Weekly hours** (`WeeklyHours.tsx`), Monday first: an open/closed switch per day, a timeline bar (6 am–10 pm) and the day's stretches of hours as time pairs (every 15 minutes, 5 am–11:45 pm, up to six a day). Closing a day remembers its hours for reopening. **Copy to other open days** (with Undo). Overlaps or a closing time before opening show under the day and block saving; the database checks the same (`valid_hours()`).
+- **Session rules** (`SessionRules.tsx`): break after each session, start-time step, minimum notice, booking window, as pills from `availabilityChoices` (`booking.config.ts`); a saved value outside them still shows.
+- Hours and rules are a draft saved together through the save bar.
+- **What clients see** (`OpenTimesPreview.tsx`): the booking page's own `TimePicker`, fed the draft for a chosen consultation, using the same `openSlots()` as the backend with confirmed sessions and time off left out (Google's busy times are added by the backend only). Sticky beside the form on computers.
+- **Time off** (`TimeOffCard.tsx`): added and removed at once (removal has Undo). Whole days are picked on a month (`RangeCalendar.tsx`: tap the first day, then the last; gold dots for days with bookings, hatching for days already off) and stored midnight to midnight IST; part of a day is one date with two times. Before adding, it lists the requests and sessions already in that time: time off stops only new bookings.
+
+### Publishing (website content)
+
+What the website shows is built from files, so changes to it are **saved as drafts** (the content store, `public.site_content`, `docs/supabase/SKILL.md`) and go live together with **Publish**:
+- A draft is the smallest change from the repo's seed (`diffPatch`), so later changes to the seed still show elsewhere. Pages show the seed with their draft laid over it.
+- `PublishProvider` (in the shell) knows which documents have saved changes. The sidebar's **publish card** and the phone header's **Publish** button show the count and open the **Publish sheet**: each change by name (`documentLabel`) with Discard (confirmed), and **Publish now**.
+- Publish calls `POST /api/content/publish`: the backend makes every draft live (the backend's prices and names follow at once) and calls Cloudflare's deploy hook. The sheet then follows the rebuild (Saved → Building → Live) by reading `/build-info.json` every 8 s until its `contentVersion` is the new publish; it's remembered across reloads. After 10 minutes it says it's taking longer than usual; without a deploy hook it says so (`docs/deployment/SKILL.md`).
+- Saving shows a toast with a **Publish** action.
+
+### Consultations
+
+- **List** (`ServicesPage.tsx`): each consultation's picture, name, price and length, Hidden and "Not live yet" chips; move up and down (they glide), a star to feature, a switch to show or hide (hidden ones can't be booked; bookings made stay), Edit. Saved together with the save bar into `services`.
+- **Editor** (`ServiceEditor.tsx`): price (₹), length (pills or Other), what the booking form asks for, life areas, picture, shown and featured; the words in English, हिंदी and मराठी (tabs): name, short description (200 characters), paragraphs and both lists (`ListEditor`: edit, reorder, remove, add). The preview is the website's own `ConsultationCard` in the language being edited (links don't navigate). English is required; the consultations the site started with need all three languages; a new one may leave Hindi or Marathi empty ("Start from the English words"), and the site then shows English.
+- **New consultation:** its web address comes from the English name (editable until saved; lowercase words and hyphens, unique). It's added at the end of the list.
+- Drafts: `services` (`src/lib/dashboard/services-draft.ts` → `servicesDoc`) and `services:<lang>` (`textsDoc`).
+
+### Pages (website words)
+
+- **Which pages** (`src/lib/dashboard/pages.ts`): home, about, consultations, the shared words of every consultation page, remedies, reviews, contact, the free tools (Kundli, Milan, Manglik, Panchang, Rashifal and each rashi's page) and the four policies, when their feature is on. The booking and account pages aren't here (their words are the site's working labels).
+- **Editor** (`content/PageEditor.tsx`): language tabs (a dot marks a language with unsaved changes); **Search engines** with a Google result preview (title, address, description with its 200-character count); then each section as a card that opens. Marketing pages (`layout: true`) can move sections up and down and hide them (`layout:<page>`). Every language's changes and the layout save together with the save bar, as drafts (`page:<page>:<lang>`, the smallest change from the seed); problems are checked with the page and section schemas first and marked in red (`problemsOf`, friendly messages in `FieldEditor`).
+- **Fields** (`content/FieldEditor.tsx`, rules in `src/lib/dashboard/page-form.ts`) are built from each section's zod schema (`src/components/section/schemas.ts`): text (with a count where there's a limit), several lines for longer text, links, dates, numbers, switches, lists of texts (`ListEditor`) and lists of groups (cards that open, move, go and get added, shaped like the others). Codes, picture files and enums aren't shown. Labels come from `dashboard.json` → `pages.fields` (a place-specific name like `meta.title` first), else the key spelled out.
+- **Live preview** (`content/PagePreview.tsx`): the real page in a frame (same site), at computer or phone width, scaled to fit; beside the form from `xl`, a full-screen sheet below that (phones open it at phone width). It swaps the page's own words for the draft's as they're typed (matched by their live text, `changedWords`), hides hidden sections, and when a field gets focus it scrolls to its words and outlines them in gold. Links inside don't navigate. Words with `{placeholders}`, new list items and moved sections show after publishing (the preview says so).
+
+### Clients, payments and notes
+
+- **Clients** (`clients/ClientsPage.tsx`, sums in `src/lib/dashboard/clients.ts` → `clientsFrom`): built from the paid bookings, grouped by email (the latest booking gives the name and phone). Paid = charged minus refunded (`netPaise`); sessions = completed or past confirmed ones.
+- **A client's page** (`clients/ClientDetail.tsx`, `client-data.ts`): their profile's birth details when they have an account (else a booking's), bookings in order, the team notes (each marked with its booking), and reviews they sent.
+- **Payments** (`payments/PaymentsPage.tsx`, `payments-data.ts`): rows line up in columns on computers and fold on phones; a row opens to the session time, method, Razorpay id, refunds and a link to the booking. **Download CSV** saves what's shown (`paymentsCsv`): dates as "2026-10-31 22:36" India time, rupees with two decimals, a byte-order mark for Excel, and cells starting with `=`, `+`, `-` or `@` defused.
+- **Team notes** (`notes/TeamNotes.tsx`): private, on a client's page (all) and a booking's (that booking's); add and delete.
+- **Notes for the client** (`notes/SessionNotes.tsx`, on confirmed and completed bookings): a note and files (drop them in or pick; PDFs, pictures, text, 10 MB each; opened through private links). The client reads both on their account page at once; **Email the client** (`api.shareNotes`) sends "Notes from your session" in their language and shows when it was sent. Guests see them after signing in with their booking's email.
+
+### Reviews
+
+- **Tabs** (`reviews/ReviewsPage.tsx`): Waiting (with a gold count, also on the navigation), On the website (in website order; the first is "Shown first"), Hidden. Each card: the initial, name, town and consultation, language, **Booked** (links to the booking when the client's reference matched), how it came (website, team, old site), when, the private email, and the words with their gold highlight.
+- **Actions:** Approve (or Show again), Hide, Edit, Delete (spam; confirmed; not for approved ones), and move up and down on the website tab (saved at once as positions). Edit says to fix typing mistakes only; the **highlight** is picked by selecting words in the review and tapping "Use selection" (the database also checks it's words of the review).
+- **Add a review** a client sent another way: name, their words, language, consultation, town, and a box confirming their permission; it goes straight on the website list (`source: added`).
+- **Bring them here**: while no review is managed in the dashboard, the site's real reviews from `src/content/reviews.json` (never samples) can be brought in, in their order (`source: imported`).
+- **Ask clients for a review**: the review page's link to copy or share on WhatsApp. On a finished booking's page, **Ask for a review** opens WhatsApp to the client in their language with the link already holding their name, consultation and reference.
+- Changes reach the website with Publish: the Publish sheet lists "Reviews (N changed)" when reviews were approved, hidden or edited since the last publish (`countReviewChangesSince`).
+
+### Rashifal
+
+The astronomy engine and every language's names and sentences load with the page (`rashifal/use-rashifal-engine.ts`, nothing else in the dashboard needs them); a period's sky is worked out once and shared by all rashis and languages.
+
+- **Your readings** (`rashifal/ReadingsTab.tsx`, `ReadingEditor.tsx`, `rashifal-data.ts`): Day, Week or Month, stepped from now up to 30 days, 8 weeks or 3 months ahead ("Today", "Next week"…); a language (with how many he wrote in each); the twelve rashis, gold with **Yours** where he wrote one. The picked rashi shows the calculated reading (with its meters) and his own: **Start from this** copies the calculated words in, 20–3,000 characters, paragraphs split by an empty line. Saving writes `rashifal_overrides` straight to Supabase (an update when one exists, else an insert; only the text can change) and the website shows it at once, because pages fetch his readings on every visit (`docs/astro-engine/SKILL.md` → Rashifal). One written ahead says when it starts showing. **Remove mine** brings the calculated words back, with Undo. The meters, lucky colour and number always stay calculated.
+- **Sentences** (`rashifal/WordsTab.tsx`, `SentenceField.tsx`, `WordsPreview.tsx`, `rashifal-words.ts`): the `rashifal.json` library a group at a time (Life areas, Moon, Nakshatra, Weekday, Week, Sun, Jupiter, Saturn, Rahu, Planet changes; `WORD_GROUPS` covers every text, tested) or found by search across groups. Lists of wordings keep 2–6. Texts with `{placeholders}` show them as chips: ticked when present, tap a missing one to put it back at the cursor; missing or misspelt placeholders, empty texts and texts over 600 characters stop the save (`wordProblems`; the placeholders are the English seed's, the same in every language). A changed sentence has **Back to the original**.
+- **The preview** finds where the sentence with the cursor shows: it marks the text with an invisible character, composes today's, tomorrow's, this week's and this month's readings for each rashi (the group's own periods first) and lights up the paragraph or life-area line that carries the mark (`locateText`), scrolling the preview to it. A sentence not in any of them (another day's wording, a nakshatra not in the sky) shows filled with sample values instead. On phones the found sentence shows under the field.
+- Saved as one draft per language (`rashifal:<lang>`, a patch over the seed; the Publish sheet says "Rashifal words (English)"). The build pulls published ones into `src/generated/rashifal.json` (`docs/config-and-content/SKILL.md`).
+
+### Settings
+
+Phone and WhatsApp (`PhoneField`, "Same as the phone number"), email, address and social profiles (https links, one per network) are saved as the `site` draft (`SettingsPage.tsx`) and appear across the website after Publish (footer, contact page, WhatsApp buttons, structured data; the welcome email uses the published WhatsApp number). Social profiles show in the footer.
+
+### Team
+
+From `public.team()` (names, booking emails, last sign-in) and `admin_emails`:
+- the **owner** adds someone (email, optional name), then gets a card with the sign-in link to copy or send on WhatsApp; renames anyone, turns anyone's **booking emails** on or off, and removes admins (with a confirmation);
+- an **admin** sees the team and can change only their own name and booking emails;
+- owners are set in the SQL editor (`docs/supabase/SKILL.md`). Booking emails go to everyone with them on (by default the owners).
 
 ## Files
 
 | Path | What |
 |---|---|
 | `src/app/dashboard/layout.tsx` | Its own root layout (no site header or footer), `noindex`, the shell |
-| `src/app/dashboard/page.tsx`, `bookings/page.tsx`, `booking/page.tsx` | Thin routes; English consultation names |
-| `src/components/dashboard/DashboardShell.tsx` | Top bar and navigation; the access check; `useDashboard()` (session, token, first name, words) |
-| `DashboardHome.tsx`, `BookingsList.tsx`, `BookingDetail.tsx` | The three pages |
-| `RequestCard.tsx` (+ `StandingChips`), `BookingActions.tsx` (+ the time picker panel), `CalendarCard.tsx`, `parts.tsx` (status pill, contact buttons, details, notices) | Pieces |
+| `src/app/dashboard/page.tsx`, `src/app/dashboard/<page>/page.tsx` | Thin routes, one per page above; they pass what the build knows (English consultation names, seed reviews, the English Rashifal labels) |
+| `src/components/dashboard/DashboardShell.tsx` | The access check, the frame, toasts; `useDashboard()` (session, token, first name, email, role, words, `refreshRequests`) |
+| `DashboardNav.tsx` | `NAV`, the sidebar and the phone tab bar with the More sheet |
+| `DashboardHome.tsx`, `BookingsList.tsx`, `BookingDetail.tsx` | The booking pages |
+| `RequestCard.tsx` (+ `StandingChips`), `BookingActions.tsx` (+ the time picker panel), `CalendarCard.tsx`, `parts.tsx` (status pill, contact buttons, details, notices) | Booking pieces |
+| `availability/` | `AvailabilityPage`, `WeeklyHours`, `SessionRules`, `OpenTimesPreview`, `TimeOffCard`, `RangeCalendar` |
+| `team/TeamPage.tsx` | The Team page |
+| `services/` | `ServicesPage`, `ServiceEditor`, `ListEditor` |
+| `reviews/ReviewsPage.tsx` | The Reviews page |
+| `clients/`, `payments/`, `notes/` | `ClientsPage`, `ClientDetail`; `PaymentsPage`; `TeamNotes`, `SessionNotes` |
+| `content/` | `PagesList`, `PageEditor`, `FieldEditor`, `PagePreview` |
+| `settings/SettingsPage.tsx` | The Settings page |
+| `rashifal/` | `RashifalPage`, `ReadingsTab`, `ReadingEditor`, `WordsTab`, `SentenceField`, `WordsPreview`, `use-rashifal-engine` |
+| `publish/` | `PublishProvider` (`usePublish()`), `PublishControls` (sheet, sidebar card, phone button, `documentLabel`) |
+| `ui/` | `Toaster`, `SaveBar`, `controls` |
 | `src/components/dashboard/dashboard.schema.ts` + `src/content/dashboard.json` | Every word (English only), checked by `npm test` |
-| `src/lib/dashboard/dashboard-data.ts` | Reads from Supabase (admins see everything under row-level security) |
+| `src/lib/dashboard/dashboard-data.ts` | Booking reads (admins see everything under row-level security), `loadActiveBetween`, `countRequests` |
+| `src/lib/dashboard/availability-data.ts`, `team-data.ts`, `content-data.ts` | Availability, team and content store reads and writes |
+| `src/lib/dashboard/services-draft.ts` | Consultations ⇄ their draft documents |
+| `src/lib/dashboard/reviews-data.ts` | Reviews: read, change, order, add, delete, counts |
+| `src/lib/dashboard/clients.ts`, `client-data.ts`, `payments-data.ts`, `notes-data.ts` | Client sums and the CSV; one client; payments with bookings and refunds; team notes, session notes and files |
+| `src/lib/dashboard/pages.ts`, `page-form.ts` | The editable pages; fields from schemas, blank items, changed words, problems |
+| `src/lib/content/page-seeds.ts`, `page-schema.ts`, `page-layout.ts` | Page seed files (client-safe), the page schema, section order and visibility (shared with the build) |
+| `src/lib/dashboard/rashifal-data.ts`, `rashifal-words.ts` | His own readings; the sentences editor's groups, placeholder checks and where a sentence shows (pure, tested) |
+| `src/lib/dashboard/hours.ts` | Clock times, weekday names, India dates |
 | `src/lib/dashboard/standing.ts` | Clashes and other requests for a time |
-| `src/types/dashboard.ts` | `DashboardBooking`, `BookingHistoryEntry`, `DashboardRefund`, `RequestStanding` |
+| `src/lib/booking-rules/availability.ts` | Checks and merges saved availability (shared with the backend) |
+| `src/types/dashboard.ts` | `DashboardBooking`, `BookingHistoryEntry`, `DashboardRefund`, `RequestStanding`, `TeamMember`, `SavedAvailability`, `WrittenReading` |
 
 The time picker is the booking page's `TimePicker`, with labels from `dashboard.json` → `time`.
 
 ## Access
 
 - Signing in happens on the account page: signed out, the dashboard links to `/en/account/?next=<this page>` and comes back.
-- The shell asks `my_role()`; clients see "This page is for Siddhesh and his team". This only picks the screen: row-level security decides what can be read, and every backend admin route checks `is_admin()` again.
+- The shell asks `my_role()`; clients see "This page is for Siddhesh and his team". This only picks the screen: row-level security decides what can be read and written, and every backend admin route checks `is_admin()` again.
 - Owners and admins see an **Open dashboard** button on their account page.
 
 ## Rules
 
 - English only, one content file; no copy in components (the content test checks every booking-history kind has a line).
-- Times are always India time (`IST` in `parts.tsx`).
-- Reads go straight to Supabase; anything with money, Google or email goes through the backend (`api.confirmBooking`, `rescheduleBooking`, `declineBooking`, `ownerTimes`, `google*`).
+- Times are always India time (`IST` in `parts.tsx`, helpers in `hours.ts`).
+- Reads go straight to Supabase. Settings an admin may change (availability, time off, team, content drafts) are written straight to Supabase under row-level security; anything with money, Google, email or rebuilding the site goes through the backend (`api.confirmBooking`, `rescheduleBooking`, `declineBooking`, `ownerTimes`, `google*`, `publish`).
+- The dashboard loads Framer Motion's layout features (`LazyMotion` with `domMax` in the shell), so lists can reorder smoothly (`m.li layout`).
+- Changes that are saved say so in a toast; anything removable offers Undo.
 
 ## Still to build (PLAN §10)
 
-Availability (hours, gap, days off from the database instead of `booking.config.ts`), Services, Clients, Payments (CSV), Reviews, Rashifal, Site content with live preview and publish, Access (owner adds admins), Settings; private notes and attachments on a booking; reminders and review requests.
+The modules of PLAN §10 are built. The booking's history shows the emails the sweep sends ("Reminder emailed to the client", "Review request emailed to the client"; `docs/booking-payments/SKILL.md`).

@@ -11,6 +11,8 @@ const LOCALES: readonly EmailLocale[] = ["en", "hi", "mr"];
 
 const failure = (code: string, message: string): ApiErrorBody => ({ ok: false, error: { code, message } });
 
+const E164 = /^\+[1-9]\d{6,14}$/;
+
 /**
  * Routes for signed-in visitors. Each one acts with the visitor's own session
  * (their access token, checked by Supabase Auth), so row-level security still
@@ -45,6 +47,19 @@ export const accountRoutes = (env: BackendEnv, fetcher: Fetch) => {
         body: "{}",
       });
 
+    /** The WhatsApp number published from the dashboard (public content), if there is one. */
+    const publishedWhatsapp = async (): Promise<string | undefined> => {
+      try {
+        const response = await rpc("published_content");
+        if (!response.ok) return undefined;
+        const rows = (await response.json()) as { key: string; content: { contact?: { whatsapp?: unknown } } }[];
+        const number = rows.find((row) => row.key === "site")?.content.contact?.whatsapp;
+        return typeof number === "string" && E164.test(number) ? number.slice(1) : undefined;
+      } catch {
+        return undefined;
+      }
+    };
+
     const claimed = await rpc("claim_welcome");
     if (!claimed.ok) throw new Error(`claim_welcome failed: ${claimed.status} ${await claimed.text()}`);
     const [profile] = (await claimed.json()) as ClaimedProfile[];
@@ -56,6 +71,7 @@ export const accountRoutes = (env: BackendEnv, fetcher: Fetch) => {
       email: profile.email,
       locale,
       siteUrl: env.siteUrl,
+      whatsapp: await publishedWhatsapp(),
     });
     if (!(await sendEmail(env, fetcher, profile.email, email, `welcome-${id}`))) {
       // The claim goes back so the next visit retries (the failure is in the function logs).

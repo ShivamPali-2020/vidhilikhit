@@ -43,6 +43,12 @@ export type BackendEnv = {
   googleTokenKey: string;
   /** Scheduled jobs prove themselves with it (`CRON_SECRET`; the same value is in the database vault). */
   cronSecret: string;
+  /**
+   * Cloudflare's deploy hook for the website (`DEPLOY_HOOK_URL`, Workers &
+   * Pages → vidhilikhit → Settings → Builds → Deploy Hooks): publishing in the
+   * dashboard POSTs to it to rebuild the site. Anyone with it can start builds.
+   */
+  deployHookUrl: string;
 };
 
 /** Until a domain is verified in Resend, its test sender (which only reaches the account's own email). */
@@ -101,4 +107,5 @@ export const readEnv = (source: Record<string, string | undefined>, runtime: str
   googleClientSecret: source.GOOGLE_CLIENT_SECRET ?? "",
   googleTokenKey: source.GOOGLE_TOKEN_KEY ?? "",
   cronSecret: source.CRON_SECRET ?? "",
+  deployHookUrl: source.DEPLOY_HOOK_URL ?? "",
 });

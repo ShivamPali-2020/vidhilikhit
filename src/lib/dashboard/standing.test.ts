@@ -8,6 +8,7 @@ const booking = (id: string, time: string, status: DashboardBooking["status"] = 
   return {
     id,
     reference: id,
+    hasAccount: true,
     serviceSlug: "career-consultation",
     startsAt: new Date(start).toISOString(),
     endsAt: new Date(start + 25 * 60_000).toISOString(),

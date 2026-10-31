@@ -10,6 +10,8 @@ export type WelcomeEmailInput = {
   locale: EmailLocale;
   /** The website without a trailing slash, for links and the mandala image. */
   siteUrl: string;
+  /** Siddhesh's WhatsApp number as published from the dashboard (digits, no "+"); the seed's otherwise. */
+  whatsapp?: string;
 };
 
 export type RenderedEmail = { subject: string; html: string; text: string };
@@ -33,13 +35,13 @@ const button = (href: string, label: string, colors: { bg: string; fg: string; b
  * looks the same in Gmail, Apple Mail and Outlook; `color-scheme: light`
  * stops phones from inverting it in dark mode.
  */
-export const welcomeEmail = ({ firstName, email, locale, siteUrl }: WelcomeEmailInput): RenderedEmail => {
+export const welcomeEmail = ({ firstName, email, locale, siteUrl, whatsapp: number = EMAIL_BRAND.whatsapp }: WelcomeEmailInput): RenderedEmail => {
   const copy = WELCOME_COPY[locale];
   // Letter-spacing pulls Devanagari letters apart, so spaced capitals are for English only.
   const latin = locale === "en";
   const name = firstName.trim();
   const page = (path: string) => `${siteUrl}/${locale}${path}`;
-  const whatsapp = `https://wa.me/${EMAIL_BRAND.whatsapp}?text=${encodeURIComponent(copy.whatsappText)}`;
+  const whatsapp = `https://wa.me/${number}?text=${encodeURIComponent(copy.whatsappText)}`;
   const subject = name ? fill(copy.subject, { name }) : copy.subjectNoName;
   const greeting = name ? fill(copy.greeting, { name: escapeHtml(name) }) : copy.greetingNoName;
 

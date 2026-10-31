@@ -17,7 +17,7 @@ const env = readEnv(
 type Call = { url: string; init: RequestInit | undefined };
 
 /** Stands in for Supabase Auth, the two database functions, Resend and Brevo. */
-const fakeFetch = (options: { user?: boolean; claimed?: object[]; resendOk?: boolean } = {}) => {
+const fakeFetch = (options: { user?: boolean; claimed?: object[]; resendOk?: boolean; published?: object[] } = {}) => {
   const calls: Call[] = [];
   const fetcher = async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
@@ -27,6 +27,7 @@ const fakeFetch = (options: { user?: boolean; claimed?: object[]; resendOk?: boo
     }
     if (url.endsWith("/rpc/claim_welcome")) return Response.json(options.claimed ?? []);
     if (url.endsWith("/rpc/release_welcome")) return new Response(null, { status: 204 });
+    if (url.endsWith("/rpc/published_content")) return Response.json(options.published ?? []);
     if (url === "https://api.resend.com/emails") {
       return options.resendOk === false ? new Response("{}", { status: 403 }) : Response.json({ id: "email-1" });
     }
@@ -51,7 +52,8 @@ describe("POST /api/account/welcome", () => {
     expect(response.status).toBe(200);
     expect((await response.json()) as WelcomeResponse).toEqual({ ok: true, sent: true });
 
-    const [auth, claim, resend] = calls;
+    const find = (end: string) => calls.find((call) => call.url.endsWith(end));
+    const [auth, claim, resend] = [find("/auth/v1/user"), find("/rpc/claim_welcome"), find("/emails")];
     expect(new Headers(auth?.init?.headers).get("Authorization")).toBe("Bearer visitor-token");
     expect(new Headers(claim?.init?.headers).get("apikey")).toBe("sb_publishable_test");
     const headers = new Headers(resend?.init?.headers);
@@ -113,5 +115,12 @@ describe("POST /api/account/welcome", () => {
     const bare = createApp(readEnv({}, "node"), fakeFetch().fetcher);
     const response = await bare.request("/api/account/welcome", { method: "POST", headers: { Authorization: "Bearer t" } });
     expect(response.status).toBe(503);
+  });
+
+  it("uses the WhatsApp number published from the dashboard", async () => {
+    const { calls, fetcher } = fakeFetch({ claimed: [asha], published: [{ key: "site", content: { contact: { whatsapp: "+919800011111" } } }] });
+    expect((await welcome(fetcher)).status).toBe(200);
+    const body = JSON.parse(String(calls.find((call) => call.url.endsWith("/emails"))?.init?.body)) as { html: string };
+    expect(body.html).toContain("https://wa.me/919800011111");
   });
 });

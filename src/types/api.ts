@@ -176,6 +176,17 @@ export type DeclineRequest = {
   note?: string;
 };
 
+/** Body of `POST /api/admin/bookings/:id/notes/share`: how many files are shared with the note. */
+export type ShareNotesRequest = {
+  files: number;
+};
+
+/** Response of `POST /api/admin/bookings/:id/notes/share`: when the client was emailed. */
+export type ShareNotesResponse = {
+  ok: true;
+  sharedAt: string;
+};
+
 /** Response of `GET /api/admin/google`. */
 export type GoogleStatusResponse = {
   ok: true;
@@ -195,10 +206,30 @@ export type GoogleConnectResponse = {
   url: string;
 };
 
+/** Response of `POST /api/admin/content/publish`: what went live, and whether the site's rebuild started. */
+export type PublishResponse = {
+  ok: true;
+  publishedAt: string;
+  /** Content store keys that changed (empty for a rebuild with nothing new). */
+  keys: string[];
+  /** `started`: Cloudflare is rebuilding; `not_configured`: no deploy hook yet; `failed`: Cloudflare refused. */
+  build: "started" | "not_configured" | "failed";
+};
+
+/** Response of `GET /api/admin/content/publish`: whether publishing can rebuild the site. */
+export type PublishStatusResponse = {
+  ok: true;
+  deployHook: boolean;
+};
+
 /** Response of `POST /api/cron/sweep`. */
 export type SweepResponse = {
   ok: true;
   expired: number;
   declined: number;
   completed: number;
+  /** Reminder emails sent before sessions. */
+  reminded: number;
+  /** Review requests sent after sessions. */
+  reviewsAsked: number;
 };

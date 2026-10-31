@@ -1,11 +1,16 @@
-import type { ServiceCategory, ServiceConfig } from "../types/service.ts";
+import type { BookingAsks, ServiceCategory, ServiceConfig, ServiceIconName } from "../types/service.ts";
 
 /**
- * The consultations Siddhesh offers, in display order. Prices and durations
- * are from the old site. Each slug needs matching text in every
+ * The consultations Siddhesh started with, in display order. Prices and
+ * durations are from the old site. Each slug needs matching text in every
  * `src/content/<lang>/services.json` (checked by `npm test`). `asks` sets what
- * the booking form asks for. The backend reads this file too (so it charges
- * the price shown here), which is why it imports types by relative path only.
+ * the booking form asks for.
+ *
+ * This is the seed: on the dashboard's Services page Siddhesh changes prices,
+ * lengths, order and visibility and adds consultations; once published, the
+ * site and the backend lay those changes over this list
+ * (`src/lib/catalog/service-overrides.ts`). The backend reads this file too,
+ * which is why it imports types by relative path only.
  */
 export const servicesConfig = [
   {
@@ -45,3 +50,19 @@ export const serviceCategories = [
   "home",
   "quick",
 ] as const satisfies readonly ServiceCategory[];
+
+/** Icons a consultation can have (`ServiceIcon`), in the order the dashboard offers them. */
+export const serviceIcons = [
+  "chart",
+  "briefcase",
+  "heart",
+  "scroll",
+  "rings",
+  "gem",
+  "question",
+  "store",
+  "home",
+] as const satisfies readonly ServiceIconName[];
+
+/** What a booking form can ask for (`asks`). */
+export const bookingAsks = ["birth", "couple", "property", "question"] as const satisfies readonly BookingAsks[];

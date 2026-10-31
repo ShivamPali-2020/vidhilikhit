@@ -1,4 +1,4 @@
-import { Languages, Lock, Mail, MapPin, MessageCircle, Phone, ShieldCheck, Video, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, Languages, Lock, Mail, MapPin, MessageCircle, Phone, ShieldCheck, Video, type LucideIcon } from "lucide-react";
 import { isFeatureOn } from "@/config/features.config";
 import { rashiSlugs } from "@/config/horoscope.config";
 import { navigationConfig } from "@/config/navigation.config";
@@ -83,6 +83,26 @@ export async function Footer({ locale, dict }: FooterProps) {
         <div className="max-w-sm">
           <Logo variant="full" className="h-28 w-auto" />
           <p className="mt-6 font-display text-2xl text-fg">{dict.brand.tagline}</p>
+          {siteConfig.social.length > 0 ? (
+            <div className="mt-6">
+              <p className="text-xs uppercase tracking-wider text-muted">{dict.footer.follow}</p>
+              <ul className="mt-3 flex flex-wrap gap-2">
+                {siteConfig.social.map((profile) => (
+                  <li key={profile.url}>
+                    <a
+                      href={profile.url}
+                      target="_blank"
+                      rel="noopener noreferrer me"
+                      className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-surface px-3.5 text-sm font-medium text-fg transition-colors hover:border-accent-ink/50 hover:text-accent-ink"
+                    >
+                      {dict.footer.social[profile.platform as keyof typeof dict.footer.social] ?? profile.platform}
+                      <ArrowUpRight className="size-3.5" aria-hidden />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
         </div>
 
         <section id="contact" aria-labelledby="footer-contact-heading" className="min-w-0 scroll-mt-28">

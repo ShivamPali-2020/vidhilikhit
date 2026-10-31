@@ -1,0 +1,432 @@
+"use client";
+
+import { Check, Copy, Crown, Loader2, MessageCircle, Pencil, RotateCw, Trash2, UserPlus, X } from "lucide-react";
+import { AnimatePresence, m } from "motion/react";
+import { useEffect, useState, type FormEvent } from "react";
+import { Button } from "@/components/common/Button";
+import { fieldClass, labelClass } from "@/components/common/form/styles";
+import { EASE_OUT_SOFT } from "@/components/common/motion/presets";
+import { i18nConfig } from "@/config/i18n.config";
+import { addMember, loadTeam, removeMember, updateMember } from "@/lib/dashboard/team-data";
+import { fillTemplate } from "@/lib/format";
+import { cn } from "@/lib/utils/cn";
+import type { TeamMember } from "@/types";
+import { useDashboard } from "../DashboardShell";
+import { Panel, Switch } from "../ui/controls";
+import { useToast } from "../ui/Toaster";
+
+type Load = { status: "loading" } | { status: "error" } | { status: "ready"; team: TeamMember[] };
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** "2 days ago", "yesterday", "just now". */
+const ago = (instant: string, now: number) => {
+  const seconds = Math.round((Date.parse(instant) - now) / 1000);
+  const format = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+  const steps: [Intl.RelativeTimeFormatUnit, number][] = [
+    ["year", 31_536_000],
+    ["month", 2_592_000],
+    ["week", 604_800],
+    ["day", 86_400],
+    ["hour", 3_600],
+    ["minute", 60],
+  ];
+  for (const [unit, size] of steps) if (Math.abs(seconds) >= size) return format.format(Math.round(seconds / size), unit);
+  return format.format(0, "minute");
+};
+
+const nameOf = (member: TeamMember) => member.name || member.email;
+
+/** After adding someone: the sign-in link to send them, by copy or WhatsApp. */
+function ShareCard({ email, onClose }: { email: string; onClose: () => void }) {
+  const { content } = useDashboard();
+  const t = content.team.add;
+  const [copied, setCopied] = useState(false);
+  const link = `${window.location.origin}/${i18nConfig.defaultLocale}/account/`;
+  const message = fillTemplate(t.message, { email, link });
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
+  return (
+    <m.div
+      initial={{ opacity: 0, y: -8 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, transition: { duration: 0.15 } }}
+      transition={{ duration: 0.3, ease: EASE_OUT_SOFT }}
+      className="mt-5 rounded-3xl border border-emerald-600/25 bg-emerald-600/[0.06] p-4 sm:p-5"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="font-semibold text-fg">{t.share}</p>
+          <p className="mt-1 text-sm text-muted [overflow-wrap:anywhere]">{fillTemplate(t.shareText, { email })}</p>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={content.common.dismiss}
+          className="grid size-9 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-subtle hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          <X className="size-4" aria-hidden />
+        </button>
+      </div>
+      <p className="mt-3 truncate rounded-xl bg-bg px-3 py-2 font-mono text-sm text-fg">{link}</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button variant="secondary" className="h-10 px-4" onClick={copy}>
+          {copied ? <Check className="size-4 text-emerald-600" aria-hidden /> : <Copy className="size-4" aria-hidden />}
+          {copied ? t.copied : t.copy}
+        </Button>
+        <a
+          href={`https://wa.me/?text=${encodeURIComponent(message)}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex h-10 items-center gap-2 rounded-full bg-brand-whatsapp px-4 text-sm font-medium text-white transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          <MessageCircle className="size-4" aria-hidden />
+          {t.whatsapp}
+        </a>
+      </div>
+    </m.div>
+  );
+}
+
+/** The owner's form to let someone in. */
+function AddMember({ team, onAdded }: { team: TeamMember[]; onAdded: (email: string, name: string) => Promise<boolean> }) {
+  const { content } = useDashboard();
+  const t = content.team.add;
+  const [email, setEmail] = useState("");
+  const [name, setName] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [shared, setShared] = useState<string | null>(null);
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    const clean = email.trim().toLowerCase();
+    if (!EMAIL.test(clean)) return setError(t.invalid);
+    if (team.some((member) => member.email === clean)) return setError(t.exists);
+    setError(null);
+    setSaving(true);
+    const added = await onAdded(clean, name);
+    setSaving(false);
+    if (added) {
+      setShared(clean);
+      setEmail("");
+      setName("");
+    }
+  };
+
+  return (
+    <Panel title={t.title}>
+      <form onSubmit={submit} noValidate className="grid gap-3 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] sm:items-end">
+        <label className="block">
+          <span className={labelClass}>{t.email}</span>
+          <input
+            type="email"
+            inputMode="email"
+            autoComplete="off"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            placeholder={t.emailPlaceholder}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? "team-add-error" : undefined}
+            className={fieldClass}
+          />
+        </label>
+        <label className="block">
+          <span className={labelClass}>{t.name}</span>
+          <input value={name} maxLength={60} onChange={(event) => setName(event.target.value)} placeholder={t.namePlaceholder} className={fieldClass} />
+        </label>
+        <Button type="submit" className="h-12" disabled={saving}>
+          {saving ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <UserPlus className="size-4" aria-hidden />}
+          {t.button}
+        </Button>
+      </form>
+      {error ? (
+        <p id="team-add-error" role="alert" className="mt-2 text-sm text-rose-700 dark:text-rose-300">
+          {error}
+        </p>
+      ) : null}
+      <AnimatePresence>{shared ? <ShareCard key={shared} email={shared} onClose={() => setShared(null)} /> : null}</AnimatePresence>
+    </Panel>
+  );
+}
+
+type RowProps = {
+  member: TeamMember;
+  me: boolean;
+  canEdit: boolean;
+  canRemove: boolean;
+  now: number;
+  onNotify: (notify: boolean) => void;
+  onRename: (name: string) => Promise<boolean>;
+  onRemove: () => void;
+};
+
+/** One person: who they are, when they last signed in, booking emails, and (for the owner) rename and remove. */
+function MemberRow({ member, me, canEdit, canRemove, now, onNotify, onRename, onRemove }: RowProps) {
+  const { content } = useDashboard();
+  const t = content.team;
+  const [renaming, setRenaming] = useState(false);
+  const [name, setName] = useState(member.name);
+  const [confirming, setConfirming] = useState(false);
+  const shown = nameOf(member);
+
+  const rename = async (event: FormEvent) => {
+    event.preventDefault();
+    if (await onRename(name)) setRenaming(false);
+  };
+
+  return (
+    <m.li
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, x: 24, transition: { duration: 0.2 } }}
+      transition={{ duration: 0.3, ease: EASE_OUT_SOFT }}
+      className="py-4 first:pt-0 last:pb-0"
+    >
+      <div className="flex flex-wrap items-center gap-3 sm:flex-nowrap">
+        <span
+          className={cn(
+            "grid size-11 shrink-0 place-items-center rounded-full font-display text-lg font-bold",
+            member.isOwner ? "bg-brand-gold text-brand-indigo ring-4 ring-brand-gold/15" : "bg-brand-indigo text-brand-gold",
+          )}
+          aria-hidden
+        >
+          {Array.from(shown)[0]?.toUpperCase()}
+        </span>
+        <div className="min-w-0 flex-1">
+          {renaming ? (
+            <form onSubmit={rename} className="flex items-center gap-2">
+              <input
+                autoFocus
+                value={name}
+                maxLength={60}
+                onChange={(event) => setName(event.target.value)}
+                placeholder={t.namePlaceholder}
+                aria-label={t.namePlaceholder}
+                className="h-10 min-w-0 flex-1 rounded-xl border border-border bg-bg px-3 text-base text-fg focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent/40 sm:text-sm"
+              />
+              <Button type="submit" className="h-10 px-4">
+                {t.saveName}
+              </Button>
+              <button
+                type="button"
+                onClick={() => {
+                  setRenaming(false);
+                  setName(member.name);
+                }}
+                aria-label={content.common.dismiss}
+                className="grid size-10 place-items-center rounded-full text-muted hover:bg-subtle hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                <X className="size-4" aria-hidden />
+              </button>
+            </form>
+          ) : (
+            <p className="flex flex-wrap items-center gap-2">
+              <span className="truncate font-semibold text-fg">{shown}</span>
+              {member.isOwner ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-accent/15 px-2 py-0.5 text-[11px] font-semibold text-accent-ink">
+                  <Crown className="size-3" aria-hidden />
+                  {t.owner}
+                </span>
+              ) : null}
+              {me ? <span className="rounded-full bg-subtle px-2 py-0.5 text-[11px] font-semibold text-muted">{t.you}</span> : null}
+              {canEdit ? (
+                <button
+                  type="button"
+                  onClick={() => setRenaming(true)}
+                  aria-label={fillTemplate(t.rename, { name: shown })}
+                  title={fillTemplate(t.rename, { name: shown })}
+                  className="grid size-7 place-items-center rounded-full text-muted transition-colors hover:bg-subtle hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                >
+                  <Pencil className="size-3.5" aria-hidden />
+                </button>
+              ) : null}
+            </p>
+          )}
+          {member.name && !renaming ? <p className="truncate text-sm text-muted">{member.email}</p> : null}
+          <p className="mt-0.5 text-xs text-muted">
+            {member.lastSignInAt ? fillTemplate(t.signedIn, { time: ago(member.lastSignInAt, now) }) : t.neverSignedIn}
+          </p>
+        </div>
+        <div className="flex w-full items-center gap-3 pl-14 sm:w-auto sm:pl-0">
+          <label className="flex min-w-0 flex-1 items-center justify-between gap-3 sm:flex-none sm:justify-end">
+            <span className="min-w-0 sm:text-right">
+              <span className="block text-sm font-medium text-fg">{t.emails}</span>
+              <span className="block text-xs text-muted">{t.emailsHint}</span>
+            </span>
+            <Switch checked={member.notify} onChange={onNotify} disabled={!canEdit} label={`${t.emails}: ${shown}`} />
+          </label>
+          {canRemove ? (
+            <button
+              type="button"
+              onClick={() => setConfirming(true)}
+              aria-label={fillTemplate(t.remove, { name: shown })}
+              title={fillTemplate(t.remove, { name: shown })}
+              className="grid size-10 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-rose-600/10 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent dark:hover:text-rose-300"
+            >
+              <Trash2 className="size-4" aria-hidden />
+            </button>
+          ) : null}
+        </div>
+      </div>
+      <AnimatePresence>
+        {confirming ? (
+          <m.div
+            role="alertdialog"
+            aria-label={fillTemplate(t.removeConfirm, { name: shown })}
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, transition: { duration: 0.15 } }}
+            className="mt-3 flex flex-wrap items-center gap-3 rounded-2xl bg-rose-600/[0.07] p-3 sm:ml-14"
+          >
+            <p className="min-w-0 flex-1 text-sm text-fg">{fillTemplate(t.removeConfirm, { name: shown })}</p>
+            <Button variant="ghost" className="h-10 px-4" onClick={() => setConfirming(false)}>
+              {t.keep}
+            </Button>
+            <button
+              type="button"
+              onClick={onRemove}
+              className="inline-flex h-10 items-center rounded-full bg-rose-700 px-4 text-sm font-medium text-white transition-colors hover:bg-rose-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              {t.removeYes}
+            </button>
+          </m.div>
+        ) : null}
+      </AnimatePresence>
+    </m.li>
+  );
+}
+
+/**
+ * Team (`/dashboard/team/`): who can open the dashboard and who gets booking
+ * emails. The owner adds people (then sends them the sign-in link), renames
+ * and removes them; an admin can change only their own name and emails. The
+ * database enforces the same, so this only hides what isn't allowed.
+ */
+export function TeamPage() {
+  const { content, email: myEmail, role } = useDashboard();
+  const t = content.team;
+  const toast = useToast();
+  const [load, setLoad] = useState<Load>({ status: "loading" });
+  const [attempt, setAttempt] = useState(0);
+  const [now] = useState(() => Date.now());
+  const isOwner = role === "owner";
+
+  useEffect(() => {
+    let active = true;
+    loadTeam().then(
+      (team) => active && setLoad({ status: "ready", team }),
+      () => active && setLoad({ status: "error" }),
+    );
+    return () => {
+      active = false;
+    };
+  }, [attempt]);
+
+  const setTeam = (update: (team: TeamMember[]) => TeamMember[]) =>
+    setLoad((current) => (current.status === "ready" ? { status: "ready", team: update(current.team) } : current));
+  const reload = () => setAttempt((count) => count + 1);
+  const failed = () => toast({ text: content.common.error, tone: "error" });
+
+  const add = async (email: string, name: string) => {
+    try {
+      await addMember(email, name);
+      toast({ text: fillTemplate(t.add.added, { name: name.trim() || email }) });
+      reload();
+      return true;
+    } catch {
+      failed();
+      return false;
+    }
+  };
+
+  const notify = async (member: TeamMember, value: boolean) => {
+    setTeam((team) => team.map((item) => (item.email === member.email ? { ...item, notify: value } : item)));
+    try {
+      if (!(await updateMember(member.email, { notify: value }))) throw new Error("not allowed");
+      toast({ text: fillTemplate(value ? t.emailsOn : t.emailsOff, { name: nameOf(member) }) });
+    } catch {
+      setTeam((team) => team.map((item) => (item.email === member.email ? { ...item, notify: !value } : item)));
+      failed();
+    }
+  };
+
+  const rename = async (member: TeamMember, name: string) => {
+    try {
+      if (!(await updateMember(member.email, { name }))) throw new Error("not allowed");
+      setTeam((team) => team.map((item) => (item.email === member.email ? { ...item, name: name.trim() } : item)));
+      toast({ text: t.renamed });
+      return true;
+    } catch {
+      failed();
+      return false;
+    }
+  };
+
+  const remove = async (member: TeamMember) => {
+    setTeam((team) => team.filter((item) => item.email !== member.email));
+    try {
+      if (!(await removeMember(member.email))) throw new Error("not allowed");
+      toast({ text: fillTemplate(t.removed, { name: nameOf(member) }) });
+    } catch {
+      failed();
+      reload();
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <header>
+        <h1 className="font-display text-3xl font-semibold text-fg">{t.title}</h1>
+        <p className="mt-1 max-w-2xl text-muted">{t.text}</p>
+      </header>
+
+      {load.status === "loading" ? (
+        <p role="status" className="py-16 text-center text-muted">
+          {t.loading}
+        </p>
+      ) : null}
+      {load.status === "error" ? (
+        <div role="alert" className="rounded-3xl border border-border bg-surface p-6 text-center">
+          <p className="text-fg">{content.gate.error}</p>
+          <Button variant="secondary" className="mt-4" onClick={reload}>
+            <RotateCw className="size-4" aria-hidden />
+            {content.gate.retry}
+          </Button>
+        </div>
+      ) : null}
+
+      {load.status === "ready" ? (
+        <>
+          {isOwner ? <AddMember team={load.team} onAdded={add} /> : null}
+          <Panel title={t.title}>
+            <ul className="divide-y divide-border">
+              <AnimatePresence initial={false}>
+                {load.team.map((member) => (
+                  <MemberRow
+                    key={member.email}
+                    member={member}
+                    me={member.email === myEmail}
+                    canEdit={isOwner || member.email === myEmail}
+                    canRemove={isOwner && !member.isOwner}
+                    now={now}
+                    onNotify={(value) => notify(member, value)}
+                    onRename={(name) => rename(member, name)}
+                    onRemove={() => remove(member)}
+                  />
+                ))}
+              </AnimatePresence>
+            </ul>
+            <p className="mt-5 border-t border-border pt-4 text-xs text-muted">{isOwner ? t.ownersNote : t.ownerOnly}</p>
+          </Panel>
+        </>
+      ) : null}
+    </div>
+  );
+}

@@ -7,6 +7,8 @@ import type {
   OwnerActionResponse,
   OwnerTimesResponse,
   RescheduleRequest,
+  ShareNotesRequest,
+  ShareNotesResponse,
 } from "../../../src/types/api.ts";
 import type { BookingService } from "./booking-service.ts";
 import type { BackendEnv } from "./env.ts";
@@ -19,6 +21,7 @@ const CONNECT_MINUTES = 10;
 
 const confirmBody = z.object({ startsAt: z.iso.datetime().optional() }) satisfies z.ZodType<ConfirmRequest>;
 const rescheduleBody = z.object({ startsAt: z.iso.datetime() }) satisfies z.ZodType<RescheduleRequest>;
+const shareNotesBody = z.object({ files: z.number().int().min(0).max(100) }) satisfies z.ZodType<ShareNotesRequest>;
 
 /** Only pages of the website (or local development) may be returned to after connecting Google. */
 const allowedReturn = (env: BackendEnv, returnTo: string): string | null => {
@@ -38,6 +41,7 @@ const allowedReturn = (env: BackendEnv, returnTo: string): string | null => {
  * - `POST /admin/bookings/:id/reschedule` (`{ startsAt }`: move a confirmed session)
  * - `GET /admin/bookings/:id/times`: open times the booking can move to
  * - `POST /admin/bookings/:id/decline`
+ * - `POST /admin/bookings/:id/notes/share` (`{ files }`): emails the client that their session notes are ready
  * - `GET /admin/google`, `POST /admin/google/connect`, `POST /admin/google/disconnect`
  */
 export const ownerRoutes = (env: BackendEnv, fetcher: Fetch, service: BookingService) => {
@@ -84,6 +88,15 @@ export const ownerRoutes = (env: BackendEnv, fetcher: Fetch, service: BookingSer
     const body = z.object({ note: z.string().max(400).optional() }).safeParse(await c.req.json().catch(() => ({})));
     const booking = await service.decline(id, body.success ? (body.data.note ?? "") : "");
     return c.json({ ok: true, booking } satisfies OwnerActionResponse);
+  });
+
+  app.post("/bookings/:id/notes/share", async (c) => {
+    const id = c.req.param("id");
+    if (!UUID.test(id)) return c.json(failure("not_found", "No such booking."), 404);
+    const body = shareNotesBody.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json(failure("bad_request", "How many files?"), 400);
+    const { sharedAt } = await service.shareNotes(id, body.data.files);
+    return c.json({ ok: true, sharedAt } satisfies ShareNotesResponse);
   });
 
   app.get("/google", async (c) => {

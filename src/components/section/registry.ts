@@ -16,6 +16,7 @@ import { panchangToolSection } from "./panchang-tool";
 import { rashifalHubSection } from "./rashifal-hub";
 import { rashifalWheelSection } from "./rashifal-wheel";
 import { remediesSection } from "./remedies";
+import { reviewFormSection } from "./review-form";
 import { reviewsSection } from "./reviews";
 import { skyTodaySection } from "./sky-today";
 import { toolkitSection } from "./toolkit";
@@ -32,6 +33,7 @@ export const sectionRegistry: { [K in SectionType]: SectionDefinition<SectionCon
   "meet-siddhesh": meetSiddheshSection,
   journey: journeySection,
   reviews: reviewsSection,
+  "review-form": reviewFormSection,
   remedies: remediesSection,
   faq: faqSection,
   "final-cta": finalCtaSection,

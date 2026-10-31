@@ -90,11 +90,11 @@
   },
   "booking": {
     "whatsappMessage": "नमस्कार सिद्धेशजी, मला {service} ({duration}, {price}) बुक करायचे आहे. कृपया उपलब्ध वेळ कळवा.",
-    "general": "नमस्कार सिद्धेशजी, मला सल्ल्याबद्दल माहिती हवी आहे.",
-    "review": "नमस्कार सिद्धेशजी, सल्ल्याचा माझा अनुभव:"
+    "general": "नमस्कार सिद्धेशजी, मला सल्ल्याबद्दल माहिती हवी आहे."
   },
   "reviews": {
     "sample": "नमुना",
+    "booked": "सल्ला घेतला",
     "readMore": "अधिक वाचा",
     "showLess": "कमी दाखवा"
   },
@@ -111,6 +111,8 @@
     "email": "ईमेल",
     "address": "पत्ता",
     "rights": "सर्व हक्क राखीव.",
+    "follow": "सिद्धेश यांना फॉलो करा",
+    "social": { "instagram": "Instagram", "facebook": "Facebook", "youtube": "YouTube", "x": "X", "linkedin": "LinkedIn", "threads": "Threads" },
     "columns": {
       "tools": "मोफत साधने",
       "rashifal": "राशीभविष्य",

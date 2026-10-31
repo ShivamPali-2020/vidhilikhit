@@ -50,7 +50,7 @@ const verifyBody = z.object({
 
 /**
  * Public booking routes (the booking and status pages):
- * - `GET /bookings/availability?service=<slug>`: open times, today + 30 days.
+ * - `GET /bookings/availability?service=<slug>`: open times, today to the end of the booking window.
  * - `POST /bookings/order`: holds a time and makes the Razorpay order. A
  *   signed-in visitor's booking goes straight into their account; a guest's
  *   joins it later by email.

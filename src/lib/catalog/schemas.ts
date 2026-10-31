@@ -63,6 +63,8 @@ export const reviewSchema = z
     place: z.string().min(1).optional(),
     /** A phrase from `text`, copied exactly, shown with a gold highlighter. Never reword the review. */
     highlight: z.string().min(1).optional(),
+    /** The client gave a booking reference that matched a real booking (from the dashboard's reviews). */
+    booked: z.boolean().optional(),
     /**
      * Placeholder text to preview the layout until real reviews arrive: shown
      * with a "Sample" badge on preview builds and left out of production builds.
@@ -74,7 +76,7 @@ export const reviewSchema = z
     path: ["highlight"],
   });
 
-/** `src/content/reviews.json`: approved reviews (from Supabase in Phase 5). */
+/** `src/content/reviews.json`, the seed until reviews are approved in the dashboard. */
 export const reviewsFileSchema = z.object({ reviews: z.array(reviewSchema) });
 
 export type ServiceText = z.infer<typeof serviceTextSchema>;

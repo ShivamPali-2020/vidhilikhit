@@ -90,11 +90,11 @@
   },
   "booking": {
     "whatsappMessage": "Namaste Siddhesh, I would like to book the {service} consultation ({duration}, {price}). Please let me know the available times.",
-    "general": "Namaste Siddhesh, I would like to ask about a consultation.",
-    "review": "Namaste Siddhesh, I would like to share my experience of the consultation:"
+    "general": "Namaste Siddhesh, I would like to ask about a consultation."
   },
   "reviews": {
     "sample": "Sample",
+    "booked": "Booked a consultation",
     "readMore": "Read more",
     "showLess": "Show less"
   },
@@ -111,6 +111,8 @@
     "email": "Email",
     "address": "Address",
     "rights": "All rights reserved.",
+    "follow": "Follow Siddhesh",
+    "social": { "instagram": "Instagram", "facebook": "Facebook", "youtube": "YouTube", "x": "X", "linkedin": "LinkedIn", "threads": "Threads" },
     "columns": {
       "tools": "Free tools",
       "rashifal": "Rashifal",

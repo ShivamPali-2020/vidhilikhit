@@ -56,7 +56,7 @@ function SessionRow({ booking, serviceName }: { booking: DashboardBooking; servi
  * Calendar connection.
  */
 export function DashboardHome({ serviceNames }: { serviceNames: Record<string, string> }) {
-  const { content, firstName } = useDashboard();
+  const { content, firstName, refreshRequests } = useDashboard();
   const h = content.home;
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -77,6 +77,7 @@ export function DashboardHome({ serviceNames }: { serviceNames: Record<string, s
   const acted = (result: ActionResult) => {
     setNotice(result);
     reload();
+    refreshRequests();
   };
   const nameOf = (slug: string) => serviceNames[slug] ?? slug;
 

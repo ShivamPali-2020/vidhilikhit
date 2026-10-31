@@ -24,7 +24,7 @@ Built in Phase 4. Design notes: `docs/PLAN.md` §8. The backend side is in `docs
 2. **Paid = held, not charged.** Orders use **manual capture**: the payment is only authorised.
    - Checkout's handler calls `POST /bookings/verify` (signature checked).
    - The `payment.authorized` webhook does the same if the visitor closed the tab. Whichever comes first wins; the second changes nothing.
-   - The booking becomes `awaiting_approval` with a `confirm_by` deadline. The client gets "Booking received" and the owners get "New booking".
+   - The booking becomes `awaiting_approval` with a `confirm_by` deadline. The client gets "Booking received" and the team gets "New request" (everyone with booking emails on in the dashboard's Team page; by default the owners).
 3. **Status page** (`/book/status/?id=…`): reads the booking by its long random id and refreshes every 6 s while waiting. It shows:
    - the status card;
    - the details and payment line;
@@ -40,9 +40,15 @@ Built in Phase 4. Design notes: `docs/PLAN.md` §8. The backend side is in `docs
 7. **The sweep** (every 5 min):
    - drops orders that were never paid;
    - declines bookings past `confirm_by` (client emailed, payment released);
-   - marks confirmed sessions completed an hour after they end.
+   - marks confirmed sessions completed an hour after they end;
+   - emails **reminders** and **review requests** (below).
+8. **Reminder** (`claim_reminders()`): 24 hours before a confirmed session: how to get ready (birth details, questions), the Meet link, and WhatsApp (the published number, with a message about the booking) for another time. Not when it was confirmed or moved within those 24 hours (that email just went), nor in its last hour; a moved session is reminded again for its new time (`bookings.reminded_for`).
+9. **Review request** (`claim_review_requests()`): 3 hours after a completed session, sent only between 9:00 and 20:00 IST (so an evening session's goes the next morning), for sessions in the last 7 days. The button opens the review page with the first name, consultation and reference filled in. A client who has reviewed (that booking or under their email) isn't asked, and nobody is asked more than once in 60 days (`bookings.review_asked_at`).
+   - Both are claimed in the database (so overlapping sweeps can't send twice), recorded in the booking's history once sent ("Reminder emailed", "Review request emailed"), and given back for the next sweep when the email fails. Timings: `sessionEmails` in `booking.config.ts`.
 
 ## Rules (`src/config/booking.config.ts`)
+
+Siddhesh changes the hours, gap, start times, notice and booking window on the dashboard's **Availability** page (`public.availability`, `docs/dashboard/SKILL.md`); the backend lays them over this file each time it works out open times, so the booking page follows at once. The values below apply until something is saved there. The payment, confirmation and refund rules stay in the file only, because the refund policy's words depend on them.
 
 | Setting | Value |
 |---|---|
@@ -58,7 +64,7 @@ Built in Phase 4. Design notes: `docs/PLAN.md` §8. The backend side is in `docs
 
 The backend reads the same config and the same rules code (`src/lib/booking-rules/`: `slots.ts`, `refunds.ts`), so it accepts exactly the times the page offered and charges the price in `services.config.ts`. It never takes a price from the browser. Those files import by relative path only (the backend can't resolve `@/`).
 
-Open times = working hours − confirmed sessions (with their gap) − Google Calendar busy times − minimum notice. Siddhesh blocks time off by adding a busy event to the connected Google Calendar. If Google can't be reached, times are offered without it (each booking is still confirmed by hand). The owner's picker (`GET /admin/bookings/:id/times`) uses the same rules without the minimum notice, and leaves the booking's own time and calendar event out of the busy times.
+Open times = working hours − confirmed sessions (with their gap) − time off − Google Calendar busy times − minimum notice. Siddhesh adds time off on the Availability page (whole days or part of a day; bookings already made stay) or as a busy event in the connected Google Calendar. If Google can't be reached, times are offered without it (each booking is still confirmed by hand); if the saved hours can't be read, the file's values apply. The owner's picker (`GET /admin/bookings/:id/times`) uses the same rules without the minimum notice and up to 60 days ahead, and leaves the booking's own time and calendar event out of the busy times.
 
 ## States
 
@@ -97,9 +103,9 @@ Every change goes through `move_booking()` (one step, recorded in `booking_event
 
 ## Emails
 
-Sent by the backend through Resend (`supabase/functions/_shared/emails/booking-*.ts`, en/hi/mr, in the booking's language):
-- to the client: received, confirmed (Meet link; the first-asked time when confirmed at another time), new time (rescheduled), declined, cancelled (what goes back, or that nothing does);
-- to the owners: new request (warning when its time is already confirmed for someone else), client cancelled (in their profile's language). Their buttons open the booking in the dashboard.
+Sent by the backend through Brevo, or Resend while there's no Brevo key (`supabase/functions/_shared/emails/booking-*.ts`, en/hi/mr, in the booking's language):
+- to the client: received, confirmed (Meet link; the first-asked time when confirmed at another time), new time (rescheduled), declined, cancelled (what goes back, or that nothing does), notes from your session (when Siddhesh shares them from the dashboard), the reminder the day before, and the review request after;
+- to the team members with booking emails on (Team page; by default the owners): new request (warning when its time is already confirmed for someone else), client cancelled (in their profile's language). Their buttons open the booking in the dashboard.
 
 They need the backend secret `BREVO_API_KEY` (or, for testing, `RESEND_API_KEY`) and `EMAIL_FROM`. Without a key, bookings still work but no email is sent and nothing reports it, so check `npx supabase secrets list` first when an email doesn't arrive; failed sends are in the function logs (`email <key> failed (brevo): …`).
 

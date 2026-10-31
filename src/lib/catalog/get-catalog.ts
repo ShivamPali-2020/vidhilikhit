@@ -8,7 +8,10 @@ import servicesMr from "@/content/mr/services.json";
 import reviewsFile from "@/content/reviews.json";
 import { remediesConfig } from "@/config/remedies.config";
 import { servicesConfig } from "@/config/services.config";
+import { mergePatch } from "@/lib/content/patch";
+import { publishedChanges } from "@/lib/content/published";
 import type { Locale, Remedy, Review, Service, ServicesCatalog } from "@/types";
+import { applyServiceChanges, type LiveService } from "./service-overrides";
 import { remediesCatalogSchema, reviewsFileSchema, servicesCatalogSchema } from "./schemas";
 
 /**
@@ -16,7 +19,9 @@ import { remediesCatalogSchema, reviewsFileSchema, servicesCatalogSchema } from 
  * language. Used by Server Components only — the JSON for all languages is
  * imported here, so never import this module into a client component.
  *
- * Invalid or missing text throws, which fails the build.
+ * Invalid or missing text throws, which fails the build. Consultations come
+ * from the seed files with the dashboard's published changes laid over them
+ * (prices, order, visibility, new ones, their words).
  */
 
 const servicesFiles: Record<Locale, unknown> = { en: servicesEn, hi: servicesHi, mr: servicesMr };
@@ -46,16 +51,28 @@ const requireText = <T>(items: Record<string, T>, key: string, file: string): T 
   return text;
 };
 
-/** Filter labels and raw catalog for one language. */
-export const getServicesCatalog = (locale: Locale): ServicesCatalog => parseServices(servicesFiles[locale]);
+/** Filter labels and every consultation's text for one language, with published edits. */
+export const getServicesCatalog = (locale: Locale): ServicesCatalog =>
+  parseServices(mergePatch(servicesFiles[locale], publishedChanges(`services:${locale}`)));
 
-/** Every consultation, in display order, with its text in `locale`. */
+/** Every consultation with published changes, hidden ones included (marked), in display order. */
+export const getServiceConfigs = (): LiveService[] => applyServiceChanges(servicesConfig, publishedChanges("services"));
+
+/**
+ * Every consultation shown on the site, in display order, with its text in
+ * `locale`. A consultation added in the dashboard without words in this
+ * language uses its English ones; one without any is left out.
+ */
 export const getServices = (locale: Locale): Service[] => {
   const { items } = getServicesCatalog(locale);
-  return servicesConfig.map((config) => ({
-    ...config,
-    ...requireText(items, config.slug, `${locale}/services.json`),
-  }));
+  const english = locale === "en" ? items : getServicesCatalog("en").items;
+  const seeded = new Set<string>(servicesConfig.map((service) => service.slug));
+  return getServiceConfigs()
+    .filter((config) => !config.hidden)
+    .flatMap((config): Service[] => {
+      const text = seeded.has(config.slug) ? requireText(items, config.slug, `${locale}/services.json`) : (items[config.slug] ?? english[config.slug]);
+      return text ? [{ ...config, ...text }] : [];
+    });
 };
 
 /** One consultation, or `undefined` for an unknown slug. */
@@ -71,12 +88,33 @@ export const getRemedies = (locale: Locale): Remedy[] => {
   }));
 };
 
+/** Reviews approved in the dashboard (fetched before the build), or null while there are none. */
+const approvedReviews = (): Review[] | null => {
+  const rows = publishedChanges("reviews");
+  if (!Array.isArray(rows) || rows.length === 0) return null;
+  const reviews = (rows as Record<string, unknown>[]).map((row) => ({
+    id: String(row.id),
+    name: row.name,
+    text: row.text,
+    lang: row.lang,
+    ...(row.service_slug ? { service: row.service_slug } : {}),
+    ...(row.place ? { place: row.place } : {}),
+    ...(row.highlight ? { highlight: row.highlight } : {}),
+    ...(row.booked ? { booked: true } : {}),
+  }));
+  return parseReviews({ reviews }).reviews;
+};
+
 /**
- * Approved reviews, in file order (the first is the featured story). The same
- * in every language (clients' own words). Sample placeholders are dropped from
- * production builds, so they can never reach the live site as real reviews.
+ * Approved reviews in order (the first is the featured story); the same in
+ * every language (clients' own words). Once any review is approved in the
+ * dashboard, those are the reviews; until then, `src/content/reviews.json`.
+ * Sample placeholders are dropped from production builds, so they can never
+ * reach the live site as real reviews. (`file` is for tests.)
  */
-export const getReviews = (file: unknown = reviewsFile): Review[] => {
-  const { reviews } = parseReviews(file);
+export const getReviews = (file?: unknown): Review[] => {
+  const approved = file === undefined ? approvedReviews() : null;
+  if (approved) return approved;
+  const { reviews } = parseReviews(file ?? reviewsFile);
   return process.env.NEXT_PUBLIC_SITE_ENV === "production" ? reviews.filter((review) => !review.sample) : reviews;
 };

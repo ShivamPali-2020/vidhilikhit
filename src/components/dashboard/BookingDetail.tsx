@@ -1,16 +1,19 @@
 "use client";
 
-import { ArrowLeft, RotateCw } from "lucide-react";
+import { ArrowLeft, MessageSquareQuote, RotateCw } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import { Button } from "@/components/common/Button";
 import { loadBooking } from "@/lib/dashboard/dashboard-data";
 import { requestStanding } from "@/lib/dashboard/standing";
+import { firstNameOf } from "@/lib/account/me";
 import { fillTemplate, formatDateTime, formatPaise, formatWeekdayDateTime } from "@/lib/format";
 import type { BookingHistoryEntry, DashboardBooking, DashboardRefund, RequestStanding } from "@/types";
 import { BookingActions, type ActionResult } from "./BookingActions";
 import type { DashboardContent } from "./dashboard.schema";
 import { useDashboard } from "./DashboardShell";
+import { SessionNotes } from "./notes/SessionNotes";
+import { TeamNotes } from "./notes/TeamNotes";
 import { BookingFacts, ContactLinks, IST, Notice, StatusPill } from "./parts";
 import { StandingChips } from "./RequestCard";
 
@@ -44,6 +47,20 @@ const paymentStatus = (booking: DashboardBooking, labels: DashboardContent["book
   return labels[payment.status];
 };
 
+/**
+ * WhatsApp to the client asking for a review, in their language, with the
+ * review page's link already holding their name, consultation and booking
+ * reference (so the review shows they booked).
+ */
+const reviewInvite = (booking: DashboardBooking, invite: DashboardContent["reviews"]["invite"]): string | null => {
+  const digits = booking.contactPhone.replace(/\D/g, "");
+  if (!digits) return null;
+  const locale = booking.locale === "hi" || booking.locale === "mr" ? booking.locale : "en";
+  const name = firstNameOf(booking.contactName);
+  const link = `${window.location.origin}/${locale}/review/?${new URLSearchParams({ name, for: booking.serviceSlug, ref: booking.reference }).toString()}`;
+  return `https://wa.me/${digits}?text=${encodeURIComponent(fillTemplate(invite[locale], { name, link }))}`;
+};
+
 /** A titled card on the booking page. */
 function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -60,7 +77,7 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
  * how to reach them, the payment and refunds, and its whole history.
  */
 export function BookingDetail({ serviceNames }: { serviceNames: Record<string, string> }) {
-  const { content } = useDashboard();
+  const { content, refreshRequests } = useDashboard();
   const b = content.booking;
   const [id, setId] = useState<string | null>(null);
   const [load, setLoad] = useState<Load>({ status: "waiting" });
@@ -107,6 +124,7 @@ export function BookingDetail({ serviceNames }: { serviceNames: Record<string, s
   const acted = (result: ActionResult) => {
     setNotice(result);
     reload();
+    refreshRequests();
   };
 
   const back = (
@@ -181,6 +199,7 @@ export function BookingDetail({ serviceNames }: { serviceNames: Record<string, s
           <Card title={b.details.title}>
             <BookingFacts booking={booking} labels={b.details} />
           </Card>
+          {booking.status === "confirmed" || booking.status === "completed" ? <SessionNotes booking={booking} /> : null}
           <Card title={content.booking.history.title}>
             <ol className="space-y-3">
               <li className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-3 text-sm">
@@ -204,13 +223,26 @@ export function BookingDetail({ serviceNames }: { serviceNames: Record<string, s
 
         <div className="space-y-5">
           <Card title={b.contact.title}>
-            <p className="font-semibold text-fg">{booking.contactName}</p>
+            <Link href={`/dashboard/client/?email=${encodeURIComponent(booking.contactEmail)}`} className="font-semibold text-fg underline-offset-4 hover:text-accent-ink hover:underline">
+              {booking.contactName}
+            </Link>
             <p className="mt-1 text-sm text-fg [overflow-wrap:anywhere]">{booking.contactPhone}</p>
             <p className="text-sm text-fg [overflow-wrap:anywhere]">{booking.contactEmail}</p>
             <p className="mt-1 text-xs text-muted">{fillTemplate(b.language, { language })}</p>
             <div className="mt-4">
               <ContactLinks booking={booking} labels={b.contact} />
             </div>
+            {booking.status === "completed" && reviewInvite(booking, content.reviews.invite) ? (
+              <a
+                href={reviewInvite(booking, content.reviews.invite) ?? undefined}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-3 inline-flex h-10 items-center gap-1.5 rounded-full bg-accent/15 px-4 text-sm font-semibold text-accent-ink transition-colors hover:bg-accent/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                <MessageSquareQuote className="size-4" aria-hidden />
+                {content.reviews.invite.button}
+              </a>
+            ) : null}
           </Card>
           <Card title={b.payment.title}>
             <dl className="space-y-1.5 text-sm">
@@ -254,6 +286,7 @@ export function BookingDetail({ serviceNames }: { serviceNames: Record<string, s
               </>
             ) : null}
           </Card>
+          <TeamNotes clientEmail={booking.contactEmail} booking={{ id: booking.id, reference: booking.reference }} />
         </div>
       </div>
     </div>

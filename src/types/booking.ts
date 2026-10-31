@@ -39,3 +39,51 @@ export type BookingRules = {
     latePercent: number;
   };
 };
+
+/** When the sweep emails clients around a session (`sessionEmails` in `booking.config.ts`). */
+export type SessionEmailRules = {
+  /** A confirmed session's reminder goes this long before it (not when it was confirmed or moved within that time). */
+  reminderHoursBefore: number;
+  /** …and not in its last this-many minutes (the Meet invitation's own alerts cover that). */
+  reminderMinMinutesAhead: number;
+  /** The review request goes this long after a session ends… */
+  reviewHoursAfter: number;
+  /** …only between these hours, India time ([from, to), 24-hour clock)… */
+  reviewSendHours: readonly [number, number];
+  /** …for sessions that ended within this many days… */
+  reviewWithinDays: number;
+  /** …and to a client at most once in this many days (never once they've reviewed). */
+  reviewQuietDays: number;
+};
+
+/**
+ * The part of the rules Siddhesh edits in the dashboard (`public.availability`);
+ * the backend lays it over `booking.config.ts`. Payment, confirmation and
+ * refund rules stay in the file, as the refund policy's words depend on them.
+ */
+export type AvailabilitySettings = Pick<BookingRules, "hours" | "gapMinutes" | "stepMinutes" | "minNoticeMinutes" | "maxDaysAhead">;
+
+/** Days or hours Siddhesh is away (`public.time_off`): nobody can book into them. */
+export type TimeOffEntry = {
+  id: string;
+  /** ISO 8601. Whole days run from midnight IST to midnight IST after the last day. */
+  startsAt: string;
+  endsAt: string;
+  /** Whole days (shown as dates) or part of a day (shown with times). */
+  allDay: boolean;
+  /** Private note ("Diwali"). */
+  note: string;
+};
+
+/** What the dashboard offers for each setting (`availabilityChoices` in `booking.config.ts`). */
+export type AvailabilityChoices = {
+  gapMinutes: readonly number[];
+  stepMinutes: readonly number[];
+  minNoticeMinutes: readonly number[];
+  maxDaysAhead: readonly number[];
+  /** "HH:MM": the first and last opening or closing time offered. */
+  earliest: string;
+  latest: string;
+  timeStepMinutes: number;
+  maxRangesPerDay: number;
+};

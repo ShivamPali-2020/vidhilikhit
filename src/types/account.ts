@@ -50,6 +50,8 @@ export type AccountBooking = {
   confirmBy: string | null;
   /** Its Razorpay payment (held, charged, refunded), when there is one. */
   payment: { status: PaymentStatus; refundedPaise: number } | null;
+  /** What Siddhesh shared after the session (a note and files), when he has. */
+  notes: { body: string; files: { path: string; name: string }[] } | null;
 };
 
 /** A chart kept in the account. */

@@ -9,7 +9,8 @@ import { PGlite } from "@electric-sql/pglite";
  *
  * It recreates only what the migrations rely on: the `anon`, `authenticated`
  * and `service_role` roles, `auth.users`, `auth.uid()` (read from the request's
- * JWT `sub`, as Supabase does), and Supabase's default grants, which give the
+ * JWT `sub`, as Supabase does), Storage's buckets and objects (with
+ * `storage.foldername()`), and Supabase's default grants, which give the
  * API roles everything on new tables — so the tests also prove the migrations
  * take those grants back.
  */
@@ -24,6 +25,7 @@ const SUPABASE_STUB = `
     id uuid primary key default gen_random_uuid(),
     email text,
     email_confirmed_at timestamptz,
+    last_sign_in_at timestamptz,
     raw_user_meta_data jsonb default '{}'::jsonb
   );
   create function auth.uid() returns uuid language sql stable as $$
@@ -31,6 +33,31 @@ const SUPABASE_STUB = `
   $$;
   grant usage on schema auth to anon, authenticated, service_role;
   grant execute on function auth.uid() to anon, authenticated, service_role;
+
+  -- Storage, as far as the migrations use it: buckets, objects under row-level security, foldername().
+  create schema storage;
+  create table storage.buckets (
+    id text primary key,
+    name text not null,
+    public boolean default false,
+    file_size_limit bigint,
+    allowed_mime_types text[]
+  );
+  create table storage.objects (
+    id uuid primary key default gen_random_uuid(),
+    bucket_id text references storage.buckets (id),
+    name text not null,
+    owner uuid,
+    created_at timestamptz default now()
+  );
+  alter table storage.objects enable row level security;
+  create function storage.foldername(name text) returns text[] language sql immutable as $$
+    select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1]
+  $$;
+  grant usage on schema storage to anon, authenticated, service_role;
+  grant select, insert, update, delete on storage.objects to anon, authenticated, service_role;
+  grant select on storage.buckets to anon, authenticated, service_role;
+  grant execute on function storage.foldername(text) to anon, authenticated, service_role;
 
   grant usage on schema public to anon, authenticated, service_role;
   alter default privileges in schema public grant all on tables to anon, authenticated, service_role;

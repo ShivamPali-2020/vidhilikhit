@@ -23,9 +23,17 @@ Everything is on free plans (docs/PLAN.md §17).
 ### Automatic deploys (Workers Builds)
 
 Cloudflare dashboard → Workers & Pages → `vidhilikhit` → Settings → Builds → Connect → GitHub (only this repo), branch `master`:
-- Build command: `npm run build`
+- Build command: `npm run build` (it first runs `scripts/content.mjs pull`: the content published from the dashboard, fetched with the publishable key. If Supabase can't be reached there, the build stops and the live site keeps its last version.)
 - Deploy command: `npx wrangler deploy`
 - Build variables: every `NEXT_PUBLIC_*` from `.env.example` with real values.
+
+### Publishing from the dashboard (deploy hook)
+
+The dashboard's **Publish** makes saved drafts live and rebuilds the site with them (about two minutes; the dashboard follows `/build-info.json` until the new content is there):
+1. Cloudflare → Workers & Pages → `vidhilikhit` → Settings → Builds → **Deploy Hooks** → name "Dashboard publish", branch `master` → Create, and copy the URL.
+2. Supabase → Edge Functions → Secrets: `DEPLOY_HOOK_URL` = that URL (it's a secret: anyone with it can start builds). Redeploy the function.
+
+Without it, Publish still makes the content live for the backend (prices), and the dashboard says the site can't rebuild by itself; the next push to `master` picks the content up.
 
 ### Manual deploy
 
@@ -65,4 +73,5 @@ Secrets (Supabase secret key, Razorpay key secret and webhook secret, Resend key
 - [ ] Function secrets: `SITE_URL` → the real domain. Redeploy the function.
 - [ ] Supabase Auth: add the real domain to Site URL and Redirect URLs, and to the Google OAuth client's JavaScript origins (`docs/supabase/SKILL.md`).
 - [ ] Both Google Cloud projects (sign-in and calendar) → Google Auth Platform → Branding: home page, privacy and terms links on the real domain, and add it to Authorized domains (today they point at the workers.dev preview, with `shivampali.workers.dev` and `jvafbdaadvygldiergic.supabase.co` authorized). Both apps stay published ("In production"); Testing mode only admits listed test users and expires the calendar connection after 7 days.
+- [ ] `DEPLOY_HOOK_URL` set (see "Publishing from the dashboard") so Publish rebuilds the site.
 - [ ] Daily rebuild at 00:05 IST (Supabase `pg_cron` → Cloudflare deploy hook) so Rashifal and Panchang HTML match the day; readings already refresh in the browser without it.

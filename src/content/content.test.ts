@@ -15,6 +15,7 @@ import { legalPageConfig } from "@/config/pages/legal.config";
 import { manglikPageConfig } from "@/config/pages/manglik.config";
 import { panchangPageConfig } from "@/config/pages/panchang.config";
 import { remediesPageConfig } from "@/config/pages/remedies.config";
+import { reviewPageConfig } from "@/config/pages/review.config";
 import { reviewsPageConfig } from "@/config/pages/reviews.config";
 import { servicePageConfig } from "@/config/pages/service.config";
 import { servicesPageConfig } from "@/config/pages/services.config";
@@ -41,6 +42,7 @@ const pages: [PageKey, PageConfig][] = [
   ["about", aboutPageConfig],
   ["remedies", remediesPageConfig],
   ["reviews", reviewsPageConfig],
+  ["review", reviewPageConfig],
   ["contact", contactPageConfig],
   ["privacy", legalPageConfig],
   ["terms", legalPageConfig],
@@ -93,7 +95,7 @@ describe("content files", () => {
   it("has the dashboard's words, with a line for every kind of booking change the backend records", () => {
     const kinds = getDashboardContent().booking.history.kinds;
     const recorded = ["payment_authorized", "hold_expired", "order_failed", "confirmed", "confirmed_new_time", "rescheduled"];
-    for (const kind of [...recorded, "declined", "auto_declined", "cancelled_by_client", "refund_processed", "refund_failed", "completed"]) {
+    for (const kind of [...recorded, "declined", "auto_declined", "cancelled_by_client", "refund_processed", "refund_failed", "completed", "reminder_sent", "review_asked"]) {
       expect(kinds[kind], kind).toBeTruthy();
     }
   });

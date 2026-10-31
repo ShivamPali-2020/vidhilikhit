@@ -1,7 +1,7 @@
 /**
  * For tests only (never imported by the app): an in-memory stand-in for
  * everything the backend calls — Supabase's REST API and Auth, Razorpay,
- * Google and Resend — behind one `fetch`. The database part understands the
+ * Google, Resend and Cloudflare's deploy hook — behind one `fetch`. The database part understands the
  * PostgREST filters the backend uses (eq, in, lt, gt) and acts like the
  * migrations: confirmed sessions can't overlap (requests may), and
  * `move_booking` only moves from the expected status and can change the time.
@@ -37,6 +37,12 @@ const matches = (row: Row, params: URLSearchParams): boolean => {
 
 const json = (body: unknown, status = 200) => Response.json(body, { status });
 
+/** "24 hours", "60 minutes", "7 days" (how the backend passes intervals) in milliseconds. */
+const intervalMs = (value: unknown): number => {
+  const [amount, unit = ""] = String(value).split(" ");
+  return Number(amount) * ({ minutes: 60_000, hours: 3_600_000, days: 86_400_000 }[unit] ?? Number.NaN);
+};
+
 /** Everything the fake world holds; tests read and seed it directly. */
 export const createWorld = (now: () => number) => {
   const tables: Record<string, Row[]> = {
@@ -44,18 +50,25 @@ export const createWorld = (now: () => number) => {
     payments: [],
     refunds: [],
     booking_events: [],
-    admin_emails: [{ email: "owner@example.com", is_owner: true }],
+    admin_emails: [{ email: "owner@example.com", is_owner: true, notify: null }],
     profiles: [],
     google_connection: [],
+    availability: [],
+    time_off: [],
+    site_content: [],
+    content_publishes: [],
+    session_notes: [],
+    reviews: [],
   };
   const emails: { to: string; subject: string; key: string; html: string }[] = [];
   const razorpay: { path: string; body: Record<string, unknown> }[] = [];
   const google: { url: string; body: unknown }[] = [];
+  const deployHooks: string[] = [];
   const users: Record<string, { id: string; email: string; admin: boolean }> = {
     "client-token": { id: "user-client", email: "asha@example.com", admin: false },
     "owner-token": { id: "user-owner", email: "owner@example.com", admin: true },
   };
-  const settings = { calendarBusy: [] as { start: string; end: string }[], razorpayDown: false, refundStatus: "processed" };
+  const settings = { calendarBusy: [] as { start: string; end: string }[], razorpayDown: false, refundStatus: "processed", deployHookStatus: 200, emailDown: false };
 
   const overlaps = (candidate: Row, ignoreId?: string) =>
     tables.bookings!.some(
@@ -95,6 +108,55 @@ export const createWorld = (now: () => number) => {
       return json(count);
     }
     if (name === "complete_past_bookings") return json(0);
+    if (name === "claim_reminders") {
+      const before = intervalMs(args.p_before);
+      const ahead = intervalMs(args.p_min_ahead);
+      const due = tables.bookings!.filter((row) => {
+        const start = Date.parse(String(row.starts_at));
+        const informed = tables.booking_events!.some(
+          (event) =>
+            event.booking_id === row.id && ["confirmed", "confirmed_new_time", "rescheduled"].includes(String(event.kind)) && Date.parse(String(event.created_at)) > start - before,
+        );
+        return row.status === "confirmed" && start > now() + ahead && start <= now() + before && row.reminded_for !== row.starts_at && !informed;
+      });
+      for (const row of due) row.reminded_for = row.starts_at;
+      return json(due);
+    }
+    if (name === "claim_review_requests") {
+      const after = intervalMs(args.p_after);
+      const within = intervalMs(args.p_within);
+      const quiet = intervalMs(args.p_quiet);
+      const seen = new Set<string>();
+      const due = tables
+        .bookings!.filter((row) => {
+          const end = Date.parse(String(row.ends_at));
+          const reviewed = tables.reviews!.some((review) => review.booking_id === row.id || review.email === row.contact_email);
+          const askedLately = tables.bookings!.some((other) => other.contact_email === row.contact_email && other.review_asked_at && Date.parse(String(other.review_asked_at)) > now() - quiet);
+          return row.status === "completed" && !row.review_asked_at && end <= now() - after && end > now() - within && !reviewed && !askedLately;
+        })
+        .sort((a, b) => Date.parse(String(b.ends_at)) - Date.parse(String(a.ends_at)))
+        .filter((row) => !seen.has(String(row.contact_email)) && Boolean(seen.add(String(row.contact_email))));
+      for (const row of due) row.review_asked_at = new Date(now()).toISOString();
+      return json(due);
+    }
+    if (name === "mark_session_notes_shared") {
+      const note = tables.session_notes!.find((row) => row.booking_id === args.p_booking);
+      if (note) note.shared_at = new Date(now()).toISOString();
+      return new Response(null, { status: 204 });
+    }
+    if (name === "publish_content") {
+      const moment = new Date(now()).toISOString();
+      const keys = tables
+        .site_content!.filter((row) => JSON.stringify(row.draft ?? {}) !== JSON.stringify(row.published ?? {}))
+        .map((row) => {
+          row.published = row.draft;
+          row.published_at = moment;
+          return String(row.key);
+        })
+        .sort();
+      tables.content_publishes!.push({ published_at: moment, published_by: args.p_by, keys });
+      return json([{ published_at: moment, keys }]);
+    }
     if (name === "move_booking") {
       const row = tables.bookings!.find((booking) => booking.id === args.p_id);
       if (!row || !(args.p_from as string[]).includes(String(row.status))) return json([]);
@@ -107,7 +169,7 @@ export const createWorld = (now: () => number) => {
         return json({ code: "23P01", message: "bookings_no_overlap" }, 409);
       }
       Object.assign(row, { starts_at: new Date(startsAt).toISOString(), ends_at: new Date(endsAt).toISOString(), busy_until: busyUntil });
-      tables.booking_events!.push({ booking_id: row.id, kind: args.p_kind, from_status: row.status, to_status: to, note: args.p_note });
+      tables.booking_events!.push({ booking_id: row.id, kind: args.p_kind, from_status: row.status, to_status: to, note: args.p_note, created_at: new Date(now()).toISOString() });
       row.status = to;
       if (to !== "held") row.hold_expires_at = null;
       row.confirm_by = to === "awaiting_approval" ? (patch.confirm_by ?? row.confirm_by) : null;
@@ -172,7 +234,13 @@ export const createWorld = (now: () => number) => {
       if (url.pathname.endsWith("/refund")) return json({ id: `rfnd_TEST${++counter}AB`, status: settings.refundStatus, amount: body.amount });
     }
 
+    if (url.origin === "https://api.cloudflare.com" && url.pathname.includes("/deploy_hooks/")) {
+      deployHooks.push(url.toString());
+      return json({ success: settings.deployHookStatus === 200 }, settings.deployHookStatus);
+    }
+
     if (url.origin === "https://api.resend.com") {
+      if (settings.emailDown) return json({ message: "down" }, 500);
       const body = JSON.parse(rawBody ?? "{}") as { to: string[]; subject: string; html: string };
       emails.push({ to: body.to[0] ?? "", subject: body.subject, key: headers.get("Idempotency-Key") ?? "", html: body.html });
       return json({ id: "email" });
@@ -207,5 +275,5 @@ export const createWorld = (now: () => number) => {
     throw new Error(`unexpected fetch ${method} ${url}`);
   };
 
-  return { tables, emails, razorpay, google, users, settings, fetcher: fetcher as typeof fetch };
+  return { tables, emails, razorpay, google, deployHooks, users, settings, fetcher: fetcher as typeof fetch };
 };
