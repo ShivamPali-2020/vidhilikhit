@@ -1,0 +1,465 @@
+import servicesEn from "../../../../src/content/en/services.json" with { type: "json" };
+import servicesHi from "../../../../src/content/hi/services.json" with { type: "json" };
+import servicesMr from "../../../../src/content/mr/services.json" with { type: "json" };
+import { BOOKING_COPY } from "./booking-copy.ts";
+import { EMAIL_BRAND, EMAIL_FONTS, escapeHtml, fill } from "./brand.ts";
+import type { RenderedEmail } from "./welcome-email.ts";
+
+export type BookingLocale = keyof typeof BOOKING_COPY;
+
+/** The booking fields the emails use (a `bookings` row). */
+export type EmailBooking = {
+  id: string;
+  reference: string;
+  service_slug: string;
+  starts_at: string;
+  amount_paise: number;
+  contact_name: string;
+  contact_email: string;
+  contact_phone: string;
+  locale: string;
+  details: Record<string, unknown>;
+  confirm_by: string | null;
+  meet_url: string | null;
+};
+
+const C = EMAIL_BRAND.colors;
+const INTL: Record<BookingLocale, string> = { en: "en-IN", hi: "hi-IN", mr: "mr-IN" };
+const SERVICE_NAMES: Record<BookingLocale, Record<string, { name: string }>> = {
+  en: servicesEn.items,
+  hi: servicesHi.items,
+  mr: servicesMr.items,
+};
+
+/** A supported email language ("en" for anything else). */
+export const bookingLocale = (value: string | null | undefined): BookingLocale => (value === "hi" || value === "mr" ? value : "en");
+
+/** Live consultation names by language and slug (the dashboard's published edits); the seed files otherwise. */
+export type ServiceNames = Record<BookingLocale, Record<string, string>>;
+
+/** The consultation's name in a language (its slug if unknown). */
+export const serviceName = (slug: string, locale: BookingLocale, names?: ServiceNames): string =>
+  names?.[locale][slug] ?? SERVICE_NAMES[locale][slug]?.name ?? slug;
+
+/** "Tuesday, 3 November 2026 at 10:30 am IST", in the email's language (Western digits). */
+export const formatWhen = (iso: string, locale: BookingLocale): string =>
+  `${new Intl.DateTimeFormat(INTL[locale], {
+    dateStyle: "full",
+    timeStyle: "short",
+    timeZone: "Asia/Kolkata",
+    numberingSystem: "latn",
+  }).format(new Date(iso))} ${BOOKING_COPY[locale].zone}`;
+
+/** "₹2,199" (paise shown only when there are some). */
+export const formatAmount = (paise: number, locale: BookingLocale): string =>
+  new Intl.NumberFormat(INTL[locale], {
+    style: "currency",
+    currency: "INR",
+    minimumFractionDigits: paise % 100 === 0 ? 0 : 2,
+    maximumFractionDigits: 2,
+    numberingSystem: "latn",
+  }).format(paise / 100);
+
+const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? "";
+
+type Birth = { name?: string; date?: string; time?: string; place?: { name?: string } };
+
+/** "Asha Patil · 2 Jun 1998, 20:30 · Pusad, Maharashtra" for the owner. */
+const birthLine = (value: unknown, locale: BookingLocale): string | null => {
+  const birth = value as Birth | undefined;
+  if (!birth?.date || !birth.time) return null;
+  const date = new Intl.DateTimeFormat(INTL[locale], { dateStyle: "medium", timeZone: "UTC", numberingSystem: "latn" }).format(
+    new Date(`${birth.date}T00:00:00Z`),
+  );
+  return [birth.name, `${date}, ${birth.time}`, birth.place?.name].filter(Boolean).join(" · ");
+};
+
+type Layout = {
+  locale: BookingLocale;
+  subject: string;
+  preview: string;
+  badge: string;
+  title: string;
+  paragraphs: string[];
+  facts: [string, string][];
+  button?: { label: string; href: string };
+  link?: { label: string; href: string };
+};
+
+/**
+ * One booking email: the night-sky band with the badge and title, a few
+ * lines, a card of facts, then a button. Tables and inline styles only, like
+ * the welcome email, so it looks the same in every inbox.
+ */
+const render = ({ locale, subject, preview, badge, title, paragraphs, facts, button, link }: Layout, siteUrl: string): RenderedEmail => {
+  const copy = BOOKING_COPY[locale];
+  const latin = locale === "en";
+  const factRows = facts
+    .map(
+      ([label, value]) => `
+<tr>
+  <td valign="top" style="padding:10px 0;border-top:1px solid ${C.border};font-family:${EMAIL_FONTS.body};font-size:13px;line-height:20px;color:${C.muted};width:38%">${escapeHtml(label)}</td>
+  <td valign="top" style="padding:10px 0 10px 12px;border-top:1px solid ${C.border};font-family:${EMAIL_FONTS.body};font-size:14px;font-weight:600;line-height:21px;color:${C.fg};word-break:break-word">${escapeHtml(value)}</td>
+</tr>`,
+    )
+    .join("");
+
+  const html = `<!doctype html>
+<html lang="${locale}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light only">
+<meta name="supported-color-schemes" content="light only">
+<title>${escapeHtml(subject)}</title>
+<style>
+  :root { color-scheme: light only; }
+  @media (max-width: 520px) { .vl-pad { padding-left: 22px !important; padding-right: 22px !important; } }
+</style>
+</head>
+<body style="margin:0;padding:0;background:${C.ivory};-webkit-text-size-adjust:100%">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:${C.ivory}">${escapeHtml(preview)}&#8199;&#65279;&#847;&#8199;&#65279;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.ivory}" style="background:${C.ivory}">
+  <tr>
+    <td align="center" style="padding:28px 12px">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.surface}" style="max-width:560px;border-radius:28px;overflow:hidden;border:1px solid ${C.border}">
+        <tr>
+          <td class="vl-pad" align="center" bgcolor="${C.indigo}" style="padding:30px 32px 32px;background-color:${C.indigo};background-image:radial-gradient(60% 70% at 50% 0%,rgba(246,172,11,0.26),rgba(22,0,59,0) 70%)">
+            ${siteUrl ? `<img src="${siteUrl}/email/mandala-gold.png" width="56" height="56" alt="" style="display:block;margin:0 auto 12px;width:56px;height:56px;border:0">` : ""}
+            <p style="margin:0;font-family:${EMAIL_FONTS.display};font-size:12px;font-weight:700;color:${C.gold}"><span style="letter-spacing:4px">VIDHILIKHIT</span></p>
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:16px auto 0">
+              <tr>
+                <td style="border:1px solid rgba(246,172,11,0.55);border-radius:999px;padding:5px 14px;font-family:${EMAIL_FONTS.body};font-size:12px;font-weight:600;color:${C.gold}${latin ? ";letter-spacing:1px;text-transform:uppercase" : ""}">${escapeHtml(badge)}</td>
+              </tr>
+            </table>
+            <h1 style="margin:14px 0 0;font-family:${EMAIL_FONTS.display};font-size:28px;font-weight:700;line-height:36px;color:${C.ivory}">${escapeHtml(title)}</h1>
+          </td>
+        </tr>
+        <tr>
+          <td class="vl-pad" style="padding:28px 32px 8px">
+            ${paragraphs.map((text) => `<p style="margin:0 0 14px;font-family:${EMAIL_FONTS.body};font-size:15px;line-height:24px;color:${C.fg}">${escapeHtml(text)}</p>`).join("")}
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.subtle}" style="margin:8px 0 0;background:${C.subtle};border-radius:20px">
+              <tr><td style="padding:6px 20px 8px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${factRows}</table></td></tr>
+            </table>
+          </td>
+        </tr>
+        ${
+          button
+            ? `<tr><td class="vl-pad" align="center" style="padding:20px 32px 6px">
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+              <td bgcolor="${C.primary}" style="border-radius:999px;background:${C.primary}">
+                <a href="${escapeHtml(button.href)}" target="_blank" style="display:inline-block;padding:13px 28px;font-family:${EMAIL_FONTS.body};font-size:15px;font-weight:600;line-height:20px;color:${C.ivory};text-decoration:none;border-radius:999px">${escapeHtml(button.label)}</a>
+              </td>
+            </tr></table>
+          </td></tr>`
+            : ""
+        }
+        ${
+          link
+            ? `<tr><td class="vl-pad" align="center" style="padding:10px 32px 0"><a href="${escapeHtml(link.href)}" target="_blank" style="font-family:${EMAIL_FONTS.body};font-size:14px;font-weight:600;color:${C.accentInk};text-decoration:none">${escapeHtml(link.label)}&nbsp;&rarr;</a></td></tr>`
+            : ""
+        }
+        <tr>
+          <td class="vl-pad" align="center" style="padding:26px 32px 28px">
+            <p style="margin:0;font-family:${EMAIL_FONTS.body};font-size:12px;line-height:18px;color:${C.muted}">${escapeHtml(copy.footer)}</p>
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
+</body>
+</html>`;
+
+  const text = [
+    title,
+    "",
+    ...paragraphs.flatMap((line) => [line, ""]),
+    ...facts.map(([label, value]) => `${label}: ${value}`),
+    "",
+    ...(button ? [`${button.label}: ${button.href}`] : []),
+    ...(link ? [`${link.label}: ${link.href}`] : []),
+    "",
+    copy.footer,
+  ].join("\n");
+
+  return { subject, html, text };
+};
+
+type Context = { booking: EmailBooking; siteUrl: string; names?: ServiceNames };
+
+const values = ({ booking, names }: Context, locale: BookingLocale, extra: Record<string, string> = {}) => ({
+  name: firstName(booking.contact_name),
+  service: serviceName(booking.service_slug, locale, names),
+  date: formatWhen(booking.starts_at, locale),
+  amount: formatAmount(booking.amount_paise, locale),
+  deadline: booking.confirm_by ? formatWhen(booking.confirm_by, locale) : "",
+  ...extra,
+});
+
+const clientFacts = ({ booking, names }: Context, locale: BookingLocale, amountPaise = booking.amount_paise): [string, string][] => {
+  const f = BOOKING_COPY[locale].facts;
+  return [
+    [f.service, serviceName(booking.service_slug, locale, names)],
+    [f.when, formatWhen(booking.starts_at, locale)],
+    [f.reference, booking.reference],
+    [f.amount, formatAmount(amountPaise, locale)],
+  ];
+};
+
+const statusPage = ({ booking, siteUrl }: Context, locale: BookingLocale) => `${siteUrl}/${locale}/book/status/?id=${booking.id}`;
+
+/** The booking in the owner's dashboard (English only, so no language in the address). */
+const dashboardPage = ({ booking, siteUrl }: Context) => `${siteUrl}/dashboard/booking/?id=${booking.id}`;
+
+/** To the client after paying: the request is in, the money held (not charged), Siddhesh will confirm. */
+export const bookingReceivedEmail = (context: Context): RenderedEmail => {
+  const locale = bookingLocale(context.booking.locale);
+  const c = BOOKING_COPY[locale].received;
+  const v = values(context, locale);
+  return render(
+    {
+      locale,
+      subject: fill(c.subject, v),
+      preview: c.preview,
+      badge: c.badge,
+      title: c.title,
+      paragraphs: [fill(c.intro, v), fill(c.held, v), c.ifNot],
+      facts: clientFacts(context, locale),
+      button: { label: c.button, href: statusPage(context, locale) },
+    },
+    context.siteUrl,
+  );
+};
+
+/**
+ * To the client once Siddhesh confirms: the Meet link (Google also sends the
+ * invitation). `previous` when he confirmed it at another time than asked.
+ */
+export const bookingConfirmedEmail = (context: Context & { previous?: string }): RenderedEmail => {
+  const locale = bookingLocale(context.booking.locale);
+  const c = BOOKING_COPY[locale].confirmed;
+  const v = values(context, locale, { previous: context.previous ? formatWhen(context.previous, locale) : "" });
+  const meet = context.booking.meet_url;
+  return render(
+    {
+      locale,
+      subject: fill(c.subject, v),
+      preview: c.preview,
+      badge: c.badge,
+      title: fill(c.title, v),
+      paragraphs: [c.intro, ...(context.previous ? [fill(c.moved, v)] : []), meet ? c.meet : c.noMeet, c.prepare],
+      facts: clientFacts(context, locale),
+      button: meet ? { label: c.button, href: meet } : { label: c.status, href: statusPage(context, locale) },
+      link: meet ? { label: c.status, href: statusPage(context, locale) } : undefined,
+    },
+    context.siteUrl,
+  );
+};
+
+/** To the client when Siddhesh shares notes (and maybe files) from their session: they're in the account. */
+export const sessionNotesEmail = (context: Context & { files: number }): RenderedEmail => {
+  const locale = bookingLocale(context.booking.locale);
+  const c = BOOKING_COPY[locale].notes;
+  const v = values(context, locale);
+  return render(
+    {
+      locale,
+      subject: fill(c.subject, v),
+      preview: c.preview,
+      badge: c.badge,
+      title: c.title,
+      paragraphs: [fill(c.intro, v), ...(context.files > 0 ? [c.files] : [])],
+      // The consultation, its time and reference (not the amount: this isn't about money).
+      facts: clientFacts(context, locale).slice(0, 3),
+      button: { label: c.button, href: `${context.siteUrl}/${locale}/account/` },
+    },
+    context.siteUrl,
+  );
+};
+
+/**
+ * To the client the day before a confirmed session: how to get ready, the
+ * Meet link, and WhatsApp (`whatsapp`: digits with the country code) if they
+ * need another time.
+ */
+export const sessionReminderEmail = (context: Context & { whatsapp: string }): RenderedEmail => {
+  const locale = bookingLocale(context.booking.locale);
+  const c = BOOKING_COPY[locale].reminder;
+  const v = values(context, locale);
+  const meet = context.booking.meet_url;
+  const whatsapp = `https://wa.me/${context.whatsapp}?text=${encodeURIComponent(fill(c.whatsappText, { reference: context.booking.reference }))}`;
+  return render(
+    {
+      locale,
+      subject: fill(c.subject, v),
+      preview: c.preview,
+      badge: c.badge,
+      title: fill(c.title, v),
+      paragraphs: [fill(c.intro, v), c.ready, meet ? c.meet : c.noMeet, c.change],
+      facts: clientFacts(context, locale).slice(0, 3),
+      button: meet ? { label: c.button, href: meet } : { label: c.status, href: statusPage(context, locale) },
+      link: { label: c.whatsapp, href: whatsapp },
+    },
+    context.siteUrl,
+  );
+};
+
+/**
+ * To the client a few hours after their session: would they share a few
+ * words? The review page's link already holds their first name, consultation
+ * and booking reference (so the review shows they booked).
+ */
+export const reviewRequestEmail = (context: Context): RenderedEmail => {
+  const locale = bookingLocale(context.booking.locale);
+  const c = BOOKING_COPY[locale].review;
+  const v = values(context, locale);
+  const query = new URLSearchParams({ name: v.name, for: context.booking.service_slug, ref: context.booking.reference });
+  return render(
+    {
+      locale,
+      subject: fill(c.subject, v),
+      preview: c.preview,
+      badge: c.badge,
+      title: fill(c.title, v),
+      paragraphs: [fill(c.intro, v), c.ask, c.private],
+      facts: clientFacts(context, locale).slice(0, 2),
+      button: { label: c.button, href: `${context.siteUrl}/${locale}/review/?${query.toString()}` },
+    },
+    context.siteUrl,
+  );
+};
+
+/** To the client when Siddhesh moves a confirmed session (agreed with them): the new time, the same Meet link. */
+export const bookingMovedEmail = (context: Context & { previous: string }): RenderedEmail => {
+  const locale = bookingLocale(context.booking.locale);
+  const c = BOOKING_COPY[locale].moved;
+  const v = values(context, locale, { previous: formatWhen(context.previous, locale) });
+  const meet = context.booking.meet_url;
+  return render(
+    {
+      locale,
+      subject: fill(c.subject, v),
+      preview: c.preview,
+      badge: c.badge,
+      title: c.title,
+      paragraphs: [fill(c.intro, v), fill(c.previous, v), meet ? c.meet : c.noMeet],
+      facts: clientFacts(context, locale),
+      button: meet ? { label: c.button, href: meet } : { label: c.status, href: statusPage(context, locale) },
+      link: meet ? { label: c.status, href: statusPage(context, locale) } : undefined,
+    },
+    context.siteUrl,
+  );
+};
+
+/**
+ * To the client when a booking won't go ahead: declined by Siddhesh (with
+ * his note), or not confirmed in time. `refundPaise` when the payment had
+ * been charged; otherwise the hold is released.
+ */
+export const bookingDeclinedEmail = (context: Context & { note?: string; late?: boolean; refundPaise?: number }): RenderedEmail => {
+  const locale = bookingLocale(context.booking.locale);
+  const c = BOOKING_COPY[locale].declined;
+  const v = values(context, locale, {
+    note: context.note ?? "",
+    amount: formatAmount(context.refundPaise ?? context.booking.amount_paise, locale),
+  });
+  return render(
+    {
+      locale,
+      subject: fill(c.subject, v),
+      preview: c.preview,
+      badge: c.badge,
+      title: c.title,
+      paragraphs: [
+        fill(c.intro, v),
+        ...(context.late ? [c.late] : []),
+        ...(context.note ? [fill(c.note, v)] : []),
+        fill(context.refundPaise ? c.refund : c.release, v),
+      ],
+      facts: clientFacts(context, locale),
+      button: { label: c.button, href: `${context.siteUrl}/${locale}/book/${context.booking.service_slug}/` },
+    },
+    context.siteUrl,
+  );
+};
+
+/** To the client after they cancel: the hold released, what is refunded under the policy, or that nothing is (too late). */
+export const bookingCancelledEmail = (context: Context & { terms: { kind: "release" | "refund"; percent: number; amountPaise: number } }): RenderedEmail => {
+  const locale = bookingLocale(context.booking.locale);
+  const c = BOOKING_COPY[locale].cancelled;
+  const v = values(context, locale, {
+    amount: formatAmount(context.terms.amountPaise, locale),
+    percent: String(context.terms.percent),
+  });
+  return render(
+    {
+      locale,
+      subject: fill(c.subject, v),
+      preview: c.preview,
+      badge: c.badge,
+      title: c.title,
+      paragraphs: [fill(c.intro, v), fill(context.terms.kind === "release" ? c.release : context.terms.amountPaise > 0 ? c.refund : c.none, v)],
+      facts: clientFacts(context, locale),
+      button: { label: c.button, href: `${context.siteUrl}/${locale}/book/${context.booking.service_slug}/` },
+    },
+    context.siteUrl,
+  );
+};
+
+/** To the owner: a paid request to confirm, with everything the client gave; `taken` when the time is already confirmed for someone else. */
+export const ownerNewBookingEmail = (context: Context & { locale: BookingLocale; taken?: boolean }): RenderedEmail => {
+  const { locale, booking } = context;
+  const c = BOOKING_COPY[locale].owner;
+  const f = BOOKING_COPY[locale].facts;
+  const v = values(context, locale, { name: booking.contact_name });
+  const details = booking.details;
+  const facts: [string, string][] = [
+    [f.service, serviceName(booking.service_slug, locale, context.names)],
+    [f.when, formatWhen(booking.starts_at, locale)],
+    [f.confirmBy, v.deadline],
+    [f.client, booking.contact_name],
+    [f.phone, booking.contact_phone],
+    [f.email, booking.contact_email],
+  ];
+  const birth = birthLine(details.birth, locale);
+  const partner = birthLine(details.partner, locale);
+  if (birth) facts.push([f.birth, birth]);
+  if (partner) facts.push([f.partner, partner]);
+  if (typeof details.address === "string" && details.address) facts.push([f.property, details.address]);
+  if (typeof details.question === "string" && details.question) facts.push([f.question, details.question]);
+  facts.push([f.reference, booking.reference], [f.amount, v.amount]);
+  return render(
+    {
+      locale,
+      subject: fill(c.subject, v),
+      preview: fill(c.preview, v),
+      badge: c.badge,
+      title: c.title,
+      paragraphs: [fill(c.intro, v), ...(context.taken ? [c.taken] : [])],
+      facts,
+      button: { label: c.button, href: dashboardPage(context) },
+    },
+    context.siteUrl,
+  );
+};
+
+/** To the owner: a client cancelled (and what goes back to them). */
+export const ownerCancelledEmail = (context: Context & { locale: BookingLocale; returnedPaise: number }): RenderedEmail => {
+  const { locale, booking } = context;
+  const c = BOOKING_COPY[locale].owner;
+  const v = values(context, locale, { name: booking.contact_name, amount: formatAmount(context.returnedPaise, locale) });
+  return render(
+    {
+      locale,
+      subject: fill(c.cancelledSubject, v),
+      preview: fill(c.cancelledIntro, v),
+      badge: BOOKING_COPY[locale].cancelled.badge,
+      title: c.cancelledTitle,
+      paragraphs: [fill(c.cancelledIntro, v), context.returnedPaise > 0 ? fill(c.cancelledRefund, v) : c.cancelledNone],
+      facts: clientFacts(context, locale),
+      button: { label: c.open, href: dashboardPage(context) },
+    },
+    context.siteUrl,
+  );
+};

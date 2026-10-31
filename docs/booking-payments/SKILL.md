@@ -1,16 +1,121 @@
 ---
 name: vidhilikhit-booking-payments
-description: Planned consultation booking and Razorpay payment flow for Vidhilikhit — booking states, slot holds, approval by Siddhesh, Google Meet, test vs live keys. Use before touching booking or payment code.
+description: Consultation booking and Razorpay payments in Vidhilikhit — the booking page and status page, open times (only confirmed sessions take a time; many clients may request one), held (manual-capture) payments charged only when Siddhesh confirms, confirming at another time, rescheduling, Google Calendar with Meet links, cancellations and refunds under the policy, the webhook and the 5-minute sweep. Use before touching booking or payment code.
 ---
 
-# Booking and payments — planned (Phase 4)
+# Booking and payments
 
-Not built yet. Design: docs/PLAN.md §8.
+Built in Phase 4. Design notes: `docs/PLAN.md` §8. The backend side is in `docs/backend/SKILL.md`, the tables in `docs/supabase/SKILL.md`.
 
-- States: `held → awaiting_approval → confirmed → completed | no_show`; `awaiting_approval → declined → refund_pending → refunded`; `confirmed → rescheduled`; `held → expired`. Every change logged in `booking_events`.
-- Slot hold 10 minutes during payment; unapproved bookings auto-declined 2 h before the slot; refunds done by hand in Razorpay and marked in the dashboard.
-- Razorpay: developer's **test** account now (keys in Supabase secrets only), Siddhesh's live account at launch. Webhook is the source of truth (signature-verified).
-- Confirm → Google Calendar event with Meet link; emails via Resend HTTP API.
-- Test cards / UPI: see docs/PLAN.md and Razorpay's test-card docs. In test mode a cancelled payment counts as success — test cancellations in live mode.
+## The journey
 
-Fill this skill in when Phase 4 starts.
+1. **Book** (`/book/<slug>/`, `BookingFlow`): time → details → contact → pay, one step open at a time (finished steps fold into a line with "Change").
+   - **Time:** today + 30 days. A strip of days (closed or full days dimmed), then that day's times grouped into morning, afternoon and evening. Times are IST; visitors abroad also see their own time for the one they pick.
+   - **Details**, by the consultation's `asks` (`services.config.ts`):
+     - `birth`: birth details;
+     - `couple`: two people (Match Making);
+     - `property`: the address (Vastu);
+     - `question`: just the question (Prasna).
+     - Every consultation also offers an optional note.
+     - Saved birth details on the device fill it, and Kundli Milan's pair for Match Making.
+   - **Contact:** name, email, WhatsApp number (`PhoneField`, international form). A signed-in visitor's profile fills it, and so does a guest's last booking (`vl-booking-contact` on the device).
+   - **Pay:** `POST /bookings/order` records the request (`held`) and makes a Razorpay order; Razorpay Checkout opens (`src/lib/payments/checkout.ts`, script loaded on demand). The visitor has **10 minutes** to pay ("Finish paying within 08:42"); if the window is closed, "Pay now" reuses the same order. After that, the visitor chooses a time again.
+   - **Requests don't take a time.** Several clients may request the same time; only a **confirmed** session removes it from the open times. Siddhesh picks which request to confirm and confirms the others at another time or declines them.
+2. **Paid = held, not charged.** Orders use **manual capture**: the payment is only authorised.
+   - Checkout's handler calls `POST /bookings/verify` (signature checked).
+   - The `payment.authorized` webhook does the same if the visitor closed the tab. Whichever comes first wins; the second changes nothing.
+   - The booking becomes `awaiting_approval` with a `confirm_by` deadline. The client gets "Booking received" and the team gets "New request" (everyone with booking emails on in the dashboard's Team page; by default the owners).
+3. **Status page** (`/book/status/?id=…`): reads the booking by its long random id and refreshes every 6 s while waiting. It shows:
+   - the status card;
+   - the details and payment line;
+   - a three-step timeline;
+   - Join Meet and Add to Google Calendar once confirmed;
+   - links to the account and to WhatsApp.
+4. **Siddhesh confirms** in the dashboard (`/dashboard/`, `docs/dashboard/SKILL.md`), at the asked time or **at another time** agreed with the client by phone or WhatsApp ("Confirm at another time"). A time already confirmed for someone else is refused before anything is charged. Then the payment is captured (charged), and:
+   - a Google Calendar event with a Meet link is made on the connected account, and Google emails the client the invitation;
+   - the client gets "Confirmed" with the Meet link (and, when moved, the time they first asked for).
+   - Without a Google connection it is still confirmed, and the dashboard says to send the link by hand.
+5. **Or moves a confirmed session** ("Move to another time", after agreeing with the client): the booking keeps its status with the new time, the calendar event moves (Google tells the client), and the client gets "Your session has a new time". The owner can choose any open time, with no minimum notice.
+6. **Or declines** (optional note). The booking becomes `declined` and nothing is charged. Razorpay can't release a held payment early, so **the money returns when the capture window ends (24 h after paying)**; banks then take their usual 5–7 days.
+7. **The sweep** (every 5 min):
+   - drops orders that were never paid;
+   - declines bookings past `confirm_by` (client emailed, payment released);
+   - marks confirmed sessions completed an hour after they end;
+   - emails **reminders** and **review requests** (below).
+8. **Reminder** (`claim_reminders()`): 24 hours before a confirmed session: how to get ready (birth details, questions), the Meet link, and WhatsApp (the published number, with a message about the booking) for another time. Not when it was confirmed or moved within those 24 hours (that email just went), nor in its last hour; a moved session is reminded again for its new time (`bookings.reminded_for`).
+9. **Review request** (`claim_review_requests()`): 3 hours after a completed session, sent only between 9:00 and 20:00 IST (so an evening session's goes the next morning), for sessions in the last 7 days. The button opens the review page with the first name, consultation and reference filled in. A client who has reviewed (that booking or under their email) isn't asked, and nobody is asked more than once in 60 days (`bookings.review_asked_at`).
+   - Both are claimed in the database (so overlapping sweeps can't send twice), recorded in the booking's history once sent ("Reminder emailed", "Review request emailed"), and given back for the next sweep when the email fails. Timings: `sessionEmails` in `booking.config.ts`.
+
+## Rules (`src/config/booking.config.ts`)
+
+Siddhesh changes the hours, gap, start times, notice and booking window on the dashboard's **Availability** page (`public.availability`, `docs/dashboard/SKILL.md`); the backend lays them over this file each time it works out open times, so the booking page follows at once. The values below apply until something is saved there. The payment, confirmation and refund rules stay in the file only, because the refund policy's words depend on them.
+
+| Setting | Value |
+|---|---|
+| Hours (IST) | Mon–Sat 10:00–13:00 and 17:00–20:00; Sunday off |
+| Gap after each session | 10 min (stored per booking as `gap_minutes`; `busy_until` = end + gap) |
+| Start times | every 30 min from opening |
+| Minimum notice | 6 h |
+| Bookable days | today + 30 |
+| Time to pay | 10 min (the order is then dropped; a later payment still revives it) |
+| Capture window | 24 h (Razorpay's maximum is 3–5 days) |
+| Confirm by | the earlier of 2 h before the session and 24 h − 30 min after paying (`confirmDeadline`) |
+| Refunds | ≥ 24 h before a confirmed session: 100%; later: nothing (one free reschedule instead, done by Siddhesh); after it starts: no cancelling |
+
+The backend reads the same config and the same rules code (`src/lib/booking-rules/`: `slots.ts`, `refunds.ts`), so it accepts exactly the times the page offered and charges the price in `services.config.ts`. It never takes a price from the browser. Those files import by relative path only (the backend can't resolve `@/`).
+
+Open times = working hours − confirmed sessions (with their gap) − time off − Google Calendar busy times − minimum notice. Siddhesh adds time off on the Availability page (whole days or part of a day; bookings already made stay) or as a busy event in the connected Google Calendar. If Google can't be reached, times are offered without it (each booking is still confirmed by hand); if the saved hours can't be read, the file's values apply. The owner's picker (`GET /admin/bookings/:id/times`) uses the same rules without the minimum notice and up to 60 days ahead, and leaves the booking's own time and calendar event out of the busy times.
+
+## States
+
+`held` → `awaiting_approval` → `confirmed` → `completed`, with these side paths:
+- `held` → `expired`: not paid in time. A payment arriving later revives it as a request (even if the time was confirmed for someone since: the owner's email warns, and he confirms it at another time or declines).
+- `awaiting_approval` → `declined`: by Siddhesh or the sweep; the hold is released.
+- `awaiting_approval` → `cancelled`: by the client; the hold is released.
+- `confirmed` → `refund_pending` → `refunded`: client cancellation 24 h or more before (100%), or Siddhesh cancelling (100%). The calendar event is removed.
+- `confirmed` → `cancelled`: the client cancelled less than 24 h before: no refund, the calendar event is removed and the time freed.
+- `confirmed` → `confirmed`: rescheduled (recorded as `rescheduled` with the old time).
+
+Every change goes through `move_booking()` (one step, recorded in `booking_events`, refuses if the booking already moved; it can also change the time). Two **confirmed** sessions can't overlap: an exclusion constraint on `[starts_at, busy_until)` where `status = 'confirmed'`. Requests may overlap freely.
+
+## The dashboard and the client's list
+
+- **Dashboard** (owner and admins, `/dashboard/`, `docs/dashboard/SKILL.md`):
+  - **Requests to confirm**: soonest deadline first, each showing whether its time is already confirmed for someone else and how many other requests want it, with the client's details, Call / WhatsApp / email, and Confirm, Confirm at another time or Decline (with a note);
+  - **Coming up**: today's and tomorrow's sessions with Join Meet; each booking's page offers Move to another time and Cancel and refund;
+  - the Google Calendar connection.
+  - The owner's emails link to the booking's page (`/dashboard/booking/?id=…`).
+- **My bookings** (account page, `AccountBookings.tsx`):
+  - shows only the person's own bookings, with the payment line (held / paid / refunded / released) and a Details link to the status page;
+  - "Cancel booking" first shows exactly what goes back (`cancellationTerms`, the same function the backend uses). Under 24 hours nothing goes back, so the panel leads with "Ask to move it" on WhatsApp (the policy's free reschedule, which Siddhesh does in the dashboard) and offers "Cancel without refund" second.
+
+## Razorpay
+
+- **Keys:** test keys now (the developer's account), Siddhesh's live keys at launch. All are backend secrets: `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`. The key id reaches the browser only inside the order response.
+- **Webhook:** `…/functions/v1/api/webhooks/razorpay`, signature checked with HMAC-SHA256. It needs these events:
+  - **`payment.authorized`** (required; it records payments when the tab was closed);
+  - `payment.captured`, `payment.failed`, `order.paid`;
+  - `refund.created`, `refund.processed`, `refund.failed`.
+- **Refunds** use normal speed (instant refunds cost extra). A released authorisation arrives as a refund we didn't ask for and is recorded as `released`.
+- **Testing:**
+  - Use Razorpay's test cards, or the UPI IDs `success@razorpay` / `failure@razorpay`.
+  - In test mode, a payment cancelled in the bank's window can count as a success, so test cancellations again in live mode before launch.
+
+## Emails
+
+Sent by the backend through Brevo, or Resend while there's no Brevo key (`supabase/functions/_shared/emails/booking-*.ts`, en/hi/mr, in the booking's language):
+- to the client: received, confirmed (Meet link; the first-asked time when confirmed at another time), new time (rescheduled), declined, cancelled (what goes back, or that nothing does), notes from your session (when Siddhesh shares them from the dashboard), the reminder the day before, and the review request after;
+- to the team members with booking emails on (Team page; by default the owners): new request (warning when its time is already confirmed for someone else), client cancelled (in their profile's language). Their buttons open the booking in the dashboard.
+
+They need the backend secret `BREVO_API_KEY` (or, for testing, `RESEND_API_KEY`) and `EMAIL_FROM`. Without a key, bookings still work but no email is sent and nothing reports it, so check `npx supabase secrets list` first when an email doesn't arrive; failed sends are in the function logs (`email <key> failed (brevo): …`).
+
+Until a sending domain is verified, Resend delivers only to the Resend account's own address. The owner's emails therefore work, but the client's need the domain step (`docs/supabase/SKILL.md`). The Google Calendar invitation with the Meet link is sent by Google itself, so it reaches clients regardless.
+
+## Feature flag
+
+`features.config.ts` → `booking` is on in preview builds (`NEXT_PUBLIC_SITE_ENV=preview`) and off in production until launch. When it is off, the consultation buttons open WhatsApp ("Book on WhatsApp") and `/book/*` returns 404. At launch, with live keys in place, set it to `true`.
+
+## Not yet
+
+- Reminders before sessions, review requests after them, and client self-service rescheduling. Today, "Ask to move it" goes to WhatsApp and Siddhesh moves it in the dashboard.
+- Receipts as PDF in the account.

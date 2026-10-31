@@ -22,22 +22,27 @@
       "subtitle": "Simple from the first message to the remedies you take home.",
       "steps": [
         {
+          "icon": "choose",
           "title": "Choose",
           "text": "Pick the consultation that fits your question."
         },
         {
+          "icon": "details",
           "title": "Share details",
           "text": "Send your birth details and confirm the payment."
         },
         {
+          "icon": "calendar",
           "title": "Get a time",
           "text": "Siddhesh confirms a time that suits you both."
         },
         {
+          "icon": "meet",
           "title": "Meet online",
           "text": "Talk one-to-one on Google Meet, from anywhere."
         },
         {
+          "icon": "remedies",
           "title": "Take it home",
           "text": "Keep your notes and remedies to follow at your own pace."
         }

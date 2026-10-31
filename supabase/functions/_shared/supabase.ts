@@ -1,0 +1,85 @@
+import type { BackendEnv } from "./env.ts";
+import type { Fetch } from "./http.ts";
+
+/** A refused database request; `code` is Postgres's (e.g. 23P01 = overlapping booking). */
+export class DbError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = "DbError";
+  }
+}
+
+/** Postgres: an exclusion constraint refused the row (two live bookings at the same time). */
+export const OVERLAP = "23P01";
+
+/**
+ * The backend's own database access through Supabase's REST API, with the
+ * secret key (row-level security doesn't apply). Plain `fetch`, so it runs
+ * anywhere; paths are PostgREST's (`bookings?id=eq.…`).
+ */
+export const createDb = (env: BackendEnv, fetcher: Fetch) => {
+  const key = env.supabaseSecretKey;
+  // New-style secret keys aren't JWTs and go in `apikey` only; a legacy service-role key also goes in Authorization.
+  const auth: Record<string, string> = key.startsWith("sb_secret_") ? { apikey: key } : { apikey: key, Authorization: `Bearer ${key}` };
+
+  const call = async <T>(path: string, init: { method?: string; body?: unknown; prefer?: string } = {}): Promise<T> => {
+    const response = await fetcher(`${env.supabaseUrl}/rest/v1/${path}`, {
+      method: init.method ?? "GET",
+      headers: { ...auth, "Content-Type": "application/json", ...(init.prefer ? { Prefer: init.prefer } : {}) },
+      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+    });
+    const text = await response.text();
+    const body: unknown = text ? JSON.parse(text) : null;
+    if (!response.ok) {
+      const error = (body ?? {}) as { code?: string; message?: string };
+      throw new DbError(response.status, error.code ?? "", error.message ?? text);
+    }
+    return body as T;
+  };
+
+  return {
+    /** Rows matching a PostgREST query, e.g. `bookings?select=*&id=eq.<id>`. */
+    select: <T>(query: string) => call<T[]>(query),
+    /** Inserts one row and returns it. */
+    insert: async <T>(table: string, row: object): Promise<T> => {
+      const [created] = await call<T[]>(table, { method: "POST", body: row, prefer: "return=representation" });
+      if (!created) throw new Error(`insert into ${table} returned nothing`);
+      return created;
+    },
+    /** Inserts or replaces a row by its primary key. */
+    upsert: (table: string, row: object) =>
+      call<unknown>(table, { method: "POST", body: row, prefer: "resolution=merge-duplicates,return=minimal" }),
+    /** Updates the rows matching `query` and returns them (empty when none matched). */
+    update: <T>(query: string, patch: object) => call<T[]>(query, { method: "PATCH", body: patch, prefer: "return=representation" }),
+    /** Deletes the rows matching `query`. */
+    remove: (query: string) => call<unknown>(query, { method: "DELETE" }),
+    /** Calls a database function. */
+    rpc: <T>(name: string, args: object = {}) => call<T>(`rpc/${name}`, { method: "POST", body: args }),
+  };
+};
+
+export type Db = ReturnType<typeof createDb>;
+
+/** Who sent a request, from their access token (checked by Supabase Auth); null when it isn't valid. */
+export const visitorFrom = async (env: BackendEnv, fetcher: Fetch, token: string): Promise<{ id: string; email: string } | null> => {
+  const response = await fetcher(`${env.supabaseUrl}/auth/v1/user`, {
+    headers: { apikey: env.supabasePublishableKey, Authorization: `Bearer ${token}` },
+  });
+  if (!response.ok) return null;
+  const user = (await response.json()) as { id?: string; email?: string };
+  return user.id ? { id: user.id, email: user.email ?? "" } : null;
+};
+
+/** Whether the token's owner is an admin (`is_admin()`, asked as them, so the database decides). */
+export const isAdmin = async (env: BackendEnv, fetcher: Fetch, token: string): Promise<boolean> => {
+  const response = await fetcher(`${env.supabaseUrl}/rest/v1/rpc/is_admin`, {
+    method: "POST",
+    headers: { apikey: env.supabasePublishableKey, Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: "{}",
+  });
+  return response.ok && (await response.json()) === true;
+};

@@ -1,0 +1,642 @@
+"use client";
+
+import { ArrowDown, ArrowUp, CalendarCheck, Check, Copy, Download, EyeOff, Mail, MessageCircle, Pencil, Plus, RotateCw, Star, Trash2, X } from "lucide-react";
+import { AnimatePresence, m } from "motion/react";
+import Link from "next/link";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Button } from "@/components/common/Button";
+import { NativeSelect } from "@/components/common/form/NativeSelect";
+import { fieldClass, labelClass } from "@/components/common/form/styles";
+import { EASE_OUT_SOFT } from "@/components/common/motion/presets";
+import { i18nConfig } from "@/config/i18n.config";
+import { addReviews, deleteReview, loadReviews, saveOrder, updateReview, websiteOrder, type ReviewChange } from "@/lib/dashboard/reviews-data";
+import { fillTemplate, formatDateTime } from "@/lib/format";
+import { cn } from "@/lib/utils/cn";
+import type { DashboardReview, Locale, ReviewStatus } from "@/types";
+import type { DashboardContent } from "../dashboard.schema";
+import { useDashboard } from "../DashboardShell";
+import { IST } from "../parts";
+import { usePublish } from "../publish/PublishProvider";
+import { Panel, Segmented } from "../ui/controls";
+import { useToast } from "../ui/Toaster";
+
+type Labels = DashboardContent["reviews"];
+type Load = { status: "loading" } | { status: "error" } | { status: "ready"; reviews: DashboardReview[] };
+
+/** A review from the website's files (the seed), for bringing them into the dashboard. */
+export type SeedReview = { name: string; text: string; lang: Locale; service?: string; place?: string; highlight?: string };
+
+type ReviewsPageProps = {
+  services: { slug: string; name: string }[];
+  /** The real reviews in `src/content/reviews.json` (samples left out). */
+  seed: SeedReview[];
+};
+
+const TABS: ReviewStatus[] = ["pending", "approved", "hidden"];
+const MIN_WORDS = 10;
+
+/** The review's words with its highlight under a soft gold marker. */
+function Words({ review }: { review: Pick<DashboardReview, "text" | "highlight" | "lang"> }) {
+  const at = review.highlight ? review.text.indexOf(review.highlight) : -1;
+  return (
+    <blockquote lang={review.lang} className="whitespace-pre-line text-pretty leading-relaxed text-fg">
+      {at < 0 || !review.highlight ? (
+        review.text
+      ) : (
+        <>
+          {review.text.slice(0, at)}
+          <mark className="rounded-sm bg-transparent bg-[linear-gradient(transparent_55%,rgb(var(--c-accent)/0.4)_55%)] text-fg">{review.highlight}</mark>
+          {review.text.slice(at + review.highlight.length)}
+        </>
+      )}
+    </blockquote>
+  );
+}
+
+/** Editing a review: typos only, its details, and a highlight picked by selecting words. */
+function EditReview({
+  review,
+  services,
+  labels,
+  onSave,
+  onCancel,
+}: {
+  review: DashboardReview;
+  services: ReviewsPageProps["services"];
+  labels: Labels;
+  onSave: (change: ReviewChange) => Promise<void>;
+  onCancel: () => void;
+}) {
+  const e = labels.edit;
+  const words = useRef<HTMLTextAreaElement>(null);
+  const [draft, setDraft] = useState({
+    name: review.name,
+    text: review.text,
+    place: review.place ?? "",
+    serviceSlug: review.serviceSlug ?? "",
+    lang: review.lang,
+    highlight: review.highlight ?? "",
+  });
+  const [saving, setSaving] = useState(false);
+  const highlightOk = !draft.highlight || draft.text.includes(draft.highlight);
+  const valid = draft.name.trim().length > 0 && draft.text.trim().length >= MIN_WORDS && highlightOk;
+
+  const useSelection = () => {
+    const area = words.current;
+    if (!area) return;
+    const picked = area.value.slice(area.selectionStart, area.selectionEnd).trim();
+    if (picked.length >= 2) setDraft({ ...draft, highlight: picked.slice(0, 200) });
+  };
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!valid) return;
+    setSaving(true);
+    await onSave({
+      name: draft.name,
+      text: draft.text,
+      place: draft.place,
+      serviceSlug: draft.serviceSlug || null,
+      lang: draft.lang,
+      highlight: draft.highlight || null,
+    });
+    setSaving(false);
+  };
+
+  return (
+    <form onSubmit={submit} className="space-y-4">
+      <p className="rounded-2xl bg-accent/10 px-4 py-2.5 text-sm text-fg">{e.note}</p>
+      <label className="block">
+        <span className={labelClass}>{e.words}</span>
+        <textarea ref={words} lang={draft.lang} value={draft.text} rows={5} maxLength={1500} onChange={(event) => setDraft({ ...draft, text: event.target.value })} className={cn(fieldClass, "resize-y leading-relaxed")} />
+      </label>
+      <div>
+        <p className={labelClass}>{e.highlight}</p>
+        <div className="mt-1.5 flex flex-wrap items-center gap-2">
+          <span className={cn("min-w-0 flex-1 truncate rounded-xl px-3 py-2 text-sm", draft.highlight ? "bg-accent/15 text-fg" : "bg-subtle text-muted")}>{draft.highlight || e.noHighlight}</span>
+          <Button variant="secondary" className="h-10 px-4" onMouseDown={(event) => event.preventDefault()} onClick={useSelection}>
+            {e.useSelection}
+          </Button>
+          {draft.highlight ? (
+            <Button variant="ghost" className="h-10 px-3" onClick={() => setDraft({ ...draft, highlight: "" })}>
+              {e.removeHighlight}
+            </Button>
+          ) : null}
+        </div>
+        <p className={cn("mt-1.5 text-xs", highlightOk ? "text-muted" : "text-rose-700 dark:text-rose-300")}>{highlightOk ? e.highlightHint : e.highlightMissing}</p>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className="block">
+          <span className={labelClass}>{e.name}</span>
+          <input value={draft.name} maxLength={60} onChange={(event) => setDraft({ ...draft, name: event.target.value })} className={fieldClass} />
+        </label>
+        <label className="block">
+          <span className={labelClass}>{e.place}</span>
+          <input value={draft.place} maxLength={60} onChange={(event) => setDraft({ ...draft, place: event.target.value })} className={fieldClass} />
+        </label>
+        <div>
+          <p className={labelClass}>{e.service}</p>
+          <NativeSelect
+            className="mt-1.5"
+            label={e.service}
+            value={draft.serviceSlug}
+            options={[{ value: "", label: labels.add.none }, ...services.map((service) => ({ value: service.slug, label: service.name }))]}
+            onChange={(serviceSlug) => setDraft({ ...draft, serviceSlug })}
+          />
+        </div>
+        <div>
+          <p className={labelClass}>{e.language}</p>
+          <div className="mt-1.5">
+            <Segmented label={e.language} value={draft.lang} onChange={(lang) => setDraft({ ...draft, lang })} options={i18nConfig.locales.map((code) => ({ value: code, label: i18nConfig.settings[code].label }))} />
+          </div>
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" disabled={!valid || saving}>
+          {e.save}
+        </Button>
+        <Button variant="ghost" onClick={onCancel}>
+          {e.cancel}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+type CardProps = {
+  review: DashboardReview;
+  services: ReviewsPageProps["services"];
+  labels: Labels;
+  first: boolean;
+  last: boolean;
+  onChange: (change: ReviewChange, message: string) => Promise<boolean>;
+  onMove: (by: -1 | 1) => void;
+  onDelete: () => void;
+};
+
+/** One review: who, where, which consultation and language, how it came, the words, and what can be done with it. */
+function ReviewCard({ review, services, labels, first, last, onChange, onMove, onDelete }: CardProps) {
+  const c = labels.card;
+  const [editing, setEditing] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const service = services.find((item) => item.slug === review.serviceSlug)?.name ?? review.serviceSlug;
+  const details = [review.place, service].filter(Boolean).join(" · ");
+  const iconButton =
+    "grid size-9 place-items-center rounded-full text-muted transition-colors hover:bg-subtle hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-25";
+
+  return (
+    <m.li
+      layout
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, x: 30, transition: { duration: 0.2 } }}
+      transition={{ duration: 0.3, ease: EASE_OUT_SOFT }}
+      className={cn("rounded-3xl border bg-surface p-5", review.status === "approved" && first ? "border-accent-ink/40" : "border-border")}
+    >
+      <div className="flex flex-wrap items-start gap-3">
+        <span className="grid size-11 shrink-0 place-items-center rounded-full bg-primary font-display font-bold text-on-primary" aria-hidden>
+          {Array.from(review.name)[0]?.toUpperCase()}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="flex flex-wrap items-center gap-2">
+            <span className="font-semibold text-fg">{review.name}</span>
+            {review.status === "approved" && first ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-accent/15 px-2 py-0.5 text-[11px] font-semibold text-accent-ink">
+                <Star className="size-3 fill-current" aria-hidden />
+                {c.first}
+              </span>
+            ) : null}
+            {review.bookingId ? (
+              <Link
+                href={`/dashboard/booking/?id=${review.bookingId}`}
+                title={c.openBooking}
+                className="inline-flex items-center gap-1 rounded-full bg-emerald-600/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 hover:underline dark:text-emerald-300"
+              >
+                <CalendarCheck className="size-3" aria-hidden />
+                {c.booked}
+              </Link>
+            ) : null}
+            <span className="rounded-full bg-subtle px-2 py-0.5 text-[11px] font-medium text-muted">{i18nConfig.settings[review.lang].label}</span>
+          </p>
+          {details ? <p className="text-sm text-muted">{details}</p> : null}
+        </div>
+        {review.status === "approved" && !editing ? (
+          <span className="flex shrink-0">
+            <button type="button" disabled={first} onClick={() => onMove(-1)} aria-label={`${c.moveUp}: ${review.name}`} className={iconButton}>
+              <ArrowUp className="size-4" aria-hidden />
+            </button>
+            <button type="button" disabled={last} onClick={() => onMove(1)} aria-label={`${c.moveDown}: ${review.name}`} className={iconButton}>
+              <ArrowDown className="size-4" aria-hidden />
+            </button>
+          </span>
+        ) : null}
+      </div>
+
+      <div className="mt-4">
+        {editing ? (
+          <EditReview
+            review={review}
+            services={services}
+            labels={labels}
+            onCancel={() => setEditing(false)}
+            onSave={async (change) => {
+              if (await onChange(change, c.saved)) setEditing(false);
+            }}
+          />
+        ) : (
+          <Words review={review} />
+        )}
+      </div>
+
+      {editing ? null : (
+        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border pt-3">
+          <p className="min-w-0 flex-1 text-xs text-muted">
+            {c.sources[review.source]} · {fillTemplate(c.received, { time: formatDateTime(review.createdAt, "en", IST) })}
+            {review.email ? (
+              <>
+                {" · "}
+                <a href={`mailto:${review.email}`} title={c.email} className="inline-flex items-center gap-1 text-accent-ink hover:underline">
+                  <Mail className="size-3" aria-hidden />
+                  {review.email}
+                </a>
+              </>
+            ) : null}
+          </p>
+          <div className="flex flex-wrap items-center gap-1">
+            {review.status !== "approved" ? (
+              <Button className="h-9 px-4" onClick={() => onChange({ status: "approved" }, c.approved)}>
+                <Check className="size-4" aria-hidden />
+                {review.status === "hidden" ? c.show : c.approve}
+              </Button>
+            ) : null}
+            {review.status !== "hidden" ? (
+              <Button variant="ghost" className="h-9 px-3" onClick={() => onChange({ status: "hidden" }, c.hidden)}>
+                <EyeOff className="size-4" aria-hidden />
+                {c.hide}
+              </Button>
+            ) : null}
+            <Button variant="ghost" className="h-9 px-3" onClick={() => setEditing(true)}>
+              <Pencil className="size-4" aria-hidden />
+              {c.edit}
+            </Button>
+            {review.status !== "approved" ? (
+              <button type="button" onClick={() => setConfirming(true)} aria-label={`${c.delete}: ${review.name}`} className={cn(iconButton, "hover:bg-rose-600/10 hover:text-rose-700 dark:hover:text-rose-300")}>
+                <Trash2 className="size-4" aria-hidden />
+              </button>
+            ) : null}
+          </div>
+        </div>
+      )}
+      <AnimatePresence>
+        {confirming ? (
+          <m.div role="alertdialog" aria-label={c.deleteConfirm} initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mt-3 flex flex-wrap items-center gap-2 rounded-2xl bg-rose-600/[0.07] p-3 pl-4">
+            <p className="min-w-0 flex-1 text-sm text-fg">{c.deleteConfirm}</p>
+            <Button variant="ghost" className="h-9 px-3" onClick={() => setConfirming(false)}>
+              {c.keep}
+            </Button>
+            <button type="button" onClick={onDelete} className="inline-flex h-9 items-center rounded-full bg-rose-700 px-4 text-sm font-medium text-white hover:bg-rose-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+              {c.deleteYes}
+            </button>
+          </m.div>
+        ) : null}
+      </AnimatePresence>
+    </m.li>
+  );
+}
+
+/** Adding a review a client sent another way, with their permission. */
+function AddReview({ services, labels, onAdd, onClose }: { services: ReviewsPageProps["services"]; labels: Labels; onAdd: (review: SeedReview) => Promise<boolean>; onClose: () => void }) {
+  const a = labels.add;
+  const [draft, setDraft] = useState<SeedReview & { consent: boolean }>({ name: "", text: "", lang: "en", service: "", place: "", consent: false });
+  const [tried, setTried] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const valid = draft.name.trim().length > 0 && draft.text.trim().length >= MIN_WORDS && draft.consent;
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setTried(true);
+    if (!valid) return;
+    setSaving(true);
+    const added = await onAdd(draft);
+    setSaving(false);
+    if (added) onClose();
+  };
+  return (
+    <m.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.15 } }} transition={{ duration: 0.3, ease: EASE_OUT_SOFT }}>
+      <Panel title={a.title} text={a.text} actions={
+        <button type="button" onClick={onClose} aria-label={a.cancel} className="grid size-9 place-items-center rounded-full text-muted hover:bg-subtle hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+          <X className="size-4" aria-hidden />
+        </button>
+      }>
+        <form onSubmit={submit} noValidate className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="block">
+              <span className={labelClass}>{a.name}</span>
+              <input value={draft.name} maxLength={60} onChange={(event) => setDraft({ ...draft, name: event.target.value })} className={fieldClass} />
+            </label>
+            <label className="block">
+              <span className={labelClass}>{a.place}</span>
+              <input value={draft.place} maxLength={60} onChange={(event) => setDraft({ ...draft, place: event.target.value })} className={fieldClass} />
+            </label>
+          </div>
+          <label className="block">
+            <span className={labelClass}>{a.words}</span>
+            <textarea value={draft.text} rows={5} maxLength={1500} lang={draft.lang} onChange={(event) => setDraft({ ...draft, text: event.target.value })} className={cn(fieldClass, "resize-y leading-relaxed")} />
+          </label>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <p className={labelClass}>{a.language}</p>
+              <div className="mt-1.5">
+                <Segmented label={a.language} value={draft.lang} onChange={(lang) => setDraft({ ...draft, lang })} options={i18nConfig.locales.map((code) => ({ value: code, label: i18nConfig.settings[code].label }))} />
+              </div>
+            </div>
+            <div>
+              <p className={labelClass}>{a.service}</p>
+              <NativeSelect className="mt-1.5" label={a.service} value={draft.service ?? ""} options={[{ value: "", label: a.none }, ...services.map((service) => ({ value: service.slug, label: service.name }))]} onChange={(service) => setDraft({ ...draft, service })} />
+            </div>
+          </div>
+          <label className={cn("flex cursor-pointer items-start gap-3 rounded-2xl border p-4", tried && !draft.consent ? "border-rose-500/60" : "border-border")}>
+            <input type="checkbox" checked={draft.consent} onChange={(event) => setDraft({ ...draft, consent: event.target.checked })} className="mt-1 size-4 accent-primary" />
+            <span className="text-sm text-fg">{a.consent}</span>
+          </label>
+          {tried && !valid ? <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">{a.invalid}</p> : null}
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" disabled={saving}>
+              <Plus className="size-4" aria-hidden />
+              {a.save}
+            </Button>
+            <Button variant="ghost" onClick={onClose}>
+              {a.cancel}
+            </Button>
+          </div>
+        </form>
+      </Panel>
+    </m.div>
+  );
+}
+
+/** The link to send clients, to copy or share on WhatsApp. */
+function ShareLink({ labels }: { labels: Labels["share"] }) {
+  const [copied, setCopied] = useState(false);
+  const link = `${window.location.origin}/${i18nConfig.defaultLocale}/review/`;
+  return (
+    <Panel title={labels.title} text={labels.text}>
+      <p className="truncate rounded-xl bg-bg px-3 py-2 font-mono text-sm text-fg">{link}</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button
+          variant="secondary"
+          className="h-10 px-4"
+          onClick={() =>
+            navigator.clipboard.writeText(link).then(
+              () => setCopied(true),
+              () => setCopied(false),
+            )
+          }
+        >
+          {copied ? <Check className="size-4 text-emerald-600" aria-hidden /> : <Copy className="size-4" aria-hidden />}
+          {copied ? labels.copied : labels.copy}
+        </Button>
+        <a
+          href={`https://wa.me/?text=${encodeURIComponent(fillTemplate(labels.message, { link }))}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex h-10 items-center gap-2 rounded-full bg-brand-whatsapp px-4 text-sm font-medium text-white transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          <MessageCircle className="size-4" aria-hidden />
+          {labels.whatsapp}
+        </a>
+      </div>
+    </Panel>
+  );
+}
+
+/**
+ * Reviews (`/dashboard/reviews/`): new ones wait for a decision; approved ones
+ * are ordered as the website shows them (the first is featured); hidden ones
+ * can come back. Each can be edited for typos and given a gold highlight.
+ * Reviews sent another way can be added with the client's permission, and the
+ * site's current reviews brought in from its files. Changes show on the
+ * website after Publish.
+ */
+export function ReviewsPage({ services, seed }: ReviewsPageProps) {
+  const { content, refreshRequests } = useDashboard();
+  const r = content.reviews;
+  const toast = useToast();
+  const { refresh: refreshPublish, setSheetOpen } = usePublish();
+  const [load, setLoad] = useState<Load>({ status: "loading" });
+  const [attempt, setAttempt] = useState(0);
+  const [tab, setTab] = useState<ReviewStatus>("pending");
+  const [adding, setAdding] = useState(false);
+  const [importing, setImporting] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    loadReviews().then(
+      (reviews) => {
+        if (!active) return;
+        setLoad({ status: "ready", reviews });
+        if (!reviews.some((review) => review.status === "pending")) setTab("approved");
+      },
+      () => active && setLoad({ status: "error" }),
+    );
+    return () => {
+      active = false;
+    };
+  }, [attempt]);
+
+  const header = (
+    <header className="flex flex-wrap items-end justify-between gap-3">
+      <div className="min-w-0">
+        <h1 className="font-display text-3xl font-semibold text-fg">{r.title}</h1>
+        <p className="mt-1 max-w-2xl text-muted">{r.text}</p>
+      </div>
+      {adding ? null : (
+        <Button onClick={() => setAdding(true)}>
+          <Plus className="size-4" aria-hidden />
+          {r.add.button}
+        </Button>
+      )}
+    </header>
+  );
+
+  if (load.status !== "ready") {
+    return (
+      <div className="space-y-6">
+        {header}
+        {load.status === "error" ? (
+          <div role="alert" className="rounded-3xl border border-border bg-surface p-6 text-center">
+            <p className="text-fg">{content.gate.error}</p>
+            <Button variant="secondary" className="mt-4" onClick={() => setAttempt((count) => count + 1)}>
+              <RotateCw className="size-4" aria-hidden />
+              {content.gate.retry}
+            </Button>
+          </div>
+        ) : (
+          <p role="status" className="py-16 text-center text-muted">
+            {r.loading}
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  const { reviews } = load;
+  const of = (status: ReviewStatus) => {
+    const list = reviews.filter((review) => review.status === status);
+    return status === "approved" ? list.sort(websiteOrder) : list;
+  };
+  const shown = of(tab);
+  const canImport = seed.length > 0 && !reviews.some((review) => review.status !== "pending");
+
+  const replace = (next: DashboardReview) => setLoad({ status: "ready", reviews: reviews.map((review) => (review.id === next.id ? next : review)) });
+  const changed = () => {
+    refreshPublish();
+    refreshRequests();
+  };
+  const publishAction = { label: content.publish.short, run: () => setSheetOpen(true) };
+
+  const change = async (review: DashboardReview, update: ReviewChange, message: string) => {
+    try {
+      replace(await updateReview(review.id, update));
+      changed();
+      toast({ text: message, ...(update.status ? { action: publishAction } : {}) });
+      return true;
+    } catch {
+      toast({ text: content.common.error, tone: "error" });
+      return false;
+    }
+  };
+
+  const move = async (index: number, by: -1 | 1) => {
+    const list = of("approved");
+    const [item] = list.splice(index, 1);
+    if (!item) return;
+    list.splice(index + by, 0, item);
+    const positions = new Map(list.map((review, position) => [review.id, position]));
+    setLoad({ status: "ready", reviews: reviews.map((review) => (positions.has(review.id) ? { ...review, position: positions.get(review.id) ?? null } : review)) });
+    try {
+      await saveOrder(list.map((review) => review.id));
+      changed();
+    } catch {
+      toast({ text: content.common.error, tone: "error" });
+      setAttempt((count) => count + 1);
+    }
+  };
+
+  const remove = async (review: DashboardReview) => {
+    try {
+      await deleteReview(review.id);
+      setLoad({ status: "ready", reviews: reviews.filter((item) => item.id !== review.id) });
+      changed();
+      toast({ text: r.card.deleted });
+    } catch {
+      toast({ text: content.common.error, tone: "error" });
+    }
+  };
+
+  const add = async (review: SeedReview) => {
+    try {
+      const [created] = await addReviews([
+        { name: review.name, text: review.text, lang: review.lang, serviceSlug: review.service || null, place: review.place || null, highlight: null, source: "added" },
+      ]);
+      if (created) setLoad({ status: "ready", reviews: [created, ...reviews] });
+      setTab("approved");
+      changed();
+      toast({ text: r.add.added, action: publishAction });
+      return true;
+    } catch {
+      toast({ text: content.common.error, tone: "error" });
+      return false;
+    }
+  };
+
+  const bringIn = async () => {
+    setImporting(true);
+    try {
+      const created = await addReviews(
+        seed.map((review, position) => ({
+          name: review.name,
+          text: review.text,
+          lang: review.lang,
+          serviceSlug: review.service ?? null,
+          place: review.place ?? null,
+          highlight: review.highlight ?? null,
+          source: "imported",
+          position,
+        })),
+      );
+      setLoad({ status: "ready", reviews: [...created, ...reviews] });
+      setTab("approved");
+      changed();
+      toast({ text: fillTemplate(r.import.done, { count: created.length }), action: publishAction });
+    } catch {
+      toast({ text: content.common.error, tone: "error" });
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {header}
+      <AnimatePresence>{adding ? <AddReview key="add" services={services} labels={r} onAdd={add} onClose={() => setAdding(false)} /> : null}</AnimatePresence>
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <div className="space-y-4">
+          <div role="tablist" aria-label={r.title} className="flex gap-1 overflow-x-auto rounded-full bg-subtle p-1 [scrollbar-width:none]">
+            {TABS.map((status) => {
+              const count = of(status).length;
+              const selected = tab === status;
+              return (
+                <button
+                  key={status}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() => setTab(status)}
+                  className={cn(
+                    "inline-flex h-10 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+                    selected ? "bg-surface text-fg shadow-sm" : "text-muted hover:text-fg",
+                  )}
+                >
+                  {r.tabs[status]}
+                  <span className={cn("rounded-full px-1.5 text-xs tabular-nums", status === "pending" && count > 0 ? "bg-accent text-on-accent" : "bg-bg text-muted")}>{count}</span>
+                </button>
+              );
+            })}
+          </div>
+          {shown.length === 0 ? (
+            <p className="rounded-3xl border border-dashed border-border px-5 py-10 text-center text-muted">{r.empty[tab]}</p>
+          ) : (
+            <ul className="space-y-3">
+              <AnimatePresence initial={false}>
+                {shown.map((review, index) => (
+                  <ReviewCard
+                    key={review.id}
+                    review={review}
+                    services={services}
+                    labels={r}
+                    first={index === 0}
+                    last={index === shown.length - 1}
+                    onChange={(update, message) => change(review, update, message)}
+                    onMove={(by) => move(index, by)}
+                    onDelete={() => remove(review)}
+                  />
+                ))}
+              </AnimatePresence>
+            </ul>
+          )}
+        </div>
+        <div className="space-y-6 lg:sticky lg:top-8">
+          {canImport ? (
+            <Panel title={r.import.title} text={fillTemplate(r.import.text, { count: seed.length })}>
+              <Button variant="secondary" disabled={importing} onClick={bringIn}>
+                <Download className="size-4" aria-hidden />
+                {r.import.button}
+              </Button>
+            </Panel>
+          ) : null}
+          <ShareLink labels={r.share} />
+        </div>
+      </div>
+    </div>
+  );
+}

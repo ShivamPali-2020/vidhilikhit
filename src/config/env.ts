@@ -15,6 +15,9 @@ const publicEnvSchema = z.object({
   supabaseUrl: z.url(),
   supabasePublishableKey: z.string().startsWith("sb_publishable_"),
   apiUrl: z.url(),
+  /** Search Console / Bing Webmaster ownership tokens (the `content` of their meta tag); optional. */
+  googleSiteVerification: z.string().min(1).optional(),
+  bingSiteVerification: z.string().min(1).optional(),
 });
 
 export type PublicEnv = z.infer<typeof publicEnvSchema>;
@@ -30,6 +33,8 @@ export const getPublicEnv = (): PublicEnv => {
     supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
     supabasePublishableKey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     apiUrl: process.env.NEXT_PUBLIC_API_URL,
+    googleSiteVerification: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION || undefined,
+    bingSiteVerification: process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION || undefined,
   });
   if (!result.success) {
     throw new Error(

@@ -1,17 +1,28 @@
 import { describe, expect, it } from "vitest";
 import { getSectionDefinition } from "@/components/section/registry";
 import { i18nConfig } from "@/config/i18n.config";
+import { getDashboardContent } from "@/components/dashboard/dashboard.schema";
+import { bookingSchema } from "@/components/section/booking/booking.schema";
+import { rashifalDetailSchema } from "@/components/section/rashifal-detail/rashifal-detail.schema";
 import { aboutPageConfig } from "@/config/pages/about.config";
+import { accountPageConfig } from "@/config/pages/account.config";
 import { contactPageConfig } from "@/config/pages/contact.config";
 import { homePageConfig } from "@/config/pages/home.config";
+import { horoscopePageConfig, horoscopeRashiPageConfig } from "@/config/pages/horoscope.config";
+import { kundliMatchingPageConfig } from "@/config/pages/kundli-matching.config";
+import { kundliPageConfig } from "@/config/pages/kundli.config";
 import { legalPageConfig } from "@/config/pages/legal.config";
+import { manglikPageConfig } from "@/config/pages/manglik.config";
+import { panchangPageConfig } from "@/config/pages/panchang.config";
 import { remediesPageConfig } from "@/config/pages/remedies.config";
+import { reviewPageConfig } from "@/config/pages/review.config";
 import { reviewsPageConfig } from "@/config/pages/reviews.config";
 import { servicePageConfig } from "@/config/pages/service.config";
 import { servicesPageConfig } from "@/config/pages/services.config";
 import { remediesConfig } from "@/config/remedies.config";
 import { servicesConfig } from "@/config/services.config";
 import { getRemedies, getReviews, getServices } from "@/lib/catalog/get-catalog";
+import { getAstroNames, getRashifalTemplates } from "@/lib/content/get-astro-content";
 import { getPageContent } from "@/lib/content/get-page-content";
 import { getDictionary } from "@/lib/i18n/dictionary";
 import type { PageConfig, PageKey } from "@/types";
@@ -25,16 +36,24 @@ const keyPaths = (value: unknown, prefix = ""): string[] =>
 /** Each content file and the page layout that renders it. */
 const pages: [PageKey, PageConfig][] = [
   ["home", homePageConfig],
+  ["account", accountPageConfig],
   ["services", servicesPageConfig],
   ["service", servicePageConfig],
   ["about", aboutPageConfig],
   ["remedies", remediesPageConfig],
   ["reviews", reviewsPageConfig],
+  ["review", reviewPageConfig],
   ["contact", contactPageConfig],
   ["privacy", legalPageConfig],
   ["terms", legalPageConfig],
   ["refund", legalPageConfig],
   ["disclaimer", legalPageConfig],
+  ["kundli", kundliPageConfig],
+  ["kundliMatching", kundliMatchingPageConfig],
+  ["manglik", manglikPageConfig],
+  ["panchang", panchangPageConfig],
+  ["horoscope", horoscopePageConfig],
+  ["horoscopeRashi", horoscopeRashiPageConfig],
 ];
 
 const slugs = new Set<string>(servicesConfig.map((service) => service.slug));
@@ -54,6 +73,39 @@ describe("content files", () => {
         const result = getSectionDefinition(section.type).schema.safeParse(sections[section.id]);
         expect(result.success, `${page} (${locale}) → ${section.id}: ${result.error?.message ?? ""}`).toBe(true);
       }
+    }
+  });
+
+  it("has valid words around each Rashifal reading in every language", async () => {
+    for (const locale of i18nConfig.locales) {
+      const { sections } = await getPageContent("horoscopeRashi", locale);
+      const result = rashifalDetailSchema.safeParse(sections.reading);
+      expect(result.success, `horoscope-rashi (${locale}): ${result.error?.message ?? ""}`).toBe(true);
+    }
+  });
+
+  it("has the booking and status pages' words in every language", async () => {
+    for (const locale of i18nConfig.locales) {
+      const { sections } = await getPageContent("book", locale);
+      const result = bookingSchema.safeParse(sections.booking);
+      expect(result.success, `book (${locale}): ${result.error?.message ?? ""}`).toBe(true);
+    }
+  });
+
+  it("has the dashboard's words, with a line for every kind of booking change the backend records", () => {
+    const kinds = getDashboardContent().booking.history.kinds;
+    const recorded = ["payment_authorized", "hold_expired", "order_failed", "confirmed", "confirmed_new_time", "rescheduled"];
+    for (const kind of [...recorded, "declined", "auto_declined", "cancelled_by_client", "refund_processed", "refund_failed", "completed", "reminder_sent", "review_asked"]) {
+      expect(kinds[kind], kind).toBeTruthy();
+    }
+  });
+
+  it("has a complete astrology vocabulary and Rashifal library in every language", async () => {
+    const english = keyPaths(await getRashifalTemplates("en")).sort();
+    for (const locale of i18nConfig.locales) {
+      // Both loaders validate against their schemas and throw on a broken file.
+      await expect(getAstroNames(locale)).resolves.toBeDefined();
+      expect(keyPaths(await getRashifalTemplates(locale)).sort(), `rashifal.json (${locale})`).toEqual(english);
     }
   });
 
@@ -87,6 +139,26 @@ describe("catalogs", () => {
   it("has valid reviews that only reference real consultations", () => {
     for (const review of getReviews()) {
       if (review.service) expect(slugs.has(review.service), review.id).toBe(true);
+    }
+  });
+
+  it("never shows sample reviews in a production build", () => {
+    const file = {
+      reviews: [
+        { id: "real", name: "Real", lang: "en", text: "A real review." },
+        { id: "sample", name: "Sample", lang: "en", text: "Placeholder.", sample: true },
+      ],
+    };
+    const previous = process.env.NEXT_PUBLIC_SITE_ENV;
+    try {
+      process.env.NEXT_PUBLIC_SITE_ENV = "preview";
+      expect(getReviews(file).map((review) => review.id)).toEqual(["real", "sample"]);
+      process.env.NEXT_PUBLIC_SITE_ENV = "production";
+      expect(getReviews(file).map((review) => review.id)).toEqual(["real"]);
+    } finally {
+      // Assigning undefined would store the string "undefined".
+      if (previous === undefined) delete process.env.NEXT_PUBLIC_SITE_ENV;
+      else process.env.NEXT_PUBLIC_SITE_ENV = previous;
     }
   });
 });

@@ -1,0 +1,158 @@
+import { describe, expect, it } from "vitest";
+import { baseSiteConfig } from "../../../../src/config/site.config";
+import { BOOKING_COPY } from "./booking-copy.ts";
+import {
+  bookingCancelledEmail,
+  bookingConfirmedEmail,
+  bookingDeclinedEmail,
+  bookingMovedEmail,
+  bookingReceivedEmail,
+  ownerNewBookingEmail,
+  reviewRequestEmail,
+  serviceName,
+  sessionReminderEmail,
+} from "./booking-emails.ts";
+import { EMAIL_BRAND, escapeHtml } from "./brand.ts";
+import { parseSender } from "./send.ts";
+import { WELCOME_COPY } from "./welcome-copy.ts";
+import { welcomeEmail } from "./welcome-email.ts";
+
+describe("welcome email", () => {
+  const base = { email: "asha@example.com", siteUrl: "https://vidhilikhit.example" };
+
+  it("greets by first name in every language, with links to that language's pages", () => {
+    for (const locale of ["en", "hi", "mr"] as const) {
+      const email = welcomeEmail({ ...base, firstName: "Asha", locale });
+      expect(email.subject).toContain("Asha");
+      expect(email.html).toContain(`lang="${locale}"`);
+      expect(email.html).toContain(`https://vidhilikhit.example/${locale}/account/`);
+      expect(email.html).toContain("https://vidhilikhit.example/email/mandala-gold.png");
+      expect(email.text).toContain(`https://vidhilikhit.example/${locale}/kundli/`);
+    }
+  });
+
+  it("works without a name", () => {
+    const email = welcomeEmail({ ...base, firstName: " ", locale: "en" });
+    expect(email.subject).toBe(WELCOME_COPY.en.subjectNoName);
+    expect(email.html).toContain(">Namaste</h1>");
+  });
+
+  it("never lets a name or email inject HTML", () => {
+    const email = welcomeEmail({ firstName: "<b>Asha</b>", email: "a\"<x>@example.com", locale: "en", siteUrl: base.siteUrl });
+    expect(email.html).not.toContain("<b>Asha</b>");
+    expect(email.html).toContain(escapeHtml("<b>Asha</b>"));
+    expect(email.html).not.toContain('a"<x>@');
+  });
+
+  it("has the same three tools in every language", () => {
+    const paths = (locale: keyof typeof WELCOME_COPY) => WELCOME_COPY[locale].tools.map((tool) => tool.path);
+    expect(paths("hi")).toEqual(paths("en"));
+    expect(paths("mr")).toEqual(paths("en"));
+  });
+
+  it("uses the site's WhatsApp number", () => {
+    expect(EMAIL_BRAND.whatsapp).toBe(baseSiteConfig.contact.whatsapp);
+  });
+});
+
+describe("booking emails", () => {
+  const booking = {
+    id: "00000000-0000-4000-8000-000000000001",
+    reference: "VL-7K3Q9M",
+    service_slug: "match-making",
+    starts_at: "2026-11-03T04:30:00.000Z",
+    amount_paise: 219_900,
+    contact_name: "Asha <Patil>",
+    contact_email: "asha@example.com",
+    contact_phone: "+919876543210",
+    locale: "mr",
+    details: { birth: { name: "Asha", date: "1994-08-15", time: "06:45", place: { name: "Pusad" } }, partner: { name: "Ravi", date: "1992-01-02", time: "21:10", place: { name: "Nagpur" } } },
+    confirm_by: "2026-11-02T20:00:00.000Z",
+    meet_url: "https://meet.google.com/abc-defg-hij",
+  };
+  const siteUrl = "https://vidhilikhit.example";
+
+  it("speaks the client's language, with the time in IST and the status page link", () => {
+    const email = bookingReceivedEmail({ booking, siteUrl });
+    expect(email.html).toContain('lang="mr"');
+    expect(email.subject).toContain(BOOKING_COPY.mr.received.subject.split(":")[0]);
+    expect(email.html).toContain("₹2,199");
+    expect(email.html).toContain("IST");
+    expect(email.html).toContain(`${siteUrl}/mr/book/status/?id=${booking.id}`);
+  });
+
+  it("gives the Meet link once confirmed", () => {
+    const email = bookingConfirmedEmail({ booking: { ...booking, locale: "en" }, siteUrl });
+    expect(email.subject).toBe("Confirmed: Match Making, Tuesday, 3 November 2026 at 10:00 am IST");
+    expect(email.html).toContain('href="https://meet.google.com/abc-defg-hij"');
+  });
+
+  it("says what goes back: a released hold, a refund, or nothing when it's too late", () => {
+    expect(bookingDeclinedEmail({ booking: { ...booking, locale: "en" }, siteUrl, late: true }).text).toContain("You haven't been charged");
+    const cancelled = bookingCancelledEmail({ booking: { ...booking, locale: "en" }, siteUrl, terms: { kind: "refund", percent: 50, amountPaise: 109_950 } });
+    expect(cancelled.text).toContain("₹1,099.50 (50% of your payment)");
+    const late = bookingCancelledEmail({ booking: { ...booking, locale: "en" }, siteUrl, terms: { kind: "refund", percent: 0, amountPaise: 0 } });
+    expect(late.text).toContain("no refund applies");
+  });
+
+  it("tells the client a session's new time, in their language, with the same Meet link", () => {
+    const moved = bookingMovedEmail({
+      booking: { ...booking, locale: "mr", meet_url: "https://meet.google.com/abc-defg-hij" },
+      siteUrl,
+      previous: "2026-11-03T04:30:00.000Z",
+    });
+    expect(moved.subject).toContain("नवी वेळ");
+    expect(moved.html).toContain("https://meet.google.com/abc-defg-hij");
+    expect(moved.text).toContain("आधी तो");
+  });
+
+  it("gives the owner every detail the client entered, safely escaped", () => {
+    const email = ownerNewBookingEmail({ booking, siteUrl, locale: "en" });
+    expect(email.html).toContain("Asha &lt;Patil&gt;");
+    expect(email.html).not.toContain("Asha <Patil>");
+    expect(email.html).toContain("+919876543210");
+    expect(email.html).toContain("Nagpur");
+    expect(email.html).toContain(`${siteUrl}/dashboard/booking/?id=${booking.id}`);
+  });
+
+  it("reminds the client the day before in their language, with the Meet link and WhatsApp for another time", () => {
+    for (const locale of ["en", "hi", "mr"] as const) {
+      const email = sessionReminderEmail({ booking: { ...booking, locale }, siteUrl, whatsapp: "919422000000" });
+      expect(email.html).toContain(`lang="${locale}"`);
+      expect(email.subject).toContain(BOOKING_COPY[locale].reminder.subject.split(":")[0]);
+      expect(email.html).toContain('href="https://meet.google.com/abc-defg-hij"');
+      expect(email.html).toContain("https://wa.me/919422000000?text=");
+      expect(email.text).toContain(booking.reference);
+      expect(email.text).not.toMatch(/\{\w+\}/);
+      expect(email.text).not.toContain("₹"); // about the session, not money
+    }
+    const noMeet = sessionReminderEmail({ booking: { ...booking, locale: "en", meet_url: null }, siteUrl, whatsapp: "919422000000" });
+    expect(noMeet.text).toContain(BOOKING_COPY.en.reminder.noMeet);
+    expect(noMeet.html).toContain(`${siteUrl}/en/book/status/?id=${booking.id}`);
+  });
+
+  it("asks for a review with the review page already holding their name, consultation and reference", () => {
+    for (const locale of ["en", "hi", "mr"] as const) {
+      const email = reviewRequestEmail({ booking: { ...booking, locale }, siteUrl });
+      expect(email.html).toContain(`${siteUrl}/${locale}/review/?name=Asha&amp;for=match-making&amp;ref=VL-7K3Q9M`);
+      expect(email.subject).toContain("Asha");
+      expect(email.text).not.toMatch(/\{\w+\}/);
+    }
+  });
+
+  it("names every consultation in every language", () => {
+    for (const locale of ["en", "hi", "mr"] as const) {
+      for (const slug of ["career-consultation", "match-making", "vastu-shastra-consultation"]) {
+        expect(serviceName(slug, locale)).not.toBe(slug);
+      }
+    }
+  });
+});
+
+describe("parseSender", () => {
+  it("reads the sender's name and address for Brevo", () => {
+    expect(parseSender("Vidhilikhit <no-reply@vidhilikhit.in>")).toEqual({ name: "Vidhilikhit", email: "no-reply@vidhilikhit.in" });
+    expect(parseSender("no-reply@vidhilikhit.in")).toEqual({ email: "no-reply@vidhilikhit.in" });
+    expect(parseSender("<no-reply@vidhilikhit.in>")).toEqual({ email: "no-reply@vidhilikhit.in" });
+  });
+});

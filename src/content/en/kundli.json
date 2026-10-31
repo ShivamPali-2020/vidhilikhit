@@ -1,0 +1,68 @@
+{
+  "meta": {
+    "title": "Free Kundli Online — Janam Kundli with Charts, Dasha & PDF",
+    "description": "Make your free Janam Kundli: ascendant, Moon sign, nakshatra, North and South Indian charts, Navamsa, Vimshottari dasha and Manglik check. Download as PDF.",
+    "breadcrumb": "Free Kundli"
+  },
+  "sections": {
+    "hero": {
+      "eyebrow": "Free · PDF · English, हिंदी, मराठी",
+      "title": "Free Janam Kundli",
+      "subtitle": "Your birth chart the Vedic way: ascendant, Moon sign and nakshatra, planet positions, Navamsa, dasha periods and a Manglik check — calculated precisely, ready to download."
+    },
+    "tool": {
+      "form": {
+        "title": "Enter birth details",
+        "text": "Use the time from your birth certificate if you have it.",
+        "submit": "Make my Kundli",
+        "privacy": "Calculated in your browser. Your details are saved only on this device, so you can come back and edit them. Nothing is sent to our servers."
+      },
+      "resultsTitle": "Kundli of {name}",
+      "resultsTitleNoName": "Your Kundli",
+      "manglikLink": "See the full Manglik check",
+      "cta": {
+        "title": "Want Siddhesh to read your chart?",
+        "text": "A chart is a map; a reading tells you what it means for your career, relationships and timing. Siddhesh reads every chart himself.",
+        "label": "Book a birth chart reading",
+        "href": "/services/complete-birth-chart-readings/"
+      }
+    },
+    "faq": {
+      "eyebrow": "Questions",
+      "title": "About your Kundli",
+      "subtitle": "How the free Kundli is calculated and how to read it.",
+      "items": [
+        {
+          "question": "How accurate is this Kundli?",
+          "answer": "Planet positions come from a modern astronomical model and are checked against Swiss Ephemeris to within a few arcseconds. The chart uses the Lahiri ayanamsa, as the Indian government's panchang does, and whole-sign houses."
+        },
+        {
+          "question": "Why does the birth time matter so much?",
+          "answer": "The ascendant moves through all twelve signs in a day, about one sign every two hours, so a small error can change the ascendant and every house. The Moon also changes nakshatra roughly once a day."
+        },
+        {
+          "question": "North or South Indian chart: which is right?",
+          "answer": "Both show the same chart. North Indian charts fix the houses and move the signs; South Indian charts fix the signs. Pick the style you are used to; the site remembers it."
+        },
+        {
+          "question": "What is the Navamsa (D9)?",
+          "answer": "The Navamsa divides each sign into nine parts. Astrologers read it alongside the birth chart, especially for marriage and the real strength of each planet."
+        },
+        {
+          "question": "Is my data stored?",
+          "answer": "No. Everything is calculated in your browser. The details stay in the page address (after the # sign), which is never sent to a server, so you can bookmark or share your Kundli."
+        }
+      ]
+    },
+    "ask": {
+      "eyebrow": "Ask the stars",
+      "title": "Questions your chart can answer",
+      "subtitle": "Career, marriage, health or timing: book a consultation and Siddhesh will read your chart with you.",
+      "primaryCta": {
+        "label": "Book a consultation",
+        "href": "/services/"
+      },
+      "whatsappLabel": "Message on WhatsApp"
+    }
+  }
+}

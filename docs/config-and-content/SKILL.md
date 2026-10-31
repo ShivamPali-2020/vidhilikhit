@@ -11,11 +11,14 @@ Everything a non-developer might want to change lives in data, not in components
 
 | File | Controls |
 |---|---|
-| `site.config.ts` | Brand name, practice, astrologer (years of practice), contact details, social links |
+| `site.config.ts` | Brand name, practice, astrologer (years of practice), contact details, the phone field's countries (`phoneCountries`: where it starts, which come first), social links. `baseSiteConfig` is the seed; `siteConfig` has the contact details and social profiles published from the dashboard's Settings page laid over it (`src/lib/content/site-settings.ts`) |
 | `i18n.config.ts` | Languages, default language, labels, `isLocale()` |
 | `features.config.ts` | On/off switch per feature. Off → its links disappear everywhere |
-| `navigation.config.ts` | Header links, mobile-menu extras, mobile tab bar (shown once 3+ items are live), header CTA, footer columns and trust badges (hrefs are language-free) |
-| `services.config.ts` / `remedies.config.ts` | Consultation prices, lengths and life areas; remedy → consultation links (see `docs/catalogs/SKILL.md`) |
+| `navigation.config.ts` | Header links (`"tools"` marks where "Free tools ▾" sits), the free `tools` (desktop panel and the menu sheet's tiles), the sheet's "More" links, phones' tab bar (shown once 3+ items are live; "Menu" is added after them), header CTA, footer columns and trust badges (hrefs are language-free) |
+| `services.config.ts` / `remedies.config.ts` | Consultation prices, lengths, life areas and what the booking form asks for (`asks`: birth / couple / property / question), the seed the dashboard's Consultations page edits; `serviceIcons`, `bookingAsks`; remedy → consultation links (see `docs/catalogs/SKILL.md`) |
+| `booking.config.ts` | Booking rules: opening hours per weekday (IST), gap, start-time step, notice, days ahead (the starting values: the dashboard's Availability page replaces them once saved), hold, capture window, confirm deadline, refund policy numbers, and `availabilityChoices` (what the dashboard offers) (`docs/booking-payments/SKILL.md`). The backend reads it too |
+| `astro.config.ts` | Astrology engine settings: node type, dasha year, Rashifal time zone, default place (Pusad) — see `docs/astro-engine/SKILL.md` |
+| `horoscope.config.ts` | Rashi URL slugs, period order, lucky-colour swatches, graha colours and numbers |
 | `theme.config.ts` | Colour tokens for light/dark (see `docs/design-system/SKILL.md`) |
 | `env.ts` | Validated public settings from `NEXT_PUBLIC_*` env vars |
 | `pages/<page>.config.ts` | A page's sections, in order: `{ id, type, variant, enabled }`. `pages/index.ts` lists every page path for the sitemap |
@@ -25,13 +28,17 @@ All config objects use `as const satisfies <Type>` so typos fail the type check.
 ## Content files (`src/content/<lang>/`)
 
 - `ui.json`: interface labels (nav, theme, footer, accessibility). English defines the shape; a test (`src/content/content.test.ts`) fails if Hindi or Marathi miss or add a key.
-- `<page>.json`: `{ "meta": { title, description, breadcrumb? }, "sections": { "<section id>": { …content } } }`.
+- `<page>.json`: `{ "meta": { title, fullTitle?, description, breadcrumb? }, "sections": { "<section id>": { …content } } }`. `fullTitle` replaces the whole browser/search title (no " · Vidhilikhit" suffix) — used by the home page to lead with the brand.
   - `meta.description` ≤ 200 characters; `meta.breadcrumb` is the short name in breadcrumbs (defaults to `title`).
-  - Files: `home`, `services-page`, `service-page` (shared part of every consultation page; `meta.title` uses `{service}`), `about`, `remedies-page`, `reviews-page`, `contact`, `privacy`, `terms`, `refund`, `disclaimer`.
+  - Files: `home`, `services-page`, `service-page` (shared part of every consultation page; `meta.title` uses `{service}`), `book` (the booking and status pages; `meta.title` uses `{service}`, words in `sections.booking`, checked by `bookingSchema`), `about`, `remedies-page`, `reviews-page`, `contact`, `privacy`, `terms`, `refund`, `disclaimer`, `kundli`, `kundli-matching`, `manglik`, `panchang`, `horoscope`, `horoscope-rashi` (shared words of the 48 Rashifal pages; `{rashi}`, `{western}`).
+- `astro.json`: names of grahas, rashis, nakshatras, tithis, yogas, karanas, months, kootas, house themes… (`astroNamesSchema`).
+- `rashifal.json`: the Rashifal text library (`rashifalTemplatesSchema`); keys must match across languages (tested). Edit passages freely; keep `{placeholders}`.
+- `ui.json` → `tools` (form, results, PDF labels shared by the free tools) and `horoscope` (periods, areas, colours).
 - Catalogs (`services.json`, `remedies.json`, `../reviews.json`): see `docs/catalogs/SKILL.md`.
+- `src/content/dashboard.json`: the dashboard's words, English only (`docs/dashboard/SKILL.md`).
   - Each section's content is validated by that section's zod schema at build time — invalid content **fails the build**.
 
-These JSON files are the seed. In Phase 5 the build reads published content from Supabase (edited in Siddhesh's dashboard) and these files become the initial import.
+These JSON files are the seed. What Siddhesh publishes from the dashboard is stored as changes over them (the content store, `public.site_content`): before every build `scripts/content.mjs` fetches the published changes into `src/generated/`, and the loaders lay them over the files (`mergePatch`, `src/lib/content/patch.ts`). That covers consultations (`services`, `services:<lang>`), business details (`site`), every page's words (`page:<page>:<lang>`, the page in hyphens: `page:kundli-matching:mr`; `getPageContent` merges them) marketing pages' section order and visibility (`layout:<page>`) and the Rashifal sentences (`rashifal:<lang>`, into `src/generated/rashifal.json`, merged by `loadRashifalTemplates`). The booking and account pages' words (`book.json`, `account.json`) and `ui.json` stay in the files. A change to a seed file still shows wherever the dashboard hasn't changed that field.
 
 ## Links in content
 

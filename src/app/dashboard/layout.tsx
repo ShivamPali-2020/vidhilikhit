@@ -1,0 +1,34 @@
+import type { Metadata } from "next";
+import type { ReactNode } from "react";
+import { DashboardShell } from "@/components/dashboard/DashboardShell";
+import { getDashboardContent } from "@/components/dashboard/dashboard.schema";
+import { Providers } from "@/components/common/providers/Providers";
+import { fontVariables } from "@/lib/fonts";
+import "../globals.css";
+
+const content = getDashboardContent();
+
+export const metadata: Metadata = {
+  title: { default: content.meta.title, template: `%s · ${content.meta.title}` },
+  description: content.meta.description,
+  // Private: never indexed, and nothing to follow.
+  robots: { index: false, follow: false },
+};
+
+/**
+ * Root layout for Siddhesh's dashboard (`/dashboard/…`, English only). Its
+ * own frame instead of the site's header and footer; the shell checks the
+ * person is the owner or an admin before showing anything.
+ */
+export default function DashboardLayout({ children }: { children: ReactNode }) {
+  return (
+    // `suppressHydrationWarning`: next-themes adds the theme class before React loads.
+    <html lang="en" className={fontVariables} suppressHydrationWarning>
+      <body className="min-h-dvh bg-bg font-sans text-fg antialiased selection:bg-accent/30">
+        <Providers>
+          <DashboardShell content={content}>{children}</DashboardShell>
+        </Providers>
+      </body>
+    </html>
+  );
+}

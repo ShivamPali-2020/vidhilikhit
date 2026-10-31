@@ -1,0 +1,67 @@
+{
+  "meta": {
+    "title": "Kundli Milan — Free Guna Matching out of 36 with PDF",
+    "description": "Free Kundli matching for marriage: Ashtakoota guna milan out of 36, with Varna, Vashya, Tara, Yoni, Graha Maitri, Gana, Bhakoot, Nadi and a Manglik check for both.",
+    "breadcrumb": "Kundli Milan"
+  },
+  "sections": {
+    "hero": {
+      "eyebrow": "Free · PDF · Ashtakoota",
+      "title": "Kundli Milan",
+      "subtitle": "Traditional guna matching for marriage: all eight kootas out of 36, with a Manglik check for both partners, from your birth details."
+    },
+    "tool": {
+      "form": {
+        "title": "Enter both birth details",
+        "text": "Matching uses the Moon sign and birth star of each partner, so exact times help.",
+        "submit": "Match the Kundlis",
+        "privacy": "Calculated in your browser. Your details are saved only on this device, so you can come back and edit them. Nothing is sent to our servers."
+      },
+      "resultsTitle": "{boy} & {girl}",
+      "resultsTitleNoName": "Your Kundli Milan",
+      "cta": {
+        "title": "A score is only the start",
+        "text": "Guna milan looks at the Moon alone. Siddhesh studies both full charts, Manglik cancellations and the timing of marriage.",
+        "label": "Book Match Making",
+        "href": "/services/match-making/"
+      }
+    },
+    "faq": {
+      "eyebrow": "Questions",
+      "title": "About Kundli Milan",
+      "subtitle": "What the guna score means, and what it doesn't.",
+      "items": [
+        {
+          "question": "How many gunas are needed for marriage?",
+          "answer": "Traditionally 18 out of 36 is the minimum, 25 or more is considered good and 32 or more excellent. But the score alone never decides a marriage; the full charts matter more."
+        },
+        {
+          "question": "What is Nadi dosha?",
+          "answer": "When both partners share the same nadi, Nadi koota scores 0 of its 8 points. Tradition relates it to health and children, and lists exceptions, such as the same rashi with different nakshatras."
+        },
+        {
+          "question": "What is Bhakoot dosha?",
+          "answer": "When the two Moon signs are 2/12, 5/9 or 6/8 apart, Bhakoot scores 0. It is traditionally cancelled when both signs have the same lord or friendly lords."
+        },
+        {
+          "question": "Does Manglik matter in matching?",
+          "answer": "Many families check it. Two Manglik charts, or two non-Manglik charts, are considered balanced. Many Manglik placements are cancelled by other factors, so ask before worrying."
+        },
+        {
+          "question": "Which tradition do you follow?",
+          "answer": "The common North Indian Ashtakoota method used by most panchangs and software. South Indian Porutham matching differs, and Siddhesh can use it in a consultation."
+        }
+      ]
+    },
+    "ask": {
+      "eyebrow": "Ask the stars",
+      "title": "Planning a marriage?",
+      "subtitle": "Siddhesh compares both charts in full and explains what the match means for your life together.",
+      "primaryCta": {
+        "label": "Book a consultation",
+        "href": "/services/"
+      },
+      "whatsappLabel": "Message on WhatsApp"
+    }
+  }
+}

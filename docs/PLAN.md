@@ -3,7 +3,19 @@
 Rebuild of https://www.vidhilikhit.in (Wix) as a fast, creative, multilingual astrology site for **Vidhilikhit by Nakshatra Astrology** (Siddhesh, Pusad, Maharashtra).
 Inspiration: https://astrotalk.com (structure and free-tool UX), adapted for a single astrologer.
 
-Status: **Phase 1 (public site) built on branch `phase-1-public-site` (uncommitted)** — home, consultations + 9 consultation pages, about, remedies, reviews, contact and 4 policy pages in English, Hindi and Marathi; booking goes through WhatsApp until Phase 4. The free-tools grid, "Today in the Sky", the Rashifal wheel and the Quick Kundli card move to Phase 2 with the astrology engine. Phase 2 next.
+Status: **Phases 3 (Supabase + login), 4 (booking + payments) and 5 (dashboard) built on branch `phase-3-supabase-auth`; Phase 5 waits for its migrations, secrets and function deploy.**
+- Phase 4: `/book/<slug>/` (time → details → contact → pay), Razorpay with held payments charged only when Siddhesh confirms, status page, Meet links, cancellations and refunds under the policy (≥ 24 h full refund; later none, one free reschedule), webhook, 5-minute sweep (`docs/booking-payments/SKILL.md`). Only confirmed sessions take a time: many clients may request one and Siddhesh picks. On in preview builds with test keys.
+- Phase 5 so far: `/dashboard/` (owner and admins, English) with a sidebar and phone tab bar: requests to confirm with clashes shown, confirm at another time, reschedule, decline, cancel and refund, the bookings list and a booking's page, Google Calendar; **Availability** (weekly hours, session rules, time off, live preview; no rebuild needed), **Team** (access, booking emails), the **content store with Publish** (drafts go live together and Cloudflare rebuilds the site), **Consultations** (prices, order, visibility, words, new ones), **Pages** (every page's words in three languages with a live preview of the real page; section order and visibility), **Reviews** (clients send them through `/review/`; approve, order, highlight, add), **Clients** and **Payments** (CSV), **notes** (private team notes; notes and files shared with the client in their account), **Rashifal** (his own reading for any rashi, day, week or month, live at once; the generator's sentences with a preview that finds where each shows), **emails around a session** (a reminder the day before, a review request after) and **Settings** (contact details, social profiles) (`docs/dashboard/SKILL.md`).
+- Waiting on the owner: push the `availability_team`, `site_content`, `reviews` and `notes` migrations, set `DEPLOY_HOOK_URL`, and deploy the function.
+- Schema and row-level security: profiles, admin emails, bookings (read side), saved kundlis. Policies are tested in PGlite by `npm test`.
+- Passwordless sign-in by emailed code or Google; guest bookings join the account once its email is proven.
+- `/account/`: "For you" (rashi + today's reading), bookings, saved kundlis, profile (with gender, and a phone number with its country code). "Save to my account" on the Kundli.
+- Welcome email (backend `POST /api/account/welcome`, once per account) and a one-tap Sign in button in the code email.
+- Personal touches when signed in: header initial, hero greeting, "your rashi" in the menu and Rashifal, Kundli Milan fills your side.
+- New menu: "Free tools" panel on desktop, a bottom sheet on phones (tab bar → Menu). Branded PDF reports with "Send PDF".
+- Waiting on the owner: apply both migrations and the settings in `docs/supabase/SKILL.md` (URLs, email template, Resend SMTP, Google, first owner, welcome email secrets + function deploy).
+
+Phases 1–2 are committed. In production, booking stays on WhatsApp until launch (feature flag).
 
 ---
 

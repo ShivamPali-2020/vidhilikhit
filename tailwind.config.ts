@@ -24,21 +24,17 @@ const semanticColors = Object.fromEntries(
 
 /**
  * Writes the theme tokens as CSS variables: light on `:root`, dark on `.dark`
- * (the class `next-themes` toggles). Devanagari headings use the Marathi cut of
- * Tiro on Marathi pages and the Hindi cut everywhere else.
+ * (the class `next-themes` toggles).
  */
 const themeVariables = plugin(({ addBase }) => {
   addBase({
-    ":root": {
-      ...toCssVariables(themeConfig.colors.light),
-      "--font-deva": "var(--font-tiro-hi)",
-    },
+    ":root": toCssVariables(themeConfig.colors.light),
     ".dark": toCssVariables(themeConfig.colors.dark),
-    'html[lang="mr"]': { "--font-deva": "var(--font-tiro-mr)" },
-    // Tiro Devanagari has a single weight; never let the browser fake a bold
-    // version of it (Cormorant's real bold weights are unaffected). Cormorant
-    // defaults to old-style figures, which make prices and "10+" hard to read.
-    ".font-display": { "font-synthesis-weight": "none", "font-variant-numeric": "lining-nums" },
+    // Poppins ships 400–600 only; never let the browser fake a heavier weight
+    // for Devanagari headings (Jakarta's own weights are unaffected).
+    ".font-display": { "font-synthesis-weight": "none" },
+    // Tight tracking suits Latin headings but runs Devanagari words together.
+    'html:not([lang="en"]) .tracking-tight': { "letter-spacing": "normal" },
   });
 });
 
@@ -54,8 +50,8 @@ const config: Config = {
       },
       fontFamily: {
         // Latin glyphs come from the first font; Devanagari falls through to the next.
-        sans: ["var(--font-mukta)", "system-ui", "sans-serif"],
-        display: ["var(--font-cormorant)", "var(--font-deva)", "Georgia", "serif"],
+        sans: ["var(--font-poppins)", "system-ui", "sans-serif"],
+        display: ["var(--font-jakarta)", "var(--font-poppins)", "system-ui", "sans-serif"],
       },
       keyframes: {
         twinkle: {
@@ -91,6 +87,30 @@ const config: Config = {
           from: { transform: "translateX(0)" },
           to: { transform: "translateX(-50%)" },
         },
+        // A line drawing itself (SVG path with pathLength="1" and stroke-dasharray 1).
+        draw: {
+          from: { strokeDashoffset: "1" },
+          to: { strokeDashoffset: "0" },
+        },
+        // An arrow leaning on towards the next step (journey).
+        nudge: {
+          "0%, 100%": { transform: "translateX(0)" },
+          "50%": { transform: "translateX(3px)" },
+        },
+        // A soft gold ring breathing out from a tile (journey's last step).
+        halo: {
+          "0%": { boxShadow: `0 0 0 0 rgb(${toRgbChannels(themeConfig.brand.gold)} / 0.5)` },
+          "70%, 100%": { boxShadow: `0 0 0 14px rgb(${toRgbChannels(themeConfig.brand.gold)} / 0)` },
+        },
+        // The menu sheet: up from the bottom on phones, in from the right on tablets.
+        "sheet-up": {
+          from: { transform: "translateY(100%)" },
+          to: { transform: "translateY(0)" },
+        },
+        "sheet-left": {
+          from: { transform: "translateX(100%)" },
+          to: { transform: "translateX(0)" },
+        },
         // Hero's "scroll down" cue.
         "scroll-cue": {
           "0%": { opacity: "0", transform: "translateY(-4px)" },
@@ -112,6 +132,11 @@ const config: Config = {
         "orbit-outer": "orbit 170s linear infinite reverse",
         marquee: "marquee 60s linear infinite",
         "scroll-cue": "scroll-cue 2.2s ease-in-out infinite",
+        draw: "draw 1.1s cubic-bezier(0.65, 0, 0.35, 1) 0.6s both",
+        nudge: "nudge 1.8s ease-in-out infinite",
+        halo: "halo 2.6s ease-out infinite",
+        "sheet-up": "sheet-up 0.38s cubic-bezier(0.22, 1, 0.36, 1) both",
+        "sheet-left": "sheet-left 0.38s cubic-bezier(0.22, 1, 0.36, 1) both",
       },
     },
   },

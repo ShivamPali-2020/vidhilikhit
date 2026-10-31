@@ -3,7 +3,7 @@ import { SectionHeading } from "@/components/common/SectionHeading";
 import type { JourneyContent, SectionProps } from "@/types";
 import { JourneySteps } from "./JourneySteps";
 
-/** "How a consultation works": numbered steps joined by a constellation line. */
+/** "How a consultation works": the steps as simple cards in a row, joined by arrows. */
 export function Journey({ id, content }: SectionProps<JourneyContent>) {
   return (
     <section id={id} aria-labelledby={`${id}-title`} className="relative isolate scroll-mt-24 overflow-hidden py-20 md:py-24">

@@ -47,7 +47,7 @@ export function PageHero({ id, content, variant, locale }: SectionProps<PageHero
           {eyebrow ? (
             <Eyebrow className="motion-safe:animate-rise motion-safe:[animation-delay:60ms]">{eyebrow}</Eyebrow>
           ) : null}
-          <h1 className="mt-3 text-balance font-display text-4xl font-semibold leading-[1.1] text-fg motion-safe:animate-settle motion-safe:[animation-delay:120ms] sm:text-5xl md:text-6xl">
+          <h1 className="mt-3 text-balance font-display text-[2.125rem] font-semibold leading-[1.12] tracking-tight text-fg motion-safe:animate-settle motion-safe:[animation-delay:120ms] sm:text-5xl md:text-[3.25rem]">
             {title}
           </h1>
           {subtitle ? (

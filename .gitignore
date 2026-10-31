@@ -43,3 +43,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# published content fetched before each build (scripts/content.mjs)
+/src/generated/
+/public/build-info.json

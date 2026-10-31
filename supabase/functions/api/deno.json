@@ -1,6 +1,7 @@
 {
   "imports": {
     "hono": "npm:hono@^4.13.13",
-    "hono/cors": "npm:hono@^4.13.13/cors"
+    "hono/cors": "npm:hono@^4.13.13/cors",
+    "zod": "npm:zod@^4.6.7"
   }
 }

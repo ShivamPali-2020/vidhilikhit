@@ -21,8 +21,9 @@
 /privacy-policy                        /en/privacy/                                301
 /terms-and-conditions                  /en/terms/                                  301
 
-# Removed (shop, members, blog). The weekly horoscope moves to /en/horoscope/ in Phase 2.
-/weekly-horoscope                      /en/                                        302
+/weekly-horoscope                      /en/horoscope/                              301
+
+# Removed (shop, members, blog).
 /category/*                            /en/                                        301
 /product-page/*                        /en/                                        301
 /members                               /en/                                        301

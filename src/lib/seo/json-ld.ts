@@ -1,7 +1,7 @@
 import { getPublicEnv } from "@/config/env";
 import { i18nConfig } from "@/config/i18n.config";
-import { servicesConfig } from "@/config/services.config";
 import { siteConfig } from "@/config/site.config";
+import { getServiceConfigs } from "@/lib/catalog/get-catalog";
 import { localizedHref } from "@/lib/i18n/paths";
 import type { BreadcrumbItem, Locale, Service } from "@/types";
 
@@ -20,7 +20,9 @@ const absolute = (path: string): string => `${getPublicEnv().siteUrl}${path}`;
 const businessId = () => absolute("/#business");
 const personId = () => absolute("/#siddhesh");
 
-const prices = servicesConfig.map((service) => service.priceInr);
+const prices = getServiceConfigs()
+  .filter((service) => !service.hidden)
+  .map((service) => service.priceInr);
 
 /** The practice itself: contact details, address and price range. */
 export const businessJsonLd = (locale: Locale) => {
@@ -29,7 +31,8 @@ export const businessJsonLd = (locale: Locale) => {
     "@context": CONTEXT,
     "@type": "ProfessionalService",
     "@id": businessId(),
-    name: `${siteConfig.name} · ${siteConfig.practice}`,
+    name: `${siteConfig.name} by ${siteConfig.practice}`,
+    alternateName: siteConfig.alternateNames,
     url: absolute(localizedHref(locale, "/")),
     logo: absolute("/brand/logo-full.svg"),
     image: absolute("/images/siddhesh.webp"),
@@ -52,11 +55,12 @@ export const businessJsonLd = (locale: Locale) => {
   };
 };
 
-/** The website, in the page's language. */
+/** The website, in the page's language. `name` + `alternateName` are what Google shows as the site name. */
 export const websiteJsonLd = (locale: Locale) => ({
   "@context": CONTEXT,
   "@type": "WebSite",
   name: siteConfig.name,
+  alternateName: siteConfig.alternateNames,
   url: absolute(localizedHref(locale, "/")),
   inLanguage: i18nConfig.settings[locale].intl,
   publisher: { "@id": businessId() },
@@ -121,4 +125,19 @@ export const faqJsonLd = (items: { question: string; answer: string }[]) => ({
     name: item.question,
     acceptedAnswer: { "@type": "Answer", text: item.answer },
   })),
+});
+
+/** A free tool page (Kundli, Milan, Manglik, Panchang): a free web application by the practice. */
+export const toolJsonLd = (locale: Locale, path: string, name: string, description: string) => ({
+  "@context": CONTEXT,
+  "@type": "WebApplication",
+  name,
+  description,
+  url: absolute(localizedHref(locale, path)),
+  applicationCategory: "LifestyleApplication",
+  operatingSystem: "Any",
+  inLanguage: i18nConfig.settings[locale].intl,
+  isAccessibleForFree: true,
+  offers: { "@type": "Offer", price: 0, priceCurrency: "INR" },
+  provider: { "@id": businessId() },
 });

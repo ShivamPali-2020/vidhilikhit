@@ -18,6 +18,7 @@
   "nav": {
     "home": "Home",
     "services": "Consultations",
+    "tools": "Free tools",
     "kundli": "Free Kundli",
     "kundliMatching": "Kundli Milan",
     "manglik": "Manglik Check",
@@ -38,7 +39,21 @@
   "menu": {
     "title": "Menu",
     "talk": "Talk to Siddhesh",
-    "call": "Call"
+    "call": "Call",
+    "toolsNote": "Free, and calculated on your device.",
+    "more": "More",
+    "signIn": "Sign in",
+    "signInText": "Save kundlis and see your bookings",
+    "greeting": "Namaste, {name}",
+    "myAccount": "My account",
+    "rashiToday": "{rashi} today",
+    "toolHints": {
+      "kundli": "Birth chart, dasha and a PDF",
+      "kundliMatching": "Guna milan out of 36",
+      "manglik": "Is there Mangal dosha?",
+      "horoscope": "Today's reading for every rashi",
+      "panchang": "Tithi, nakshatra, Rahu Kaal"
+    }
   },
   "theme": {
     "label": "Colour theme",
@@ -48,6 +63,12 @@
   "language": {
     "label": "Language"
   },
+  "phone": {
+    "country": "Country code",
+    "popular": "Popular",
+    "all": "All countries",
+    "invalid": "A mobile number in {country} has {digits} digits."
+  },
   "services": {
     "duration": "{minutes} min",
     "price": "Price",
@@ -55,6 +76,7 @@
     "mode": "Where",
     "online": "Online",
     "book": "Book on WhatsApp",
+    "bookOnline": "Book now",
     "bookShort": "Book",
     "details": "Details",
     "whatYouGet": "What you get",
@@ -68,8 +90,13 @@
   },
   "booking": {
     "whatsappMessage": "Namaste Siddhesh, I would like to book the {service} consultation ({duration}, {price}). Please let me know the available times.",
-    "general": "Namaste Siddhesh, I would like to ask about a consultation.",
-    "review": "Namaste Siddhesh, I would like to share my experience of the consultation:"
+    "general": "Namaste Siddhesh, I would like to ask about a consultation."
+  },
+  "reviews": {
+    "sample": "Sample",
+    "booked": "Booked a consultation",
+    "readMore": "Read more",
+    "showLess": "Show less"
   },
   "remedies": {
     "reveal": "Discover",
@@ -84,8 +111,11 @@
     "email": "Email",
     "address": "Address",
     "rights": "All rights reserved.",
+    "follow": "Follow Siddhesh",
+    "social": { "instagram": "Instagram", "facebook": "Facebook", "youtube": "YouTube", "x": "X", "linkedin": "LinkedIn", "threads": "Threads" },
     "columns": {
       "tools": "Free tools",
+      "rashifal": "Rashifal",
       "consultations": "Consultations",
       "company": "Vidhilikhit",
       "legal": "Policies"
@@ -95,6 +125,275 @@
       "meet": "Sessions on Google Meet",
       "languages": "English · हिंदी · मराठी",
       "razorpay": "Secure payments by Razorpay"
+    },
+    "placesCredit": "Place data © GeoNames (CC BY 4.0)"
+  },
+  "tools": {
+    "form": {
+      "name": "Name",
+      "namePlaceholder": "Full name",
+      "date": "Date of birth",
+      "time": "Time of birth",
+      "timeHint": "Starts at 12:00 PM (noon); 12 AM is midnight. Change it to your exact birth time: the ascendant shifts about every two hours.",
+      "place": "Place of birth",
+      "placePlaceholder": "Start typing a town or city",
+      "placeLoading": "Loading places…",
+      "placeEmpty": "No match. Try a nearby larger town, or enter coordinates.",
+      "placeError": "Couldn't load the place list. Check your connection or enter coordinates.",
+      "placeRequired": "Choose a place from the list.",
+      "manual": "Enter coordinates instead",
+      "search": "Search places instead",
+      "latitude": "Latitude",
+      "longitude": "Longitude",
+      "latitudeHint": "North is positive, e.g. 19.91",
+      "longitudeHint": "East is positive, e.g. 77.58",
+      "timeZone": "Time zone",
+      "manualPlace": "Coordinates {latitude}, {longitude}",
+      "boy": "Boy",
+      "girl": "Girl",
+      "picker": {
+        "datePlaceholder": "Select date",
+        "chooseDate": "Choose a date",
+        "day": "Day",
+        "month": "Month",
+        "year": "Year",
+        "previousMonth": "Previous month",
+        "nextMonth": "Next month",
+        "hour": "Hour",
+        "minute": "Minute",
+        "am": "AM",
+        "pm": "PM",
+        "period": "AM or PM",
+        "dateRequired": "Choose the day, month and year of birth.",
+        "timeRequired": "Choose the time of birth, with AM or PM."
+      }
+    },
+    "actions": {
+      "download": "Download PDF",
+      "preparing": "Preparing PDF…",
+      "share": "Share",
+      "copied": "Link copied",
+      "edit": "Change details",
+      "pdfError": "Couldn't create the PDF. Please try again.",
+      "pdfSaved": "PDF saved. You'll find it in your Downloads.",
+      "sendPdf": "Send PDF",
+      "calculating": "Calculating…",
+      "error": "Something went wrong with these details. Please check them and try again.",
+      "saveToAccount": "Save to my account",
+      "savingToAccount": "Saving…",
+      "savedToAccount": "Saved to your account",
+      "saveToAccountError": "Couldn't save. Please try again."
+    },
+    "kundli": {
+      "basics": "Birth details",
+      "lagna": "Ascendant (Lagna)",
+      "lagnaMark": "Asc",
+      "rashi": "Moon sign (Rashi)",
+      "nakshatra": "Birth star (Nakshatra)",
+      "nakshatraShort": "Nakshatra",
+      "sunSign": "Sun sign",
+      "pada": "Pada {pada}",
+      "tithi": "Tithi",
+      "yoga": "Yoga",
+      "karana": "Karana",
+      "vara": "Weekday",
+      "ayanamsa": "Ayanamsa (Lahiri)",
+      "timeZone": "Time zone",
+      "coordinates": "Coordinates",
+      "attributes": "Birth star attributes",
+      "varna": "Varna",
+      "vashya": "Vashya",
+      "yoni": "Yoni",
+      "gana": "Gana",
+      "nadi": "Nadi",
+      "rashiLord": "Sign lord",
+      "nakshatraLord": "Star lord",
+      "charts": "Charts",
+      "lagnaChart": "Birth chart (D1)",
+      "moonChart": "Moon chart",
+      "navamsaChart": "Navamsa (D9)",
+      "chartStyle": "Chart style",
+      "north": "North Indian",
+      "south": "South Indian",
+      "chartLabel": "{chart}: {placements}",
+      "planets": "Planet positions",
+      "planet": "Planet",
+      "sign": "Sign",
+      "degree": "Degree",
+      "house": "House",
+      "status": "Notes",
+      "retroMark": "R",
+      "retrograde": "Retrograde",
+      "combust": "Combust",
+      "exalted": "Exalted",
+      "debilitated": "Debilitated",
+      "own": "Own sign",
+      "dasha": "Vimshottari dasha",
+      "dashaText": "Planetary periods from birth, based on the Moon's nakshatra. Open a period to see its sub-periods.",
+      "mahadasha": "Mahadasha",
+      "antardasha": "Antardasha",
+      "current": "Running now",
+      "period": "{from} – {to}",
+      "boundary": "The Moon is within 1° of a nakshatra boundary. A few minutes' difference in birth time could change the birth star; Siddhesh can rectify the birth time in a consultation.",
+      "node": "Rahu and Ketu use the mean node."
+    },
+    "manglik": {
+      "title": "Manglik check",
+      "levels": {
+        "none": "Not Manglik",
+        "cancelled": "Not Manglik (dosha cancelled)",
+        "mild": "Mildly Manglik",
+        "strong": "Manglik"
+      },
+      "summaries": {
+        "none": "Mars is not in the 1st, 4th, 7th, 8th or 12th house from the ascendant.",
+        "cancelled": "Mars sits in a Manglik house, but a traditional rule cancels the dosha, so the chart is not treated as Manglik.",
+        "mild": "Mars is in a Manglik house from the Moon or Venus, but not from the ascendant. Most astrologers treat this as mild.",
+        "strong": "Mars is in a Manglik house from the ascendant. Matching with another Manglik chart, or a remedy, is traditionally advised."
+      },
+      "from": {
+        "lagna": "From the ascendant",
+        "moon": "From the Moon",
+        "venus": "From Venus"
+      },
+      "house": "Mars in the {ordinal} house",
+      "yes": "Manglik house",
+      "no": "Not a Manglik house",
+      "reasonsTitle": "Why it is cancelled",
+      "reasons": {
+        "ownOrExalted": "Mars is in its own sign or its sign of exaltation, where it behaves well.",
+        "houseSign": "Mars is in a sign that the tradition treats as harmless for this house.",
+        "jupiterWithMars": "Jupiter sits with Mars and softens it.",
+        "jupiterAspect": "Jupiter aspects Mars and softens it."
+      },
+      "note": "Traditions differ on Manglik rules. Before any decision, ask Siddhesh to look at the whole chart.",
+      "moonNote": {
+        "manglik": "Counted from the Moon sign instead, Mars is in the {ordinal} house, a Manglik house. Apps and reports that count from the Moon may show this chart as Manglik.",
+        "notManglik": "Counted from the Moon sign instead, Mars is in the {ordinal} house, which is not a Manglik house. Apps and reports that count from the Moon will show this chart as not Manglik."
+      }
+    },
+    "milan": {
+      "score": "Guna score",
+      "outOf": "out of {max}",
+      "table": "Ashtakoota (eight kootas)",
+      "koota": "Koota",
+      "meaning": "What it shows",
+      "points": "Points",
+      "verdicts": {
+        "excellent": "Excellent match",
+        "good": "Good match",
+        "average": "Acceptable match",
+        "low": "Low match"
+      },
+      "verdictTexts": {
+        "excellent": "A rare, very high score. The charts support each other strongly.",
+        "good": "A good score. Most areas of married life are well supported.",
+        "average": "18 or more is traditionally acceptable. Look closely at the kootas that scored low.",
+        "low": "Below the traditional 18. A detailed reading can show whether other factors balance this."
+      },
+      "manglikTitle": "Manglik check for both",
+      "manglikBalanced": "Both charts are on the same side for Manglik, which is traditionally considered balanced.",
+      "manglikUnbalanced": "Only one chart is Manglik. Siddhesh can check cancellations and remedies.",
+      "nadiException": "Both share the same nadi, but a traditional exception applies (same sign with different stars, or the reverse).",
+      "bhakootException": "Bhakoot scored 0, but the Moon-sign lords are the same or friends, which traditionally cancels the dosha.",
+      "details": "Moon sign and star",
+      "legend": {
+        "full": "Full points",
+        "partial": "Some points",
+        "none": "No points"
+      },
+      "scaleNote": "Traditionally 18 is the minimum, 25 or more is good and 32 or more excellent."
+    },
+    "panchang": {
+      "date": "Date",
+      "place": "Place",
+      "show": "Show panchang",
+      "today": "Today",
+      "sunrise": "Sunrise",
+      "sunset": "Sunset",
+      "moonrise": "Moonrise",
+      "moonset": "Moonset",
+      "none": "None today",
+      "tithi": "Tithi",
+      "nakshatra": "Nakshatra",
+      "yoga": "Yoga",
+      "karana": "Karana",
+      "vara": "Weekday",
+      "paksha": "Paksha",
+      "month": "Month",
+      "amanta": "Amanta",
+      "purnimanta": "Purnimanta",
+      "samvat": "Samvat",
+      "shaka": "Shaka {year}",
+      "vikram": "Vikram {year}",
+      "until": "until {time}",
+      "allDay": "all day",
+      "sunSign": "Sun sign",
+      "moonSign": "Moon sign",
+      "sunMoon": "Sun and Moon",
+      "limbs": "Five limbs of the day",
+      "calendar": "Hindu calendar",
+      "good": "Auspicious time",
+      "avoid": "Times to avoid",
+      "rahuKaal": "Rahu Kaal",
+      "yamaganda": "Yamaganda",
+      "gulika": "Gulika Kaal",
+      "abhijit": "Abhijit Muhurta",
+      "times": "Times are local to {place}."
+    },
+    "saved": {
+      "restored": "Welcome back! Your last details are filled in.",
+      "ownSide": "Your details are filled in as the {side}. Now add the other person's.",
+      "clear": "Clear details"
+    },
+    "caution": {
+      "title": "Please confirm with an astrologer",
+      "text": "This result is calculated automatically by software from the details you entered, using standard Vedic rules (Lahiri ayanamsa). Apps and traditions differ, especially on Manglik dosha and guna scores, so treat it as a guide and consult an astrologer for final confirmation before any important decision."
+    },
+    "pdf": {
+      "generated": "Generated on {date} · vidhilikhit.in",
+      "disclaimer": "Generated automatically by software from the birth details entered (Lahiri ayanamsa, whole-sign houses). Apps and traditions differ, so treat this as guidance and consult an astrologer for final confirmation before any important decision.",
+      "page": "Page {page} of {pages}"
     }
+  },
+  "horoscope": {
+    "periods": {
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "weekly": "This week",
+      "monthly": "This month"
+    },
+    "areas": {
+      "love": "Love",
+      "career": "Career",
+      "health": "Health",
+      "money": "Money"
+    },
+    "score": "{area}: {score} out of 5",
+    "luckyColor": "Lucky colour",
+    "luckyNumber": "Lucky number",
+    "colors": {
+      "saffron": "Saffron",
+      "gold": "Gold",
+      "white": "White",
+      "silver": "Silver",
+      "red": "Red",
+      "coral": "Coral",
+      "green": "Green",
+      "emerald": "Emerald",
+      "yellow": "Yellow",
+      "pink": "Pink",
+      "cream": "Cream",
+      "blue": "Blue",
+      "navy": "Navy blue"
+    },
+    "readMore": "Read the full reading",
+    "choose": "Choose your rashi",
+    "otherRashis": "Other rashis",
+    "dontKnow": "Don't know your rashi? Your free Kundli shows it.",
+    "periodNav": "Reading period",
+    "rashiNav": "Rashis",
+    "refreshing": "Updating for today…",
+    "yourRashi": "Your rashi"
   }
 }

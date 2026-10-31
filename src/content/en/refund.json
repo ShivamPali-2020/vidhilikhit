@@ -10,30 +10,44 @@
       "subtitle": "Clear rules for cancelling, rescheduling and refunds."
     },
     "policy": {
-      "updated": "2026-10-25",
+      "updated": "2026-10-31",
       "updatedLabel": "Last updated",
       "contentsLabel": "On this page",
-      "intro": "We want every consultation to be worthwhile. This policy explains when you can cancel or reschedule, and when you receive a refund.",
+      "intro": "We want every consultation to be worthwhile. This policy explains how bookings are confirmed, when you can cancel or reschedule, and when you receive a refund.",
       "sections": [
         {
-          "heading": "If Siddhesh cannot take your booking",
+          "heading": "Requests and confirmation",
           "paragraphs": [
-            "Every booking waits for Siddhesh to confirm it. If he declines it, or if it has not been confirmed 2 hours before the requested time, it is cancelled and you receive a full refund."
-          ]
-        },
-        {
-          "heading": "Rescheduling",
-          "list": [
-            "You can ask to reschedule once, free of charge, up to 24 hours before your session.",
-            "If Siddhesh needs to reschedule, he will offer you a new time. If none suits you, you receive a full refund."
+            "When you book, you choose a time and pay. Your payment is only held, not charged, until Siddhesh confirms your session.",
+            "If the time doesn't suit him, he will contact you to agree another. If he can't take your booking, or hasn't confirmed it 2 hours before the requested time, it is cancelled and you are not charged: the held amount is released by itself within a day of paying."
           ]
         },
         {
           "heading": "If you cancel",
           "list": [
             "24 hours or more before the session: full refund.",
-            "Less than 24 hours before the session: 50% refund, or one free reschedule.",
+            "Less than 24 hours before the session: no refund, but you can reschedule once, free of charge.",
             "Missed session without notice: no refund."
+          ]
+        },
+        {
+          "heading": "Rescheduling",
+          "list": [
+            "You can move a confirmed session once, free of charge, if you ask before it starts. Siddhesh will offer a new time that suits you both.",
+            "Further changes are at Siddhesh's discretion."
+          ]
+        },
+        {
+          "heading": "If Siddhesh cancels or reschedules",
+          "paragraphs": [
+            "If Siddhesh has to cancel or move your session, he will offer you a new time. If none suits you, you receive a full refund. The same applies if a technical problem on our side stops the session."
+          ]
+        },
+        {
+          "heading": "Joining your session",
+          "list": [
+            "Please join on time. If you join late, the session still ends at its scheduled time.",
+            "If you haven't joined 10 minutes after the start, the session counts as missed."
           ]
         },
         {
@@ -45,7 +59,7 @@
         {
           "heading": "How refunds are paid",
           "paragraphs": [
-            "Refunds go back to the original payment method. Once a refund is issued, banks usually take 5–7 working days to show the amount."
+            "Refunds go back to the original payment method and are usually started within one working day. Banks then take 5–7 working days to show the amount."
           ]
         },
         {

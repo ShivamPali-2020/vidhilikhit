@@ -1,0 +1,208 @@
+/**
+ * Types for Siddhesh's dashboard (`/dashboard/`). Admins read bookings,
+ * payments, refunds and history straight from Supabase (row-level security
+ * lets them see every client's); actions go through the backend.
+ */
+import type { BirthDetails } from "./astro";
+import type { AvailabilitySettings } from "./booking";
+import type { BookingStatus, PaymentStatus, ReviewStatus } from "./database";
+import type { Locale } from "./i18n";
+
+/** A booking as the dashboard shows it: the time, everything the client gave, and its payment. */
+export type DashboardBooking = {
+  id: string;
+  reference: string;
+  /** In someone's account (else a guest booking, which joins an account when that email signs in). */
+  hasAccount: boolean;
+  serviceSlug: string;
+  startsAt: string;
+  endsAt: string;
+  /** `endsAt` plus the gap after the session: a confirmed session keeps others out until then. */
+  busyUntil: string;
+  status: BookingStatus;
+  amountPaise: number;
+  meetUrl: string | null;
+  /** While awaiting approval: confirm before this, or it's declined by itself. */
+  confirmBy: string | null;
+  /** When the client booked. */
+  createdAt: string;
+  /** The client's language (their emails go out in it). */
+  locale: string;
+  contactName: string;
+  contactEmail: string;
+  contactPhone: string;
+  birth: BirthDetails | null;
+  partner: BirthDetails | null;
+  address: string;
+  question: string;
+  payment: DashboardPayment | null;
+};
+
+/** A booking's Razorpay payment. */
+export type DashboardPayment = {
+  status: PaymentStatus;
+  refundedPaise: number;
+  razorpayPaymentId: string | null;
+  method: string | null;
+};
+
+/** One change in a booking's history (`booking_events`). */
+export type BookingHistoryEntry = {
+  id: number;
+  kind: string;
+  fromStatus: BookingStatus | null;
+  toStatus: BookingStatus | null;
+  note: string | null;
+  createdAt: string;
+};
+
+/** A refund of a booking's payment (or a held payment Razorpay released). */
+export type DashboardRefund = {
+  id: string;
+  amountPaise: number;
+  status: "pending" | "processed" | "failed";
+  reason: string;
+  createdAt: string;
+};
+
+/** How a request's time stands against the others. */
+export type RequestStanding = {
+  /** The confirmed session already in this time (gap included), if any. */
+  takenBy: DashboardBooking | null;
+  /** Other requests for an overlapping time. */
+  others: DashboardBooking[];
+};
+
+/** Someone who can open the dashboard (`public.team()`). */
+export type TeamMember = {
+  email: string;
+  /** Empty: shown by email. */
+  name: string;
+  isOwner: boolean;
+  /** Gets booking emails (new requests, cancellations). */
+  notify: boolean;
+  addedAt: string;
+  /** Null until they first sign in. */
+  lastSignInAt: string | null;
+};
+
+/** The Availability page's saved state: the settings in force and whether they were saved in the dashboard yet. */
+export type SavedAvailability = {
+  settings: AvailabilitySettings;
+  /** False while `booking.config.ts` still applies (nothing saved yet). */
+  saved: boolean;
+  updatedAt: string | null;
+};
+
+/** One document of the content store (`public.site_content`): its saved changes and what's live. */
+export type ContentDocument = {
+  /** `site`, `services`, `services:<lang>`, `page:<page>:<lang>`. */
+  key: string;
+  /** Saved changes from the seed (being edited). */
+  draft: Record<string, unknown>;
+  /** The changes that are live. */
+  published: Record<string, unknown>;
+  /** Saved changes that aren't live yet. */
+  hasChanges: boolean;
+  updatedAt: string;
+  publishedAt: string | null;
+};
+
+/** A publish (`public.content_publishes`). */
+export type ContentPublish = {
+  publishedAt: string;
+  keys: string[];
+};
+
+/** A client review as the dashboard manages it (`public.reviews`). */
+export type DashboardReview = {
+  id: string;
+  name: string;
+  text: string;
+  lang: "en" | "hi" | "mr";
+  serviceSlug: string | null;
+  place: string | null;
+  highlight: string | null;
+  status: ReviewStatus;
+  source: "client" | "added" | "imported";
+  /** Private: only the team sees it. */
+  email: string | null;
+  bookingId: string | null;
+  position: number | null;
+  approvedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+/** Everyone who booked, by email, from their bookings (`src/lib/dashboard/clients.ts`). */
+export type ClientSummary = {
+  /** Lowercase; the client's key. */
+  email: string;
+  /** From their latest booking. */
+  name: string;
+  phone: string;
+  locale: string;
+  /** Paid bookings (requests, sessions, cancelled ones), unfinished payments left out. */
+  bookings: number;
+  /** Sessions held. */
+  sessions: number;
+  /** The next confirmed session, if any. */
+  upcoming: string | null;
+  /** The latest session held. */
+  lastSession: string | null;
+  firstBooked: string;
+  /** Charged minus refunded, in paise. */
+  paidPaise: number;
+  /** Consultations booked, most recent first. */
+  services: string[];
+};
+
+/** One payment with its booking and refunds (the Payments page). */
+export type PaymentEntry = {
+  id: string;
+  bookingId: string;
+  reference: string;
+  clientName: string;
+  clientEmail: string;
+  serviceSlug: string;
+  startsAt: string;
+  amountPaise: number;
+  refundedPaise: number;
+  status: PaymentStatus;
+  method: string | null;
+  razorpayPaymentId: string | null;
+  createdAt: string;
+  capturedAt: string | null;
+  refunds: DashboardRefund[];
+};
+
+/** A private note from the team (`public.team_notes`). */
+export type TeamNote = {
+  id: string;
+  clientEmail: string;
+  bookingId: string | null;
+  body: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+/** A file shared with a client after their session (Storage `session-files/<booking id>/`). */
+export type SessionFile = {
+  /** Storage path, `<booking id>/<file name>`. */
+  path: string;
+  name: string;
+  size: number;
+  type: string;
+};
+
+/** A reading Siddhesh wrote for a rashi and period (shown instead of the calculated words). */
+export type WrittenReading = {
+  id: string;
+  period: "daily" | "weekly" | "monthly";
+  /** "2026-11-01", the week's Monday, or "2026-11". */
+  periodKey: string;
+  rashi: number;
+  lang: Locale;
+  text: string;
+  updatedAt: string;
+};

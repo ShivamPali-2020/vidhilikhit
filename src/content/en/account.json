@@ -1,0 +1,150 @@
+{
+  "meta": {
+    "title": "My account",
+    "description": "Sign in to see your bookings, Google Meet links and saved kundlis. No password needed.",
+    "breadcrumb": "Account"
+  },
+  "sections": {
+    "account": {
+      "signIn": {
+        "title": "Sign in to your account",
+        "text": "No password needed. We'll email you a code, or you can continue with Google.",
+        "benefits": [
+          "Your bookings and Google Meet links in one place",
+          "Kundlis you save, ready to reopen any time",
+          "Your birth details filled in for you"
+        ],
+        "email": "Email address",
+        "emailPlaceholder": "you@example.com",
+        "sendCode": "Email me a code",
+        "sending": "Sending…",
+        "codeTitle": "Check your email",
+        "codeText": "We sent a sign-in code to {email}. It can take a minute; look in spam too.",
+        "linkHint": "Or tap Sign in in the email, and you won't need to type it.",
+        "code": "Sign-in code",
+        "paste": "Paste code",
+        "verify": "Sign in",
+        "verifying": "Signing in…",
+        "resend": "Send a new code",
+        "resendIn": "New code in {seconds}s",
+        "changeEmail": "Use a different email",
+        "or": "or",
+        "google": "Continue with Google",
+        "privacy": "We use your email only to sign you in and to send booking updates. No passwords, no spam.",
+        "problems": {
+          "invalidEmail": "Please enter a valid email address.",
+          "rateLimited": "Too many tries. Please wait a few minutes and try again.",
+          "badCode": "That code didn't work or has expired. Check it, or send a new one.",
+          "linkExpired": "That sign-in button has expired or was already used. Enter your email for a new code.",
+          "network": "Couldn't reach the server. Check your connection and try again.",
+          "unavailable": "Signing in this way isn't available right now. Please try the other option.",
+          "generic": "Something went wrong. Please try again."
+        }
+      },
+      "account": {
+        "greeting": "Namaste, {name}",
+        "greetingNoName": "Namaste",
+        "signedInAs": "Signed in as {email}",
+        "signOut": "Sign out",
+        "roles": {
+          "owner": "Owner",
+          "admin": "Admin"
+        },
+        "adminNote": "You have owner access. Confirm requests, move sessions and connect your calendar in your dashboard.",
+        "openDashboard": "Open dashboard",
+        "loading": "Loading your account…",
+        "loadError": "Couldn't load your account. Check your connection and try again.",
+        "retry": "Try again",
+        "forYou": {
+          "title": "For you",
+          "rashi": "Your rashi (Moon sign)",
+          "today": "Today's Rashifal",
+          "kundli": "My Kundli",
+          "milan": "Kundli Milan",
+          "empty": "Add your birth details in My details to see your rashi and a daily reading for it.",
+          "emptyCta": "Add birth details"
+        },
+        "bookings": {
+          "title": "My bookings",
+          "empty": "No bookings yet.",
+          "emptyCta": {
+            "label": "Book a consultation",
+            "href": "/services/"
+          },
+          "guestNote": "Booked as a guest? Bookings made with this email address show up here automatically.",
+          "reference": "Ref. {reference}",
+          "join": "Join on Google Meet",
+          "statuses": {
+            "held": "Payment in progress",
+            "awaiting_approval": "Waiting for Siddhesh to confirm",
+            "confirmed": "Confirmed",
+            "completed": "Completed",
+            "no_show": "Missed",
+            "declined": "Declined",
+            "refund_pending": "Refund pending",
+            "refunded": "Refunded",
+            "expired": "Payment not completed",
+            "cancelled": "Cancelled"
+          },
+          "open": "Details",
+          "cancel": "Cancel booking",
+          "cancelTitle": "Cancel this booking?",
+          "cancelRelease": "You haven't been charged yet. The held {amount} is released by itself.",
+          "cancelRefund": "{amount} ({percent}% of your payment) will be refunded to the way you paid.",
+          "cancelNoRefund": "It's less than 24 hours away, so cancelling won't refund anything.",
+          "cancelLate": "You can move it to another time once, free of charge, instead.",
+          "moveInstead": "Ask to move it",
+          "moveMessage": "Namaste Siddhesh, please move my booking {reference} to another time.",
+          "cancelConfirm": "Yes, cancel",
+          "cancelConfirmNoRefund": "Cancel without refund",
+          "keep": "Keep booking",
+          "notesTitle": "From Siddhesh",
+          "notesFiles": "Files",
+          "openFile": "Open {name}",
+          "fileError": "Couldn't open the file. Please try again.",
+          "cancelling": "Cancelling…",
+          "cancelDone": "Cancelled. We've emailed you the details.",
+          "cancelError": "Couldn't cancel. Please try again.",
+          "confirmBy": "Siddhesh confirms by {deadline}",
+          "payment": {
+            "held": "Held, not charged",
+            "charged": "Paid",
+            "refunded": "Refunded {amount}",
+            "released": "Released",
+            "failed": "Payment didn't go through"
+          }
+        },
+        "kundlis": {
+          "title": "Saved kundlis",
+          "empty": "Kundlis you save appear here.",
+          "emptyCta": {
+            "label": "Make a free Kundli",
+            "href": "/kundli/"
+          },
+          "open": "Open",
+          "remove": "Remove"
+        },
+        "profile": {
+          "title": "My details",
+          "text": "Used to fill in the free tools and your bookings.",
+          "name": "Name",
+          "gender": "Gender",
+          "genders": {
+            "male": "Male",
+            "female": "Female"
+          },
+          "genderHint": "Optional. Kundli Milan fills your details in as the boy or the girl.",
+          "phone": "Phone (WhatsApp)",
+          "phonePlaceholder": "98765 43210",
+          "language": "Language for emails",
+          "birthTitle": "My birth details",
+          "birthText": "Saved to your account and filled in on any device you sign in on.",
+          "save": "Save details",
+          "saving": "Saving…",
+          "saved": "Saved",
+          "error": "Couldn't save. Please try again."
+        }
+      }
+    }
+  }
+}

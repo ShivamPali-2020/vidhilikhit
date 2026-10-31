@@ -1,0 +1,716 @@
+"use client";
+
+import { Check, CircleAlert, Clock, Loader2, Lock, MessageCircle, RotateCw, ShieldCheck, Sparkles } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useEffect, useEffectEvent, useId, useRef, useState, type ReactNode } from "react";
+import { BirthFields, completeBirth, emptyBirth, type BirthDraft } from "@/components/common/astro/BirthFields";
+import { loadDrafts } from "@/components/common/astro/saved-birth";
+import { SAVED_KEYS, SELF } from "@/components/common/astro/use-saved-drafts";
+import { Button } from "@/components/common/Button";
+import { PhoneField } from "@/components/common/form/PhoneField";
+import { fieldClass, hintClass, labelClass } from "@/components/common/form/styles";
+import { LocalizedLink } from "@/components/common/LocalizedLink";
+import { useSession } from "@/hooks/use-session";
+import { loadProfile } from "@/lib/account/account-data";
+import { meSnapshot, parseMe } from "@/lib/account/me";
+import { ApiError, api } from "@/lib/api/client";
+import { fillTemplate, formatFullDateTime, formatInr, formatLongDate } from "@/lib/format";
+import { localizedHref } from "@/lib/i18n/paths";
+import { openCheckout } from "@/lib/payments/checkout";
+import { completePhone, emptyPhone, phoneDraft } from "@/lib/phone/phone";
+import { siteConfig } from "@/config/site.config";
+import { cn } from "@/lib/utils/cn";
+import type { AvailabilityDay, BookingDetailsInput, CreateOrderResponse, Locale, PhoneDraft, Service, UiDictionary } from "@/types";
+import type { BookingContent } from "./booking.schema";
+import { BookingSummary } from "./BookingSummary";
+import { TimePicker } from "./TimePicker";
+
+type BookingFlowProps = {
+  service: Pick<Service, "slug" | "name" | "durationMinutes" | "priceInr" | "asks">;
+  content: BookingContent;
+  formLabels: UiDictionary["tools"]["form"];
+  phoneLabels: UiDictionary["phone"];
+  /** "25 min" in the page language. */
+  durationLabel: string;
+  /** WhatsApp chat with Siddhesh, message pre-filled, for when no time suits. */
+  helpHref: string;
+  locale: Locale;
+};
+
+type Openings = { status: "loading" } | { status: "error" } | { status: "off" } | { status: "ready"; days: AvailabilityDay[] };
+
+type Payment =
+  | { status: "idle" }
+  | { status: "preparing" }
+  | { status: "paying"; order: CreateOrderResponse }
+  | { status: "held"; order: CreateOrderResponse; message?: string }
+  | { status: "verifying"; order: CreateOrderResponse }
+  | { status: "error"; message: string };
+
+const IST = "Asia/Kolkata";
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** A guest's contact details, kept on their device for their next booking. */
+const CONTACT_KEY = "vl-booking-contact";
+const errorClass = "mt-1.5 text-xs text-red-700 dark:text-red-300";
+const textareaClass = cn(fieldClass, "min-h-28 resize-y leading-relaxed");
+
+const readSavedContact = (): { name: string; email: string; phone: string } | null => {
+  try {
+    const value = JSON.parse(window.localStorage.getItem(CONTACT_KEY) ?? "null") as unknown;
+    if (value && typeof value === "object") {
+      const { name, email, phone } = value as Record<string, unknown>;
+      if (typeof name === "string" && typeof email === "string" && typeof phone === "string") return { name, email, phone };
+    }
+  } catch {
+    // Storage blocked: start empty.
+  }
+  return null;
+};
+
+const saveContact = (contact: { name: string; email: string; phone: string }) => {
+  try {
+    window.localStorage.setItem(CONTACT_KEY, JSON.stringify(contact));
+  } catch {
+    // Storage blocked: nothing to remember.
+  }
+};
+
+const birthJson = (draft: BirthDraft, fallbackName: string) => {
+  const birth = completeBirth(draft);
+  return birth ? { ...birth, name: birth.name.trim() || fallbackName } : undefined;
+};
+
+/** Seconds from now until an instant. */
+const secondsUntil = (iso: string) => (Date.parse(iso) - Date.now()) / 1000;
+
+/** "08:42" left on the hold. */
+const clock = (milliseconds: number) => {
+  const seconds = Math.max(0, Math.ceil(milliseconds / 1000));
+  return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+};
+
+/**
+ * Booking in four steps — time, details, contact, pay — one open at a time,
+ * finished steps folded into a line with "Change". Saved birth details,
+ * the account's profile (or a guest's last contact details) fill the form.
+ * Paying holds the time for 10 minutes and opens Razorpay; the money is only
+ * held until Siddhesh confirms. Then the status page takes over.
+ */
+export function BookingFlow({ service, content, formLabels, phoneLabels, durationLabel, helpHref, locale }: BookingFlowProps) {
+  const c = content;
+  const router = useRouter();
+  const session = useSession();
+  const ids = { address: useId(), question: useId(), name: useId(), email: useId(), phone: useId(), note: useId() };
+  const stepRefs = useRef<(HTMLLIElement | null)[]>([]);
+  const moved = useRef(false);
+
+  const [step, setStep] = useState(0);
+  const [openings, setOpenings] = useState<Openings>({ status: "loading" });
+  const [attempt, setAttempt] = useState(0);
+  const [date, setDate] = useState<string | null>(null);
+  const [slot, setSlot] = useState<string | null>(null);
+  const [visitorZone, setVisitorZone] = useState<string | null>(null);
+  const [birth, setBirth] = useState<BirthDraft>(emptyBirth);
+  const [partner, setPartner] = useState<BirthDraft>(emptyBirth);
+  const [address, setAddress] = useState("");
+  const [question, setQuestion] = useState("");
+  const [fromSaved, setFromSaved] = useState(false);
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState<PhoneDraft>(emptyPhone);
+  const [errorsFor, setErrorsFor] = useState<number | null>(null);
+  const [payment, setPayment] = useState<Payment>({ status: "idle" });
+  const [now, setNow] = useState(0);
+
+  const signedIn = session.status === "signed-in" ? session.session : null;
+
+  // Open times (again after "Try again", or when a hold ran out).
+  useEffect(() => {
+    let active = true;
+    api.availability(service.slug).then(
+      ({ days }) => {
+        if (!active) return;
+        setOpenings({ status: "ready", days });
+        setDate((current) =>
+          current && days.some((day) => day.date === current && day.slots.length > 0)
+            ? current
+            : (days.find((day) => day.slots.length > 0)?.date ?? null),
+        );
+      },
+      (error: unknown) => active && setOpenings({ status: error instanceof ApiError && error.code === "not_configured" ? "off" : "error" }),
+    );
+    return () => {
+      active = false;
+    };
+  }, [service.slug, attempt]);
+
+  // Saved details from this device fill the form once it is on screen.
+  const restore = useEffectEvent(() => {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (zone && zone !== IST && zone !== "Asia/Calcutta") setVisitorZone(zone);
+    const own = loadDrafts(SAVED_KEYS.self, SELF)?.self;
+    if (service.asks === "couple") {
+      const milan = loadDrafts(SAVED_KEYS.milan, ["boy", "girl"] as const);
+      if (milan) {
+        setBirth(milan.boy);
+        setPartner(milan.girl);
+        setFromSaved(true);
+      } else if (own) {
+        if (parseMe(meSnapshot())?.gender === "female") setPartner(own);
+        else setBirth(own);
+        setFromSaved(true);
+      }
+    } else if (service.asks === "birth" && own) {
+      setBirth(own);
+      setFromSaved(true);
+    }
+    const contact = readSavedContact();
+    if (contact) {
+      setName(contact.name);
+      setEmail(contact.email);
+      setPhone(phoneDraft(contact.phone));
+    }
+  });
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => restore());
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  // Signed in: the account's name, email and phone, where the form is still empty.
+  const userId = signedIn?.user.id;
+  const userEmail = signedIn?.user.email ?? "";
+  useEffect(() => {
+    if (!userId) return;
+    let active = true;
+    loadProfile(userId).then(
+      (profile) => {
+        if (!active) return;
+        setName((current) => current || profile.fullName);
+        setEmail(() => userEmail || profile.email);
+        if (profile.phone) setPhone((current) => (current.number ? current : phoneDraft(profile.phone)));
+      },
+      () => active && setEmail((current) => current || userEmail),
+    );
+    return () => {
+      active = false;
+    };
+  }, [userId, userEmail]);
+
+  // The hold's countdown while the payment window is open or was closed; when
+  // it runs out (with the window closed), the time is gone: choose again.
+  const holding = payment.status === "paying" || payment.status === "held" ? payment.order : null;
+  const holdEnded = useEffectEvent(() => {
+    if (payment.status !== "held") return;
+    setPayment({ status: "error", message: c.pay.expired });
+    setSlot(null);
+    setStep(0);
+    setAttempt((count) => count + 1);
+  });
+  useEffect(() => {
+    if (!holding) return;
+    const tick = () => {
+      setNow(Date.now());
+      if (secondsUntil(holding.holdExpiresAt) <= 0) holdEnded();
+    };
+    const first = window.setTimeout(tick, 0);
+    const timer = window.setInterval(tick, 1000);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(timer);
+    };
+  }, [holding]);
+  const holdLeft = holding && now ? Date.parse(holding.holdExpiresAt) - now : null;
+
+  // Bring the newly opened step into view (after a click, not on load).
+  useEffect(() => {
+    if (!moved.current) return;
+    const element = stepRefs.current[step];
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    element?.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
+    element?.querySelector<HTMLElement>("[data-step-heading]")?.focus({ preventScroll: true });
+  }, [step]);
+
+  const goTo = (index: number) => {
+    moved.current = true;
+    setErrorsFor(null);
+    setStep(index);
+  };
+
+  // What each step needs before moving on.
+  const detailsOk = (() => {
+    switch (service.asks) {
+      case "birth":
+        return Boolean(completeBirth(birth));
+      case "couple":
+        return Boolean(completeBirth(birth) && completeBirth(partner));
+      case "property":
+        return address.trim().length > 0;
+      case "question":
+        return question.trim().length > 0;
+    }
+  })();
+  const savedPhone = completePhone(phone);
+  const contactOk = name.trim().length > 0 && EMAIL.test(email.trim()) && Boolean(savedPhone);
+  const stepOk = [Boolean(slot), detailsOk, contactOk, true];
+
+  const next = () => {
+    if (!stepOk[step]) {
+      setErrorsFor(step);
+      return;
+    }
+    goTo(step + 1);
+  };
+
+  const details = (): BookingDetailsInput => {
+    const fallback = name.trim();
+    const note = question.trim() || undefined;
+    switch (service.asks) {
+      case "birth":
+        return { birth: birthJson(birth, fallback), question: note };
+      case "couple":
+        return { birth: birthJson(birth, formLabels.boy), partner: birthJson(partner, formLabels.girl), question: note };
+      case "property":
+        return { address: address.trim(), question: note };
+      case "question":
+        return { question: question.trim() };
+    }
+  };
+
+  const errorMessage = (error: unknown) => {
+    if (!(error instanceof ApiError)) return c.pay.errors.network;
+    if (error.code === "slot_taken") return c.pay.errors.slotTaken;
+    if (error.code === "not_configured") return c.pay.errors.notConfigured;
+    if (error.code === "missing_details" || error.code === "bad_request") return c.pay.errors.missing;
+    return c.pay.errors.network;
+  };
+
+  const openWindow = async (order: CreateOrderResponse) => {
+    setPayment({ status: "paying", order });
+    let outcome;
+    try {
+      outcome = await openCheckout({
+        keyId: order.keyId,
+        orderId: order.orderId,
+        amountPaise: order.amountPaise,
+        name: siteConfig.name,
+        description: fillTemplate(c.pay.checkoutDescription, {
+          service: service.name,
+          date: slot ? formatFullDateTime(slot, locale, IST) : "",
+        }),
+        prefill: { name: name.trim(), email: email.trim(), contact: savedPhone ?? "" },
+        timeoutSeconds: secondsUntil(order.holdExpiresAt),
+      });
+    } catch {
+      // The window didn't load; the time stays held, so "Pay now" can try again.
+      setPayment({ status: "held", order, message: c.pay.errors.checkout });
+      return;
+    }
+    if (outcome.kind === "dismissed") {
+      setPayment({ status: "held", order });
+      return;
+    }
+    setPayment({ status: "verifying", order });
+    // The webhook records the payment too, so the status page is right even if this call fails.
+    await api
+      .verifyPayment({ bookingId: order.bookingId, orderId: outcome.orderId, paymentId: outcome.paymentId, signature: outcome.signature })
+      .catch(() => undefined);
+    router.push(`${localizedHref(locale, "/book/status/")}?id=${order.bookingId}`);
+  };
+
+  const pay = async () => {
+    if (!slot || !detailsOk || !contactOk || !savedPhone) {
+      setPayment({ status: "error", message: c.pay.errors.missing });
+      return;
+    }
+    if (payment.status === "held" && holdLeft !== null && holdLeft > 5000) {
+      await openWindow(payment.order);
+      return;
+    }
+    setPayment({ status: "preparing" });
+    try {
+      const contact = { name: name.trim(), email: email.trim(), phone: savedPhone };
+      const order = await api.createOrder(
+        { service: service.slug, startsAt: slot, locale, contact, details: details() },
+        signedIn?.access_token,
+      );
+      if (!signedIn) saveContact(contact);
+      await openWindow(order);
+    } catch (error) {
+      setPayment({ status: "error", message: errorMessage(error) });
+      if (error instanceof ApiError && error.code === "slot_taken") {
+        setSlot(null);
+        setAttempt((count) => count + 1);
+        goTo(0);
+      }
+    }
+  };
+
+  const hasTimes = openings.status === "ready" && openings.days.some((day) => day.slots.length > 0);
+  const busy = payment.status === "preparing" || payment.status === "paying" || payment.status === "verifying";
+  const price = formatInr(service.priceInr, locale);
+  const when = slot ? formatFullDateTime(slot, locale, IST) : null;
+  const titles = [c.steps.time, c.steps.details, c.steps.contact, c.steps.pay];
+  const summaries = [
+    when ?? "",
+    service.asks === "birth" || service.asks === "couple"
+      ? [completeBirth(birth), service.asks === "couple" ? completeBirth(partner) : null]
+          .filter((value) => value !== null)
+          .map((value) => `${value.name || name} · ${formatLongDate(value.date, locale)}`)
+          .join(" · ")
+      : (service.asks === "property" ? address : question).trim(),
+    [name.trim(), email.trim()].filter(Boolean).join(" · "),
+    "",
+  ];
+
+  const signInHref = `${localizedHref(locale, "/account/")}?next=${encodeURIComponent(localizedHref(locale, `/book/${service.slug}/`))}`;
+
+  const stepBody = (index: number): ReactNode => {
+    if (index === 0) {
+      if (openings.status === "loading") {
+        return (
+          <p role="status" className="flex items-center gap-2 py-8 text-sm text-muted">
+            <Loader2 className="size-4 animate-spin text-accent-ink" aria-hidden />
+            {c.time.loading}
+          </p>
+        );
+      }
+      if (openings.status === "error") {
+        return (
+          <div role="alert" className="rounded-2xl bg-subtle p-5 text-center">
+            <p className="text-sm text-fg">{c.time.error}</p>
+            <Button variant="secondary" onClick={() => setAttempt((count) => count + 1)} className="mt-3">
+              <RotateCw className="size-4" aria-hidden />
+              {c.time.retry}
+            </Button>
+          </div>
+        );
+      }
+      const none = openings.status === "off" || openings.days.every((day) => day.slots.length === 0);
+      if (none) {
+        return (
+          <div className="rounded-2xl bg-subtle p-5 text-center">
+            <p className="text-sm text-fg">{openings.status === "off" ? c.pay.errors.notConfigured : c.time.noneAtAll}</p>
+            <a
+              href={helpHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-3 inline-flex h-11 items-center gap-2 rounded-full bg-brand-whatsapp px-5 text-sm font-semibold text-white transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              <MessageCircle className="size-4" aria-hidden />
+              {c.time.whatsapp}
+            </a>
+          </div>
+        );
+      }
+      return (
+        <TimePicker
+          days={openings.days}
+          date={date}
+          onDate={(value) => {
+            setDate(value);
+            setSlot(null);
+          }}
+          slot={slot}
+          onSlot={setSlot}
+          labels={c.time}
+          locale={locale}
+          visitorZone={visitorZone}
+        />
+      );
+    }
+
+    if (index === 1) {
+      const show = errorsFor === 1;
+      return (
+        <div className="space-y-5">
+          {fromSaved ? (
+            <p className="flex items-center gap-2 rounded-2xl bg-accent/10 px-4 py-2.5 text-sm text-fg">
+              <Sparkles className="size-4 shrink-0 text-accent-ink" aria-hidden />
+              {c.details.fromSaved}
+            </p>
+          ) : null}
+          {service.asks === "birth" ? (
+            <>
+              <p className={hintClass}>{c.details.birthHint}</p>
+              <BirthFields value={birth} onChange={setBirth} labels={formLabels} locale={locale} showErrors={show} />
+            </>
+          ) : null}
+          {service.asks === "couple" ? (
+            <>
+              <p className={hintClass}>{c.details.coupleHint}</p>
+              {(
+                [
+                  [formLabels.boy, birth, setBirth],
+                  [formLabels.girl, partner, setPartner],
+                ] as const
+              ).map(([label, value, setValue]) => (
+                <fieldset key={label} className="min-w-0 rounded-2xl border border-border p-4">
+                  <legend className="px-1 font-display font-semibold text-fg">{label}</legend>
+                  <BirthFields value={value} onChange={setValue} labels={formLabels} locale={locale} showErrors={show} compact />
+                </fieldset>
+              ))}
+            </>
+          ) : null}
+          {service.asks === "property" ? (
+            <div>
+              <label htmlFor={ids.address} className={labelClass}>
+                {c.details.address}
+              </label>
+              <textarea
+                id={ids.address}
+                value={address}
+                onChange={(event) => setAddress(event.target.value)}
+                placeholder={c.details.addressPlaceholder}
+                maxLength={500}
+                rows={3}
+                autoComplete="street-address"
+                aria-invalid={(show && !address.trim()) || undefined}
+                className={textareaClass}
+              />
+              <p className={show && !address.trim() ? errorClass : hintClass}>{show && !address.trim() ? c.details.required : c.details.propertyHint}</p>
+            </div>
+          ) : null}
+          {service.asks === "question" ? (
+            <div>
+              <label htmlFor={ids.question} className={labelClass}>
+                {c.details.question}
+              </label>
+              <textarea
+                id={ids.question}
+                value={question}
+                onChange={(event) => setQuestion(event.target.value)}
+                placeholder={c.details.questionPlaceholder}
+                maxLength={1000}
+                rows={4}
+                aria-invalid={(show && !question.trim()) || undefined}
+                className={textareaClass}
+              />
+              <p className={show && !question.trim() ? errorClass : hintClass}>{show && !question.trim() ? c.details.required : c.details.questionHint}</p>
+            </div>
+          ) : (
+            <div>
+              <label htmlFor={ids.note} className={labelClass}>
+                {c.details.note}
+              </label>
+              <textarea
+                id={ids.note}
+                value={question}
+                onChange={(event) => setQuestion(event.target.value)}
+                placeholder={c.details.notePlaceholder}
+                maxLength={1000}
+                rows={3}
+                className={textareaClass}
+              />
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    if (index === 2) {
+      const show = errorsFor === 2;
+      return (
+        <div className="space-y-5">
+          <p className="rounded-2xl bg-subtle px-4 py-3 text-sm text-muted">
+            {signedIn ? (
+              fillTemplate(c.contact.signedIn, { email: userEmail })
+            ) : (
+              <>
+                {c.contact.guest}{" "}
+                <a href={signInHref} className="font-semibold text-accent-ink underline-offset-4 hover:underline">
+                  {c.contact.signIn}
+                </a>
+              </>
+            )}
+          </p>
+          <div className="grid gap-5 md:grid-cols-2">
+            <div>
+              <label htmlFor={ids.name} className={labelClass}>
+                {c.contact.name}
+              </label>
+              <input
+                id={ids.name}
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                autoComplete="name"
+                maxLength={80}
+                aria-invalid={(show && !name.trim()) || undefined}
+                className={fieldClass}
+              />
+              {show && !name.trim() ? <p className={errorClass}>{c.contact.nameRequired}</p> : null}
+            </div>
+            <div>
+              <label htmlFor={ids.email} className={labelClass}>
+                {c.contact.email}
+              </label>
+              <input
+                id={ids.email}
+                type="email"
+                inputMode="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                autoComplete="email"
+                maxLength={254}
+                aria-invalid={(show && !EMAIL.test(email.trim())) || undefined}
+                className={cn(fieldClass, "[overflow-wrap:anywhere]")}
+              />
+              {show && !EMAIL.test(email.trim()) ? <p className={errorClass}>{c.contact.emailInvalid}</p> : null}
+            </div>
+          </div>
+          <div>
+            <label htmlFor={ids.phone} className={labelClass}>
+              {c.contact.phone}
+            </label>
+            <PhoneField
+              id={ids.phone}
+              value={phone}
+              onChange={setPhone}
+              labels={phoneLabels}
+              locale={locale}
+              placeholder={c.contact.phonePlaceholder}
+              showErrors={show}
+            />
+            {show && savedPhone === "" ? <p className={errorClass}>{c.contact.phoneRequired}</p> : <p className={hintClass}>{c.contact.phoneHint}</p>}
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div>
+        <ul className="space-y-2.5">
+          {c.pay.points.map((point) => (
+            <li key={point} className="flex gap-2.5 text-sm text-fg">
+              <Check className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden />
+              {point}
+            </li>
+          ))}
+        </ul>
+
+        {payment.status === "held" && holdLeft !== null && holdLeft > 0 ? (
+          <p role="status" className="mt-5 flex items-center gap-2 rounded-2xl bg-accent/10 px-4 py-3 text-sm font-medium text-fg">
+            <Clock className="size-4 shrink-0 text-accent-ink" aria-hidden />
+            {fillTemplate(c.pay.held, { time: clock(holdLeft) })}
+          </p>
+        ) : null}
+        {payment.status === "error" || (payment.status === "held" && payment.message) ? (
+          <p role="alert" className="mt-5 flex items-start gap-2 rounded-2xl bg-rose-600/10 px-4 py-3 text-sm text-rose-800 dark:text-rose-200">
+            <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+            {payment.status === "error" || payment.status === "held" ? payment.message : null}
+          </p>
+        ) : null}
+
+        <Button size="lg" onClick={pay} disabled={busy} className="mt-6 w-full sm:w-auto">
+          {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Lock className="size-4" aria-hidden />}
+          {payment.status === "preparing"
+            ? c.pay.preparing
+            : payment.status === "verifying"
+              ? c.pay.verifying
+              : payment.status === "held"
+                ? `${c.pay.resume} · ${price}`
+                : fillTemplate(c.pay.button, { amount: price })}
+        </Button>
+        <p className="mt-3 flex items-start gap-2 text-xs text-muted">
+          <ShieldCheck className="mt-px size-3.5 shrink-0 text-accent-ink" aria-hidden />
+          {c.pay.secure}
+        </p>
+        <p className="mt-2 text-xs text-muted">
+          {c.pay.agree.split(/(\{terms\}|\{refund\})/).map((part) =>
+            part === "{terms}" ? (
+              <LocalizedLink key={part} href="/terms/" locale={locale} className="underline underline-offset-2 hover:text-fg">
+                {c.pay.terms}
+              </LocalizedLink>
+            ) : part === "{refund}" ? (
+              <LocalizedLink key={part} href="/refund-policy/" locale={locale} className="underline underline-offset-2 hover:text-fg">
+                {c.pay.refund}
+              </LocalizedLink>
+            ) : (
+              part
+            ),
+          )}
+        </p>
+      </div>
+    );
+  };
+
+  return (
+    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:gap-8">
+      <ol className="min-w-0 space-y-3">
+        {titles.map((title, index) => {
+          const done = index < step;
+          const active = index === step;
+          return (
+            <li
+              key={title}
+              ref={(element) => {
+                stepRefs.current[index] = element;
+              }}
+              className={cn(
+                "min-w-0 scroll-mt-24 rounded-[1.75rem] border transition-colors",
+                active ? "border-border bg-surface p-5 shadow-[0_20px_60px_-40px_rgb(var(--c-primary)/0.6)] md:p-7" : "border-border/70 bg-surface/60 px-5 py-4",
+              )}
+            >
+              <div className="flex items-center gap-3">
+                <span
+                  aria-hidden
+                  className={cn(
+                    "grid size-8 shrink-0 place-items-center rounded-full text-sm font-semibold",
+                    done ? "bg-emerald-600 text-white" : active ? "bg-primary text-on-primary" : "bg-subtle text-muted",
+                  )}
+                >
+                  {done ? <Check className="size-4" /> : index + 1}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <h2
+                    data-step-heading
+                    tabIndex={-1}
+                    className={cn("font-display font-semibold focus:outline-none", active ? "text-xl text-fg" : done ? "text-fg" : "text-muted")}
+                  >
+                    {title}
+                    {active ? (
+                      <span className="sr-only"> — {fillTemplate(c.stepOf, { current: index + 1, total: titles.length })}</span>
+                    ) : null}
+                  </h2>
+                  {done && summaries[index] ? <p className="truncate text-sm text-muted">{summaries[index]}</p> : null}
+                </div>
+                {done && !busy ? (
+                  <button
+                    type="button"
+                    onClick={() => goTo(index)}
+                    className="shrink-0 rounded-full px-3 py-1.5 text-sm font-semibold text-accent-ink transition-colors hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                  >
+                    {c.change}
+                  </button>
+                ) : null}
+              </div>
+
+              {active ? (
+                <div className="mt-5 motion-safe:animate-rise motion-safe:[animation-duration:350ms]">
+                  {stepBody(index)}
+                  {index === 0 && errorsFor === 0 && !slot ? <p className={errorClass}>{c.summary.pickTime}</p> : null}
+                  {index < titles.length - 1 && !(index === 0 && !hasTimes) ? (
+                    <div className="mt-6 flex flex-wrap items-center gap-3">
+                      <Button size="lg" onClick={next} className="w-full sm:w-auto">
+                        {c.next}
+                      </Button>
+                      <span className="text-xs text-muted">{fillTemplate(c.stepOf, { current: index + 1, total: titles.length })}</span>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+            </li>
+          );
+        })}
+      </ol>
+
+      <BookingSummary
+        serviceName={service.name}
+        when={when}
+        durationLabel={durationLabel}
+        price={price}
+        labels={c.summary}
+        className="hidden lg:block lg:sticky lg:top-28"
+      />
+    </div>
+  );
+}

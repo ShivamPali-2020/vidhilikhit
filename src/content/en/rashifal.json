@@ -1,0 +1,234 @@
+{
+  "areas": {
+    "love": {
+      "high": [
+        "Affection flows easily — express what you feel and plan time together.",
+        "Relationships feel warm and supportive; a good time for meaningful conversations."
+      ],
+      "mid": [
+        "Love life stays steady; small gestures matter more than grand ones.",
+        "Give your partner patience and attention, and things stay comfortable."
+      ],
+      "low": [
+        "Moods can clash in relationships; listen more and avoid old arguments.",
+        "Keep expectations realistic in love and give each other space."
+      ]
+    },
+    "career": {
+      "high": [
+        "Work moves ahead well — take initiative and present your ideas.",
+        "Recognition and progress are within reach; aim high."
+      ],
+      "mid": [
+        "Steady effort keeps work on track; finish what is already on your desk.",
+        "An ordinary stretch at work — consistency counts more than speed."
+      ],
+      "low": [
+        "Delays or friction at work are possible; double-check details and stay diplomatic.",
+        "Avoid major career decisions for now and focus on routine tasks."
+      ]
+    },
+    "health": {
+      "high": [
+        "Energy is good; a fine time to build healthy habits.",
+        "You feel strong and resilient — use it for exercise and time outdoors."
+      ],
+      "mid": [
+        "Health stays stable if you keep regular meals and sleep.",
+        "Pace yourself and drink enough water to keep your energy even."
+      ],
+      "low": [
+        "Energy may dip; rest well and don't ignore small symptoms.",
+        "Take it easy and avoid overexertion and late nights."
+      ]
+    },
+    "money": {
+      "high": [
+        "Financial prospects look bright; gains through effort or contacts are likely.",
+        "A good time for planned investments and settling dues."
+      ],
+      "mid": [
+        "Money matters stay balanced; stick to your budget.",
+        "Income and expenses even out — avoid impulse purchases."
+      ],
+      "low": [
+        "Expenses may rise unexpectedly; postpone big purchases and lending.",
+        "Be careful with money and avoid risky deals."
+      ]
+    }
+  },
+  "daily": {
+    "moon": [
+      [
+        "With the Moon in your own sign, you feel more present and noticed. Your mood sets the tone for those around you, so start the day with something that steadies you.",
+        "The Moon is in your sign today, bringing emotional clarity and a natural glow. Put yourself first for a while and decide what really matters to you."
+      ],
+      [
+        "The Moon in your 2nd house turns attention to family, food and finances. Speak kindly at home and review your spending before you commit.",
+        "Today the Moon moves through your house of savings and speech. A good day to plan money matters, though words carry more weight than usual."
+      ],
+      [
+        "The Moon in your 3rd house brings courage and quick thinking. Messages, short trips and conversations with siblings go well.",
+        "Energy and initiative are high with the Moon in your 3rd house. Take the first step on something you have been hesitating over."
+      ],
+      [
+        "The Moon in your 4th house draws you towards home and family. You may feel more sensitive than usual, so make time for rest and comfort.",
+        "With the Moon passing your 4th house, peace of mind depends on a calm home. Avoid taking work worries to the dinner table."
+      ],
+      [
+        "The Moon in your 5th house sparks creativity and affection. Romance, children and hobbies bring joy, but avoid speculative risks.",
+        "Today favours learning, play and heartfelt expression. The Moon in your 5th house rewards ideas that come from the heart."
+      ],
+      [
+        "The Moon in your 6th house helps you clear pending work and face challenges head on. Health routines pay off today.",
+        "A productive day: with the Moon in your 6th house you can outwork problems and outpace rivals. Keep meals simple."
+      ],
+      [
+        "The Moon in your 7th house puts partners and close relationships in focus. Cooperation brings better results than going it alone.",
+        "Today others hold the key. The Moon in your 7th house favours meetings, agreements and time with your spouse."
+      ],
+      [
+        "The Moon in your 8th house can bring hidden worries to the surface. Move slowly, avoid risky decisions and keep your plans private.",
+        "Emotions run deep with the Moon in your 8th house. It is a better day for reflection and research than for big moves."
+      ],
+      [
+        "The Moon in your 9th house lifts your faith and widens your outlook. Guidance from a teacher or elder proves valuable.",
+        "Luck and meaning come together today. The Moon in your 9th house favours prayer, study and plans for travel."
+      ],
+      [
+        "The Moon in your 10th house brings your work into the spotlight. Responsibilities grow, and so does recognition.",
+        "Career matters move forward with the Moon in your 10th house. Show your work to the people who matter."
+      ],
+      [
+        "The Moon in your 11th house brings gains and good news through friends and contacts. Wishes are easier to fulfil today.",
+        "A rewarding day: with the Moon in your 11th house, effort turns into results and old contacts reconnect."
+      ],
+      [
+        "The Moon in your 12th house asks you to slow down. Rest, spiritual practice and quiet work suit you better than crowds.",
+        "Expenses and tiredness can creep in with the Moon in your 12th house. Protect your energy and get a good night's sleep."
+      ]
+    ],
+    "nakshatraIntro": "The Moon spends the day in {nakshatra}. {note}",
+    "nakshatraNotes": [
+      "Quick starts, healing and fresh energy are favoured — begin what you have been putting off.",
+      "A day of responsibility and restraint; finish duties before chasing pleasures.",
+      "Sharp, purifying energy — good for clearing clutter and making clear decisions.",
+      "Comfort, beauty and growth are favoured; nurture plans, homes and relationships.",
+      "Curiosity runs high — search, learn and explore, but avoid restless spending.",
+      "Emotions can storm before they clear; let feelings settle before you speak.",
+      "A day of return and renewal — retry what failed before and mend bonds.",
+      "One of the most nourishing stars: ideal for prayer, learning and auspicious beginnings.",
+      "Intuition is strong but so is suspicion; guard secrets and steer clear of manipulation.",
+      "Honour elders and ancestors; dignity and tradition bring support today.",
+      "Rest, romance and celebration are favoured — enjoy without overdoing it.",
+      "Steady agreements and helpful patrons — good for commitments and contracts.",
+      "Skill of the hands shines; craft, cook, write or fix something with care.",
+      "Creativity and design flourish — make things beautiful and well ordered.",
+      "Independent, airy energy — good for trade and travel, less so for rigid plans.",
+      "Determined energy for goals; focus on one aim instead of many.",
+      "Friendship and devotion bring success — work with others, not alone.",
+      "Seniority and protection are the themes; take charge but stay humble.",
+      "Digging to the root — good for research and for letting go of what no longer serves.",
+      "Unshakeable confidence — a good day to persuade and to purify.",
+      "Lasting victories come from patience and principle; play the long game.",
+      "Listening is a strength today; learn from others and keep your promises.",
+      "Rhythm and abundance — music, teamwork and shared wealth are favoured.",
+      "A healing, solitary star — treatment, research and quiet reflection go well.",
+      "Intensity rises; channel it into discipline and spiritual effort.",
+      "Calm depth and wisdom — good for meditation, charity and steady work.",
+      "Gentle and protective — journeys, completions and kindness are blessed."
+    ],
+    "dayTips": [
+      "Sunday belongs to the Sun: offer water to the rising Sun and begin the day with gratitude.",
+      "Monday belongs to the Moon: keep the mind calm, drink enough water and call your mother.",
+      "Tuesday belongs to Mars: put your energy into exercise and avoid arguments; the Hanuman Chalisa steadies the mind.",
+      "Wednesday belongs to Mercury: plan, write and speak clearly; green leafy food suits the day.",
+      "Thursday belongs to Jupiter: respect your teachers, read something uplifting and give what you can.",
+      "Friday belongs to Venus: add beauty to your space, appreciate your partner and enjoy simple pleasures.",
+      "Saturday belongs to Saturn: work patiently, help someone in need and finish pending tasks."
+    ]
+  },
+  "weekly": {
+    "opening": [
+      "The week opens with the Moon in your sign, giving you energy and visibility from the start. Use the first days to set your priorities.",
+      "The week begins with the Moon in your 2nd house, so family and finances need attention early. Plan your budget before the weekend.",
+      "The Moon starts the week in your 3rd house, bringing drive and good communication. The early days suit calls, applications and short trips.",
+      "The week begins with the Moon in your 4th house; home matters and inner peace come first. Settle domestic tasks early to free your mind.",
+      "The Moon opens the week in your 5th house, sparking creativity and romance. The early days favour learning and heartfelt plans.",
+      "The week starts with the Moon in your 6th house, good for clearing backlogs and beating competition. Health routines started now will stick.",
+      "The Moon begins the week in your 7th house, putting partnerships first. Joint work and meetings go well early in the week.",
+      "The week opens with the Moon in your 8th house, so start slowly and keep plans private. Momentum builds as the week goes on.",
+      "The Moon starts the week in your 9th house, bringing optimism and guidance. A good week to learn, travel or seek a mentor's advice.",
+      "The week begins with the Moon in your 10th house, putting your career at the centre. Early efforts at work get noticed.",
+      "The Moon opens the week in your 11th house, bringing gains and supportive friends. The early days are good for networking and wishes.",
+      "The week begins with the Moon in your 12th house; rest and reflection come first. Energy and focus return as the Moon moves on."
+    ],
+    "bestDays": "Best days this week: {days}.",
+    "carefulDays": "Go gently on {days}.",
+    "quiet": "No planet changes sign or direction this week, so the week's mood follows the Moon."
+  },
+  "monthly": {
+    "sun": [
+      "The Sun moves through your sign, bringing confidence, visibility and a fresh start. Take care not to come across as impatient.",
+      "The Sun in your 2nd house focuses the month on income, family and speech. Plan finances carefully and speak with warmth.",
+      "The Sun in your 3rd house is one of its best placements: courage, initiative and success through effort mark this month.",
+      "The Sun in your 4th house turns attention to home, property and your mother's wellbeing. Keep the peace at home even when work presses.",
+      "The Sun in your 5th house highlights children, studies and creative work. Decisions need patience; avoid speculation.",
+      "The Sun in your 6th house helps you overcome obstacles and rivals. Health improves with discipline, and pending work gets done.",
+      "The Sun in your 7th house puts partnerships in the spotlight. Clashes of ego are possible; meet others halfway.",
+      "The Sun in your 8th house asks for care with health and finances. A good month for research, insurance and quiet planning.",
+      "The Sun in your 9th house brings guidance from father figures and teachers. Travel and higher learning are favoured, though plans may need patience.",
+      "The Sun in your 10th house is excellent for your career: authority, recognition and support from seniors grow this month.",
+      "The Sun in your 11th house brings gains, promotions and wishes fulfilled. Your contacts and elder siblings support you.",
+      "The Sun in your 12th house can bring expenses and fatigue. Favour rest, travel abroad, charity and spiritual practice."
+    ],
+    "sunShift": "From {day}, the Sun moves into your {ordinal} house of {theme}.",
+    "jupiter": [
+      "Jupiter in your sign broadens your outlook and adds wisdom, though it can also bring weight gain or overconfidence.",
+      "Jupiter in your 2nd house is a blessing for family and finances; savings and sweet speech grow.",
+      "Jupiter in your 3rd house asks for effort; growth comes slowly through skill and communication.",
+      "Jupiter in your 4th house supports home and education but can bring domestic responsibilities.",
+      "Jupiter in your 5th house favours children, studies, love and good decisions — a truly helpful placement.",
+      "Jupiter in your 6th house may bring a heavier workload and expenses; manage debts and health carefully.",
+      "Jupiter in your 7th house supports marriage, partnerships and dealings with the public.",
+      "Jupiter in your 8th house calls for caution; slow down, avoid risks and lean on faith.",
+      "Jupiter in your 9th house brings fortune, blessings and guidance — a time when luck supports effort.",
+      "Jupiter in your 10th house brings changes at work; stay ethical and avoid hasty job moves.",
+      "Jupiter in your 11th house brings gains, wishes fulfilled and helpful friends.",
+      "Jupiter in your 12th house turns you inward; spending on good causes and spiritual growth are favoured."
+    ],
+    "saturn": [
+      "Saturn in your sign is part of Sade Sati: life asks for patience, discipline and care of your health.",
+      "Saturn in your 2nd house, the last phase of Sade Sati, asks you to handle money and family matters with care.",
+      "Saturn in your 3rd house is favourable: steady effort brings lasting success and courage.",
+      "Saturn in your 4th house (Kantaka Shani) can unsettle home life; keep patience in domestic matters.",
+      "Saturn in your 5th house calls for patience with children, studies and romance.",
+      "Saturn in your 6th house helps you defeat rivals and clear debts; hard work pays off.",
+      "Saturn in your 7th house tests partnerships; commitment and clear agreements matter.",
+      "Saturn in your 8th house (Ashtama Shani) asks for caution with health, travel and investments.",
+      "Saturn in your 9th house slows luck a little; duty and humility keep fortune on your side.",
+      "Saturn in your 10th house brings heavier responsibility at work, and with it lasting respect.",
+      "Saturn in your 11th house brings steady gains and rewards for past efforts.",
+      "Saturn in your 12th house begins Sade Sati: expenses and sleep need care, and spiritual practice brings relief."
+    ],
+    "rahu": [
+      "Rahu in your sign and Ketu in your 7th stir ambition and restlessness; stay grounded in relationships.",
+      "Rahu in your 2nd house and Ketu in your 8th call for care with speech, food and money.",
+      "Rahu in your 3rd house gives boldness and success through communication and media.",
+      "Rahu in your 4th house can unsettle home and mind; keep routines that calm you.",
+      "Rahu in your 5th house brings unconventional ideas; avoid speculation and be gentle in love.",
+      "Rahu in your 6th house helps you overcome rivals and illness — a strong placement.",
+      "Rahu in your 7th house and Ketu in your sign bring unusual partners and choices; think before committing.",
+      "Rahu in your 8th house brings sudden changes; avoid risks and keep health checks up to date.",
+      "Rahu in your 9th house can shake beliefs; question wisely and respect your elders.",
+      "Rahu in your 10th house fuels ambition and brings sudden career opportunities.",
+      "Rahu in your 11th house brings gains through large networks and new technology.",
+      "Rahu in your 12th house brings foreign links and expenses; protect your sleep and savings."
+    ]
+  },
+  "events": {
+    "ingress": "{graha} enters {sign} on {day}, moving into your {ordinal} house of {theme}.",
+    "retrograde": "{graha} turns retrograde on {day} in your {ordinal} house of {theme} — a time to review rather than begin.",
+    "direct": "{graha} turns direct on {day} in your {ordinal} house of {theme}, and delayed matters there start moving again."
+  }
+}

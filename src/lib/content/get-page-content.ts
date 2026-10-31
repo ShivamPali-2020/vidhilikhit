@@ -1,88 +1,21 @@
 import { z } from "zod";
 import type { Locale, PageContent, PageKey } from "@/types";
+import { pageContentSchema } from "./page-schema";
+import { mergePatch } from "./patch";
+import { loadPageSeed, pageKey } from "./page-seeds";
+import { publishedChanges } from "./published";
 
 /**
- * Seed content per page and language. In Phase 5 the build reads published
- * content from Supabase instead; these files remain the first seed.
- */
-const pageContent: Record<PageKey, Record<Locale, () => Promise<unknown>>> = {
-  home: {
-    en: () => import("@/content/en/home.json").then((m) => m.default),
-    hi: () => import("@/content/hi/home.json").then((m) => m.default),
-    mr: () => import("@/content/mr/home.json").then((m) => m.default),
-  },
-  services: {
-    en: () => import("@/content/en/services-page.json").then((m) => m.default),
-    hi: () => import("@/content/hi/services-page.json").then((m) => m.default),
-    mr: () => import("@/content/mr/services-page.json").then((m) => m.default),
-  },
-  service: {
-    en: () => import("@/content/en/service-page.json").then((m) => m.default),
-    hi: () => import("@/content/hi/service-page.json").then((m) => m.default),
-    mr: () => import("@/content/mr/service-page.json").then((m) => m.default),
-  },
-  about: {
-    en: () => import("@/content/en/about.json").then((m) => m.default),
-    hi: () => import("@/content/hi/about.json").then((m) => m.default),
-    mr: () => import("@/content/mr/about.json").then((m) => m.default),
-  },
-  remedies: {
-    en: () => import("@/content/en/remedies-page.json").then((m) => m.default),
-    hi: () => import("@/content/hi/remedies-page.json").then((m) => m.default),
-    mr: () => import("@/content/mr/remedies-page.json").then((m) => m.default),
-  },
-  reviews: {
-    en: () => import("@/content/en/reviews-page.json").then((m) => m.default),
-    hi: () => import("@/content/hi/reviews-page.json").then((m) => m.default),
-    mr: () => import("@/content/mr/reviews-page.json").then((m) => m.default),
-  },
-  contact: {
-    en: () => import("@/content/en/contact.json").then((m) => m.default),
-    hi: () => import("@/content/hi/contact.json").then((m) => m.default),
-    mr: () => import("@/content/mr/contact.json").then((m) => m.default),
-  },
-  privacy: {
-    en: () => import("@/content/en/privacy.json").then((m) => m.default),
-    hi: () => import("@/content/hi/privacy.json").then((m) => m.default),
-    mr: () => import("@/content/mr/privacy.json").then((m) => m.default),
-  },
-  terms: {
-    en: () => import("@/content/en/terms.json").then((m) => m.default),
-    hi: () => import("@/content/hi/terms.json").then((m) => m.default),
-    mr: () => import("@/content/mr/terms.json").then((m) => m.default),
-  },
-  refund: {
-    en: () => import("@/content/en/refund.json").then((m) => m.default),
-    hi: () => import("@/content/hi/refund.json").then((m) => m.default),
-    mr: () => import("@/content/mr/refund.json").then((m) => m.default),
-  },
-  disclaimer: {
-    en: () => import("@/content/en/disclaimer.json").then((m) => m.default),
-    hi: () => import("@/content/hi/disclaimer.json").then((m) => m.default),
-    mr: () => import("@/content/mr/disclaimer.json").then((m) => m.default),
-  },
-};
-
-/** Shape every page file must have; section content is validated by each section's schema. */
-const pageContentSchema = z.object({
-  meta: z.object({
-    title: z.string().min(1),
-    description: z.string().min(1).max(200),
-    breadcrumb: z.string().min(1).optional(),
-  }),
-  sections: z.record(z.string(), z.unknown()),
-});
-
-/**
- * Loads and validates one page's content. Throws (failing the build) when the
- * file is malformed, so broken content never reaches the live site.
+ * Loads and validates one page's content: the seed file with the dashboard's
+ * published changes laid over it. Throws (failing the build) when the result
+ * is malformed, so broken content never reaches the live site.
  */
 export const getPageContent = async (page: PageKey, locale: Locale): Promise<PageContent> => {
-  const raw = await pageContent[page][locale]();
+  const raw = mergePatch(await loadPageSeed(page, locale), publishedChanges(pageKey(page, locale)));
   const result = pageContentSchema.safeParse(raw);
   if (!result.success) {
     throw new Error(
-      `Invalid content in src/content/${locale}/${page}.json:\n${z.prettifyError(result.error)}`,
+      `Invalid content for ${page} (${locale}): src/content/${locale}/ with the dashboard's published changes (${pageKey(page, locale)}):\n${z.prettifyError(result.error)}`,
     );
   }
   return result.data;

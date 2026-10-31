@@ -1,0 +1,162 @@
+{
+  "meta": {
+    "title": "Book {service}",
+    "description": "Choose a time for your consultation with Siddhesh and pay securely. You're charged only when he confirms.",
+    "breadcrumb": "Book"
+  },
+  "sections": {
+    "booking": {
+      "eyebrow": "Book a consultation",
+      "title": "Book {service}",
+      "intro": "Choose a time that suits you. Your payment is only held until Siddhesh confirms, so you're charged only once he does.",
+      "steps": { "time": "Time", "details": "Details", "contact": "Contact", "pay": "Pay" },
+      "stepOf": "Step {current} of {total}",
+      "change": "Change",
+      "next": "Continue",
+      "time": {
+        "dayLabel": "Choose a day",
+        "timeLabel": "Choose a time",
+        "today": "Today",
+        "tomorrow": "Tomorrow",
+        "morning": "Morning",
+        "afternoon": "Afternoon",
+        "evening": "Evening",
+        "zone": "All times are India time (IST).",
+        "yourTime": "That's {time} where you are.",
+        "openCount": "{count} open times",
+        "closed": "No times left on this day. Try another day.",
+        "noneAtAll": "No times are open in the next 30 days. Message Siddhesh and he'll find one for you.",
+        "whatsapp": "Message on WhatsApp",
+        "loading": "Finding open times…",
+        "error": "Couldn't load the times. Check your connection and try again.",
+        "retry": "Try again",
+        "earlier": "Earlier days",
+        "later": "Later days"
+      },
+      "details": {
+        "birthTitle": "Your birth details",
+        "birthHint": "Siddhesh studies your chart before the session. The exact birth time matters most.",
+        "coupleTitle": "Both people's birth details",
+        "coupleHint": "Siddhesh matches the two charts before the session.",
+        "propertyTitle": "About the property",
+        "address": "Property address",
+        "addressPlaceholder": "Flat or house, area, city",
+        "propertyHint": "Keep the floor plan (or a sketch with north marked) ready for the session.",
+        "questionTitle": "Your question",
+        "question": "What would you like to ask?",
+        "questionPlaceholder": "Ask one clear, specific question.",
+        "questionHint": "Prasna needs no birth details, just your question.",
+        "note": "Anything Siddhesh should know? (optional)",
+        "notePlaceholder": "The two or three questions that matter most to you.",
+        "required": "Please fill this in.",
+        "fromSaved": "Filled in from your saved details."
+      },
+      "contact": {
+        "title": "Your contact details",
+        "name": "Name",
+        "email": "Email",
+        "phone": "Phone (WhatsApp)",
+        "phonePlaceholder": "98765 43210",
+        "phoneHint": "Siddhesh may message you here about your session.",
+        "nameRequired": "Please enter your name.",
+        "emailInvalid": "Please enter a valid email.",
+        "phoneRequired": "Please enter your phone number.",
+        "signedIn": "Signed in as {email}. This booking will appear in your account.",
+        "guest": "Have an account? Sign in so this booking appears there.",
+        "signIn": "Sign in"
+      },
+      "pay": {
+        "title": "Check and pay",
+        "points": [
+          "You're charged only when Siddhesh confirms, within 24 hours. Until then the amount is only held.",
+          "If this time doesn't suit him, he'll get in touch to agree another, or the hold is released by itself.",
+          "Cancel 24 hours or more before for a full refund. Later than that, you can move it once, free.",
+          "Your Google Meet link arrives by email once he confirms."
+        ],
+        "agree": "By paying you agree to the {terms} and the {refund}.",
+        "terms": "terms",
+        "refund": "refund policy",
+        "button": "Pay {amount}",
+        "secure": "Secure payment by Razorpay: UPI, cards, net banking and wallets.",
+        "held": "Finish paying within {time}.",
+        "resume": "Pay now",
+        "expired": "The payment window has closed. Please choose a time again.",
+        "preparing": "Getting your payment ready…",
+        "verifying": "Confirming your payment…",
+        "errors": {
+          "slotTaken": "That time was just confirmed for someone else. Please choose another.",
+          "payment": "Your payment couldn't be confirmed. If money left your account, it will be returned. Please try again.",
+          "checkout": "The payment window couldn't open. Check your connection and try again.",
+          "network": "Something went wrong. Please try again.",
+          "notConfigured": "Online booking isn't open yet. Please message Siddhesh on WhatsApp.",
+          "missing": "Some details are missing. Please check the steps above."
+        },
+        "checkoutDescription": "{service} · {date}"
+      },
+      "summary": {
+        "title": "Your booking",
+        "when": "When",
+        "pickTime": "Choose a time",
+        "length": "Session",
+        "mode": "Where",
+        "online": "Google Meet",
+        "total": "Total",
+        "charged": "Charged only when confirmed"
+      },
+      "statusMeta": {
+        "title": "Your booking",
+        "description": "The status of your consultation booking with Siddhesh."
+      },
+      "status": {
+        "eyebrow": "Your booking",
+        "loading": "Loading your booking…",
+        "notFound": "We couldn't find this booking. Check the link in your email, or open your account.",
+        "error": "Couldn't load your booking. Check your connection and try again.",
+        "retry": "Try again",
+        "reference": "Reference {reference}",
+        "titles": {
+          "held": "Finishing your payment",
+          "awaiting_approval": "Waiting for Siddhesh",
+          "confirmed": "You're booked",
+          "completed": "Session completed",
+          "no_show": "Session missed",
+          "declined": "Not confirmed",
+          "cancelled": "Booking cancelled",
+          "refund_pending": "Refund on its way",
+          "refunded": "Refunded",
+          "expired": "Payment not completed"
+        },
+        "texts": {
+          "held": "We're waiting for Razorpay to confirm your payment. This page updates by itself.",
+          "awaiting_approval": "Your request is with Siddhesh, and your payment is held, not charged. If this time doesn't suit him, he'll get in touch to agree another. You'll get an email the moment he confirms.",
+          "confirmed": "Siddhesh has confirmed your consultation. Join with Google Meet at the time below.",
+          "completed": "Thank you for consulting Siddhesh. We hope it helped.",
+          "no_show": "This session was missed. Message Siddhesh if you'd like another time.",
+          "declined": "Siddhesh couldn't take this time. You haven't been charged; the held amount is released by itself.",
+          "cancelled": "This booking is cancelled. You haven't been charged; the held amount is released by itself.",
+          "refund_pending": "This booking is cancelled and the refund has started. Banks usually show it within 5–7 working days.",
+          "refunded": "This booking is cancelled and the refund is complete.",
+          "expired": "The payment didn't finish in time. If money left your account, it's returned by itself."
+        },
+        "confirmBy": "Siddhesh confirms by {deadline}.",
+        "cancelledLate": "This booking is cancelled. It was less than 24 hours before the session, so no refund applies.",
+        "timeline": { "paid": "Booked and paid", "confirm": "Siddhesh confirms", "session": "Your session" },
+        "payment": {
+          "held": "Held, not charged: {amount}",
+          "charged": "Paid: {amount}",
+          "refunded": "Refunded: {amount}",
+          "released": "Released: {amount}",
+          "failed": "The payment didn't go through",
+          "pending": "Waiting for payment"
+        },
+        "join": "Join Google Meet",
+        "addToCalendar": "Add to Google Calendar",
+        "account": "Manage in my account",
+        "whatsapp": "Message Siddhesh",
+        "whatsappMessage": "Namaste Siddhesh, about my booking {reference}:",
+        "bookAgain": "Book another time",
+        "localTime": "{time} your time"
+      }
+    }
+  }
+}

@@ -19,7 +19,7 @@ export function SectionHeading({ eyebrow, title, subtitle, align = "center", id,
       {eyebrow ? <Eyebrow>{eyebrow}</Eyebrow> : null}
       <h2
         id={id}
-        className="mt-3 text-balance font-display text-4xl font-semibold leading-tight text-fg md:text-5xl"
+        className="mt-3 text-balance font-display text-3xl font-semibold leading-tight tracking-tight text-fg md:text-[2.625rem]"
       >
         {title}
       </h2>

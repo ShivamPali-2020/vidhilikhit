@@ -1,6 +1,7 @@
 /**
  * Types for the files in `src/config/`.
  */
+import type { GeoPlace, ManglikRule, NodeType } from "./astro";
 import type { UiDictionary } from "./content";
 
 /** Contact details shown in the footer, contact page and structured data. */
@@ -28,12 +29,21 @@ export type SiteConfig = {
   name: string;
   /** Practice name shown under the brand. */
   practice: string;
+  /** Other names people search for (search engines read them from structured data). */
+  alternateNames: readonly string[];
   /** The astrologer. */
   astrologer: {
     name: string;
     yearsOfPractice: number;
   };
   contact: ContactDetails;
+  /** The phone field's country list (`src/lib/phone/`), as ISO codes. */
+  phoneCountries: {
+    /** Chosen when the field starts empty. */
+    default: string;
+    /** Listed first, where most clients call from. */
+    popular: readonly string[];
+  };
   /** Social profile URLs (empty until accounts exist). */
   social: { platform: string; url: string }[];
   /** Calendar year the site was first published, for the copyright line. */
@@ -62,7 +72,7 @@ export type FeatureFlags = Record<FeatureKey, boolean>;
 export type NavLabelKey = keyof UiDictionary["nav"];
 
 /** Icon names the navigation may use (mapped to lucide icons in the components). */
-export type NavIcon = "home" | "sparkles" | "sun" | "calendar" | "user" | "heart";
+export type NavIcon = "home" | "sparkles" | "sun" | "calendar" | "user" | "heart" | "shield";
 
 /** One navigation link. `href` is language-free ("/kundli/"); the locale is added when rendered. */
 export type NavItem = {
@@ -82,10 +92,10 @@ export type FooterBadgeKey = keyof UiDictionary["footer"]["badges"];
 /** Icon names for footer trust badges (mapped to lucide icons in the footer). */
 export type BadgeIcon = "lock" | "video" | "shield" | "languages";
 
-/** One footer column: fixed links, or `"services"` to list every consultation. */
+/** One footer column: fixed links, `"services"` to list every consultation or `"rashis"` for the twelve Rashifal pages. */
 export type FooterColumn = {
   title: FooterColumnKey;
-  links: NavItem[] | "services";
+  links: NavItem[] | "services" | "rashis";
 };
 
 /** A trust badge under the footer columns. Hidden while its feature is off. */
@@ -97,9 +107,13 @@ export type FooterBadge = {
 
 /** Navigation for header, mobile menu, mobile tab bar and footer. */
 export type NavigationConfig = {
-  header: NavItem[];
-  /** Extra links shown under the header links in the mobile menu. */
+  /** Header links (from `lg`); `"tools"` is where the "Free tools" menu sits among them. */
+  header: (NavItem | "tools")[];
+  /** The free tools: a panel under "Free tools" on desktop, a grid of tiles in the menu sheet. */
+  tools: NavItem[];
+  /** The menu sheet's "More" links, under the tools. */
   mobileMenuExtras: NavItem[];
+  /** Phones' bottom bar; a "Menu" button that opens the menu sheet is added after these. */
   mobileTabBar: NavItem[];
   /** Gold "Book Now" button in the header. */
   headerCta: NavItem;
@@ -107,4 +121,18 @@ export type NavigationConfig = {
     columns: FooterColumn[];
     badges: FooterBadge[];
   };
+};
+
+/** Settings for the astrology engine (`src/config/astro.config.ts`). */
+export type AstroConfig = {
+  nodeType: NodeType;
+  /** Days in a Vimshottari dasha year. */
+  dashaYearDays: number;
+  /** IANA zone that defines "today", "this week" and "this month" for the Rashifal. */
+  timeZone: string;
+  /** Starting place for the Panchang and "Today in the Sky". */
+  defaultPlace: GeoPlace;
+  manglik: ManglikRule;
+  /** Lowest guna total (of 36) for each Kundli Milan verdict; below `average` is "low". */
+  milanVerdicts: { excellent: number; good: number; average: number };
 };

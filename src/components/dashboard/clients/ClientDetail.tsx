@@ -1,0 +1,200 @@
+"use client";
+
+import { ArrowLeft, ChevronRight, RotateCw, UserRound } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useEffectEvent, useState } from "react";
+import { Button } from "@/components/common/Button";
+import { clientsFrom } from "@/lib/dashboard/clients";
+import { loadClient } from "@/lib/dashboard/client-data";
+import { fillTemplate, formatLongDate, formatPaise, formatWeekdayDateTime } from "@/lib/format";
+import type { BirthDetails, ClientSummary, DashboardBooking, DashboardReview } from "@/types";
+import { useDashboard } from "../DashboardShell";
+import { TeamNotes } from "../notes/TeamNotes";
+import { ContactLinks, IST, StatusPill } from "../parts";
+import { Panel } from "../ui/controls";
+
+type Load =
+  | { status: "waiting" }
+  | { status: "missing" }
+  | { status: "error" }
+  | { status: "ready"; summary: ClientSummary; bookings: DashboardBooking[]; birth: BirthDetails | null; account: boolean; reviews: DashboardReview[] };
+
+/** "Asha Patil · 15 August 1994 · 06:45 · Pusad". */
+const birthLine = (birth: BirthDetails) => [birth.name, formatLongDate(birth.date, "en"), birth.time, birth.place.name].filter(Boolean).join(" · ");
+
+/**
+ * One client (`/dashboard/client/?email=…`): how to reach them, their totals,
+ * birth details, every booking (each opens), the team's private notes, and
+ * the reviews they sent.
+ */
+export function ClientDetail({ serviceNames }: { serviceNames: Record<string, string> }) {
+  const { content } = useDashboard();
+  const c = content.clients.detail;
+  const [email, setEmail] = useState<string | null>(null);
+  const [load, setLoad] = useState<Load>({ status: "waiting" });
+  const [attempt, setAttempt] = useState(0);
+
+  const readAddress = useEffectEvent(() => {
+    const value = new URLSearchParams(window.location.search).get("email")?.trim().toLowerCase() ?? "";
+    setEmail(value);
+    if (!value) setLoad({ status: "missing" });
+  });
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => readAddress());
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  useEffect(() => {
+    if (!email) return;
+    let active = true;
+    const now = Date.now();
+    loadClient(email).then(
+      ({ bookings, profile, reviews }) => {
+        if (!active) return;
+        const [summary] = clientsFrom(bookings, now);
+        if (!summary) return setLoad({ status: "missing" });
+        setLoad({
+          status: "ready",
+          summary,
+          bookings,
+          birth: profile?.birth ?? bookings.find((booking) => booking.birth)?.birth ?? null,
+          account: profile !== null || bookings.some((booking) => booking.hasAccount),
+          reviews,
+        });
+      },
+      () => active && setLoad({ status: "error" }),
+    );
+    return () => {
+      active = false;
+    };
+  }, [email, attempt]);
+
+  const back = (
+    <Link href="/dashboard/clients/" className="inline-flex items-center gap-1.5 text-sm font-medium text-muted transition-colors hover:text-fg">
+      <ArrowLeft className="size-4" aria-hidden />
+      {c.back}
+    </Link>
+  );
+
+  if (load.status !== "ready") {
+    return (
+      <div className="space-y-4">
+        {back}
+        {load.status === "missing" || load.status === "error" ? (
+          <div role="alert" className="rounded-3xl border border-border bg-surface p-6 text-center">
+            <p className="text-fg">{load.status === "missing" ? c.notFound : content.gate.error}</p>
+            {load.status === "error" ? (
+              <Button variant="secondary" className="mt-4" onClick={() => setAttempt((count) => count + 1)}>
+                <RotateCw className="size-4" aria-hidden />
+                {content.gate.retry}
+              </Button>
+            ) : null}
+          </div>
+        ) : (
+          <p role="status" className="py-16 text-center text-muted">
+            {c.loading}
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  const { summary, bookings, birth, account, reviews } = load;
+  const latest = [...bookings].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]!;
+  const references = new Map(bookings.map((booking) => [booking.id, booking.reference]));
+  const stats = [
+    { label: c.stats.sessions, value: String(summary.sessions) },
+    { label: c.stats.bookings, value: String(summary.bookings) },
+    { label: c.stats.paid, value: formatPaise(summary.paidPaise, "en") },
+  ];
+
+  return (
+    <div className="space-y-5">
+      {back}
+      <section className="rounded-3xl border border-border bg-surface p-5 sm:p-6">
+        <div className="flex flex-wrap items-center gap-4">
+          <span className="grid size-16 shrink-0 place-items-center rounded-full bg-brand-gold font-display text-2xl font-bold text-brand-indigo ring-4 ring-brand-gold/15" aria-hidden>
+            {Array.from(summary.name)[0]?.toUpperCase()}
+          </span>
+          <div className="min-w-0 flex-1">
+            <h1 className="break-words font-display text-2xl font-semibold text-fg sm:text-3xl">{summary.name}</h1>
+            <p className="text-sm text-muted [overflow-wrap:anywhere]">
+              {summary.email} · {summary.phone}
+            </p>
+            <p className="mt-1 flex flex-wrap items-center gap-2 text-xs">
+              <span className="inline-flex items-center gap-1 rounded-full bg-subtle px-2 py-0.5 font-medium text-muted">
+                <UserRound className="size-3" aria-hidden />
+                {account ? c.account : c.guest}
+              </span>
+              <span className="rounded-full bg-subtle px-2 py-0.5 font-medium text-muted">
+                {content.booking.languages[summary.locale as keyof typeof content.booking.languages] ?? summary.locale}
+              </span>
+              <span className="text-muted">{fillTemplate(c.since, { date: formatLongDate(summary.firstBooked.slice(0, 10), "en") })}</span>
+            </p>
+          </div>
+        </div>
+        <div className="mt-4">
+          <ContactLinks booking={latest} labels={content.booking.contact} />
+        </div>
+        <dl className="mt-5 grid grid-cols-3 gap-3">
+          {stats.map((stat) => (
+            <div key={stat.label} className="rounded-2xl bg-subtle/70 p-3 sm:p-4">
+              <dt className="text-xs font-medium text-muted">{stat.label}</dt>
+              <dd className="mt-1 font-display text-xl font-semibold tabular-nums text-fg sm:text-2xl">{stat.value}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        <div className="space-y-5">
+          <Panel title={c.bookings}>
+            <ul className="-my-1 divide-y divide-border">
+              {bookings.map((booking) => (
+                <li key={booking.id}>
+                  <Link
+                    href={`/dashboard/booking/?id=${booking.id}`}
+                    className="group flex items-center gap-3 rounded-2xl px-2 py-3 transition-colors hover:bg-subtle/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-medium text-fg">{formatWeekdayDateTime(booking.startsAt, "en", IST)}</span>
+                      <span className="block truncate text-sm text-muted">
+                        {serviceNames[booking.serviceSlug] ?? booking.serviceSlug} · {formatPaise(booking.amountPaise, "en")} · {booking.reference}
+                      </span>
+                    </span>
+                    <StatusPill status={booking.status} labels={content.booking.statuses} />
+                    <ChevronRight className="size-4 shrink-0 text-muted transition-transform group-hover:translate-x-0.5" aria-hidden />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+          {birth ? (
+            <Panel title={c.birth}>
+              <p className="text-sm text-fg">{birthLine(birth)}</p>
+            </Panel>
+          ) : null}
+        </div>
+        <div className="space-y-5">
+          <TeamNotes clientEmail={summary.email} references={references} />
+          <Panel title={c.reviews}>
+            {reviews.length === 0 ? (
+              <p className="text-sm text-muted">{c.noReviews}</p>
+            ) : (
+              <ul className="space-y-3">
+                {reviews.map((review) => (
+                  <li key={review.id} className="rounded-2xl bg-subtle/70 p-3.5">
+                    <p lang={review.lang} className="text-sm text-fg">
+                      {review.text}
+                    </p>
+                    <p className="mt-1 text-xs text-muted">{content.reviews.tabs[review.status]}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+        </div>
+      </div>
+    </div>
+  );
+}

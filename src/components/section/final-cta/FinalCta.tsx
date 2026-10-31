@@ -29,7 +29,7 @@ export async function FinalCta({ id, content, locale }: SectionProps<FinalCtaCon
         <div className="grid items-center gap-10 lg:grid-cols-[1.2fr_1fr]">
           <Reveal>
             {content.eyebrow ? <p className="text-sm font-semibold text-brand-gold">{content.eyebrow}</p> : null}
-            <h2 id={`${id}-title`} className="mt-3 text-balance font-display text-4xl font-semibold leading-tight md:text-6xl">
+            <h2 id={`${id}-title`} className="mt-3 text-balance font-display text-3xl font-semibold leading-tight tracking-tight md:text-5xl">
               {content.title}
             </h2>
             <p className="mt-5 max-w-xl text-pretty text-lg leading-relaxed text-brand-lavender">{content.subtitle}</p>

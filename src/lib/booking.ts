@@ -28,3 +28,7 @@ export const serviceBookingHref = (service: Service, locale: Locale, dict: UiDic
           price: formatInr(service.priceInr, locale),
         }),
       );
+
+/** The consultation buttons' label: "Book now" with online booking, "Book on WhatsApp" until then. */
+export const serviceBookingLabel = (dict: UiDictionary): string =>
+  isFeatureOn("booking") ? dict.services.bookOnline : dict.services.book;

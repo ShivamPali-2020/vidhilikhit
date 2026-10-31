@@ -1,0 +1,47 @@
+{
+  "meta": {
+    "title": "Share your experience",
+    "description": "Had a consultation with Siddhesh? Share how it went, in your own words. Your review shows on the website once it's approved.",
+    "breadcrumb": "Share your experience"
+  },
+  "sections": {
+    "hero": {
+      "eyebrow": "Client stories",
+      "title": "Share your experience",
+      "subtitle": "Your words help others take their first step. Siddhesh reads every review personally."
+    },
+    "form": {
+      "title": "Your review",
+      "name": "Your name",
+      "nameHint": "As you'd like it shown, for example \"Asha P.\"",
+      "place": "Town or city (optional)",
+      "service": "Consultation (optional)",
+      "servicePlaceholder": "Choose your consultation",
+      "text": "Your experience",
+      "textPlaceholder": "What did you ask about? How did the session help you?",
+      "textHint": "A few sentences, in any language you like.",
+      "reference": "Booking reference (optional)",
+      "referenceHint": "From your booking email. It shows you had a consultation.",
+      "email": "Email (optional)",
+      "emailHint": "Never shown. Only so Siddhesh can write to you about your review.",
+      "consent": "I agree that my words, my name as written above and my town may be shown on this website.",
+      "submit": "Send my review",
+      "sending": "Sending…",
+      "required": "Please write your name.",
+      "tooShort": "Please write a sentence or two more.",
+      "consentRequired": "Please tick the box to agree.",
+      "error": "Your review couldn't be sent. Please check your connection and try again.",
+      "busy": "Many reviews are waiting to be read just now. Please try again tomorrow.",
+      "thanksTitle": "Thank you, {name}!",
+      "thanksText": "Your review will appear on the website once Siddhesh has read and approved it.",
+      "again": "Write another review",
+      "home": "Back to the home page",
+      "promise": [
+        "Siddhesh reads every review himself.",
+        "It shows on the website in your own words, only once it's approved.",
+        "Your email and booking reference are never shown.",
+        "No ratings or star counts: just real experiences."
+      ]
+    }
+  }
+}

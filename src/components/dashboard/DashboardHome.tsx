@@ -1,0 +1,205 @@
+"use client";
+
+import { ChevronRight, Inbox, RotateCw, Video } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { Button } from "@/components/common/Button";
+import { bookingConfig } from "@/config/booking.config";
+import { addDays, localDate } from "@/lib/booking-rules/slots";
+import { loadDesk } from "@/lib/dashboard/dashboard-data";
+import { requestStanding } from "@/lib/dashboard/standing";
+import { fillTemplate, formatTime } from "@/lib/format";
+import { cn } from "@/lib/utils/cn";
+import type { DashboardBooking } from "@/types";
+import type { ActionResult } from "./BookingActions";
+import { CalendarCard } from "./CalendarCard";
+import { useDashboard } from "./DashboardShell";
+import { IST, Notice } from "./parts";
+import { RequestCard } from "./RequestCard";
+
+type Load =
+  | { status: "loading" }
+  | { status: "error" }
+  | { status: "ready"; requests: DashboardBooking[]; upcoming: DashboardBooking[]; loadedAt: number };
+
+const WEEK = 7 * 24 * 3_600_000;
+
+/** One confirmed session in the "Coming up" list. */
+function SessionRow({ booking, serviceName }: { booking: DashboardBooking; serviceName: string }) {
+  const { content } = useDashboard();
+  return (
+    <li className="flex items-center gap-3 py-3">
+      <span className="w-[4.5rem] shrink-0 font-semibold tabular-nums text-fg">{formatTime(booking.startsAt, "en", IST)}</span>
+      <Link href={`/dashboard/booking/?id=${booking.id}`} className="min-w-0 flex-1 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+        <span className="block truncate font-medium text-fg">{booking.contactName}</span>
+        <span className="block truncate text-sm text-muted">{serviceName}</span>
+      </Link>
+      {booking.meetUrl ? (
+        <a
+          href={booking.meetUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`${content.booking.actions.join}: ${booking.contactName}`}
+          className="grid size-10 shrink-0 place-items-center rounded-full bg-emerald-700 text-white transition-colors hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          <Video className="size-4" aria-hidden />
+        </a>
+      ) : null}
+    </li>
+  );
+}
+
+/**
+ * The dashboard's home: three counts, every request waiting for a decision
+ * (soonest deadline first, each with its clash and other requests shown and
+ * its actions inline), today's and tomorrow's sessions, and the Google
+ * Calendar connection.
+ */
+export function DashboardHome({ serviceNames }: { serviceNames: Record<string, string> }) {
+  const { content, firstName, refreshRequests } = useDashboard();
+  const h = content.home;
+  const [load, setLoad] = useState<Load>({ status: "loading" });
+  const [attempt, setAttempt] = useState(0);
+  const [notice, setNotice] = useState<ActionResult | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    loadDesk().then(
+      (desk) => active && setLoad({ status: "ready", ...desk, loadedAt: Date.now() }),
+      () => active && setLoad({ status: "error" }),
+    );
+    return () => {
+      active = false;
+    };
+  }, [attempt]);
+
+  const reload = () => setAttempt((count) => count + 1);
+  const acted = (result: ActionResult) => {
+    setNotice(result);
+    reload();
+    refreshRequests();
+  };
+  const nameOf = (slug: string) => serviceNames[slug] ?? slug;
+
+  const today = load.status === "ready" ? localDate(load.loadedAt, bookingConfig) : "";
+  const tomorrow = today ? addDays(today, 1) : "";
+  const dayOf = (booking: DashboardBooking) => localDate(Date.parse(booking.startsAt), bookingConfig);
+  const sessions = load.status === "ready" ? load.upcoming : [];
+  const groups = [
+    { label: h.sessions.today, items: sessions.filter((item) => dayOf(item) === today) },
+    { label: h.sessions.tomorrow, items: sessions.filter((item) => dayOf(item) === tomorrow) },
+  ].filter((group) => group.items.length > 0);
+
+  const stats =
+    load.status === "ready"
+      ? [
+          { label: h.stats.requests, value: load.requests.length, href: "#requests", highlight: load.requests.length > 0 },
+          { label: h.stats.today, value: groups.find((group) => group.label === h.sessions.today)?.items.length ?? 0, href: "#sessions", highlight: false },
+          {
+            label: h.stats.week,
+            value: sessions.filter((item) => Date.parse(item.startsAt) < load.loadedAt + WEEK).length,
+            href: "/dashboard/bookings/?tab=upcoming",
+            highlight: false,
+          },
+        ]
+      : [];
+
+  return (
+    <div className="space-y-6">
+      <h1 className="font-display text-3xl font-semibold text-fg">{firstName ? fillTemplate(h.greeting, { name: firstName }) : h.greetingNoName}</h1>
+
+      {load.status === "loading" ? (
+        <p role="status" className="py-16 text-center text-muted">
+          {h.loading}
+        </p>
+      ) : null}
+      {load.status === "error" ? (
+        <div role="alert" className="rounded-3xl border border-border bg-surface p-6 text-center">
+          <p className="text-fg">{content.gate.error}</p>
+          <Button variant="secondary" className="mt-4" onClick={reload}>
+            <RotateCw className="size-4" aria-hidden />
+            {content.gate.retry}
+          </Button>
+        </div>
+      ) : null}
+
+      {load.status === "ready" ? (
+        <>
+          <div className="grid grid-cols-3 gap-3">
+            {stats.map((stat) => (
+              <Link
+                key={stat.label}
+                href={stat.href}
+                className={cn(
+                  "rounded-3xl border p-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+                  stat.highlight ? "border-accent-ink/40 bg-accent/10 hover:bg-accent/15" : "border-border bg-surface hover:border-accent-ink/40",
+                )}
+              >
+                <span className="block font-display text-3xl font-semibold tabular-nums text-fg">{stat.value}</span>
+                <span className="mt-1 block text-xs font-medium text-muted sm:text-sm">{stat.label}</span>
+              </Link>
+            ))}
+          </div>
+
+          {notice ? <Notice text={notice.text} error={notice.error} /> : null}
+
+          <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+            <section id="requests" aria-labelledby="requests-title" className="scroll-mt-32">
+              <h2 id="requests-title" className="flex items-center gap-2 font-display text-xl font-semibold text-fg">
+                <Inbox className="size-5 text-accent-ink" aria-hidden />
+                {h.requests.title}
+              </h2>
+              <p className="mt-1 text-sm text-muted">{h.requests.text}</p>
+              {load.requests.length === 0 ? (
+                <p className="mt-4 rounded-3xl border border-dashed border-border px-5 py-10 text-center text-muted">{h.requests.empty}</p>
+              ) : (
+                <ul className="mt-4 space-y-4">
+                  {load.requests.map((booking) => (
+                    <RequestCard
+                      key={booking.id}
+                      booking={booking}
+                      standing={requestStanding(booking, load.requests, load.upcoming)}
+                      serviceName={nameOf(booking.serviceSlug)}
+                      now={load.loadedAt}
+                      onDone={acted}
+                    />
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            <div className="space-y-6">
+              <section id="sessions" aria-labelledby="sessions-title" className="scroll-mt-32 rounded-3xl border border-border bg-surface p-5">
+                <h2 id="sessions-title" className="font-display text-xl font-semibold text-fg">
+                  {h.sessions.title}
+                </h2>
+                {groups.length === 0 ? (
+                  <p className="mt-3 text-sm text-muted">{h.sessions.empty}</p>
+                ) : (
+                  groups.map((group) => (
+                    <div key={group.label} className="mt-4">
+                      <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-accent-ink">{group.label}</h3>
+                      <ul className="divide-y divide-border">
+                        {group.items.map((booking) => (
+                          <SessionRow key={booking.id} booking={booking} serviceName={nameOf(booking.serviceSlug)} />
+                        ))}
+                      </ul>
+                    </div>
+                  ))
+                )}
+                <Link
+                  href="/dashboard/bookings/?tab=upcoming"
+                  className="mt-4 inline-flex items-center gap-0.5 text-sm font-semibold text-accent-ink underline-offset-4 hover:underline"
+                >
+                  {h.sessions.all}
+                  <ChevronRight className="size-4" aria-hidden />
+                </Link>
+              </section>
+              <CalendarCard />
+            </div>
+          </div>
+        </>
+      ) : null}
+    </div>
+  );
+}
