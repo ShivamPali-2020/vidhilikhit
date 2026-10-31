@@ -11,6 +11,7 @@ import {
   serviceName,
 } from "./booking-emails.ts";
 import { EMAIL_BRAND, escapeHtml } from "./brand.ts";
+import { parseSender } from "./send.ts";
 import { WELCOME_COPY } from "./welcome-copy.ts";
 import { welcomeEmail } from "./welcome-email.ts";
 
@@ -118,5 +119,13 @@ describe("booking emails", () => {
         expect(serviceName(slug, locale)).not.toBe(slug);
       }
     }
+  });
+});
+
+describe("parseSender", () => {
+  it("reads the sender's name and address for Brevo", () => {
+    expect(parseSender("Vidhilikhit <no-reply@vidhilikhit.in>")).toEqual({ name: "Vidhilikhit", email: "no-reply@vidhilikhit.in" });
+    expect(parseSender("no-reply@vidhilikhit.in")).toEqual({ email: "no-reply@vidhilikhit.in" });
+    expect(parseSender("<no-reply@vidhilikhit.in>")).toEqual({ email: "no-reply@vidhilikhit.in" });
   });
 });

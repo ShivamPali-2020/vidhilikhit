@@ -17,9 +17,11 @@ export type BackendEnv = {
    * (row-level security applies). Supabase provides it as `SUPABASE_PUBLISHABLE_KEYS`.
    */
   supabasePublishableKey: string;
-  /** Resend API key (secret `RESEND_API_KEY`, sending access only). Empty = emails are off. */
+  /** Brevo API key (secret `BREVO_API_KEY`). When set, emails go through Brevo instead of Resend. */
+  brevoApiKey: string;
+  /** Resend API key (secret `RESEND_API_KEY`, sending access only). With neither key, emails are off. */
   resendApiKey: string;
-  /** Sender of every email (`EMAIL_FROM`), e.g. `Vidhilikhit <no-reply@vidhilikhit.in>`. */
+  /** Sender of every email (`EMAIL_FROM`), e.g. `Vidhilikhit <no-reply@vidhilikhit.in>`; with Brevo it must be a sender verified there. */
   emailFrom: string;
   /** The website, for links and images in emails (`SITE_URL`), without a trailing slash. */
   siteUrl: string;
@@ -87,6 +89,7 @@ export const readEnv = (source: Record<string, string | undefined>, runtime: str
     .filter(Boolean),
   supabaseUrl: (source.SUPABASE_URL ?? "").replace(/\/$/, ""),
   supabasePublishableKey: publishableKey(source),
+  brevoApiKey: source.BREVO_API_KEY ?? "",
   resendApiKey: source.RESEND_API_KEY ?? "",
   emailFrom: source.EMAIL_FROM || DEFAULT_EMAIL_FROM,
   siteUrl: (source.SITE_URL ?? "").replace(/\/$/, ""),

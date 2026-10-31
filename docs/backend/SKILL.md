@@ -66,9 +66,10 @@ Those files must import only by relative path with `.ts` (no `@/`); Deno can't r
 
 Secrets in use:
 - `ALLOWED_ORIGINS`: comma-separated browser origins allowed by CORS (the website and local dev); also the only places the Google connect step may return to.
-- `RESEND_API_KEY`: Resend key with sending access (emails are off without it; the welcome route answers 503, bookings work without emails).
+- `BREVO_API_KEY`: Brevo API key. When set, every email goes through Brevo (`emails/send.ts`), from a sender on `vidhilikhit.in`.
+- `RESEND_API_KEY`: Resend key with sending access, used only while there is no Brevo key (its test sender reaches only the account's own email). With neither key, emails are off: the welcome route answers 503, and bookings work without emails.
 - `SITE_URL`: the website, for links and images in emails.
-- `EMAIL_FROM` (optional): the sender; defaults to Resend's test sender until the domain is verified.
+- `EMAIL_FROM`: the sender, `Vidhilikhit <no-reply@vidhilikhit.in>` with Brevo (it must be a verified sender there); without it, Resend's test sender.
 - `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`: test keys until launch (booking routes answer 503 without them).
 - `RAZORPAY_WEBHOOK_SECRET`: checks the webhook's signature.
 - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`: the calendar's OAuth client (its own Google Cloud project, "Vidhilikhit Calendar"; redirect URI `…/functions/v1/api/google/callback`).

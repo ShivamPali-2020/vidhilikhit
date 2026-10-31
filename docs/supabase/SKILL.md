@@ -75,7 +75,7 @@ A booking that already belongs to an account is never moved.
 
 ### Welcome email
 
-Sent once per account, right after the first sign-in (`POST /api/account/welcome`, `docs/backend/SKILL.md`). The website calls it with the visitor's session; the backend checks the session with Supabase Auth, claims the welcome (`claim_welcome()`), and sends the email through Resend's HTTP API in the person's language (`supabase/functions/_shared/emails/`). If Resend refuses, the claim is given back and the next visit tries again. The backend never needs the secret key for this.
+Sent once per account, right after the first sign-in (`POST /api/account/welcome`, `docs/backend/SKILL.md`). The website calls it with the visitor's session; the backend checks the session with Supabase Auth, claims the welcome (`claim_welcome()`), and sends the email through Brevo's API (or Resend's, while there's no Brevo key) in the person's language (`supabase/functions/_shared/emails/`). If the service refuses, the claim is given back and the next visit tries again. The backend never needs the secret key for this.
 
 ### Scheduled sweep (pg_cron)
 
@@ -114,12 +114,12 @@ Done once by the owner. The secrets go into the dashboard, never into code or ch
 2. **Email code** (Authentication → Sign In / Providers → Email):
    - Email provider on.
    - Email OTP length **6**, expiry 600 s.
-3. **SMTP via Resend** (for sign-in emails) (Authentication → Emails → SMTP Settings). Do this before the templates: since June 2026, free projects on Supabase's built-in email can't edit templates. The built-in email also reaches only project members, at 2 emails an hour.
-   - Resend account (free) → API key with sending access.
-   - SMTP settings: host `smtp.resend.com`, port `465`, user `resend`, password = that API key, sender name `Vidhilikhit`, minimum interval 60 s (the page's resend timer).
-   - Until a domain is verified, the sender is `onboarding@resend.dev` and Resend delivers **only to the Resend account's own email**.
-   - To reach clients, verify `vidhilikhit.in` in Resend, then use `no-reply@vidhilikhit.in`. Resend needs an MX record on `send.vidhilikhit.in`, and **Wix DNS doesn't allow MX records on subdomains**. So this waits for the launch domain decision (`docs/PLAN.md` risks). If clients need codes sooner, Brevo's free SMTP verifies with TXT/CNAME records only, which Wix accepts.
-   - Then set Authentication → Rate Limits → emails per hour to 30 (Resend free: 100 a day).
+3. **SMTP via Brevo** (sign-in emails) (Authentication → Emails → SMTP Settings). Do this before the templates: since June 2026, free projects on Supabase's built-in email can't edit templates, and the built-in email reaches only project members, at 2 emails an hour.
+   - Brevo (free, 300 emails a day) sends from `vidhilikhit.in`. It is verified with TXT and CNAME records, which Wix DNS accepts. Resend needs an MX record on `send.vidhilikhit.in`, which Wix DNS can't hold, and its test sender reaches only the account's own email.
+   - In Brevo: authenticate the domain `vidhilikhit.in` (Senders, domains & dedicated IPs → Domains; add the TXT and two DKIM CNAME records it shows, plus its DMARC TXT, in Wix → Domains → Manage DNS records). Then add the sender `Vidhilikhit <no-reply@vidhilikhit.in>`. Under SMTP & API, generate an SMTP key (for Supabase) and an API key (for the backend).
+   - SMTP settings: host `smtp-relay.brevo.com`, port `587`, username = the SMTP login shown on Brevo's SMTP page (`…@smtp-brevo.com`), password = the SMTP key, sender `no-reply@vidhilikhit.in`, sender name `Vidhilikhit`, minimum interval 60 s (the page's resend timer).
+   - Then Authentication → Rate Limits → emails per hour: 60.
+   - **Until the domain's DNS can be changed** (vidhilikhit.in is in Siddhesh's Wix account): use a Gmail address made for the site. Its 2-Step Verification must be on, so it can have an App Password. SMTP: host `smtp.gmail.com`, port `465`, username and sender = that Gmail, password = its App Password (about 500 emails a day). A Yahoo address works the same way (host `smtp.mail.yahoo.com`, port `465`, a Yahoo app password), though Gmail is the steadier choice. If the mailbox offers no app password (new Yahoo accounts often don't), use Brevo's relay instead: the SMTP settings above, with that address as the sender (verified in Brevo). For the backend, verify the same address as a sender in Brevo (Brevo emails it a code; no DNS needed) and set `EMAIL_FROM` to it. Brevo can't authenticate free addresses (gmail.com, yahoo.com), so it sends them from its own domain instead (something like `…@….brevosend.com`). The name "Vidhilikhit" stays the same. Later, once Siddhesh adds the DNS records, switch to `no-reply@vidhilikhit.in` by changing the settings only.
 4. **Email templates** (Authentication → Emails → Templates): paste `supabase/templates/sign-in-code.html` (everything below its comment) into **Magic Link** and **Confirm signup**, with the subject from the file's comment. A first-time visitor gets Confirm signup. Its images load from the website (`public/email/`), so they show once the site is deployed.
 5. **Google** (Google Cloud Console, free):
    - OAuth consent screen: External; app name "Vidhilikhit"; scopes `email`, `profile`, `openid`.
@@ -129,12 +129,7 @@ Done once by the owner. The secrets go into the dashboard, never into code or ch
    - Paste the client ID and secret into Authentication → Providers → Google.
    - Publish the consent screen; in "Testing" only listed test users can sign in.
 6. **First owner:** the SQL above.
-7. **Welcome email** (backend secrets, then deploy the function):
-   ```
-   npx supabase secrets set RESEND_API_KEY=<a Resend key with sending access> SITE_URL=https://vidhilikhit.shivampali.workers.dev --project-ref jvafbdaadvygldiergic
-   npm run functions:deploy
-   ```
-   Optional `EMAIL_FROM` (default `Vidhilikhit <onboarding@resend.dev>`; set `Vidhilikhit <no-reply@vidhilikhit.in>` once the domain is verified). `SITE_URL` becomes the real domain at launch. `SUPABASE_URL` and the publishable key come from Supabase automatically.
+7. **Backend emails** (welcome and booking emails): in Dashboard → Edge Functions → Secrets, set `BREVO_API_KEY` (the Brevo API key), `EMAIL_FROM` = `Vidhilikhit <no-reply@vidhilikhit.in>` and `SITE_URL` = `https://vidhilikhit.shivampali.workers.dev`, then `npm run functions:deploy`. Without `BREVO_API_KEY` the backend falls back to `RESEND_API_KEY` (test sender only). `SITE_URL` becomes the real domain at launch. `SUPABASE_URL` and the publishable key come from Supabase automatically.
 
 8. **Booking (Phase 4):**
    - Razorpay test keys and webhook;

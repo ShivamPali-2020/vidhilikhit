@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import type { ApiErrorBody, WelcomeResponse } from "../../../src/types/api.ts";
+import { emailProvider, sendEmail } from "./emails/send.ts";
 import { welcomeEmail, type EmailLocale } from "./emails/welcome-email.ts";
 import type { BackendEnv } from "./env.ts";
 import type { Fetch } from "./http.ts";
@@ -19,8 +20,8 @@ const failure = (code: string, message: string): ApiErrorBody => ({ ok: false, e
  * 1. Supabase Auth confirms the token belongs to a real, signed-in account.
  * 2. `claim_welcome()` marks the profile, returning it only the first time and
  *    only once the email is proven.
- * 3. Resend sends the email (an idempotency key stops doubles). If that
- *    fails, `release_welcome()` lets the next visit try again.
+ * 3. The email service (Brevo, or Resend) sends it. If that fails,
+ *    `release_welcome()` lets the next visit try again.
  */
 export const accountRoutes = (env: BackendEnv, fetcher: Fetch) => {
   const app = new Hono();
@@ -28,7 +29,7 @@ export const accountRoutes = (env: BackendEnv, fetcher: Fetch) => {
   app.post("/welcome", async (c) => {
     const token = c.req.header("Authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
     if (!token) return c.json(failure("unauthorized", "Sign in first."), 401);
-    if (!env.supabaseUrl || !env.supabasePublishableKey || !env.resendApiKey || !env.siteUrl) {
+    if (!env.supabaseUrl || !env.supabasePublishableKey || !emailProvider(env) || !env.siteUrl) {
       return c.json(failure("not_configured", "Emails are not set up yet."), 503);
     }
 
@@ -56,18 +57,8 @@ export const accountRoutes = (env: BackendEnv, fetcher: Fetch) => {
       locale,
       siteUrl: env.siteUrl,
     });
-    const sent = await fetcher("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${env.resendApiKey}`,
-        "Content-Type": "application/json",
-        "Idempotency-Key": `welcome-${id}`,
-      },
-      body: JSON.stringify({ from: env.emailFrom, to: [profile.email], subject: email.subject, html: email.html, text: email.text }),
-    });
-    if (!sent.ok) {
-      // Logged for the function logs; the claim goes back so the next visit retries.
-      console.error(`welcome email failed: ${sent.status} ${await sent.text()}`);
+    if (!(await sendEmail(env, fetcher, profile.email, email, `welcome-${id}`))) {
+      // The claim goes back so the next visit retries (the failure is in the function logs).
       await rpc("release_welcome");
       return c.json(failure("email_failed", "The welcome email couldn't be sent."), 502);
     }

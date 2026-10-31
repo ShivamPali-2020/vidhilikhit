@@ -61,8 +61,8 @@ Secrets (Supabase secret key, Razorpay key secret and webhook secret, Resend key
 - [x] `public/_redirects` for every old Wix URL (301) — done in Phase 1; re-check against the Wix sitemap at launch.
 - [ ] Razorpay live keys (Siddhesh's account, KYC done): swap `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET`, add the live webhook (same URL, events incl. **`payment.authorized`**, new `RAZORPAY_WEBHOOK_SECRET`), test a real cancellation, then set `booking: true` in `features.config.ts`.
 - [ ] Siddhesh connects his own Google Calendar in the dashboard (replacing the developer's), and becomes the owner in `admin_emails`.
-- [ ] Resend (or Brevo) domain verified so clients receive booking emails; Google OAuth app for sign-in published.
-- [ ] Function secrets: `SITE_URL` → the real domain; `EMAIL_FROM` → `Vidhilikhit <no-reply@vidhilikhit.in>` once Resend has verified the domain (it needs an MX record on `send.vidhilikhit.in`, which Wix DNS can't hold). Redeploy the function.
+- [ ] Brevo: `vidhilikhit.in` authenticated, sender `no-reply@vidhilikhit.in`, Supabase SMTP and the backend's `BREVO_API_KEY` / `EMAIL_FROM` set (`docs/supabase/SKILL.md` step 3); Google OAuth app for sign-in published.
+- [ ] Function secrets: `SITE_URL` → the real domain. Redeploy the function.
 - [ ] Supabase Auth: add the real domain to Site URL and Redirect URLs, and to the Google OAuth client's JavaScript origins (`docs/supabase/SKILL.md`).
 - [ ] Both Google Cloud projects (sign-in and calendar) → Google Auth Platform → Branding: home page, privacy and terms links on the real domain, and add it to Authorized domains (today they point at the workers.dev preview, with `shivampali.workers.dev` and `jvafbdaadvygldiergic.supabase.co` authorized). Both apps stay published ("In production"); Testing mode only admits listed test users and expires the calendar connection after 7 days.
 - [ ] Daily rebuild at 00:05 IST (Supabase `pg_cron` → Cloudflare deploy hook) so Rashifal and Panchang HTML match the day; readings already refresh in the browser without it.

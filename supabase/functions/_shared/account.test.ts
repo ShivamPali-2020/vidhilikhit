@@ -16,7 +16,7 @@ const env = readEnv(
 
 type Call = { url: string; init: RequestInit | undefined };
 
-/** Stands in for Supabase Auth, the two database functions and Resend. */
+/** Stands in for Supabase Auth, the two database functions, Resend and Brevo. */
 const fakeFetch = (options: { user?: boolean; claimed?: object[]; resendOk?: boolean } = {}) => {
   const calls: Call[] = [];
   const fetcher = async (input: string | URL | Request, init?: RequestInit) => {
@@ -30,6 +30,7 @@ const fakeFetch = (options: { user?: boolean; claimed?: object[]; resendOk?: boo
     if (url === "https://api.resend.com/emails") {
       return options.resendOk === false ? new Response("{}", { status: 403 }) : Response.json({ id: "email-1" });
     }
+    if (url === "https://api.brevo.com/v3/smtp/email") return Response.json({ messageId: "<1@smtp-relay.brevo.com>" }, { status: 201 });
     throw new Error(`unexpected fetch ${url}`);
   };
   return { calls, fetcher: fetcher as typeof fetch };
@@ -61,6 +62,31 @@ describe("POST /api/account/welcome", () => {
     expect(body.subject).toBe("विधिलिखितमध्ये स्वागत आहे, Asha ✦");
     expect(body.from).toBe("Vidhilikhit <onboarding@resend.dev>");
     expect(body.html).toContain("https://vidhilikhit.example/mr/kundli/");
+  });
+
+  it("sends through Brevo, from the vidhilikhit.in sender, once its key is set", async () => {
+    const brevoEnv = readEnv(
+      {
+        SUPABASE_URL: SUPABASE,
+        SUPABASE_PUBLISHABLE_KEYS: JSON.stringify({ default: "sb_publishable_test" }),
+        BREVO_API_KEY: "xkeysib-test",
+        RESEND_API_KEY: "re_test",
+        EMAIL_FROM: "Vidhilikhit <no-reply@vidhilikhit.in>",
+        SITE_URL: "https://vidhilikhit.example",
+      },
+      "node",
+    );
+    const { calls, fetcher } = fakeFetch({ claimed: [asha] });
+    const response = await createApp(brevoEnv, fetcher).request("/api/account/welcome", { method: "POST", headers: { Authorization: "Bearer visitor-token" } });
+    expect((await response.json()) as WelcomeResponse).toEqual({ ok: true, sent: true });
+    const sent = calls.find((call) => call.url.includes("brevo"));
+    expect(new Headers(sent?.init?.headers).get("api-key")).toBe("xkeysib-test");
+    expect(JSON.parse(String(sent?.init?.body))).toMatchObject({
+      sender: { name: "Vidhilikhit", email: "no-reply@vidhilikhit.in" },
+      to: [{ email: "asha@example.com" }],
+      tags: ["welcome"],
+    });
+    expect(calls.some((call) => call.url.includes("resend"))).toBe(false);
   });
 
   it("sends nothing when the welcome already went out (or the email isn't proven yet)", async () => {

@@ -24,6 +24,7 @@ import {
   serviceName,
   type BookingLocale,
 } from "./emails/booking-emails.ts";
+import { sendEmail } from "./emails/send.ts";
 import type { RenderedEmail } from "./emails/welcome-email.ts";
 import type { BackendEnv } from "./env.ts";
 import { createGoogle } from "./google.ts";
@@ -152,19 +153,9 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
     return moved[0] ?? null;
   };
 
-  /** Sends one email through Resend; never throws (a failed email mustn't undo a booking). */
+  /** Sends one email (Brevo or Resend); never throws, as a failed email mustn't undo a booking. */
   const send = async (to: string, email: RenderedEmail, key: string) => {
-    if (!env.resendApiKey || !to) return;
-    try {
-      const response = await fetcher("https://api.resend.com/emails", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${env.resendApiKey}`, "Content-Type": "application/json", "Idempotency-Key": key },
-        body: JSON.stringify({ from: env.emailFrom, to: [to], subject: email.subject, html: email.html, text: email.text }),
-      });
-      if (!response.ok) console.error(`email ${key} failed: ${response.status} ${await response.text()}`);
-    } catch (error) {
-      console.error(`email ${key} failed`, error);
-    }
+    await sendEmail(env, fetcher, to, email, key);
   };
 
   /** The owners' addresses, each with the language of their profile. */

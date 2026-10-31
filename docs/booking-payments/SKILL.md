@@ -101,7 +101,7 @@ Sent by the backend through Resend (`supabase/functions/_shared/emails/booking-*
 - to the client: received, confirmed (Meet link; the first-asked time when confirmed at another time), new time (rescheduled), declined, cancelled (what goes back, or that nothing does);
 - to the owners: new request (warning when its time is already confirmed for someone else), client cancelled (in their profile's language). Their buttons open the booking in the dashboard.
 
-They need the backend secret `RESEND_API_KEY`. Without it, bookings still work but no email is sent and nothing reports it, so check `npx supabase secrets list` first when an email doesn't arrive.
+They need the backend secret `BREVO_API_KEY` (or, for testing, `RESEND_API_KEY`) and `EMAIL_FROM`. Without a key, bookings still work but no email is sent and nothing reports it, so check `npx supabase secrets list` first when an email doesn't arrive; failed sends are in the function logs (`email <key> failed (brevo): …`).
 
 Until a sending domain is verified, Resend delivers only to the Resend account's own address. The owner's emails therefore work, but the client's need the domain step (`docs/supabase/SKILL.md`). The Google Calendar invitation with the Meet link is sent by Google itself, so it reaches clients regardless.
 
