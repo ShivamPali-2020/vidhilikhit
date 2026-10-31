@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { siteConfig } from "../../../../src/config/site.config";
+import { BOOKING_COPY } from "./booking-copy.ts";
+import {
+  bookingCancelledEmail,
+  bookingConfirmedEmail,
+  bookingDeclinedEmail,
+  bookingReceivedEmail,
+  ownerNewBookingEmail,
+  serviceName,
+} from "./booking-emails.ts";
 import { EMAIL_BRAND, escapeHtml } from "./brand.ts";
 import { WELCOME_COPY } from "./welcome-copy.ts";
 import { welcomeEmail } from "./welcome-email.ts";
@@ -39,5 +48,61 @@ describe("welcome email", () => {
 
   it("uses the site's WhatsApp number", () => {
     expect(EMAIL_BRAND.whatsapp).toBe(siteConfig.contact.whatsapp);
+  });
+});
+
+describe("booking emails", () => {
+  const booking = {
+    id: "00000000-0000-4000-8000-000000000001",
+    reference: "VL-7K3Q9M",
+    service_slug: "match-making",
+    starts_at: "2026-11-03T04:30:00.000Z",
+    amount_paise: 219_900,
+    contact_name: "Asha <Patil>",
+    contact_email: "asha@example.com",
+    contact_phone: "+919876543210",
+    locale: "mr",
+    details: { birth: { name: "Asha", date: "1994-08-15", time: "06:45", place: { name: "Pusad" } }, partner: { name: "Ravi", date: "1992-01-02", time: "21:10", place: { name: "Nagpur" } } },
+    confirm_by: "2026-11-02T20:00:00.000Z",
+    meet_url: "https://meet.google.com/abc-defg-hij",
+  };
+  const siteUrl = "https://vidhilikhit.example";
+
+  it("speaks the client's language, with the time in IST and the status page link", () => {
+    const email = bookingReceivedEmail({ booking, siteUrl });
+    expect(email.html).toContain('lang="mr"');
+    expect(email.subject).toContain(BOOKING_COPY.mr.received.subject.split(":")[0]);
+    expect(email.html).toContain("₹2,199");
+    expect(email.html).toContain("IST");
+    expect(email.html).toContain(`${siteUrl}/mr/book/status/?id=${booking.id}`);
+  });
+
+  it("gives the Meet link once confirmed", () => {
+    const email = bookingConfirmedEmail({ booking: { ...booking, locale: "en" }, siteUrl });
+    expect(email.subject).toBe("Confirmed: Match Making, Tuesday, 3 November 2026 at 10:00 am IST");
+    expect(email.html).toContain('href="https://meet.google.com/abc-defg-hij"');
+  });
+
+  it("says what goes back: a released hold, or a part refund", () => {
+    expect(bookingDeclinedEmail({ booking: { ...booking, locale: "en" }, siteUrl, late: true }).text).toContain("You haven't been charged");
+    const cancelled = bookingCancelledEmail({ booking: { ...booking, locale: "en" }, siteUrl, terms: { kind: "refund", percent: 50, amountPaise: 109_950 } });
+    expect(cancelled.text).toContain("₹1,099.50 (50% of your payment)");
+  });
+
+  it("gives the owner every detail the client entered, safely escaped", () => {
+    const email = ownerNewBookingEmail({ booking, siteUrl, locale: "en" });
+    expect(email.html).toContain("Asha &lt;Patil&gt;");
+    expect(email.html).not.toContain("Asha <Patil>");
+    expect(email.html).toContain("+919876543210");
+    expect(email.html).toContain("Nagpur");
+    expect(email.html).toContain(`${siteUrl}/en/account/#owner-desk`);
+  });
+
+  it("names every consultation in every language", () => {
+    for (const locale of ["en", "hi", "mr"] as const) {
+      for (const slug of ["career-consultation", "match-making", "vastu-shastra-consultation"]) {
+        expect(serviceName(slug, locale)).not.toBe(slug);
+      }
+    }
   });
 });

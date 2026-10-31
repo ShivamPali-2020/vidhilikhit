@@ -1,16 +1,28 @@
-import { CalendarDays, CalendarPlus, Info, Video } from "lucide-react";
+"use client";
+
+import { CalendarDays, CalendarPlus, ChevronRight, Info, Loader2, MessageCircle, Video } from "lucide-react";
+import { useState } from "react";
 import { ButtonLink } from "@/components/common/Button";
-import { formatDateTime, formatInr, fillTemplate } from "@/lib/format";
+import { LocalizedLink } from "@/components/common/LocalizedLink";
+import { bookingConfig } from "@/config/booking.config";
+import { api } from "@/lib/api/client";
+import { whatsappHref } from "@/lib/booking";
+import { cancellationTerms } from "@/lib/booking-rules/refunds";
+import { fillTemplate, formatDateTime, formatInr, formatPaise } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
-import type { AccountBooking, AccountContent, BookingStatus, Locale } from "@/types";
+import type { AccountBooking, AccountContent, BookingStatus, Locale, PublicBooking } from "@/types";
 
 type AccountBookingsProps = {
   bookings: AccountBooking[];
   content: AccountContent["account"]["bookings"];
   serviceNames: Record<string, string>;
   locale: Locale;
-  /** When the list was loaded (splits upcoming from past). */
+  /** When the list was loaded (splits upcoming from past, and sets what a cancellation returns). */
   now: number;
+  /** The visitor's access token, for cancelling. */
+  token: string;
+  /** A booking changed (cancelled). */
+  onChange: (booking: AccountBooking) => void;
 };
 
 /** Status pill colours: green when it's on, gold while waiting, rose when it isn't happening, grey when done. */
@@ -21,6 +33,7 @@ const STATUS_TONES: Record<BookingStatus, string> = {
   completed: "bg-subtle text-muted",
   no_show: "bg-subtle text-muted",
   declined: "bg-rose-600/10 text-rose-800 dark:text-rose-300",
+  cancelled: "bg-subtle text-muted",
   refund_pending: "bg-rose-600/10 text-rose-800 dark:text-rose-300",
   refunded: "bg-subtle text-muted",
   expired: "bg-subtle text-muted",
@@ -29,15 +42,62 @@ const STATUS_TONES: Record<BookingStatus, string> = {
 /** Bookings are shown in IST, like the rest of the site. */
 const IST = "Asia/Kolkata";
 
+/** The booking with what the backend now says about it. */
+const merged = (booking: AccountBooking, updated: PublicBooking): AccountBooking => ({
+  ...booking,
+  status: updated.status,
+  meetUrl: updated.meetUrl,
+  confirmBy: updated.confirmBy,
+  payment: updated.payment,
+});
+
+/** "Held, not charged", "Paid · Refunded ₹1,099.50", "Released"… */
+const paymentLabel = (booking: AccountBooking, labels: AccountContent["account"]["bookings"]["payment"], locale: Locale): string | null => {
+  const payment = booking.payment;
+  if (!payment || payment.status === "created") return null;
+  if (payment.status === "failed") return labels.failed;
+  if (payment.status === "authorized") return labels.held;
+  if (payment.status === "refunded") {
+    return ["declined", "cancelled", "expired"].includes(booking.status)
+      ? labels.released
+      : fillTemplate(labels.refunded, { amount: formatPaise(payment.refundedPaise, locale) });
+  }
+  return payment.refundedPaise > 0
+    ? `${labels.charged} · ${fillTemplate(labels.refunded, { amount: formatPaise(payment.refundedPaise, locale) })}`
+    : labels.charged;
+};
+
 /**
  * The account's bookings: upcoming first (soonest at the top), then past ones
- * (latest first). A confirmed upcoming session shows its Google Meet button.
+ * (latest first). Each shows its status and payment, a link to its status
+ * page, the Google Meet button once confirmed, and — while it can still be
+ * cancelled — "Cancel booking", which first says exactly what goes back
+ * under the refund policy.
  */
-export function AccountBookings({ bookings, content, serviceNames, locale, now }: AccountBookingsProps) {
+export function AccountBookings({ bookings, content, serviceNames, locale, now, token, onChange }: AccountBookingsProps) {
+  const [cancelling, setCancelling] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<{ id: string; text: string; error: boolean } | null>(null);
+
   const upcoming = bookings
     .filter((booking) => Date.parse(booking.endsAt) >= now)
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
   const past = bookings.filter((booking) => Date.parse(booking.endsAt) < now);
+
+  const cancel = async (booking: AccountBooking) => {
+    setBusy(true);
+    setNotice(null);
+    try {
+      const result = await api.cancelBooking(booking.id, token);
+      onChange(merged(booking, result.booking));
+      setNotice({ id: booking.id, text: content.cancelDone, error: false });
+      setCancelling(null);
+    } catch {
+      setNotice({ id: booking.id, text: content.cancelError, error: true });
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <section aria-labelledby="account-bookings" className="rounded-[2rem] border border-border bg-surface p-5 md:p-7">
@@ -60,6 +120,11 @@ export function AccountBookings({ bookings, content, serviceNames, locale, now }
         <ul className="mt-5 space-y-3">
           {[...upcoming, ...past].map((booking) => {
             const isUpcoming = upcoming.includes(booking);
+            const terms = isUpcoming
+              ? cancellationTerms({ status: booking.status, startsAt: booking.startsAt, amountPaise: booking.amountPaise, now, rules: bookingConfig })
+              : null;
+            const payment = paymentLabel(booking, content.payment, locale);
+            const open = cancelling === booking.id;
             return (
               <li
                 key={booking.id}
@@ -74,17 +139,95 @@ export function AccountBookings({ bookings, content, serviceNames, locale, now }
                 <p className="mt-1 text-sm text-fg">{formatDateTime(booking.startsAt, locale, IST)}</p>
                 <p className="mt-0.5 text-xs text-muted">
                   {fillTemplate(content.reference, { reference: booking.reference })} · {formatInr(booking.amountPaise / 100, locale)}
+                  {payment ? ` · ${payment}` : ""}
                 </p>
-                {isUpcoming && booking.status === "confirmed" && booking.meetUrl ? (
-                  <a
-                    href={booking.meetUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="mt-3 inline-flex h-10 items-center gap-2 rounded-full bg-emerald-700 px-4 text-sm font-medium text-white transition-colors hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                {booking.status === "awaiting_approval" && booking.confirmBy ? (
+                  <p className="mt-1 text-xs text-accent-ink">
+                    {fillTemplate(content.confirmBy, { deadline: formatDateTime(booking.confirmBy, locale, IST) })}
+                  </p>
+                ) : null}
+
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  {isUpcoming && booking.status === "confirmed" && booking.meetUrl ? (
+                    <a
+                      href={booking.meetUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex h-10 items-center gap-2 rounded-full bg-emerald-700 px-4 text-sm font-medium text-white transition-colors hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    >
+                      <Video className="size-4" aria-hidden />
+                      {content.join}
+                    </a>
+                  ) : null}
+                  <LocalizedLink
+                    href={`/book/status/?id=${booking.id}`}
+                    locale={locale}
+                    className="inline-flex h-10 items-center gap-1 rounded-full border border-border px-4 text-sm font-medium text-fg transition-colors hover:border-accent-ink/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                   >
-                    <Video className="size-4" aria-hidden />
-                    {content.join}
-                  </a>
+                    {content.open}
+                    <ChevronRight className="size-4" aria-hidden />
+                  </LocalizedLink>
+                  {terms && !open ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCancelling(booking.id);
+                        setNotice(null);
+                      }}
+                      className="inline-flex h-10 items-center rounded-full px-3 text-sm font-medium text-rose-700 transition-colors hover:bg-rose-600/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent dark:text-rose-300"
+                    >
+                      {content.cancel}
+                    </button>
+                  ) : null}
+                </div>
+
+                {terms && open ? (
+                  <div role="group" aria-label={content.cancelTitle} className="mt-3 rounded-2xl border border-rose-600/25 bg-rose-600/[0.06] p-4">
+                    <p className="font-semibold text-fg">{content.cancelTitle}</p>
+                    <p className="mt-1 text-sm text-fg">
+                      {terms.kind === "release"
+                        ? fillTemplate(content.cancelRelease, { amount: formatPaise(terms.amountPaise, locale) })
+                        : fillTemplate(content.cancelRefund, { amount: formatPaise(terms.amountPaise, locale), percent: terms.percent })}
+                    </p>
+                    {terms.kind === "refund" && terms.percent < 100 ? (
+                      <p className="mt-2 text-sm text-muted">
+                        {content.cancelLate}{" "}
+                        <a
+                          href={whatsappHref(fillTemplate(content.moveMessage, { reference: booking.reference }))}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 font-semibold text-accent-ink underline-offset-4 hover:underline"
+                        >
+                          <MessageCircle className="size-3.5" aria-hidden />
+                          {content.moveInstead}
+                        </a>
+                      </p>
+                    ) : null}
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => cancel(booking)}
+                        className="inline-flex h-10 items-center gap-2 rounded-full bg-rose-700 px-4 text-sm font-semibold text-white transition-colors hover:bg-rose-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60"
+                      >
+                        {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
+                        {busy ? content.cancelling : content.cancelConfirm}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => setCancelling(null)}
+                        className="inline-flex h-10 items-center rounded-full border border-border px-4 text-sm font-medium text-fg transition-colors hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                      >
+                        {content.keep}
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
+                {notice?.id === booking.id ? (
+                  <p role={notice.error ? "alert" : "status"} className={cn("mt-2 text-sm", notice.error ? "text-rose-700 dark:text-rose-300" : "text-emerald-700 dark:text-emerald-300")}>
+                    {notice.text}
+                  </p>
                 ) : null}
               </li>
             );

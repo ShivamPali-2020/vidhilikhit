@@ -20,7 +20,11 @@ export type BookingStatus =
   | "declined"
   | "refund_pending"
   | "refunded"
-  | "expired";
+  | "expired"
+  | "cancelled";
+
+/** Where a Razorpay payment stands (`public.payment_status`): held when authorised, charged when captured. */
+export type PaymentStatus = "created" | "authorized" | "captured" | "failed" | "refunded";
 
 /** Gender on a profile (`profiles.gender`); Kundli Milan fills the person's own side from it. */
 export type Gender = "male" | "female";
@@ -55,6 +59,38 @@ type BookingRow = {
   amount_paise: number;
   meet_url: string | null;
   hold_expires_at: string | null;
+  /** Free time kept after the session; `busy_until` = `ends_at` + this. */
+  gap_minutes: number;
+  busy_until: string;
+  /** While awaiting approval: confirm before this, or it is declined. */
+  confirm_by: string | null;
+  calendar_event_id: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+type PaymentRow = {
+  id: string;
+  booking_id: string;
+  razorpay_order_id: string;
+  razorpay_payment_id: string | null;
+  amount_paise: number;
+  refunded_paise: number;
+  status: PaymentStatus;
+  method: string | null;
+  authorized_at: string | null;
+  captured_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+type RefundRow = {
+  id: string;
+  payment_id: string;
+  razorpay_refund_id: string | null;
+  amount_paise: number;
+  status: "pending" | "processed" | "failed";
+  reason: string;
   created_at: string;
   updated_at: string;
 };
@@ -105,6 +141,18 @@ export type Database = {
         Update: never;
         Relationships: [];
       };
+      payments: {
+        Row: PaymentRow;
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      refunds: {
+        Row: RefundRow;
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       saved_kundlis: {
         Row: SavedKundliRow;
         Insert: Pick<SavedKundliRow, "label" | "birth"> & Partial<Pick<SavedKundliRow, "id" | "user_id" | "created_at">>;
@@ -130,7 +178,7 @@ export type Database = {
       };
       release_welcome: { Args: Record<string, never>; Returns: undefined };
     };
-    Enums: { booking_status: BookingStatus };
+    Enums: { booking_status: BookingStatus; payment_status: PaymentStatus };
     CompositeTypes: { [_ in never]: never };
   };
 };

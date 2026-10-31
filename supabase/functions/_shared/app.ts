@@ -1,8 +1,13 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import type { ApiErrorBody, HealthResponse } from "../../../src/types/api.ts";
-import { accountRoutes, type Fetch } from "./account.ts";
+import { accountRoutes } from "./account.ts";
+import { BookingProblem, createBookingService } from "./booking-service.ts";
+import { bookingRoutes } from "./bookings.ts";
 import type { BackendEnv } from "./env.ts";
+import { failure, type Fetch } from "./http.ts";
+import { cronRoutes, webhookRoutes } from "./jobs.ts";
+import { googleCallbackRoutes, ownerRoutes } from "./owner.ts";
 
 /**
  * Every route lives under `/api` — the Edge Function's name, which Supabase puts
@@ -12,11 +17,13 @@ import type { BackendEnv } from "./env.ts";
 export const API_BASE_PATH = "/api";
 
 /**
- * The backend app. Routes are added here (or in modules it mounts) as phases
- * progress: bookings, payments, Google, emails, cron (docs/PLAN.md §8).
+ * The backend app: account, bookings and payments, the owner's actions,
+ * Google Calendar, Razorpay's webhook and the scheduled sweep (docs/backend/SKILL.md).
+ * `now` is injectable so tests can fix the clock.
  */
-export const createApp = (env: BackendEnv, fetcher: Fetch = fetch) => {
+export const createApp = (env: BackendEnv, fetcher: Fetch = fetch, now: () => number = Date.now) => {
   const app = new Hono().basePath(API_BASE_PATH);
+  const bookings = createBookingService(env, fetcher, now);
 
   // Only the website (and local dev) may call the API from a browser.
   app.use(
@@ -40,6 +47,11 @@ export const createApp = (env: BackendEnv, fetcher: Fetch = fetch) => {
   });
 
   app.route("/account", accountRoutes(env, fetcher));
+  app.route("/bookings", bookingRoutes(env, fetcher, bookings));
+  app.route("/admin", ownerRoutes(env, fetcher, bookings));
+  app.route("/google", googleCallbackRoutes(env, bookings));
+  app.route("/webhooks", webhookRoutes(env, bookings));
+  app.route("/cron", cronRoutes(env, bookings));
 
   app.notFound((c) => {
     const body: ApiErrorBody = {
@@ -50,6 +62,7 @@ export const createApp = (env: BackendEnv, fetcher: Fetch = fetch) => {
   });
 
   app.onError((error, c) => {
+    if (error instanceof BookingProblem) return c.json(failure(error.code, error.message), error.status);
     // Full details go to the function logs; the caller gets a generic message.
     console.error(error);
     const body: ApiErrorBody = {

@@ -3,7 +3,7 @@ import { Container } from "@/components/common/Container";
 import { Reveal } from "@/components/common/motion/Reveal";
 import { SectionHeading } from "@/components/common/SectionHeading";
 import { serviceCategories } from "@/config/services.config";
-import { formatDuration, serviceBookingHref } from "@/lib/booking";
+import { formatDuration, serviceBookingHref, serviceBookingLabel } from "@/lib/booking";
 import { getServices, getServicesCatalog } from "@/lib/catalog/get-catalog";
 import { formatInr } from "@/lib/format";
 import { getDictionary } from "@/lib/i18n/dictionary";
@@ -41,7 +41,7 @@ export async function Consultations({ id, content, variant, locale }: SectionPro
     whatYouGet: dict.services.whatYouGet,
     showLess: dict.services.showLess,
     details: dict.services.details,
-    book: dict.services.book,
+    book: serviceBookingLabel(dict),
     bookShort: dict.services.bookShort,
     featured: dict.services.featured,
   };

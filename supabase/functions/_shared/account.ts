@@ -2,9 +2,7 @@ import { Hono } from "hono";
 import type { ApiErrorBody, WelcomeResponse } from "../../../src/types/api.ts";
 import { welcomeEmail, type EmailLocale } from "./emails/welcome-email.ts";
 import type { BackendEnv } from "./env.ts";
-
-/** `fetch`, passed in so tests can stand in for Supabase and Resend. */
-export type Fetch = typeof fetch;
+import type { Fetch } from "./http.ts";
 
 type ClaimedProfile = { email: string; full_name: string; locale: string; gender: string | null };
 

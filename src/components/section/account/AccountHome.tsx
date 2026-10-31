@@ -11,9 +11,10 @@ import { loadAccount, type AccountData } from "@/lib/account/account-data";
 import { signOut } from "@/lib/account/auth";
 import { firstNameOf, rememberProfile } from "@/lib/account/me";
 import { fillTemplate } from "@/lib/format";
-import type { AccountProfile, BirthDetails, SavedKundli } from "@/types";
+import type { AccountBooking, AccountProfile, BirthDetails, SavedKundli } from "@/types";
 import { AccountBookings } from "./AccountBookings";
 import { AccountForYou } from "./AccountForYou";
+import { OwnerDesk } from "./OwnerDesk";
 import type { AccountViewProps } from "./AccountView";
 import { AccountLoading } from "./AccountView";
 import { ProfileForm } from "./ProfileForm";
@@ -69,6 +70,13 @@ export function AccountHome({
     setLoad({ status: "loading" });
     setAttempt((count) => count + 1);
   };
+
+  const bookingChanged = (booking: AccountBooking) =>
+    setLoad((current) =>
+      current.status === "ready"
+        ? { ...current, data: { ...current.data, bookings: current.data.bookings.map((item) => (item.id === booking.id ? booking : item)) } }
+        : current,
+    );
 
   const setKundlis = (update: (kundlis: SavedKundli[]) => SavedKundli[]) =>
     setLoad((current) =>
@@ -140,6 +148,18 @@ export function AccountHome({
           </Button>
         </div>
       ) : null}
+      {load.status === "ready" && load.data.owner ? (
+        <OwnerDesk
+          pending={load.data.owner.pending}
+          upcoming={load.data.owner.upcoming}
+          content={a.owner}
+          serviceNames={serviceNames}
+          picker={formLabels.picker}
+          locale={locale}
+          token={session.access_token}
+          onChange={() => setAttempt((count) => count + 1)}
+        />
+      ) : null}
       {load.status === "ready" ? (
         <div className="grid items-start gap-6 lg:grid-cols-[1.3fr_1fr]">
           <div className="space-y-6">
@@ -155,6 +175,8 @@ export function AccountHome({
               serviceNames={serviceNames}
               locale={locale}
               now={load.loadedAt}
+              token={session.access_token}
+              onChange={bookingChanged}
             />
             <SavedKundlis
               kundlis={load.data.kundlis}

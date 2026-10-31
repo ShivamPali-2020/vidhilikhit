@@ -1,0 +1,205 @@
+/**
+ * For tests only (never imported by the app): an in-memory stand-in for
+ * everything the backend calls — Supabase's REST API and Auth, Razorpay,
+ * Google and Resend — behind one `fetch`. The database part understands the
+ * PostgREST filters the backend uses (eq, in, lt, gt) and acts like the
+ * migration: live bookings can't overlap, and `move_booking` only moves from
+ * the expected status.
+ */
+
+type Row = Record<string, unknown>;
+
+export const SUPABASE = "https://ref.supabase.co";
+
+const LIVE = ["held", "awaiting_approval", "confirmed"];
+
+let counter = 0;
+const nextId = (prefix = "") => `${prefix}${(++counter).toString(16).padStart(8, "0")}-0000-4000-8000-${counter.toString(16).padStart(12, "0")}`;
+
+/** PostgREST filters from a query string, applied to rows. */
+const matches = (row: Row, params: URLSearchParams): boolean => {
+  for (const [key, raw] of params) {
+    if (["select", "order", "limit", "on_conflict"].includes(key)) continue;
+    const [op, ...rest] = raw.split(".");
+    const value = rest.join(".");
+    const field = row[key];
+    if (op === "eq" && String(field) !== value) return false;
+    if (op === "in") {
+      const list = value.replace(/^\(|\)$/g, "").split(",").map((item) => item.replace(/^"|"$/g, ""));
+      if (!list.includes(String(field))) return false;
+    }
+    if (op === "lt" && !(Date.parse(String(field)) < Date.parse(value))) return false;
+    if (op === "gt" && !(Date.parse(String(field)) > Date.parse(value))) return false;
+  }
+  return true;
+};
+
+const json = (body: unknown, status = 200) => Response.json(body, { status });
+
+/** Everything the fake world holds; tests read and seed it directly. */
+export const createWorld = (now: () => number) => {
+  const tables: Record<string, Row[]> = {
+    bookings: [],
+    payments: [],
+    refunds: [],
+    booking_events: [],
+    admin_emails: [{ email: "owner@example.com", is_owner: true }],
+    profiles: [],
+    google_connection: [],
+  };
+  const emails: { to: string; subject: string; key: string; html: string }[] = [];
+  const razorpay: { path: string; body: Record<string, unknown> }[] = [];
+  const google: { url: string; body: unknown }[] = [];
+  const users: Record<string, { id: string; email: string; admin: boolean }> = {
+    "client-token": { id: "user-client", email: "asha@example.com", admin: false },
+    "owner-token": { id: "user-owner", email: "owner@example.com", admin: true },
+  };
+  const settings = { calendarBusy: [] as { start: string; end: string }[], razorpayDown: false, refundStatus: "processed" };
+
+  const overlaps = (candidate: Row, ignoreId?: string) =>
+    tables.bookings!.some(
+      (other) =>
+        other.id !== ignoreId &&
+        LIVE.includes(String(other.status)) &&
+        Date.parse(String(other.starts_at)) < Date.parse(String(candidate.busy_until)) &&
+        Date.parse(String(other.busy_until)) > Date.parse(String(candidate.starts_at)),
+    );
+
+  const insertBooking = (body: Row) => {
+    const row: Row = {
+      id: nextId(),
+      reference: `VL-TEST${counter}`,
+      meet_url: null,
+      confirm_by: null,
+      calendar_event_id: null,
+      created_at: new Date(now()).toISOString(),
+      ...body,
+    };
+    row.busy_until = new Date(Date.parse(String(row.ends_at)) + Number(row.gap_minutes ?? 0) * 60_000).toISOString();
+    if (LIVE.includes(String(row.status)) && overlaps(row)) return json({ code: "23P01", message: "bookings_no_overlap" }, 409);
+    tables.bookings!.push(row);
+    return json([row], 201);
+  };
+
+  const rpc = (name: string, args: Row) => {
+    if (name === "expire_stale_holds") {
+      let count = 0;
+      for (const row of tables.bookings!) {
+        if (row.status === "held" && row.hold_expires_at && Date.parse(String(row.hold_expires_at)) < now()) {
+          row.status = "expired";
+          row.hold_expires_at = null;
+          count += 1;
+        }
+      }
+      return json(count);
+    }
+    if (name === "complete_past_bookings") return json(0);
+    if (name === "move_booking") {
+      const row = tables.bookings!.find((booking) => booking.id === args.p_id);
+      if (!row || !(args.p_from as string[]).includes(String(row.status))) return json([]);
+      const to = String(args.p_to);
+      if (LIVE.includes(to) && !LIVE.includes(String(row.status)) && overlaps(row, String(row.id))) {
+        return json({ code: "23P01", message: "bookings_no_overlap" }, 409);
+      }
+      const patch = (args.p_patch ?? {}) as Row;
+      tables.booking_events!.push({ booking_id: row.id, kind: args.p_kind, from_status: row.status, to_status: to, note: args.p_note });
+      row.status = to;
+      if (to !== "held") row.hold_expires_at = null;
+      row.confirm_by = to === "awaiting_approval" ? (patch.confirm_by ?? row.confirm_by) : null;
+      if (patch.meet_url !== undefined) row.meet_url = patch.meet_url ?? row.meet_url;
+      if (patch.calendar_event_id !== undefined) row.calendar_event_id = patch.calendar_event_id ?? row.calendar_event_id;
+      return json([row]);
+    }
+    throw new Error(`unexpected rpc ${name}`);
+  };
+
+  const rest = (method: string, url: URL, body: unknown, prefer: string | null) => {
+    const table = url.pathname.replace("/rest/v1/", "");
+    if (table.startsWith("rpc/")) return rpc(table.slice(4), (body ?? {}) as Row);
+    const rows = tables[table];
+    if (!rows) throw new Error(`unexpected table ${table}`);
+    const found = rows.filter((row) => matches(row, url.searchParams));
+    if (method === "GET") return json(found);
+    if (method === "POST") {
+      if (table === "bookings") return insertBooking(body as Row);
+      if (prefer?.includes("merge-duplicates")) {
+        tables[table] = rows.filter((row) => row.id !== (body as Row).id);
+        tables[table]!.push(body as Row);
+        return new Response(null, { status: 201 });
+      }
+      const row = { id: nextId(), created_at: new Date(now()).toISOString(), refunded_paise: 0, ...(body as Row) };
+      rows.push(row);
+      return json([row], 201);
+    }
+    if (method === "PATCH") {
+      for (const row of found) Object.assign(row, body);
+      return json(found);
+    }
+    if (method === "DELETE") {
+      tables[table] = rows.filter((row) => !found.includes(row));
+      return new Response(null, { status: 204 });
+    }
+    throw new Error(`unexpected ${method} ${table}`);
+  };
+
+  const fetcher = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+    const url = new URL(String(input));
+    const method = init?.method ?? "GET";
+    const headers = new Headers(init?.headers);
+    const rawBody = typeof init?.body === "string" ? init.body : init?.body instanceof URLSearchParams ? init.body.toString() : undefined;
+
+    if (url.origin === SUPABASE) {
+      const token = headers.get("Authorization")?.replace(/^Bearer /, "") ?? "";
+      if (url.pathname === "/auth/v1/user") {
+        const user = users[token];
+        return user ? json({ id: user.id, email: user.email }) : json({}, 401);
+      }
+      if (url.pathname === "/rest/v1/rpc/is_admin") return json(users[token]?.admin === true);
+      return rest(method, url, rawBody ? JSON.parse(rawBody) : undefined, headers.get("Prefer"));
+    }
+
+    if (url.origin === "https://api.razorpay.com") {
+      const body = rawBody ? (JSON.parse(rawBody) as Record<string, unknown>) : {};
+      razorpay.push({ path: url.pathname, body });
+      if (settings.razorpayDown) return json({ error: { code: "SERVER_ERROR", description: "down" } }, 500);
+      if (url.pathname === "/v1/orders") return json({ id: `order_TEST${counter + 1}AB`, amount: body.amount, currency: "INR", status: "created" });
+      if (url.pathname.endsWith("/capture")) return json({ id: url.pathname.split("/")[3], status: "captured", amount: body.amount });
+      if (url.pathname.endsWith("/refund")) return json({ id: `rfnd_TEST${++counter}AB`, status: settings.refundStatus, amount: body.amount });
+    }
+
+    if (url.origin === "https://api.resend.com") {
+      const body = JSON.parse(rawBody ?? "{}") as { to: string[]; subject: string; html: string };
+      emails.push({ to: body.to[0] ?? "", subject: body.subject, key: headers.get("Idempotency-Key") ?? "", html: body.html });
+      return json({ id: "email" });
+    }
+
+    if (url.origin === "https://oauth2.googleapis.com") {
+      google.push({ url: url.toString(), body: rawBody });
+      if (url.pathname === "/token") {
+        const params = new URLSearchParams(rawBody);
+        const claims = btoa(JSON.stringify({ email: "calendar@example.com" })).replace(/=+$/, "");
+        return json({
+          access_token: "google-access",
+          expires_in: 3600,
+          refresh_token: params.get("grant_type") === "authorization_code" ? "google-refresh" : undefined,
+          id_token: `x.${claims}.y`,
+          scope: "openid email https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.freebusy",
+        });
+      }
+      return new Response(null, { status: 200 });
+    }
+
+    if (url.origin === "https://www.googleapis.com") {
+      google.push({ url: url.toString(), body: rawBody ? JSON.parse(rawBody) : undefined });
+      if (url.pathname.endsWith("/freeBusy")) return json({ calendars: { primary: { busy: settings.calendarBusy } } });
+      if (method === "POST" && url.pathname.endsWith("/events")) {
+        return json({ id: "event-1", hangoutLink: "https://meet.google.com/abc-defg-hij" });
+      }
+      if (method === "DELETE") return new Response(null, { status: 204 });
+    }
+
+    throw new Error(`unexpected fetch ${method} ${url}`);
+  };
+
+  return { tables, emails, razorpay, google, users, settings, fetcher: fetcher as typeof fetch };
+};

@@ -1,5 +1,18 @@
 import { getPublicEnv } from "@/config/env";
-import type { ApiErrorBody, HealthResponse, WelcomeResponse } from "@/types";
+import type {
+  ApiErrorBody,
+  AvailabilityResponse,
+  BookingResponse,
+  CancelBookingResponse,
+  CreateOrderRequest,
+  CreateOrderResponse,
+  GoogleConnectResponse,
+  GoogleStatusResponse,
+  HealthResponse,
+  OwnerActionResponse,
+  VerifyPaymentRequest,
+  WelcomeResponse,
+} from "@/types";
 
 /** Error thrown when the backend answers with a non-2xx status. */
 export class ApiError extends Error {
@@ -22,13 +35,24 @@ const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
     ...init,
     headers: { Accept: "application/json", ...init?.headers },
   });
-  const body: unknown = await response.json();
+  const body: unknown = await response.json().catch(() => null);
   if (!response.ok) {
-    const error = (body as ApiErrorBody).error;
+    const error = (body as ApiErrorBody | null)?.error;
     throw new ApiError(response.status, error?.code ?? "unknown", error?.message ?? response.statusText);
   }
   return body as T;
 };
+
+/** Headers for a signed-in call (the visitor's access token). */
+const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
+
+/** A JSON POST, optionally signed in. */
+const post = <T>(path: string, body: unknown, token?: string) =>
+  request<T>(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...(token ? auth(token) : {}) },
+    body: JSON.stringify(body),
+  });
 
 /** Typed backend calls used by the website. */
 export const api = {
@@ -37,4 +61,27 @@ export const api = {
   /** Asks for the welcome email (it goes once per account); `token` is the visitor's access token. */
   welcome: (token: string) =>
     request<WelcomeResponse>("/account/welcome", { method: "POST", headers: { Authorization: `Bearer ${token}` } }),
+
+  /** Open times for a consultation, today and the next 30 days. */
+  availability: (service: string) => request<AvailabilityResponse>(`/bookings/availability?service=${encodeURIComponent(service)}`),
+  /** Holds the chosen time and creates the Razorpay order; signed in, the booking goes into the account. */
+  createOrder: (body: CreateOrderRequest, token?: string) => post<CreateOrderResponse>("/bookings/order", body, token),
+  /** Hands Checkout's result to the backend, which checks its signature. */
+  verifyPayment: (body: VerifyPaymentRequest) => post<BookingResponse>("/bookings/verify", body),
+  /** A booking for its status page. */
+  booking: (id: string) => request<BookingResponse>(`/bookings/${encodeURIComponent(id)}`),
+  /** Cancels the visitor's own booking (released or refunded under the policy). */
+  cancelBooking: (id: string, token: string) => post<CancelBookingResponse>(`/bookings/${encodeURIComponent(id)}/cancel`, {}, token),
+
+  /** Owner: confirms a booking (charges it, adds the Meet event). */
+  confirmBooking: (id: string, token: string) => post<OwnerActionResponse>(`/admin/bookings/${encodeURIComponent(id)}/confirm`, {}, token),
+  /** Owner: declines a booking, with an optional note for the client. */
+  declineBooking: (id: string, note: string, token: string) =>
+    post<OwnerActionResponse>(`/admin/bookings/${encodeURIComponent(id)}/decline`, { note }, token),
+  /** Owner: which Google account takes bookings. */
+  googleStatus: (token: string) => request<GoogleStatusResponse>("/admin/google", { headers: auth(token) }),
+  /** Owner: Google's consent page; afterwards Google returns to `returnTo` with `?google=…`. */
+  googleConnect: (returnTo: string, token: string) => post<GoogleConnectResponse>("/admin/google/connect", { returnTo }, token),
+  /** Owner: removes the Google Calendar connection. */
+  googleDisconnect: (token: string) => post<GoogleStatusResponse>("/admin/google/disconnect", {}, token),
 };

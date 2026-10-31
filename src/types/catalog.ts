@@ -7,34 +7,7 @@
  * `src/content/<lang>/{services,remedies}.json`. See `docs/catalogs/SKILL.md`.
  */
 import type { RemedyText, Review, ServicesCatalog, ServiceText } from "@/lib/catalog/schemas";
-
-/** Life areas used to filter consultations. */
-export type ServiceCategory = "life" | "career" | "love" | "marriage" | "wealth" | "home" | "quick";
-
-/** Illustration shown on a consultation's card (mapped to an icon in `ServiceIcon`). */
-export type ServiceIconName =
-  | "chart"
-  | "briefcase"
-  | "heart"
-  | "scroll"
-  | "rings"
-  | "gem"
-  | "question"
-  | "store"
-  | "home";
-
-/** Language-independent facts about one consultation. */
-export type ServiceConfig = {
-  /** URL segment: `/services/<slug>/`. Kept from the old site where possible. */
-  slug: string;
-  durationMinutes: number;
-  /** Price in rupees (IST/₹ everywhere). */
-  priceInr: number;
-  categories: readonly ServiceCategory[];
-  icon: ServiceIconName;
-  /** Highlighted with a badge in listings. */
-  featured?: boolean;
-};
+import type { ServiceConfig } from "./service";
 
 /** A consultation with its text in one language. */
 export type Service = ServiceConfig & ServiceText;

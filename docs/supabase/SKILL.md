@@ -13,7 +13,7 @@ description: Supabase in Vidhilikhit — project details, the schema and row-lev
 
 | Path | What |
 |---|---|
-| `supabase/migrations/*.sql` | The schema, in order. `20261026120000_accounts.sql` = Phase 3; `20261027090000_profile_gender_welcome.sql` = gender + the welcome email |
+| `supabase/migrations/*.sql` | The schema, in order. `20261026120000_accounts.sql` = Phase 3; `20261027090000_profile_gender_welcome.sql` = gender + the welcome email; `20261031100000_bookings_payments.sql` = Phase 4 (no overlaps, payments, refunds, Google connection, the sweep) |
 | `supabase/tests/` | `harness.ts` (PGlite shaped like Supabase) + a test file per migration, run by `npm test` |
 | `supabase/templates/sign-in-code.html` | The sign-in email (en + hi + mr): the code, and a Sign in button |
 | `supabase/config.toml` | Local settings (auth URLs, code length, templates); the hosted project is set in the dashboard |
@@ -32,7 +32,10 @@ Row-level security is on for every table. Signed-out visitors (`anon`) get no ac
 |---|---|---|---|
 | `profiles` | One per account: email, name, phone, locale, own birth details, gender, `welcomed_at` | Reads and edits **own** row; only `full_name`, `phone`, `locale`, `birth_details` and `gender` can change | Read all |
 | `admin_emails` | Emails allowed into the dashboard; `is_owner` for Siddhesh | — | Read; only the **owner** adds or removes non-owner admins |
-| `bookings` | Bookings (written by the backend with the secret key from Phase 4) | Reads **own** | Read all |
+| `bookings` | Bookings, written only by the backend (secret key). `gap_minutes` / `busy_until` (end + gap), `confirm_by`, `calendar_event_id`. Live ones (`held`, `awaiting_approval`, `confirmed`) can't overlap (exclusion constraint) | Reads **own** | Read all |
+| `payments` | One Razorpay order per booking: `authorized` (held) → `captured` (charged) / `refunded`, `refunded_paise` | Reads payments of own bookings | Read all |
+| `refunds` | Each refund (or a released hold: reason `released`) and its status | Reads refunds of own payments | Read all |
+| `google_connection` | One row: the Google account whose calendar takes bookings; refresh token encrypted by the backend | — | — (backend only) |
 | `booking_events` | Each booking's history (notes here are client-visible) | Reads history of own bookings | Read all |
 | `saved_kundlis` | Charts a person keeps (max 100) | Full control of **own** (only `label` can be edited) | — (private) |
 
@@ -42,12 +45,15 @@ Functions:
 - `claim_my_bookings()` (see below).
 - `claim_welcome()`: marks the person's profile as welcomed and returns its email, name, language and gender — once, and only after the email is proven. `release_welcome()` gives a claim from the last 10 minutes back (when the email couldn't be sent).
 
+- Backend only (`service_role`): `move_booking(id, from[], to, kind, note, patch)` moves a booking and records it in `booking_events` in one step (nothing if it already moved; it refuses an overlap); `expire_stale_holds()`; `complete_past_bookings()`.
+
 Internal functions (`attach_guest_bookings`, the trigger functions) can't be called from the website.
 
 Triggers:
 - `on_auth_user_created`: creates the profile, taking the name from Google or the sign-up data and the visitor's language.
 - `on_auth_user_changed`: keeps the profile email current and attaches guest bookings.
-- `updated_at` on profiles and bookings.
+- `updated_at` on profiles, bookings, payments and refunds.
+- `bookings_set_busy_until`: `busy_until` = `ends_at` + `gap_minutes`.
 - `saved_kundlis_limit`: stops at 100 saved kundlis per person.
 
 ### Guest bookings join the account
@@ -70,6 +76,10 @@ A booking that already belongs to an account is never moved.
 ### Welcome email
 
 Sent once per account, right after the first sign-in (`POST /api/account/welcome`, `docs/backend/SKILL.md`). The website calls it with the visitor's session; the backend checks the session with Supabase Auth, claims the welcome (`claim_welcome()`), and sends the email through Resend's HTTP API in the person's language (`supabase/functions/_shared/emails/`). If Resend refuses, the claim is given back and the next visit tries again. The backend never needs the secret key for this.
+
+### Scheduled sweep (pg_cron)
+
+The bookings migration enables `pg_cron` and `pg_net` and schedules **`booking-sweep`** every 5 minutes: a `POST` to `…/functions/v1/api/cron/sweep` with the header `x-cron-secret` read from the vault (`vault.decrypted_secrets`, name `cron_secret`). The backend compares it with its `CRON_SECRET`. The sweep frees lapsed holds, declines bookings past `confirm_by`, completes finished sessions, and keeps the free project from pausing. The test database has no pg_cron, so the block skips itself there. Check runs in Dashboard → Integrations → Cron (or `select * from cron.job_run_details order by start_time desc limit 5;`).
 
 ## Sign-in (website)
 
@@ -126,9 +136,15 @@ Done once by the owner. The secrets go into the dashboard, never into code or ch
    ```
    Optional `EMAIL_FROM` (default `Vidhilikhit <onboarding@resend.dev>`; set `Vidhilikhit <no-reply@vidhilikhit.in>` once the domain is verified). `SITE_URL` becomes the real domain at launch. `SUPABASE_URL` and the publishable key come from Supabase automatically.
 
+8. **Booking (Phase 4):**
+   - Razorpay test keys and webhook;
+   - the "Vidhilikhit Calendar" Google Cloud project;
+   - the owner in `admin_emails`;
+   - `cron_secret` in the vault: `select vault.create_secret('<value>', 'cron_secret');`. To change it, run `vault.update_secret` and update `CRON_SECRET` too.
+
+   All the steps are in `docs/booking-payments/SKILL.md` and the secrets list in `docs/backend/SKILL.md`.
+
 ## Still to come
 
-- `pg_cron` + `pg_net` calling `POST /api/cron/<job>`, plus a daily keep-alive, arrive with the backend jobs in Phase 4. Meanwhile, a free project pauses after about a week with no activity; restart it from the dashboard.
-- Phase 4: services, availability, payments and refunds tables; the backend writes bookings.
-- Phase 5: content, reviews and Rashifal tables for the dashboard.
+- Phase 5: content, reviews and Rashifal tables for the dashboard; services, hours and days off move from config into tables so Siddhesh can edit them.
 - Storage for session attachments comes with the dashboard.

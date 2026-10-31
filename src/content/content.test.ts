@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { getSectionDefinition } from "@/components/section/registry";
 import { i18nConfig } from "@/config/i18n.config";
+import { bookingSchema } from "@/components/section/booking/booking.schema";
 import { rashifalDetailSchema } from "@/components/section/rashifal-detail/rashifal-detail.schema";
 import { aboutPageConfig } from "@/config/pages/about.config";
 import { accountPageConfig } from "@/config/pages/account.config";
@@ -77,6 +78,14 @@ describe("content files", () => {
       const { sections } = await getPageContent("horoscopeRashi", locale);
       const result = rashifalDetailSchema.safeParse(sections.reading);
       expect(result.success, `horoscope-rashi (${locale}): ${result.error?.message ?? ""}`).toBe(true);
+    }
+  });
+
+  it("has the booking and status pages' words in every language", async () => {
+    for (const locale of i18nConfig.locales) {
+      const { sections } = await getPageContent("book", locale);
+      const result = bookingSchema.safeParse(sections.booking);
+      expect(result.success, `book (${locale}): ${result.error?.message ?? ""}`).toBe(true);
     }
   });
 

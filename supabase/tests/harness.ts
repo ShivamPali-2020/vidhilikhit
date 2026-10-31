@@ -75,14 +75,19 @@ export const createTestDatabase = async () => {
     return id;
   };
 
-  /** Adds a booking the way the backend will (Phase 4): as a guest unless `userId` is given. */
+  // Each test booking gets its own hour, since live bookings can't overlap.
+  let bookingCount = 0;
+
+  /** Adds a booking the way the backend does: as a guest unless `userId` is given. */
   const createBooking = async (email: string, userId: string | null = null) => {
     await asOwner();
+    bookingCount += 1;
     const { rows } = await db.query<{ id: string }>(
       `insert into public.bookings (service_slug, starts_at, ends_at, contact_name, contact_email, amount_paise, user_id)
-       values ('match-making', now() + interval '2 days', now() + interval '2 days 30 minutes', 'Guest', $1, 219900, $2)
+       values ('match-making', now() + make_interval(days => 2, hours => $3), now() + make_interval(days => 2, hours => $3, mins => 30),
+               'Guest', $1, 219900, $2)
        returning id`,
-      [email, userId],
+      [email, userId, bookingCount],
     );
     const id = rows[0]?.id;
     if (!id) throw new Error("booking not created");

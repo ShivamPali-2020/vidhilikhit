@@ -134,3 +134,32 @@ export const formatClockTime = (time: string, period: { am: string; pm: string }
   const [hours = 0, minutes = 0] = time.split(":").map(Number);
   return `${hours % 12 || 12}:${String(minutes).padStart(2, "0")} ${hours < 12 ? period.am : period.pm}`;
 };
+
+/** `109950` paise → "₹1,099.50"; whole rupees show no decimals ("₹2,199"). */
+export const formatPaise = (paise: number, locale: Locale): string =>
+  new Intl.NumberFormat(intl(locale), {
+    style: "currency",
+    currency: "INR",
+    minimumFractionDigits: paise % 100 === 0 ? 0 : 2,
+    maximumFractionDigits: 2,
+    numberingSystem: "latn",
+  }).format(paise / 100);
+
+/** An instant → "Tuesday, 3 November 2026 at 10:00 am" on the clock of `timeZone`. */
+export const formatFullDateTime = (instant: string | Date, locale: Locale, timeZone: string): string =>
+  new Intl.DateTimeFormat(intl(locale), { dateStyle: "full", timeStyle: "short", numberingSystem: "latn", timeZone }).format(
+    new Date(instant),
+  );
+
+/** `"2026-11-03"` → the parts of a date chip: { weekday: "Tue", day: "3", month: "Nov" }. */
+export const formatDayParts = (isoDate: string, locale: Locale): { weekday: string; day: string; month: string } => {
+  const parts = new Intl.DateTimeFormat(intl(locale), {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    numberingSystem: "latn",
+    timeZone: "UTC",
+  }).formatToParts(new Date(`${isoDate}T12:00:00Z`));
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)?.value ?? "";
+  return { weekday: part("weekday"), day: part("day"), month: part("month") };
+};

@@ -50,7 +50,12 @@ Also in `ui.json` → `tools.actions`: `saveToAccount`, `savingToAccount`, `save
 - **Signed in:**
   1. A night-sky welcome band: initial, "Namaste, {first name}", email, a role badge for admins, and Sign out.
   2. **For you:** the person's rashi (Moon sign from their profile's birth details, `RashiGlyph`) with today's Rashifal for it, their own Kundli and Kundli Milan. Without birth details, a line pointing to the profile form.
-  3. Bookings: upcoming soonest first, then past. Each shows a status pill, the IST date, reference and amount, and a Google Meet button for a confirmed upcoming session.
+  3. Bookings (only the person's own): upcoming soonest first, then past. Each shows:
+     - a status pill, the IST date, reference, amount and payment (held / paid / refunded / released);
+     - Details (the status page), and a Google Meet button for a confirmed upcoming session;
+     - **Cancel booking**, which first says what goes back under the policy (with "Ask to move it" on WhatsApp when it's under 24 h).
+
+     Owner and admins also get **Your desk** above everything (`OwnerDesk.tsx`): the Google Calendar connection, bookings to confirm (Confirm / Decline with a note) and upcoming sessions (Cancel and refund). See `docs/booking-payments/SKILL.md`.
   4. Saved kundlis: Open goes to `/kundli/#…`; Remove.
   5. Profile: name, gender (optional: male / female toggles; Kundli Milan puts their details on that side), WhatsApp number with its country code (`PhoneField`, see `docs/design-system/SKILL.md`; saved as "+919876543210", and a number saved earlier without a code opens on India), language for emails, and own birth details. Saving also fills this device's tool forms.
   6. On load: the account claims guest bookings, copies the account's birth details to a device that has none, and remembers the person on this device (`Me`, below).

@@ -50,7 +50,7 @@
           "owner": "Owner",
           "admin": "Admin"
         },
-        "adminNote": "You have dashboard access. Siddhesh's dashboard is being built and will open here.",
+        "adminNote": "You have owner access: confirm bookings and connect your calendar in your desk below. The full dashboard is on its way.",
         "loading": "Loading your account…",
         "loadError": "Couldn't load your account. Check your connection and try again.",
         "retry": "Try again",
@@ -82,7 +82,79 @@
             "declined": "Declined",
             "refund_pending": "Refund pending",
             "refunded": "Refunded",
-            "expired": "Payment not completed"
+            "expired": "Payment not completed",
+            "cancelled": "Cancelled"
+          },
+          "open": "Details",
+          "cancel": "Cancel booking",
+          "cancelTitle": "Cancel this booking?",
+          "cancelRelease": "You haven't been charged yet. The held {amount} is released by itself.",
+          "cancelRefund": "{amount} ({percent}% of your payment) will be refunded to the way you paid.",
+          "cancelLate": "It's less than 24 hours away, so half is refunded. You can ask Siddhesh to move it once, free, instead.",
+          "moveInstead": "Ask to move it",
+          "moveMessage": "Namaste Siddhesh, please move my booking {reference} to another time.",
+          "cancelConfirm": "Yes, cancel",
+          "keep": "Keep booking",
+          "cancelling": "Cancelling…",
+          "cancelDone": "Cancelled. We've emailed you the details.",
+          "cancelError": "Couldn't cancel. Please try again.",
+          "confirmBy": "Siddhesh confirms by {deadline}",
+          "payment": {
+            "held": "Held, not charged",
+            "charged": "Paid",
+            "refunded": "Refunded {amount}",
+            "released": "Released",
+            "failed": "Payment didn't go through"
+          }
+        },
+        "owner": {
+          "title": "Your desk",
+          "text": "New bookings wait here for you. Confirming charges the client and sends their Google Meet link.",
+          "toConfirm": "To confirm",
+          "noneToConfirm": "Nothing waiting. New paid bookings appear here, and you get an email for each one.",
+          "upcoming": "Upcoming sessions",
+          "noneUpcoming": "No confirmed sessions coming up.",
+          "confirmBy": "Confirm by {deadline}",
+          "held": "Held: {amount}",
+          "confirm": "Confirm",
+          "decline": "Decline",
+          "declineNote": "Note for the client (optional)",
+          "declineNotePlaceholder": "For example: I'm travelling that day; please choose another time.",
+          "declineConfirm": "Decline and release the payment",
+          "cancelRefund": "Cancel and refund",
+          "cancelRefundConfirm": "Cancel and refund in full",
+          "back": "Back",
+          "working": "Working…",
+          "done": {
+            "confirmed": "Confirmed. The client has their Google Meet link.",
+            "confirmedNoMeet": "Confirmed. Connect Google Calendar to add Meet links automatically; for now, send this client the link yourself.",
+            "confirmedCalendarFailed": "Confirmed, but the calendar event couldn't be made. Send the client the Meet link yourself.",
+            "declined": "Declined. The client's payment is released.",
+            "refunded": "Cancelled and refunded in full."
+          },
+          "error": "That didn't work. Please try again.",
+          "call": "Call",
+          "whatsapp": "WhatsApp",
+          "birth": "Birth",
+          "partner": "Partner",
+          "property": "Property",
+          "question": "Question",
+          "join": "Join Meet",
+          "calendar": {
+            "title": "Google Calendar",
+            "connected": "Connected: {email}",
+            "notConnected": "Not connected yet. Connect it so your busy times are skipped and confirmed sessions get Meet links.",
+            "connect": "Connect Google Calendar",
+            "reconnect": "Reconnect",
+            "disconnect": "Disconnect",
+            "opening": "Opening Google…",
+            "notSetUp": "Google Calendar isn't set up on the server yet.",
+            "results": {
+              "connected": "Google Calendar connected.",
+              "denied": "Google access wasn't given.",
+              "missing_scope": "Please allow both calendar permissions, then try again.",
+              "failed": "Couldn't connect Google Calendar. Please try again."
+            }
           }
         },
         "kundlis": {
@@ -97,7 +169,7 @@
         },
         "profile": {
           "title": "My details",
-          "text": "Used to fill in the free tools, and soon your bookings.",
+          "text": "Used to fill in the free tools and your bookings.",
           "name": "Name",
           "gender": "Gender",
           "genders": {

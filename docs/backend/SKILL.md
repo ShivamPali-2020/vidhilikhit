@@ -14,15 +14,30 @@ Live: `https://jvafbdaadvygldiergic.supabase.co/functions/v1/api` (try `/health`
 supabase/functions/
   api/index.ts      Deno entry — the ONLY Deno-specific file: Deno.serve(app.fetch)
   api/deno.json     import map: bare specifiers → npm: packages (hono, hono/cors, …)
-  _shared/app.ts    createApp(env, fetch?): the Hono app, all routes under /api
+  _shared/app.ts    createApp(env, fetch?, now?): the Hono app, all routes under /api
   _shared/account.ts  routes for signed-in visitors (POST /api/account/welcome)
-  _shared/emails/   emails as code: brand.ts (theme colours, escaping), welcome-copy.ts (en/hi/mr), welcome-email.ts
+  _shared/bookings.ts  public booking routes (availability, order, verify, status, cancel)
+  _shared/owner.ts  /admin/* (confirm, decline, Google connect) and GET /google/callback
+  _shared/jobs.ts   POST /webhooks/razorpay and POST /cron/sweep
+  _shared/booking-service.ts  what a booking goes through (shared by the routes above)
+  _shared/supabase.ts  REST access with the secret key; who a token belongs to; is_admin()
+  _shared/razorpay.ts  orders (manual capture), capture, refunds, signature checks
+  _shared/google.ts  OAuth connect (state signed), busy times, events with Meet links
+  _shared/crypto.ts  HMAC, constant-time compare, AES-GCM (Web Crypto only)
+  _shared/http.ts   Fetch type, error body, bearer token, UUID check
+  _shared/emails/   emails as code: brand.ts (theme colours, escaping), welcome-*.ts, booking-copy.ts + booking-emails.ts (en/hi/mr)
   _shared/env.ts    readEnv(source, runtime): typed settings from raw env vars
-  _shared/*.test.ts Vitest tests — run the app in Node
+  _shared/*.test.ts Vitest tests — run the app in Node; test-fakes.ts stands in for Supabase, Razorpay, Google and Resend
 supabase/config.toml  [functions.api] verify_jwt = false (routes check auth themselves)
 ```
 
-Shared types come straight from `src/types/` (e.g. `../../../src/types/api.ts`); the Supabase bundler includes them. Those type files must stay self-contained (no `@/` imports).
+Shared code comes straight from `src/` by relative path; the Supabase bundler includes it:
+- types: `src/types/api.ts`, `database.ts`, `booking.ts`, `service.ts`;
+- config: `src/config/services.config.ts`, `booking.config.ts`;
+- the booking rules: `src/lib/booking-rules/`;
+- consultation names: `src/content/<lang>/services.json`, imported `with { type: "json" }`.
+
+Those files must import only by relative path with `.ts` (no `@/`); Deno can't resolve the alias. Check with `deno check --config supabase/functions/api/deno.json supabase/functions/api/index.ts` (Deno isn't required day to day; `npx deno@2` works).
 
 ## Portability rules (so it can move to Node.js / Next.js)
 
@@ -50,11 +65,16 @@ Shared types come straight from `src/types/` (e.g. `../../../src/types/api.ts`);
 | Set a secret | `npx supabase secrets set NAME=value --project-ref jvafbdaadvygldiergic` |
 
 Secrets in use:
-- `ALLOWED_ORIGINS`: comma-separated browser origins allowed by CORS (the website and local dev).
-- `RESEND_API_KEY`: Resend key with sending access (emails are off without it; the route answers 503).
+- `ALLOWED_ORIGINS`: comma-separated browser origins allowed by CORS (the website and local dev); also the only places the Google connect step may return to.
+- `RESEND_API_KEY`: Resend key with sending access (emails are off without it; the welcome route answers 503, bookings work without emails).
 - `SITE_URL`: the website, for links and images in emails.
 - `EMAIL_FROM` (optional): the sender; defaults to Resend's test sender until the domain is verified.
-- Provided by Supabase itself: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEYS` (JSON; `default` is used).
+- `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`: test keys until launch (booking routes answer 503 without them).
+- `RAZORPAY_WEBHOOK_SECRET`: checks the webhook's signature.
+- `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`: the calendar's OAuth client (its own Google Cloud project, "Vidhilikhit Calendar"; redirect URI `…/functions/v1/api/google/callback`).
+- `GOOGLE_TOKEN_KEY`: 32 random bytes, base64. It encrypts the saved refresh token (AES-GCM) and signs the connect `state`. Changing it means connecting Google again.
+- `CRON_SECRET`: the sweep's header. The same value is in the database vault as `cron_secret`.
+- Provided by Supabase itself: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEYS` and `SUPABASE_SECRET_KEYS` (JSON; `default` is used). The secret key never leaves the backend.
 
 Never commit secrets; never put them in `NEXT_PUBLIC_*`.
 
@@ -64,6 +84,18 @@ Never commit secrets; never put them in `NEXT_PUBLIC_*`.
 |---|---|---|
 | `GET /api/health` | anyone | Is the backend up |
 | `POST /api/account/welcome` | signed-in visitor (`Authorization: Bearer <access token>`) | Sends the welcome email once per account (`docs/supabase/SKILL.md` → Welcome email). Acts with the visitor's own session; tests stand in for Supabase and Resend through the `fetch` passed to `createApp` |
+| `GET /api/bookings/availability?service=<slug>` | anyone | Open times, today + 30 days (config rules − live bookings with their gap − Google busy times) |
+| `POST /api/bookings/order` | anyone (signed in: the booking joins the account) | Validates (zod), re-checks the time, holds it 10 min, creates the Razorpay order (manual capture, price from the config) |
+| `POST /api/bookings/verify` | anyone | Checkout's result; signature checked; booking → awaiting approval, emails client + owners |
+| `GET /api/bookings/:id` | anyone with the id | The status page's view (no contact details) |
+| `POST /api/bookings/:id/cancel` | the booking's own account | Releases a held payment or refunds a charged one under the policy |
+| `POST /api/admin/bookings/:id/confirm` / `decline` | owner and admins (`is_admin()`) | Capture + Google event with Meet; or decline (note) / cancel-and-refund a confirmed one |
+| `GET /api/admin/google`, `POST /api/admin/google/connect` / `disconnect` | owner and admins | The calendar connection; connect returns Google's consent URL |
+| `GET /api/google/callback` | Google (signed `state`) | Saves the connection (encrypted) and returns to the account page with `?google=…` |
+| `POST /api/webhooks/razorpay` | Razorpay (signature) | Payment authorised / captured / failed, refunds settling |
+| `POST /api/cron/sweep` | `pg_cron` (`x-cron-secret`) | Lapsed holds, overdue confirmations, finished sessions; keeps the project awake |
+
+Booking errors are thrown as `BookingProblem(status, code, message)` and turned into `ApiErrorBody` centrally (`app.onError`). Details: `docs/booking-payments/SKILL.md`.
 
 Emails are built in code (tables and inline styles, `color-scheme: light`), take colours from `src/config/theme.config.ts`, and are sent through Resend's HTTP API with an idempotency key (Edge Functions can't use SMTP ports). Preview one by rendering it to a file and opening it in a browser.
 

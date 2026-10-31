@@ -1,0 +1,141 @@
+import { z } from "zod";
+
+const text = z.string().min(1);
+
+/** One line per booking status (`public.booking_status`). */
+const perStatus = z.object({
+  held: text,
+  awaiting_approval: text,
+  confirmed: text,
+  completed: text,
+  no_show: text,
+  declined: text,
+  cancelled: text,
+  refund_pending: text,
+  refunded: text,
+  expired: text,
+});
+
+/**
+ * Words of the booking page (`/book/<slug>/`) and its status page
+ * (`/book/status/?id=…`), in `book.json` → `sections.booking`.
+ * Placeholders: `{service}`, `{amount}`, `{time}`, `{date}`, `{deadline}`,
+ * `{reference}`, `{email}`, `{current}`, `{total}`, `{count}`.
+ */
+export const bookingSchema = z.object({
+  eyebrow: text,
+  /** The page `<h1>`; `{service}`. */
+  title: text,
+  intro: text,
+  steps: z.object({ time: text, details: text, contact: text, pay: text }),
+  /** "Step {current} of {total}". */
+  stepOf: text,
+  change: text,
+  next: text,
+  time: z.object({
+    dayLabel: text,
+    timeLabel: text,
+    today: text,
+    tomorrow: text,
+    morning: text,
+    afternoon: text,
+    evening: text,
+    /** Under the times: they are India time. */
+    zone: text,
+    /** For visitors in another time zone: "That's {time} where you are." */
+    yourTime: text,
+    /** Day chip for screen readers: "{count} open times". */
+    openCount: text,
+    closed: text,
+    noneAtAll: text,
+    whatsapp: text,
+    loading: text,
+    error: text,
+    retry: text,
+    earlier: text,
+    later: text,
+  }),
+  details: z.object({
+    birthTitle: text,
+    birthHint: text,
+    coupleTitle: text,
+    coupleHint: text,
+    propertyTitle: text,
+    address: text,
+    addressPlaceholder: text,
+    propertyHint: text,
+    questionTitle: text,
+    question: text,
+    questionPlaceholder: text,
+    questionHint: text,
+    /** Optional question for the other consultations. */
+    note: text,
+    notePlaceholder: text,
+    required: text,
+    fromSaved: text,
+  }),
+  contact: z.object({
+    title: text,
+    name: text,
+    email: text,
+    phone: text,
+    phonePlaceholder: text,
+    phoneHint: text,
+    nameRequired: text,
+    emailInvalid: text,
+    phoneRequired: text,
+    /** "{email}": the booking goes into this account. */
+    signedIn: text,
+    guest: text,
+    signIn: text,
+  }),
+  pay: z.object({
+    title: text,
+    /** Reassurances above the button. */
+    points: z.array(text).min(1),
+    /** "{terms}" and "{refund}" become links. */
+    agree: text,
+    terms: text,
+    refund: text,
+    /** "Pay {amount}". */
+    button: text,
+    secure: text,
+    /** While the time is held for payment: "{time}" left. */
+    held: text,
+    resume: text,
+    expired: text,
+    preparing: text,
+    verifying: text,
+    errors: z.object({ slotTaken: text, payment: text, checkout: text, network: text, notConfigured: text, missing: text }),
+    /** Shown in Razorpay's window: "{service} · {date}". */
+    checkoutDescription: text,
+  }),
+  summary: z.object({ title: text, when: text, pickTime: text, length: text, mode: text, online: text, total: text, charged: text }),
+  statusMeta: z.object({ title: text, description: z.string().min(1).max(200) }),
+  status: z.object({
+    eyebrow: text,
+    loading: text,
+    notFound: text,
+    error: text,
+    retry: text,
+    /** "Reference {reference}". */
+    reference: text,
+    titles: perStatus,
+    texts: perStatus,
+    /** "Siddhesh confirms by {deadline}." */
+    confirmBy: text,
+    timeline: z.object({ paid: text, confirm: text, session: text }),
+    payment: z.object({ held: text, charged: text, refunded: text, released: text, failed: text, pending: text }),
+    join: text,
+    addToCalendar: text,
+    account: text,
+    whatsapp: text,
+    /** Pre-filled WhatsApp message: "{reference}". */
+    whatsappMessage: text,
+    bookAgain: text,
+    /** "{time} your time", for visitors abroad. */
+    localTime: text,
+  }),
+});
+
+export type BookingContent = z.infer<typeof bookingSchema>;

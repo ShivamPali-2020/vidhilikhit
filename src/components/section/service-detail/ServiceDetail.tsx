@@ -9,7 +9,8 @@ import { Reveal } from "@/components/common/motion/Reveal";
 import { StaggerGroup, StaggerItem } from "@/components/common/motion/Stagger";
 import { ServiceIcon } from "@/components/common/ServiceIcon";
 import { StarField } from "@/components/common/StarField";
-import { formatDuration, serviceBookingHref } from "@/lib/booking";
+import { isFeatureOn } from "@/config/features.config";
+import { formatDuration, serviceBookingHref, serviceBookingLabel } from "@/lib/booking";
 import { formatInr } from "@/lib/format";
 import type { Breadcrumbs as BreadcrumbsData, Locale, Service, ServicesCatalog, UiDictionary } from "@/types";
 
@@ -33,6 +34,8 @@ export function ServiceDetail({ service, related, categories, breadcrumbs, local
   const price = formatInr(service.priceInr, locale);
   const duration = formatDuration(service.durationMinutes, dict);
   const bookHref = serviceBookingHref(service, locale, dict);
+  // Booking online stays on the site; WhatsApp opens elsewhere.
+  const BookIcon = isFeatureOn("booking") ? ArrowRight : ArrowUpRight;
 
   return (
     <>
@@ -77,8 +80,8 @@ export function ServiceDetail({ service, related, categories, breadcrumbs, local
               </dl>
               <div className="mt-8 flex flex-col gap-3 motion-safe:animate-rise motion-safe:[animation-delay:300ms] sm:flex-row">
                 <ButtonLink href={bookHref} locale={locale} size="lg">
-                  {dict.services.book}
-                  <ArrowUpRight className="size-4" aria-hidden />
+                  {serviceBookingLabel(dict)}
+                  <BookIcon className="size-4" aria-hidden />
                 </ButtonLink>
                 <ButtonLink href="/services/" locale={locale} size="lg" variant="secondary">
                   {dict.services.allConsultations}
@@ -137,7 +140,7 @@ export function ServiceDetail({ service, related, categories, breadcrumbs, local
                 </p>
                 <ButtonLink href={bookHref} locale={locale}>
                   {dict.services.bookShort}
-                  <ArrowUpRight className="size-4" aria-hidden />
+                  <BookIcon className="size-4" aria-hidden />
                 </ButtonLink>
               </div>
             </div>

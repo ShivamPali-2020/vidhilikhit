@@ -6,7 +6,8 @@ import type { FeatureFlags, FeatureKey } from "@/types";
  */
 export const featuresConfig = {
   services: true,
-  booking: false,
+  // Online booking with Razorpay test keys on preview builds; set to true for launch once live keys are in.
+  booking: process.env.NEXT_PUBLIC_SITE_ENV !== "production",
   kundli: true,
   kundliMatching: true,
   manglik: true,
