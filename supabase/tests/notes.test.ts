@@ -69,6 +69,15 @@ describe("notes", () => {
       expect(await count("select 1 from public.session_notes where body = 'Changed by the client'")).toBe(0);
     });
 
+    it("can't be upserted, which also writes the booking (so the dashboard updates the note, or inserts it)", async () => {
+      await t.asUser(owner);
+      await expect(
+        t.db.query("insert into public.session_notes (booking_id, body) values ($1, 'New words') on conflict (booking_id) do update set booking_id = excluded.booking_id, body = excluded.body", [ashaBooking]),
+      ).rejects.toThrow(/permission denied/);
+      await t.db.query("update public.session_notes set body = 'Chant the Gayatri mantra 21 times each morning.' where booking_id = $1", [ashaBooking]);
+      expect((await t.db.query("select body from public.session_notes where booking_id = $1", [ashaBooking])).rows).toEqual([{ body: "Chant the Gayatri mantra 21 times each morning." }]);
+    });
+
     it("record when the client was told, by the backend only", async () => {
       await t.asUser(owner);
       await expect(t.db.query("select public.mark_session_notes_shared($1)", [ashaBooking])).rejects.toThrow(/permission denied/);

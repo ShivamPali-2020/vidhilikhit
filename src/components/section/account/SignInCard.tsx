@@ -21,8 +21,10 @@ type SignInCardProps = {
   titleId: string;
   content: AccountContent["signIn"];
   locale: Locale;
-  /** A problem to show straight away (e.g. the email's sign-in button had expired). */
+  /** A problem to show straight away (e.g. the email's sign-in button had expired, or Google sign-in failed). */
   initialProblem: SignInProblem | null;
+  /** What Supabase or Google said when Google sign-in failed, shown under its message. */
+  reason?: string | null;
 };
 
 /** Digits in the emailed code (Supabase → Authentication → Email OTP length must match). */
@@ -42,16 +44,13 @@ const BENEFIT_ICONS = [CalendarCheck, Bookmark, UserRound];
  * also has a button that signs in without the code (`AccountView`).
  * On success the session listener in `AccountView` takes over.
  */
-export function SignInCard({ titleId, content, locale, initialProblem }: SignInCardProps) {
+export function SignInCard({ titleId, content, locale, initialProblem, reason }: SignInCardProps) {
   const ids = { email: useId(), code: useId(), problem: useId() };
   const [step, setStep] = useState<"email" | "code">("email");
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState<"send" | "verify" | "google" | null>(null);
-  // An error Google sent back in the address (e.g. the visitor cancelled).
-  const [problem, setProblem] = useState<SignInProblem | null>(() =>
-    initialProblem ?? (new URLSearchParams(window.location.search).has("error") ? "unavailable" : null),
-  );
+  const [problem, setProblem] = useState<SignInProblem | null>(initialProblem);
   // Reading the clipboard needs browser support (and the visitor's tap).
   const [canPaste] = useState(() => typeof navigator.clipboard?.readText === "function");
   const next = () => safeNext(new URLSearchParams(window.location.search).get("next"));
@@ -125,9 +124,10 @@ export function SignInCard({ titleId, content, locale, initialProblem }: SignInC
   };
 
   const problemLine = problem ? (
-    <p id={ids.problem} role="alert" className="mt-3 text-sm text-red-700 dark:text-red-300">
-      {content.problems[problem]}
-    </p>
+    <div id={ids.problem} role="alert" className="mt-3 text-sm text-red-700 dark:text-red-300">
+      <p>{content.problems[problem]}</p>
+      {problem === "googleFailed" && reason ? <p className="mt-1 break-words text-xs text-muted">{fillTemplate(content.reason, { reason })}</p> : null}
+    </div>
   ) : null;
 
   return (

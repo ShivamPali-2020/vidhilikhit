@@ -46,7 +46,7 @@ Also in `ui.json` → `tools.actions`: `saveToAccount`, `savingToAccount`, `save
   - **The email's Sign in button** opens this page with `#token_hash=…` (`{{ .RedirectTo }}` = the page the code was asked from, kept with `?next=`). The page signs in with it, removes it from the address, and shows `problems.linkExpired` if it was used or old. In the hash, so it never reaches a server or a link scanner.
   - "Send a new code" unlocks after 60 s, and "Use a different email" goes back.
   - "Continue with Google" uses Google's own "G" (`public/brand/google-g.svg`).
-  - An error Google sends back shows as a problem line.
+  - A failed return from Google (`?error=`, or a `?code=` that didn't sign in) shows `problems.googleFailed`, with Supabase's reason in small text under it (`reason`); the parameters are then taken out of the address.
 - **Signed in:**
   1. A night-sky welcome band: initial, "Namaste, {first name}", email, a role badge for admins, and Sign out.
   2. **For you:** the person's rashi (Moon sign from their profile's birth details, `RashiGlyph`) with today's Rashifal for it, their own Kundli and Kundli Milan. Without birth details, a line pointing to the profile form.

@@ -40,6 +40,14 @@ describe("site content", () => {
     expect((await t.db.query("select updated_by from public.site_content where key = 'site'")).rows[0]).toEqual({ updated_by: owner });
   });
 
+  it("refuses an upsert, which also writes the key (so the dashboard updates the draft, or inserts a new document)", async () => {
+    await t.asUser(owner);
+    const upsert = `insert into public.site_content (key, draft) values ($1, '{"hidden":["reviews"]}') on conflict (key) do update set key = excluded.key, draft = excluded.draft`;
+    await expect(t.db.query(upsert, ["site"])).rejects.toThrow(/permission denied/);
+    await expect(t.db.query(upsert, ["pages"])).rejects.toThrow(/permission denied/);
+    expect(await count(`select 1 from public.site_content where key = 'site' and draft = '{"contact":{"whatsapp":"919811111111"}}'`)).toBe(1);
+  });
+
   it("keeps drafts from clients and visitors, and nothing is public before it's published", async () => {
     await t.asUser(client);
     expect(await count("select 1 from public.site_content")).toBe(0);

@@ -11,6 +11,7 @@ const problemsSchema = z.object({
   linkExpired: text,
   network: text,
   unavailable: text,
+  googleFailed: text,
   generic: text,
 });
 
@@ -55,6 +56,8 @@ export const accountSchema = z.object({
     or: text,
     google: text,
     privacy: text,
+    /** Under a failed Google sign-in: what Supabase or Google said, as given. */
+    reason: text,
     problems: problemsSchema,
   }),
   account: z.object({

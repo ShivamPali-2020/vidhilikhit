@@ -59,11 +59,23 @@ export const loadSessionNote = async (bookingId: string): Promise<{ body: string
   return data ? { body: data.body, sharedAt: data.shared_at, updatedAt: data.updated_at } : null;
 };
 
-/** Saves a booking's note for the client (they can read it on their account page at once). */
+/**
+ * Saves a booking's note for the client (they can read it on their account page at once).
+ * Not an upsert: only `body` may change on a saved note, and an upsert also
+ * writes `booking_id`, which the database refuses. So: update the note, or add it.
+ */
 export const saveSessionNote = async (bookingId: string, body: string): Promise<void> => {
   const supabase = await getSupabase();
-  const { error } = await supabase.from("session_notes").upsert({ booking_id: bookingId, body: body.trim() });
-  if (error) throw error;
+  const update = () => supabase.from("session_notes").update({ body: body.trim() }).eq("booking_id", bookingId).select("booking_id").maybeSingle();
+  const updated = await update();
+  if (updated.error) throw updated.error;
+  if (updated.data) return;
+  const inserted = await supabase.from("session_notes").insert({ booking_id: bookingId, body: body.trim() });
+  if (!inserted.error) return;
+  // Added from another tab in the meantime (one note per booking): update that one.
+  if (inserted.error.code !== "23505") throw inserted.error;
+  const retried = await update();
+  if (retried.error) throw retried.error;
 };
 
 /** The files shared for a booking, oldest first. */

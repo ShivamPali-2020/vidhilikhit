@@ -30,6 +30,27 @@ export type AccountViewProps = {
 /** Address parameters Supabase adds on the way back from Google. */
 const AUTH_PARAMS = ["code", "error", "error_code", "error_description"];
 
+/**
+ * What the way back from Google left in the address (read before supabase-js
+ * uses it): whether it came back at all, and the reason Supabase gave when it
+ * failed. A `?code=` that's still there once the session is known didn't work.
+ */
+const readGoogleReturn = (): { returned: boolean; reason: string | null } => {
+  // Google's way back (PKCE) puts everything in the query; the hash belongs to the email's button.
+  const query = new URLSearchParams(window.location.search);
+  const reason = (query.get("error_description") ?? query.get("error"))?.trim().slice(0, 200) || null;
+  return { returned: query.has("code") || reason !== null, reason };
+};
+
+/** Takes Google's parameters out of the address (the hash too, where an error can come back). */
+const clearAuthParams = () => {
+  const url = new URL(window.location.href);
+  const hash = new URLSearchParams(url.hash.slice(1));
+  if (!AUTH_PARAMS.some((key) => url.searchParams.has(key) || hash.has(key))) return;
+  for (const key of AUTH_PARAMS) url.searchParams.delete(key);
+  window.history.replaceState(null, "", `${url.pathname}${url.search}${hash.has("error") ? "" : url.hash}`);
+};
+
 /** A quiet "checking…" state while supabase-js reads the session. */
 export function AccountLoading({ label }: { label: string }) {
   return (
@@ -54,6 +75,7 @@ export function AccountView(props: AccountViewProps) {
   const session = useSession();
   const router = useRouter();
   const [emailLink] = useState(() => (typeof window === "undefined" ? null : readEmailLink()));
+  const [googleReturn] = useState(() => (typeof window === "undefined" ? null : readGoogleReturn()));
   const [link, setLink] = useState<"checking" | "failed" | null>(emailLink ? "checking" : null);
   const linkStarted = useRef(false);
   const next = session.status === "signed-in" ? safeNext(new URLSearchParams(window.location.search).get("next")) : null;
@@ -69,7 +91,12 @@ export function AccountView(props: AccountViewProps) {
   }, [emailLink]);
 
   useEffect(() => {
-    if (session.status !== "signed-in") return;
+    if (session.status === "loading") return;
+    if (session.status === "signed-out") {
+      // A failed return from Google: its message is shown once; a reload starts clean.
+      if (googleReturn?.returned) clearAuthParams();
+      return;
+    }
     const { user, access_token: token } = session.session;
     void askForWelcome(user.id, token);
     if (next) {
@@ -78,12 +105,8 @@ export function AccountView(props: AccountViewProps) {
       router.replace(next);
       return;
     }
-    const url = new URL(window.location.href);
-    if (AUTH_PARAMS.some((key) => url.searchParams.has(key))) {
-      for (const key of AUTH_PARAMS) url.searchParams.delete(key);
-      window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
-    }
-  }, [session, next, router]);
+    clearAuthParams();
+  }, [session, next, router, googleReturn]);
 
   if (session.status === "loading" || next) return <AccountLoading label={props.content.account.loading} />;
   if (session.status === "signed-out" && link === "checking") return <AccountLoading label={props.content.signIn.verifying} />;
@@ -93,7 +116,8 @@ export function AccountView(props: AccountViewProps) {
         titleId={props.titleId}
         content={props.content.signIn}
         locale={props.locale}
-        initialProblem={link === "failed" ? "linkExpired" : null}
+        initialProblem={link === "failed" ? "linkExpired" : googleReturn?.returned ? "googleFailed" : null}
+        reason={googleReturn?.reason ?? null}
       />
     );
   }

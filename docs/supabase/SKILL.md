@@ -47,6 +47,8 @@ Row-level security is on for every table. Signed-out visitors (`anon`) get no ac
 | `booking_events` | Each booking's history (notes here are client-visible) | Reads history of own bookings | Read all |
 | `saved_kundlis` | Charts a person keeps (max 100) | Full control of **own** (only `label` can be edited) | — (private) |
 
+**"Only these columns can change" is a column grant, so never upsert those tables from the browser.** PostgREST's upsert (`.upsert()`) writes every column it's given, the key too, and Postgres checks that before running it, so it's refused ("permission denied", 42501) even for a new row. Update the allowed columns, and insert when nothing was updated (`saveDraft` in `content-data.ts`, `saveSessionNote` in `notes-data.ts`; the database tests check the upsert stays refused).
+
 Functions:
 - `is_admin()` / `is_owner()`: true when the signed-in person's **verified** email is in `admin_emails`.
 - `my_role()`: returns `'owner' | 'admin' | 'client'`.
@@ -100,7 +102,7 @@ The `/account/` page shows the sign-in card when signed out and the account when
 - **Email code:** `signInWithOtp({ email, options: { shouldCreateUser: true, data: { locale }, emailRedirectTo } })` emails a 6-digit code (`{{ .Token }}`). The page checks it with `verifyOtp({ type: "email" })`. No password, and it works across devices. The code length must stay **6**, which the page expects (`CODE_LENGTH`).
 - **Sign in button in the email:** `{{ .RedirectTo }}#token_hash={{ .TokenHash }}`. `emailRedirectTo` is the account page the code was asked from (with `?next=`); it must match the Redirect URLs, or Supabase uses the Site URL instead. The page calls `verifyOtp({ token_hash, type: "email" })`.
 - **No copy button in the email:** email apps strip scripts, so it couldn't copy. One tap selects the whole code (`user-select: all`), Gmail shows its own "Copy code", iPhones and Macs suggest the code above the keyboard (`autocomplete="one-time-code"`), and the site has "Paste code".
-- **Google:** `signInWithOAuth({ provider: "google" })` returns to `/<lang>/account/` and keeps `?next=`. PKCE: supabase-js exchanges the `?code=` on return.
+- **Google:** `signInWithOAuth({ provider: "google" })` returns to `/<lang>/account/` and keeps `?next=`. PKCE: supabase-js exchanges the `?code=` on return. If it comes back with `?error=` or a code that doesn't sign in, the page says "Signing in with Google didn't finish" with Supabase's reason under it (`problems.googleFailed`, `reason`). The usual causes are the hosted project's URL configuration (the site missing from Site URL / Redirect URLs, so Supabase sends people to the Site URL instead) and Google's consent screen in Testing (only listed test users can sign in).
 - **The session** lives in this browser's storage (`sb-<ref>-auth-token`) and refreshes itself. Signing out clears it on this device.
 - **`?next=`:** after sign-in, the visitor goes to `next` (our own paths only, `safeNext`). For example, "Save to my account" on a Kundli comes straight back to that chart.
 

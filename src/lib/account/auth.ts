@@ -17,6 +17,7 @@ export type SignInProblem =
   | "linkExpired"
   | "network"
   | "unavailable"
+  | "googleFailed"
   | "generic";
 
 /** A loose but useful email check; Supabase does the real one. */

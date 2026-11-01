@@ -31,6 +31,7 @@
         "or": "or",
         "google": "Continue with Google",
         "privacy": "We use your email only to sign you in and to send booking updates. No passwords, no spam.",
+        "reason": "Reason given: {reason}",
         "problems": {
           "invalidEmail": "Please enter a valid email address.",
           "rateLimited": "Too many tries. Please wait a few minutes and try again.",
@@ -38,6 +39,7 @@
           "linkExpired": "That sign-in button has expired or was already used. Enter your email for a new code.",
           "network": "Couldn't reach the server. Check your connection and try again.",
           "unavailable": "Signing in this way isn't available right now. Please try the other option.",
+          "googleFailed": "Signing in with Google didn't finish. Please try again, or get a code by email instead.",
           "generic": "Something went wrong. Please try again."
         }
       },

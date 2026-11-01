@@ -37,16 +37,26 @@ export const loadPending = async (): Promise<ContentDocument[]> => {
   return (data ?? []).map(documentFrom);
 };
 
-/** Saves a document's draft (its changes from the seed); live after the next publish. */
+/**
+ * Saves a document's draft (its changes from the seed); live after the next publish.
+ * Not an upsert: admins may change only `draft` on a saved document, and an
+ * upsert also writes `key`, which the database refuses. So: update the draft,
+ * or add the document when there isn't one yet.
+ */
 export const saveDraft = async (key: string, draft: Record<string, unknown>): Promise<ContentDocument> => {
   const supabase = await getSupabase();
-  const { data, error } = await supabase
-    .from("site_content")
-    .upsert({ key, draft: draft as Json })
-    .select(COLUMNS)
-    .single();
-  if (error) throw error;
-  return documentFrom(data);
+  const update = () => supabase.from("site_content").update({ draft: draft as Json }).eq("key", key).select(COLUMNS).maybeSingle();
+  const updated = await update();
+  if (updated.error) throw updated.error;
+  if (updated.data) return documentFrom(updated.data);
+  const inserted = await supabase.from("site_content").insert({ key, draft: draft as Json }).select(COLUMNS).single();
+  if (!inserted.error) return documentFrom(inserted.data);
+  // Added by someone else in the meantime (the key is unique): update that one.
+  if (inserted.error.code !== "23505") throw inserted.error;
+  const retried = await update();
+  if (retried.error) throw retried.error;
+  if (!retried.data) throw inserted.error;
+  return documentFrom(retried.data);
 };
 
 /** Throws a document's unpublished changes away (its draft goes back to what's live). */
