@@ -91,7 +91,7 @@ const draftFor = (documents: Documents, slug: string): Draft | null => {
  * English on the site.
  */
 export function ServiceEditor({ previews }: { previews: Record<Locale, CardPreviewLabels> }) {
-  const { content } = useDashboard();
+  const { content, isOwner } = useDashboard();
   const e = content.services.editor;
   const toast = useToast();
   const router = useRouter();
@@ -166,6 +166,15 @@ export function ServiceEditor({ previews }: { previews: Record<Locale, CardPrevi
   }
 
   const { documents, isNew, saved } = load;
+  // Adding a consultation writes its price and place in the list: owners only.
+  if (isNew && !isOwner) {
+    return (
+      <div className="space-y-4">
+        {back}
+        <p className="rounded-3xl border border-border bg-surface p-6 text-center text-muted">{content.services.teamNote}</p>
+      </div>
+    );
+  }
   const { service, texts } = draft;
   const english = textsFrom("en", draftsOf(documents, textKey("en")));
   const others = servicesFrom(draftsOf(documents, SERVICES_KEY)).filter((item) => item.slug !== saved.service.slug);
@@ -271,153 +280,158 @@ export function ServiceEditor({ previews }: { previews: Record<Locale, CardPrevi
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <div className="space-y-6">
-          <Panel title={e.booking}>
-            <div className="space-y-6">
-              {isNew ? (
-                <label className="block">
-                  <span className={labelClass}>{e.slug}</span>
-                  <span className="mt-1.5 flex items-center overflow-hidden rounded-2xl border border-border bg-bg focus-within:border-accent-ink focus-within:ring-2 focus-within:ring-accent/40">
-                    <span className="shrink-0 pl-4 text-sm text-muted">/services/</span>
-                    <input
-                      value={service.slug}
-                      onChange={(event) => setDraft({ ...draft, slugEdited: true, service: { ...service, slug: event.target.value.toLowerCase() } })}
-                      aria-invalid={(showProblems && Boolean(slugProblem)) || undefined}
-                      className="h-12 min-w-0 flex-1 bg-transparent pr-4 text-base text-fg focus:outline-none"
-                    />
-                  </span>
-                  <span className={cn("mt-1.5 block text-xs", showProblems && slugProblem ? "text-rose-700 dark:text-rose-300" : "text-muted")}>
-                    {showProblems && slugProblem ? slugProblem : e.slugHint}
-                  </span>
-                </label>
-              ) : null}
+          {isOwner ? (
+            <Panel title={e.booking}>
+              <div className="space-y-6">
+                {isNew ? (
+                  <label className="block">
+                    <span className={labelClass}>{e.slug}</span>
+                    <span className="mt-1.5 flex items-center overflow-hidden rounded-2xl border border-border bg-bg focus-within:border-accent-ink focus-within:ring-2 focus-within:ring-accent/40">
+                      <span className="shrink-0 pl-4 text-sm text-muted">/services/</span>
+                      <input
+                        value={service.slug}
+                        onChange={(event) => setDraft({ ...draft, slugEdited: true, service: { ...service, slug: event.target.value.toLowerCase() } })}
+                        aria-invalid={(showProblems && Boolean(slugProblem)) || undefined}
+                        className="h-12 min-w-0 flex-1 bg-transparent pr-4 text-base text-fg focus:outline-none"
+                      />
+                    </span>
+                    <span className={cn("mt-1.5 block text-xs", showProblems && slugProblem ? "text-rose-700 dark:text-rose-300" : "text-muted")}>
+                      {showProblems && slugProblem ? slugProblem : e.slugHint}
+                    </span>
+                  </label>
+                ) : null}
 
-              <div className="grid gap-5 sm:grid-cols-[12rem_minmax(0,1fr)]">
-                <label className="block">
-                  <span className={labelClass}>{e.price}</span>
-                  <span className="mt-1.5 flex items-center overflow-hidden rounded-2xl border border-border bg-bg focus-within:border-accent-ink focus-within:ring-2 focus-within:ring-accent/40">
-                    <span className="shrink-0 pl-4 text-lg text-muted">₹</span>
-                    <input
-                      inputMode="numeric"
-                      value={service.priceInr ? String(service.priceInr) : ""}
-                      onChange={(event) => setService({ priceInr: Number(event.target.value.replace(/\D/g, "").slice(0, 7)) })}
-                      aria-invalid={(showProblems && !priceOk) || undefined}
-                      className="h-12 min-w-0 flex-1 bg-transparent px-2 text-lg font-semibold tabular-nums text-fg focus:outline-none"
+                <div className="grid gap-5 sm:grid-cols-[12rem_minmax(0,1fr)]">
+                  <label className="block">
+                    <span className={labelClass}>{e.price}</span>
+                    <span className="mt-1.5 flex items-center overflow-hidden rounded-2xl border border-border bg-bg focus-within:border-accent-ink focus-within:ring-2 focus-within:ring-accent/40">
+                      <span className="shrink-0 pl-4 text-lg text-muted">₹</span>
+                      <input
+                        inputMode="numeric"
+                        value={service.priceInr ? String(service.priceInr) : ""}
+                        onChange={(event) => setService({ priceInr: Number(event.target.value.replace(/\D/g, "").slice(0, 7)) })}
+                        aria-invalid={(showProblems && !priceOk) || undefined}
+                        className="h-12 min-w-0 flex-1 bg-transparent px-2 text-lg font-semibold tabular-nums text-fg focus:outline-none"
+                      />
+                    </span>
+                    <span className="mt-1.5 block text-xs text-muted">{e.priceHint}</span>
+                  </label>
+                  <div>
+                    <p className={labelClass}>{e.length}</p>
+                    <ChoiceChips
+                      className="mt-1.5"
+                      label={e.length}
+                      value={otherLength ? -1 : service.durationMinutes}
+                      choices={[...LENGTHS.map((value) => ({ value, label: fillTemplate(e.minutes, { count: value }) })), { value: -1, label: e.otherLength }]}
+                      onChange={(value) => {
+                        setOtherLength(value === -1);
+                        if (value !== -1) setService({ durationMinutes: value });
+                      }}
                     />
-                  </span>
-                  <span className="mt-1.5 block text-xs text-muted">{e.priceHint}</span>
-                </label>
+                    {otherLength ? (
+                      <input
+                        inputMode="numeric"
+                        aria-label={e.length}
+                        value={service.durationMinutes ? String(service.durationMinutes) : ""}
+                        onChange={(event) => setService({ durationMinutes: Number(event.target.value.replace(/\D/g, "").slice(0, 3)) })}
+                        aria-invalid={!lengthOk || undefined}
+                        className={cn(fieldClass, "w-32")}
+                      />
+                    ) : null}
+                    {!lengthOk ? (
+                      <p className="mt-1.5 text-xs text-rose-700 dark:text-rose-300">
+                        {fillTemplate(e.lengthHint, { min: SERVICE_LIMITS.minMinutes, max: SERVICE_LIMITS.maxMinutes })}
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
+
                 <div>
-                  <p className={labelClass}>{e.length}</p>
-                  <ChoiceChips
-                    className="mt-1.5"
-                    label={e.length}
-                    value={otherLength ? -1 : service.durationMinutes}
-                    choices={[...LENGTHS.map((value) => ({ value, label: fillTemplate(e.minutes, { count: value }) })), { value: -1, label: e.otherLength }]}
-                    onChange={(value) => {
-                      setOtherLength(value === -1);
-                      if (value !== -1) setService({ durationMinutes: value });
-                    }}
-                  />
-                  {otherLength ? (
-                    <input
-                      inputMode="numeric"
-                      aria-label={e.length}
-                      value={service.durationMinutes ? String(service.durationMinutes) : ""}
-                      onChange={(event) => setService({ durationMinutes: Number(event.target.value.replace(/\D/g, "").slice(0, 3)) })}
-                      aria-invalid={!lengthOk || undefined}
-                      className={cn(fieldClass, "w-32")}
-                    />
-                  ) : null}
-                  {!lengthOk ? (
-                    <p className="mt-1.5 text-xs text-rose-700 dark:text-rose-300">
-                      {fillTemplate(e.lengthHint, { min: SERVICE_LIMITS.minMinutes, max: SERVICE_LIMITS.maxMinutes })}
-                    </p>
-                  ) : null}
-                </div>
-              </div>
-
-              <div>
-                <p className={labelClass}>{e.asks}</p>
-                <div role="radiogroup" aria-label={e.asks} className="mt-2 grid gap-2 sm:grid-cols-2">
-                  {bookingAsks.map((asks) => (
-                    <label
-                      key={asks}
-                      className={cn(
-                        "flex cursor-pointer items-center gap-3 rounded-2xl border px-4 py-3 text-sm font-medium transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent",
-                        service.asks === asks ? "border-primary bg-primary/[0.06] text-fg" : "border-border bg-bg text-fg hover:border-accent-ink/50",
-                      )}
-                    >
-                      <input type="radio" name="asks" className="sr-only" checked={service.asks === asks} onChange={() => setService({ asks })} />
-                      <span className={cn("grid size-5 shrink-0 place-items-center rounded-full border-2", service.asks === asks ? "border-primary" : "border-border")}>
-                        {service.asks === asks ? <span className="size-2.5 rounded-full bg-primary" /> : null}
-                      </span>
-                      {e.asksOptions[asks]}
-                    </label>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <p className={labelClass}>{e.categories}</p>
-                <p className="text-xs text-muted">{e.categoriesHint}</p>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {serviceCategories.map((category) => {
-                    const on = service.categories.includes(category);
-                    return (
-                      <button
-                        key={category}
-                        type="button"
-                        aria-pressed={on}
-                        onClick={() => toggleCategory(category)}
+                  <p className={labelClass}>{e.asks}</p>
+                  <div role="radiogroup" aria-label={e.asks} className="mt-2 grid gap-2 sm:grid-cols-2">
+                    {bookingAsks.map((asks) => (
+                      <label
+                        key={asks}
                         className={cn(
-                          "inline-flex h-10 items-center rounded-full border px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
-                          on ? "border-primary bg-primary text-on-primary" : "border-border bg-bg text-fg hover:border-accent-ink/50",
+                          "flex cursor-pointer items-center gap-3 rounded-2xl border px-4 py-3 text-sm font-medium transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent",
+                          service.asks === asks ? "border-primary bg-primary/[0.06] text-fg" : "border-border bg-bg text-fg hover:border-accent-ink/50",
                         )}
                       >
-                        {english.categories[category]}
-                      </button>
-                    );
-                  })}
+                        <input type="radio" name="asks" className="sr-only" checked={service.asks === asks} onChange={() => setService({ asks })} />
+                        <span className={cn("grid size-5 shrink-0 place-items-center rounded-full border-2", service.asks === asks ? "border-primary" : "border-border")}>
+                          {service.asks === asks ? <span className="size-2.5 rounded-full bg-primary" /> : null}
+                        </span>
+                        {e.asksOptions[asks]}
+                      </label>
+                    ))}
+                  </div>
                 </div>
-                {showProblems && service.categories.length === 0 ? <p className="mt-1.5 text-xs text-rose-700 dark:text-rose-300">{e.categoriesHint}</p> : null}
-              </div>
 
-              <div>
-                <p className={labelClass}>{e.icon}</p>
-                <div role="radiogroup" aria-label={e.icon} className="mt-2 grid grid-cols-5 gap-2 sm:grid-cols-9">
-                  {serviceIcons.map((icon) => (
-                    <label
-                      key={icon}
-                      className={cn(
-                        "grid aspect-square cursor-pointer place-items-center rounded-2xl border transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent",
-                        service.icon === icon ? "border-primary bg-brand-indigo text-brand-gold" : "border-border bg-bg text-accent-ink hover:border-accent-ink/50",
-                      )}
-                    >
-                      <input type="radio" name="icon" className="sr-only" checked={service.icon === icon} onChange={() => setService({ icon })} aria-label={icon} />
-                      <ServiceIcon name={icon} className="size-6" />
-                    </label>
-                  ))}
+                <div>
+                  <p className={labelClass}>{e.categories}</p>
+                  <p className="text-xs text-muted">{e.categoriesHint}</p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {serviceCategories.map((category) => {
+                      const on = service.categories.includes(category);
+                      return (
+                        <button
+                          key={category}
+                          type="button"
+                          aria-pressed={on}
+                          onClick={() => toggleCategory(category)}
+                          className={cn(
+                            "inline-flex h-10 items-center rounded-full border px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+                            on ? "border-primary bg-primary text-on-primary" : "border-border bg-bg text-fg hover:border-accent-ink/50",
+                          )}
+                        >
+                          {english.categories[category]}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {showProblems && service.categories.length === 0 ? <p className="mt-1.5 text-xs text-rose-700 dark:text-rose-300">{e.categoriesHint}</p> : null}
+                </div>
+
+                <div>
+                  <p className={labelClass}>{e.icon}</p>
+                  <div role="radiogroup" aria-label={e.icon} className="mt-2 grid grid-cols-5 gap-2 sm:grid-cols-9">
+                    {serviceIcons.map((icon) => (
+                      <label
+                        key={icon}
+                        className={cn(
+                          "grid aspect-square cursor-pointer place-items-center rounded-2xl border transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent",
+                          service.icon === icon ? "border-primary bg-brand-indigo text-brand-gold" : "border-border bg-bg text-accent-ink hover:border-accent-ink/50",
+                        )}
+                      >
+                        <input type="radio" name="icon" className="sr-only" checked={service.icon === icon} onChange={() => setService({ icon })} aria-label={icon} />
+                        <ServiceIcon name={icon} className="size-6" />
+                      </label>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-bg px-4 py-3">
+                    <span>
+                      <span className="block text-sm font-medium text-fg">{e.shown}</span>
+                      <span className="block text-xs text-muted">{e.shownHint}</span>
+                    </span>
+                    <Switch checked={!service.hidden} onChange={(on) => setService({ hidden: !on })} label={e.shown} />
+                  </label>
+                  <label className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-bg px-4 py-3">
+                    <span>
+                      <span className="block text-sm font-medium text-fg">{e.featured}</span>
+                      <span className="block text-xs text-muted">{e.featuredHint}</span>
+                    </span>
+                    <Switch checked={Boolean(service.featured)} onChange={(on) => setService({ featured: on })} label={e.featured} />
+                  </label>
                 </div>
               </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-bg px-4 py-3">
-                  <span>
-                    <span className="block text-sm font-medium text-fg">{e.shown}</span>
-                    <span className="block text-xs text-muted">{e.shownHint}</span>
-                  </span>
-                  <Switch checked={!service.hidden} onChange={(on) => setService({ hidden: !on })} label={e.shown} />
-                </label>
-                <label className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-bg px-4 py-3">
-                  <span>
-                    <span className="block text-sm font-medium text-fg">{e.featured}</span>
-                    <span className="block text-xs text-muted">{e.featuredHint}</span>
-                  </span>
-                  <Switch checked={Boolean(service.featured)} onChange={(on) => setService({ featured: on })} label={e.featured} />
-                </label>
-              </div>
-            </div>
-          </Panel>
+            </Panel>
+          ) : (
+            // Price, length, form, life areas, picture and flags are the owners' (team members edit the words).
+            <p className="rounded-3xl border border-border bg-surface px-5 py-4 text-sm text-muted">{content.services.teamNote}</p>
+          )}
 
           <Panel
             title={e.words}

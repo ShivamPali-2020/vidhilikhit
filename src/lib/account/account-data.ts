@@ -19,7 +19,8 @@ export type AccountData = {
   kundlis: SavedKundli[];
 };
 
-const BOOKING_COLUMNS = "id, reference, service_slug, starts_at, ends_at, status, amount_paise, meet_url, confirm_by";
+/** The amount isn't readable as a column; it comes from `booking_amounts()` (`loadAmounts`). */
+const BOOKING_COLUMNS = "id, reference, service_slug, starts_at, ends_at, status, meet_url, confirm_by, paid_by, made_by, hold_expires_at";
 
 type BookingRowLite = {
   id: string;
@@ -28,26 +29,33 @@ type BookingRowLite = {
   starts_at: string;
   ends_at: string;
   status: AccountBooking["status"];
-  amount_paise: number;
   meet_url: string | null;
   confirm_by: string | null;
+  paid_by: AccountBooking["paidBy"];
+  made_by: string | null;
+  hold_expires_at: string | null;
 };
 
 type Payments = Map<string, { status: PaymentStatus; refundedPaise: number }>;
 
+type Amounts = Map<string, number>;
+
 type Notes = Map<string, NonNullable<AccountBooking["notes"]>>;
 
-const bookingFrom = (row: BookingRowLite, payments: Payments, notes: Notes = new Map()): AccountBooking => ({
+const bookingFrom = (row: BookingRowLite, payments: Payments, amounts: Amounts, notes: Notes = new Map()): AccountBooking => ({
   id: row.id,
   reference: row.reference,
   serviceSlug: row.service_slug,
   startsAt: row.starts_at,
   endsAt: row.ends_at,
   status: row.status,
-  amountPaise: row.amount_paise,
+  amountPaise: amounts.get(row.id) ?? 0,
   meetUrl: row.meet_url,
   confirmBy: row.confirm_by,
   payment: payments.get(row.id) ?? null,
+  paidBy: row.paid_by,
+  // Only a payment link Siddhesh sent can be paid from here (a client's own unfinished payment can't).
+  payBy: row.status === "held" && row.made_by ? row.hold_expires_at : null,
   notes: notes.get(row.id) ?? null,
 });
 
@@ -93,6 +101,15 @@ const loadPayments = async (bookingIds: string[]): Promise<Payments> => {
   const { data, error } = await supabase.from("payments").select("booking_id, status, refunded_paise").in("booking_id", bookingIds);
   if (error) throw error;
   return new Map((data ?? []).map((row) => [row.booking_id, { status: row.status, refundedPaise: row.refunded_paise }]));
+};
+
+/** The amounts of the person's own bookings (`booking_amounts()`: the column itself isn't readable). */
+const loadAmounts = async (bookingIds: string[]): Promise<Amounts> => {
+  if (bookingIds.length === 0) return new Map();
+  const supabase = await getSupabase();
+  const { data, error } = await supabase.rpc("booking_amounts", { p_ids: bookingIds });
+  if (error) throw error;
+  return new Map((data ?? []).map((row) => [row.id, row.amount_paise]));
 };
 
 const PROFILE_COLUMNS = "id, email, full_name, phone, locale, birth_details, gender";
@@ -144,12 +161,13 @@ export const loadAccount = async (userId: string): Promise<AccountData> => {
   for (const result of [profile, role, bookings, kundlis]) if (result.error) throw result.error;
   if (!profile.data) throw new Error("profile missing");
 
-  const [payments, notes] = await Promise.all([loadPayments((bookings.data ?? []).map((row) => row.id)), loadNotes(bookings.data ?? [])]);
+  const ids = (bookings.data ?? []).map((row) => row.id);
+  const [payments, amounts, notes] = await Promise.all([loadPayments(ids), loadAmounts(ids), loadNotes(bookings.data ?? [])]);
 
   return {
     profile: profileFrom(profile.data),
     role: role.data ?? "client",
-    bookings: (bookings.data ?? []).map((row) => bookingFrom(row, payments, notes)),
+    bookings: (bookings.data ?? []).map((row) => bookingFrom(row, payments, amounts, notes)),
     kundlis: (kundlis.data ?? []).flatMap((row) => {
       const birth = birthFromJson(row.birth);
       return birth ? [{ id: row.id, label: row.label, birth, createdAt: row.created_at }] : [];

@@ -21,11 +21,16 @@ Built in Phase 4. Design notes: `docs/PLAN.md` §8. The backend side is in `docs
    - **Contact:** name, email, WhatsApp number (`PhoneField`, international form). A signed-in visitor's profile fills it, and so does a guest's last booking (`vl-booking-contact` on the device).
    - **Pay:** `POST /bookings/order` records the request (`held`) and makes a Razorpay order; Razorpay Checkout opens (`src/lib/payments/checkout.ts`, script loaded on demand). The visitor has **10 minutes** to pay ("Finish paying within 08:42"); if the window is closed, "Pay now" reuses the same order. After that, the visitor chooses a time again.
    - **Requests don't take a time.** Several clients may request the same time; only a **confirmed** session removes it from the open times. Siddhesh picks which request to confirm and confirms the others at another time or declines them.
+   - **When Razorpay's window closes** (paid, an attempt failed, or a UPI payment still on its way), **Checking your payment** (`PaymentCheck.tsx`) takes the pay step's place: it asks `GET /bookings/:id/payment` every 4 s for up to **3 minutes**, with a ring counting down. The backend asks Razorpay itself (`GET /orders/:id/payments`), so the answer doesn't wait for the webhook. It ends as:
+     - **Payment successful** → a moment later, the status page;
+     - **Payment didn't go through**, with Razorpay's reason ("Razorpay says: …"), **Try again** (Razorpay's window on the same order while the time is held, else choose a time again) and WhatsApp;
+     - **We haven't heard back yet** after 3 minutes (some UPI payments take longer): if money left their account the booking updates by itself; **Check again** starts another 3 minutes.
+   - The window closed without a failure: one quiet check in case a UPI payment went through (then the same screen, as paid).
 2. **Paid = held, not charged.** Orders use **manual capture**: the payment is only authorised.
    - Checkout's handler calls `POST /bookings/verify` (signature checked).
    - The `payment.authorized` webhook does the same if the visitor closed the tab. Whichever comes first wins; the second changes nothing.
    - The booking becomes `awaiting_approval` with a `confirm_by` deadline. The client gets "Booking received" and the team gets "New request" (everyone with booking emails on in the dashboard's Team page; by default the owners).
-3. **Status page** (`/book/status/?id=…`): reads the booking by its long random id and refreshes every 6 s while waiting. It shows:
+3. **Status page** (`/book/status/?id=…`): reads the booking by its long random id and refreshes every 6 s while waiting for Siddhesh. While the client's own payment is on its way (`held`), and after paying a payment link or a failed attempt there, **Checking your payment** takes the status card's place (above). A failed payment's line says why ("The payment didn't go through: …"). It shows:
    - the status card;
    - the details and payment line;
    - a three-step timeline;
@@ -74,19 +79,28 @@ Open times = working hours − confirmed sessions (with their gap) − time off 
 - `held` → `expired`: not paid in time. A payment arriving later revives it as a request (even if the time was confirmed for someone since: the owner's email warns, and he confirms it at another time or declines).
 - `awaiting_approval` → `declined`: by Siddhesh or the sweep; the hold is released.
 - `awaiting_approval` → `cancelled`: by the client; the hold is released.
-- `confirmed` → `refund_pending` → `refunded`: client cancellation 24 h or more before (100%), or Siddhesh cancelling (100%). The calendar event is removed.
+- `confirmed` → `refund_pending` → `refunded`: client cancellation 24 h or more before (100%), or an owner cancelling with a refund (the amount he chooses, full by default). The calendar event is removed.
+- `confirmed` → `cancelled`: an owner cancelling with nothing back (`cancelled_by_owner`).
 - `confirmed` → `cancelled`: the client cancelled less than 24 h before: no refund, the calendar event is removed and the time freed.
 - `confirmed` → `confirmed`: rescheduled (recorded as `rescheduled` with the old time).
+
+**Bookings the team makes** (`createByOwner`, `POST /admin/bookings`, the dashboard's New booking page): for a client who called or wrote, any consultation (hidden ones too), any future time that doesn't overlap a confirmed session (outside the hours too), as much of the details as Siddhesh has (the client adds the rest from their account), and the client's account when the email has one. `made_by` records the admin; `paid_by` how it's paid:
+- **Already paid** (`outside`: UPI or cash to Siddhesh) or **Free** (`free`, amount 0): inserted `confirmed` at once, with the calendar event and Meet and the client's confirmation email (when "Email the client" is on; a free one says "Free" instead of ₹0). Nothing is refundable on the site: the client can't cancel it from their account (WhatsApp Siddhesh), and Siddhesh's **Cancel session** moves it to `cancelled` (`cancelled_by_owner`), removes the calendar event and emails the client his note ("Siddhesh will settle anything you paid him directly").
+- **Payment link** (`online`): inserted `held` with `hold_expires_at` = the pay-by time (at least 10 minutes away, before the session), a Razorpay order, and `paymentLinkEmail` (Pay and confirm → the status page). The status page shows **Pay ₹…** (`GET /bookings/:id/checkout`, then Checkout and `/verify`). Paying confirms it by itself (`confirmPaidLink`): charged at once, calendar event with Meet, the client's confirmation, and `ownerPaidEmail` to the team; only the call that records the payment acts (Checkout's handler and the webhook both arrive). If another session took the time meanwhile, it waits as an ordinary request instead. Unpaid by the deadline: the sweep's `expire_stale_holds()` lets the time go (`expired`, "Not paid"). Before that, Siddhesh's **Cancel booking** moves it to `cancelled` (no email; he tells the client).
+- Money paid directly counts in the client's total on the Clients page, not on the Payments page (which lists Razorpay payments).
 
 Every change goes through `move_booking()` (one step, recorded in `booking_events`, refuses if the booking already moved; it can also change the time). Two **confirmed** sessions can't overlap: an exclusion constraint on `[starts_at, busy_until)` where `status = 'confirmed'`. Requests may overlap freely.
 
 ## The dashboard and the client's list
 
-- **Dashboard** (owner and admins, `/dashboard/`, `docs/dashboard/SKILL.md`):
+- **Refunds by an owner** (`POST /admin/bookings/:id/refund`, the booking page's **Refund** and **Cancel session**, `RefundPanel.tsx`): on any booking whose online payment was charged, any amount up to what's left after earlier refunds (pending ones count): **Full**, **Part** (₹, at least ₹1) or, when cancelling, **Nothing**; a note for the client; **Email the client** (on by default). Cancelling a session still to come also removes its calendar event and frees the time; the client's email says all, part or none comes back. Without cancelling (a finished session, goodwill), the booking stays as it is and the client gets "Your refund is on its way" (`refundIssuedEmail`). Normal speed, settled by the `refund.*` webhooks as before. Team members can't refund or cancel a confirmed session.
+- **Failed payments in the dashboard**: Payments → **Didn't go through** lists every failed attempt with Razorpay's reason and WhatsApp to the client (not in All or the totals); a payment link's booking page shows "Last try didn't go through: …". Unpaid bookings still stay out of Requests and the bookings lists (only confirmed money makes a request).
+- **Dashboard** (owners and the team, `/dashboard/`, `docs/dashboard/SKILL.md`):
   - **Requests to confirm**: soonest deadline first, each showing whether its time is already confirmed for someone else and how many other requests want it, with the client's details, Call / WhatsApp / email, and Confirm, Confirm at another time or Decline (with a note);
   - **Coming up**: today's and tomorrow's sessions with Join Meet; each booking's page offers Move to another time and Cancel and refund;
   - the Google Calendar connection.
   - The owner's emails link to the booking's page (`/dashboard/booking/?id=…`).
+  - **New booking** (Bookings, Home, and a client's page): above, "Bookings the team makes".
 - **My bookings** (account page, `AccountBookings.tsx`):
   - shows only the person's own bookings, with the payment line (held / paid / refunded / released) and a Details link to the status page;
   - "Cancel booking" first shows exactly what goes back (`cancellationTerms`, the same function the backend uses). Under 24 hours nothing goes back, so the panel leads with "Ask to move it" on WhatsApp (the policy's free reschedule, which Siddhesh does in the dashboard) and offers "Cancel without refund" second.
@@ -99,6 +113,7 @@ Every change goes through `move_booking()` (one step, recorded in `booking_event
   - `payment.captured`, `payment.failed`, `order.paid`;
   - `refund.created`, `refund.processed`, `refund.failed`.
 - **Refunds** use normal speed (instant refunds cost extra). A released authorisation arrives as a refund we didn't ask for and is recorded as `released`.
+- **Failures**: `payment.failed` (webhook) and the payment check both record `failed` with Razorpay's `error_description` as `failure_reason`. A later success on the same order still counts (Razorpay can authorise late).
 - **Testing:**
   - Use Razorpay's test cards, or the UPI IDs `success@razorpay` / `failure@razorpay`.
   - In test mode, a payment cancelled in the bank's window can count as a success, so test cancellations again in live mode before launch.
@@ -106,7 +121,7 @@ Every change goes through `move_booking()` (one step, recorded in `booking_event
 ## Emails
 
 Sent by the backend through Brevo, or Resend while there's no Brevo key (`supabase/functions/_shared/emails/booking-*.ts`, en/hi/mr, in the booking's language):
-- to the client: received, confirmed (Meet link; the first-asked time when confirmed at another time), the meeting link when it's added later, new time (rescheduled), declined, cancelled (what goes back, or that nothing does), notes from your session (when Siddhesh shares them from the dashboard), the reminder the day before, and the review request after;
+- to the client: received, confirmed (Meet link; the first-asked time when confirmed at another time), the meeting link when it's added later, new time (rescheduled), declined (or cancelled by an owner: all, part or none refunded), cancelled (what goes back, or that nothing does), a refund on its way (an owner's refund without cancelling), notes from your session (when Siddhesh shares them from the dashboard), the reminder the day before, and the review request after;
 - to the team members with booking emails on (Team page; by default the owners): new request (warning when its time is already confirmed for someone else), client cancelled (in their profile's language). Their buttons open the booking in the dashboard.
 
 They need the backend secret `BREVO_API_KEY` (or, for testing, `RESEND_API_KEY`) and `EMAIL_FROM`. Without a key, bookings still work but no email is sent and nothing reports it, so check `npx supabase secrets list` first when an email doesn't arrive; failed sends are in the function logs (`email <key> failed (brevo): …`).

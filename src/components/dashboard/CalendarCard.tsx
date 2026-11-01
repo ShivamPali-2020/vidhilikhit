@@ -20,9 +20,10 @@ const RESULTS: readonly GoogleResult[] = ["connected", "denied", "missing_scope"
  * The Google Calendar connection: its busy times are left out of the open
  * times, and confirmed sessions are added to it with a Meet link. Connecting
  * goes through Google's consent page and comes back here with `?google=…`.
+ * Only owners connect or change it; team members see how it stands.
  */
 export function CalendarCard() {
-  const { token, content } = useDashboard();
+  const { token, content, isOwner } = useDashboard();
   const c = content.calendar;
   const [calendar, setCalendar] = useState<Calendar>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -108,7 +109,8 @@ export function CalendarCard() {
           ) : null}
         </div>
       </div>
-      {calendar.status === "ready" ? (
+      {calendar.status === "ready" && !isOwner ? <p className="mt-3 text-xs text-muted">{c.ownerOnly}</p> : null}
+      {calendar.status === "ready" && isOwner ? (
         <div className="mt-4 flex flex-wrap gap-2">
           <Button variant={connected ? "secondary" : "primary"} disabled={connecting} onClick={connect}>
             {connecting ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}

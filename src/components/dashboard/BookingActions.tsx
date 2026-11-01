@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, CalendarClock, Check, Loader2, X } from "lucide-react";
+import { ArrowLeft, CalendarClock, Check, Loader2, RotateCcw, X } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { Button } from "@/components/common/Button";
 import { fieldClass, labelClass } from "@/components/common/form/styles";
@@ -10,14 +10,15 @@ import { ApiError, api } from "@/lib/api/client";
 import { localDate } from "@/lib/booking-rules/slots";
 import { fillTemplate, formatWeekdayDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
-import type { AvailabilityDay, DashboardBooking } from "@/types";
+import type { AvailabilityDay, DashboardBooking, DashboardRefund } from "@/types";
 import { useDashboard } from "./DashboardShell";
 import { IST, Notice } from "./parts";
+import { RefundPanel } from "./RefundPanel";
 
 /** What happened after an action, for the page to show (it then loads again). */
 export type ActionResult = { text: string; error: boolean };
 
-type Panel = null | "move" | "decline" | "cancel";
+type Panel = null | "move" | "decline" | "cancel" | "refund";
 
 type Times = { status: "loading" } | { status: "error" } | { status: "ready"; days: AvailabilityDay[] };
 
@@ -126,32 +127,40 @@ function MoveTime({
   );
 }
 
+const NO_REFUNDS: DashboardRefund[] = [];
+
 const dangerButton =
   "inline-flex h-11 items-center justify-center gap-2 rounded-full bg-rose-700 px-5 text-sm font-semibold text-white transition-colors hover:bg-rose-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg disabled:opacity-60";
 
 /**
- * What the owner can do with a booking:
+ * What the owner and the team can do with a booking:
  * - a request: Confirm (unless its time is already confirmed for someone
  *   else), Confirm at another time, or Decline with a note;
- * - a confirmed session still to come: Move to another time, or Cancel and
- *   refund (its meeting link is on `MeetingCard`).
- * Every action runs on the backend, which checks it again; the page then
- * loads the booking afresh.
+ * - a confirmed session still to come: Move to another time; owners also
+ *   Cancel session (asking how much goes back, `RefundPanel`; paid directly
+ *   or free: just a note);
+ * - owners: Refund, on any booking whose online payment was charged and
+ *   isn't all refunded (a finished session too).
+ * Its meeting link is on `MeetingCard`. Every action runs on the backend,
+ * which checks it again; the page then loads the booking afresh.
  */
 export function BookingActions({
   booking,
   takenBy,
+  refunds = NO_REFUNDS,
   onDone,
   now,
 }: {
   booking: DashboardBooking;
   /** The confirmed session already in this request's time, if any. */
   takenBy: DashboardBooking | null;
+  /** Its refunds so far (owners only; none for team members, or on a request). */
+  refunds?: DashboardRefund[];
   onDone: (result: ActionResult) => void;
   /** When the page loaded (a started session can't be moved or cancelled). */
   now: number;
 }) {
-  const { token, content } = useDashboard();
+  const { token, content, isOwner } = useDashboard();
   const a = content.booking.actions;
   const done = content.booking.done;
   const errors = content.booking.errors;
@@ -163,7 +172,14 @@ export function BookingActions({
 
   const isRequest = booking.status === "awaiting_approval";
   const isUpcoming = booking.status === "confirmed" && Date.parse(booking.startsAt) > now;
-  if (!isRequest && !isUpcoming) return null;
+  // Paid to Siddhesh directly, or free: cancelling refunds nothing on the site.
+  const offline = booking.paidBy !== "online";
+  // A charged online payment (owners see it): what's left to refund, pending refunds counted.
+  const paidPaise = !offline && booking.payment?.status === "captured" ? booking.amountPaise : null;
+  const leftPaise =
+    paidPaise === null ? 0 : paidPaise - refunds.filter((refund) => refund.reason !== "released" && refund.status !== "failed").reduce((sum, refund) => sum + refund.amountPaise, 0);
+  const canRefund = isOwner && paidPaise !== null && leftPaise >= 100;
+  if (!isRequest && !isUpcoming && !canRefund) return null;
 
   const run = async (work: () => Promise<string>) => {
     setBusy(true);
@@ -199,8 +215,8 @@ export function BookingActions({
     run(async () => ((await api.rescheduleBooking(booking.id, startsAt, token)).calendar === "failed" ? done.movedCalendarFailed : done.moved));
   const decline = () =>
     run(async () => {
-      await api.declineBooking(booking.id, isRequest ? note.trim() : "", token);
-      return isRequest ? done.declined : done.refunded;
+      await api.declineBooking(booking.id, isRequest || offline ? note.trim() : "", token);
+      return isRequest ? done.declined : offline ? done.cancelled : done.refunded;
     });
 
   const open = (next: Panel) => {
@@ -231,13 +247,23 @@ export function BookingActions({
             </>
           ) : (
             <>
-              <Button variant="secondary" disabled={busy} onClick={() => open("move")}>
-                <CalendarClock className="size-4" aria-hidden />
-                {a.reschedule}
-              </Button>
-              <Button variant="ghost" disabled={busy} className="text-rose-700 hover:bg-rose-600/10 dark:text-rose-300" onClick={() => open("cancel")}>
-                {a.cancelRefund}
-              </Button>
+              {isUpcoming ? (
+                <Button variant="secondary" disabled={busy} onClick={() => open("move")}>
+                  <CalendarClock className="size-4" aria-hidden />
+                  {a.reschedule}
+                </Button>
+              ) : null}
+              {isUpcoming && isOwner ? (
+                <Button variant="ghost" disabled={busy} className="text-rose-700 hover:bg-rose-600/10 dark:text-rose-300" onClick={() => open("cancel")}>
+                  {offline || paidPaise !== null ? a.cancelSession : a.cancelRefund}
+                </Button>
+              ) : null}
+              {canRefund ? (
+                <Button variant="ghost" disabled={busy} onClick={() => open("refund")}>
+                  <RotateCcw className="size-4" aria-hidden />
+                  {content.booking.refund.button}
+                </Button>
+              ) : null}
             </>
           )}
         </div>
@@ -253,10 +279,25 @@ export function BookingActions({
         />
       ) : null}
 
-      {panel === "decline" || panel === "cancel" ? (
+      {(panel === "cancel" && paidPaise !== null) || panel === "refund" ? (
+        <RefundPanel
+          booking={booking}
+          paidPaise={paidPaise ?? 0}
+          leftPaise={leftPaise}
+          mode={panel === "cancel" ? "cancel" : "refund"}
+          onDone={(result) => {
+            setPanel(null);
+            onDone(result);
+          }}
+          onBack={() => open(null)}
+        />
+      ) : null}
+
+      {panel === "decline" || (panel === "cancel" && paidPaise === null) ? (
         <div className="rounded-2xl border border-rose-600/25 bg-rose-600/[0.06] p-4">
-          {panel === "decline" ? (
+          {panel === "decline" || offline ? (
             <>
+              {panel === "cancel" ? <p className="mb-3 text-sm text-fg">{a.cancelSessionText}</p> : null}
               <label htmlFor={noteId} className={labelClass}>
                 {a.declineNote}
               </label>
@@ -276,7 +317,7 @@ export function BookingActions({
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" disabled={busy} onClick={decline} className={dangerButton}>
               {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
-              {busy ? a.working : panel === "decline" ? a.declineConfirm : a.cancelRefundConfirm}
+              {busy ? a.working : panel === "decline" ? a.declineConfirm : offline ? a.cancelSessionConfirm : a.cancelRefundConfirm}
             </button>
             <Button variant="ghost" disabled={busy} onClick={() => open(null)}>
               <ArrowLeft className="size-4" aria-hidden />

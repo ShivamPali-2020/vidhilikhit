@@ -2,8 +2,13 @@ import type { ClientSummary, DashboardBooking, PaymentEntry } from "@/types";
 
 /**
  * The Clients and Payments pages' sums, worked out from bookings and
- * payments the dashboard already reads (admins see every row).
+ * payments the dashboard already reads (owners see every row; team members
+ * see no money, so their sums are null).
  */
+
+/** What a booking paid to Siddhesh directly brought in (a cancelled one counts nothing: he settles it himself). */
+const paidOutside = (booking: DashboardBooking): number =>
+  booking.paidBy === "outside" && (booking.status === "confirmed" || booking.status === "completed" || booking.status === "no_show") ? (booking.amountPaise ?? 0) : 0;
 
 /** What a payment brought in: charged minus refunded (a held or failed one, nothing). */
 export const netPaise = (payment: { status: string; amountPaise?: number; refundedPaise: number } | null, amountPaise = payment?.amountPaise ?? 0): number =>
@@ -35,7 +40,9 @@ export const clientsFrom = (bookings: readonly DashboardBooking[], now: number):
       upcoming: upcoming ?? null,
       lastSession: held.map((booking) => booking.startsAt).sort().at(-1) ?? null,
       firstBooked: newest.at(-1)!.createdAt,
-      paidPaise: list.reduce((sum, booking) => sum + netPaise(booking.payment, booking.amountPaise), 0),
+      paidPaise: list.some((booking) => booking.amountPaise === null)
+        ? null
+        : list.reduce((sum, booking) => sum + netPaise(booking.payment, booking.amountPaise ?? 0) + paidOutside(booking), 0),
       services: [...new Set(newest.map((booking) => booking.serviceSlug))],
     };
   });
@@ -64,7 +71,7 @@ export const paymentsCsv = (
   formatInstant: (instant: string) => string,
 ): string => {
   const rows = payments.map((payment) => [
-    formatInstant(payment.capturedAt ?? payment.createdAt),
+    formatInstant(payment.capturedAt ?? payment.failedAt ?? payment.createdAt),
     payment.reference,
     payment.clientName,
     payment.clientEmail,

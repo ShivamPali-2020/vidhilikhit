@@ -13,7 +13,7 @@ description: Supabase in Vidhilikhit — project details, the schema and row-lev
 
 | Path | What |
 |---|---|
-| `supabase/migrations/*.sql` | The schema, in order. `20261026120000_accounts.sql` = Phase 3; `20261027090000_profile_gender_welcome.sql` = gender + the welcome email; `20261031100000_bookings_payments.sql` = Phase 4 (payments, refunds, Google connection, the sweep); `20261031150000_booking_requests.sql` = only confirmed sessions take a time, and `move_booking` can change a booking's time; `20261031180000_availability_team.sql` = Phase 5 hours, time off and the team's names and booking emails; `20261031190000_site_content.sql` = the content store and publishing; `20261031200000_reviews.sql` = client reviews; `20261031210000_notes.sql` = team notes, session notes and the `session-files` bucket; `20261101090000_rashifal_overrides.sql` = Siddhesh's own Rashifal; `20261101100000_session_emails.sql` = reminder and review request emails |
+| `supabase/migrations/*.sql` | The schema, in order. `20261026120000_accounts.sql` = Phase 3; `20261027090000_profile_gender_welcome.sql` = gender + the welcome email; `20261031100000_bookings_payments.sql` = Phase 4 (payments, refunds, Google connection, the sweep); `20261031150000_booking_requests.sql` = only confirmed sessions take a time, and `move_booking` can change a booking's time; `20261031180000_availability_team.sql` = Phase 5 hours, time off and the team's names and booking emails; `20261031190000_site_content.sql` = the content store and publishing; `20261031200000_reviews.sql` = client reviews; `20261031210000_notes.sql` = team notes, session notes and the `session-files` bucket; `20261101090000_rashifal_overrides.sql` = Siddhesh's own Rashifal; `20261101100000_session_emails.sql` = reminder and review request emails; `20261101120000_owner_bookings.sql` = bookings the team makes (`made_by`, `paid_by`) and `set_owner()`; `20261101140000_team_role.sql` = owner and team roles (money owner-only, `booking_amounts()`), payment failure reasons |
 | `supabase/tests/` | `harness.ts` (PGlite shaped like Supabase) + a test file per migration, run by `npm test` |
 | `supabase/templates/sign-in-code.html` | The sign-in email (en + hi + mr): the code, and a Sign in button |
 | `supabase/config.toml` | Local settings (auth URLs, code length, templates); the hosted project is set in the dashboard |
@@ -31,18 +31,18 @@ Row-level security is on for every table. Signed-out visitors (`anon`) get no ac
 | Table | Holds | Signed-in person | Admins |
 |---|---|---|---|
 | `profiles` | One per account: email, name, phone, locale, own birth details, gender, `welcomed_at` | Reads and edits **own** row; only `full_name`, `phone`, `locale`, `birth_details` and `gender` can change | Read all |
-| `admin_emails` | Emails allowed into the dashboard; `is_owner` for Siddhesh; `name`; `notify` (gets booking emails; null = owners yes, admins no) | — | Read; only the **owner** adds or removes non-owner admins; the owner changes anyone's `name` / `notify`, an admin only their own |
+| `admin_emails` | Emails allowed into the dashboard; `is_owner` for Siddhesh (and any other owners); `name`; `notify` (gets booking emails; null = owners yes, team no) | — | **Owners only**: read, add or remove team members, change anyone's `name` / `notify`; `is_owner` changes only through `set_owner()`. Team members can neither see nor change it |
 | `availability` | One row (`id` is always true): weekly `hours` (checked by `valid_hours()`), `gap_minutes`, `step_minutes`, `min_notice_minutes`, `max_days_ahead`; `updated_by` stamped. Until it exists the backend uses `booking.config.ts` | — | Read and write |
 | `time_off` | Days or hours nobody can book (`all_day`, private `note`) | — | Read, add, change, remove |
-| `site_content` | The content store: per document `key` (`site`, `services`, `services:<lang>`, `page:<page>:<lang>`, `layout:<page>`, `rashifal:<lang>`) its changes from the seed files as `draft` and `published`, `has_changes` (generated), `updated_by`, `published_at` | — | Read; save drafts (only `key` and `draft` can be written; `published` changes only through `publish_content()`) |
+| `site_content` | The content store: per document `key` (`site`, `services`, `services:<lang>`, `page:<page>:<lang>`, `layout:<page>`, `rashifal:<lang>`) its changes from the seed files as `draft` and `published`, `has_changes` (generated), `updated_by`, `published_at` | — | Read; save drafts (only `key` and `draft` can be written; `published` changes only through `publish_content()`). `site` (business details) and `services` (prices, lengths, order, shown) are written by owners only; the team writes the rest |
 | `content_publishes` | Each publish: when, by whom, which keys | — | Read |
 | `team_notes` | Private notes about a client (`client_email`) or one booking (`booking_id`) | — | Read, add, change, delete |
 | `session_notes` | One per booking: what Siddhesh shares with the client (`body`), `shared_at` (when the backend emailed them) | Reads notes on **own** bookings | Read, write |
 | `reviews` | Client reviews: name, text, `lang`, `service_slug`, `place`, `highlight` (must be words of the text), `status` pending / approved / hidden, `source` client / added / imported, private `email`, `booking_id` (reference matched), `position`, `approved_at` | — (they send them through `submit_review()`) | Read, approve, hide, edit, order, delete; add only as `added` or `imported` (never as a client's) |
 | `rashifal_overrides` | Siddhesh's own reading for a `period` (daily / weekly / monthly), `period_key` ("2026-11-01", a Monday, or "2026-11"; checked), `rashi` 0–11 and `lang`: `text` 20–3,000 characters; one per period, key, rashi and language; `updated_by` stamped | Anyone (even signed out) reads the reading columns | Add, change only `text`, remove |
-| `bookings` | Bookings, written only by the backend (secret key). `gap_minutes` / `busy_until` (end + gap), `confirm_by`, `calendar_event_id`, `reminded_for` (the session time last reminded), `review_asked_at`. Confirmed sessions can't overlap (exclusion constraint); requests may | Reads **own** | Read all |
-| `payments` | One Razorpay order per booking: `authorized` (held) → `captured` (charged) / `refunded`, `refunded_paise` | Reads payments of own bookings | Read all |
-| `refunds` | Each refund (or a released hold: reason `released`) and its status | Reads refunds of own payments | Read all |
+| `bookings` | Bookings, written only by the backend (secret key). **`amount_paise` isn't readable from the website** (column grants: every other column is granted to `authenticated`, so a column added later must be granted too, and `select *` is refused); owners and the booking's client read amounts through `booking_amounts(ids)`. `gap_minutes` / `busy_until` (end + gap), `confirm_by`, `calendar_event_id`, `reminded_for` (the session time last reminded), `review_asked_at`, `made_by` (the admin who made it in the dashboard), `paid_by` (`online`, `outside` = paid to Siddhesh directly, `free`). Confirmed sessions can't overlap (exclusion constraint); requests may | Reads **own** | Read all |
+| `payments` | One Razorpay order per booking: `authorized` (held) → `captured` (charged) / `refunded`, `refunded_paise`; `failed` with `failure_reason` (Razorpay's words) and `failed_at` for the last failed attempt (kept when a later one succeeds) | Reads payments of own bookings | **Owners** read all; team members none |
+| `refunds` | Each refund (or a released hold: reason `released`; `owner_refund` / `owner_cancelled` from the dashboard) and its status | Reads refunds of own payments | **Owners** read all; team members none |
 | `google_connection` | One row: the Google account whose calendar takes bookings; refresh token encrypted by the backend | — | — (backend only) |
 | `booking_events` | Each booking's history (notes here are client-visible) | Reads history of own bookings | Read all |
 | `saved_kundlis` | Charts a person keeps (max 100) | Full control of **own** (only `label` can be edited) | — (private) |
@@ -51,13 +51,15 @@ Row-level security is on for every table. Signed-out visitors (`anon`) get no ac
 
 Functions:
 - `is_admin()` / `is_owner()`: true when the signed-in person's **verified** email is in `admin_emails`.
-- `my_role()`: returns `'owner' | 'admin' | 'client'`.
+- `set_owner(email, owner)`: an owner makes a member an owner or a team member (the Team page); it locks the owners first and refuses to leave the team without one.
+- `my_role()`: returns `'owner' | 'admin' | 'client'` (`admin` is a team member).
+- `booking_amounts(ids uuid[])`: the amounts of those bookings: all for owners, a client's own for them, none for team members.
 - `claim_my_bookings()` (see below).
 - `submit_review(name, text, lang, service, place, email, reference, consent)`: anyone may call it; checks everything, needs consent, ignores the same words twice in a day, refuses while 300 wait, links a matching booking reference. `approved_reviews()`: the approved ones in order, without email (public; the build reads it).
 - `owns_booking(id text)`: the signed-in person's account holds that booking (used by the session notes and Storage policies). Backend only: `mark_session_notes_shared(booking)`.
 - `published_content()`: every document's published changes; callable by anyone (it's the public website's content; the build calls it with the publishable key).
 - Backend only: `publish_content(p_by)` copies every changed draft to `published` in one step, logs it and returns the time and keys (with nothing new it still logs, as a rebuild).
-- `team()`: the team for the dashboard (owners first) with names, booking emails and `last_sign_in_at` from `auth.users`; empty for anyone who isn't an admin. `my_verified_email()`: the signed-in person's proven email.
+- `team()`: the team for the dashboard (owners first) with names, booking emails and `last_sign_in_at` from `auth.users`; empty for anyone who isn't an owner. `my_verified_email()`: the signed-in person's proven email.
 - `claim_welcome()`: marks the person's profile as welcomed and returns its email, name, language and gender — once, and only after the email is proven. `release_welcome()` gives a claim from the last 10 minutes back (when the email couldn't be sent).
 
 - Backend only (`service_role`): `claim_reminders(before, min_ahead)` and `claim_review_requests(after, within, quiet)` mark and return the bookings due each email (`docs/booking-payments/SKILL.md`); `move_booking(id, from[], to, kind, note, patch)` moves a booking and records it in `booking_events` in one step (nothing if it already moved; `p_patch` may also set a new `starts_at` / `ends_at`; it refuses to confirm onto another confirmed session); `expire_stale_holds()`; `complete_past_bookings()`.
@@ -81,9 +83,9 @@ A booking that already belongs to an account is never moved.
 
 ### Roles
 
-- Siddhesh is the owner. He, and anyone he adds, count as admins once they sign in with that email.
-- Owners and admins see an **Open dashboard** button on their account page; the dashboard checks `my_role()`. The owner adds and removes admins on the dashboard's Team page.
-- Security is in the database, not the UI. The backend's admin routes check the same table.
+- **Owners** (Siddhesh, and anyone made an owner) see and do everything. **Team members** (on `admin_emails`, not owners; `my_role()` says `admin`) run bookings and the website without seeing money: no payments, refunds or booking amounts, no prices or business details (`services`, `site`), and not the team list. Both count once they sign in with that email.
+- Owners and team members see an **Open dashboard** button on their account page; the dashboard checks `my_role()`. Owners add and remove team members, and make others owners, on the dashboard's Team page.
+- Security is in the database, not the UI: the policies and grants above, and the backend's admin routes check `my_role()` (refunds, cancelling a confirmed session, changing a client's details and connecting Google Calendar are owners only).
 - **First owner** (run once in Dashboard → SQL Editor, with his real address):
   `insert into public.admin_emails (email, is_owner) values ('his-email@example.com', true);`
   Never commit real emails into migrations.

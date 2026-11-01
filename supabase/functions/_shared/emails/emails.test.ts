@@ -9,6 +9,9 @@ import {
   bookingReceivedEmail,
   meetLinkEmail,
   ownerNewBookingEmail,
+  ownerPaidEmail,
+  paymentLinkEmail,
+  refundIssuedEmail,
   reviewRequestEmail,
   serviceName,
   sessionReminderEmail,
@@ -141,6 +144,53 @@ describe("booking emails", () => {
       expect(email.html).toContain(`${siteUrl}/${locale}/book/status/?id=${booking.id}`);
       expect(email.text).not.toMatch(/\{\w+\}/);
     }
+  });
+
+  it("asks the client to pay a payment link by its deadline, in their language, with the Pay button", () => {
+    for (const locale of ["en", "hi", "mr"] as const) {
+      const email = paymentLinkEmail({ booking: { ...booking, locale, hold_expires_at: "2026-11-02T14:30:00.000Z" }, siteUrl });
+      expect(email.html).toContain(`lang="${locale}"`);
+      expect(email.subject).toContain(BOOKING_COPY[locale].payLink.subject.split(":")[0]);
+      expect(email.html).toContain(escapeHtml(BOOKING_COPY[locale].payLink.button));
+      expect(email.html).toContain(`${siteUrl}/${locale}/book/status/?id=${booking.id}`);
+      expect(email.text).toContain("8:00"); // 2:30 pm UTC is 8 pm IST
+      expect(email.text).not.toMatch(/\{\w+\}/);
+    }
+  });
+
+  it("tells the team a payment link was paid; a free session says Free instead of ₹0", () => {
+    const paid = ownerPaidEmail({ booking: { ...booking, locale: "en" }, siteUrl, locale: "en" });
+    expect(paid.subject).toBe("Paid: Asha <Patil>, Tuesday, 3 November 2026 at 10:00 am IST");
+    expect(paid.html).toContain(`${siteUrl}/dashboard/booking/?id=${booking.id}`);
+    expect(paid.html).not.toContain("<Patil>");
+    const free = bookingConfirmedEmail({ booking: { ...booking, locale: "hi", amount_paise: 0, paid_by: "free" }, siteUrl });
+    expect(free.html).toContain(BOOKING_COPY.hi.facts.free);
+    expect(free.html).not.toContain("₹0");
+  });
+
+  it("doesn't talk about held money when Siddhesh cancels a session paid to him directly", () => {
+    const email = bookingDeclinedEmail({ booking: { ...booking, locale: "en", paid_by: "outside" }, siteUrl, note: "Travelling" });
+    expect(email.text).toContain(BOOKING_COPY.en.declined.outside);
+    expect(email.text).not.toContain("held for this booking");
+  });
+
+  it("says how much of a cancelled session's payment goes back: all, part or nothing", () => {
+    const online = { ...booking, locale: "en", paid_by: "online" };
+    expect(bookingDeclinedEmail({ booking: online, siteUrl, refundPaise: booking.amount_paise }).text).toContain("refunded in full");
+    expect(bookingDeclinedEmail({ booking: online, siteUrl, refundPaise: 50_000 }).text).toContain("₹500 of your payment is being refunded");
+    expect(bookingDeclinedEmail({ booking: online, siteUrl, refundPaise: 0 }).text).toContain(BOOKING_COPY.en.declined.noRefund);
+    expect(bookingDeclinedEmail({ booking: online, siteUrl }).text).toContain("held for this booking");
+  });
+
+  it("tells the client about a refund in their language, with Siddhesh's note and the status page", () => {
+    for (const locale of ["en", "hi", "mr"] as const) {
+      const email = refundIssuedEmail({ booking: { ...booking, locale }, siteUrl, refundPaise: 75_000, note: "Sorry for the wait" });
+      expect(email.text).toContain("750");
+      expect(email.text).toContain("Sorry for the wait");
+      expect(email.html).toContain(`${siteUrl}/${locale}/book/status/?id=${booking.id}`);
+      expect(`${email.subject} ${email.text}`).not.toMatch(/\{\w+\}/);
+    }
+    expect(refundIssuedEmail({ booking: { ...booking, locale: "en" }, siteUrl, refundPaise: 75_000 }).text).not.toContain("His note");
   });
 
   it("asks for a review with the review page already holding their name, consultation and reference", () => {

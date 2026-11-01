@@ -5,8 +5,9 @@
  */
 import type { BirthDetails } from "./astro";
 import type { AvailabilitySettings } from "./booking";
-import type { BookingStatus, PaymentStatus, ReviewStatus } from "./database";
+import type { BookingPaidBy, BookingStatus, PaymentStatus, ReviewStatus } from "./database";
 import type { Locale } from "./i18n";
+import type { BookingAsks } from "./service";
 
 /** A booking as the dashboard shows it: the time, everything the client gave, and its payment. */
 export type DashboardBooking = {
@@ -20,10 +21,17 @@ export type DashboardBooking = {
   /** `endsAt` plus the gap after the session: a confirmed session keeps others out until then. */
   busyUntil: string;
   status: BookingStatus;
-  amountPaise: number;
+  /** Null for team members: only owners see money (`booking_amounts()`). */
+  amountPaise: number | null;
   meetUrl: string | null;
   /** While awaiting approval: confirm before this, or it's declined by itself. */
   confirmBy: string | null;
+  /** Made in the dashboard by the team (else the client booked online). */
+  madeByTeam: boolean;
+  /** Online (Razorpay), paid to Siddhesh directly, or free. */
+  paidBy: BookingPaidBy;
+  /** A payment link's deadline (held bookings made by the team). */
+  holdExpiresAt: string | null;
   /** When the client booked. */
   createdAt: string;
   /** The client's language (their emails go out in it). */
@@ -35,7 +43,18 @@ export type DashboardBooking = {
   partner: BirthDetails | null;
   address: string;
   question: string;
+  /** Null when there's none, or for team members (only owners see payments). */
   payment: DashboardPayment | null;
+};
+
+/** A consultation the team can book for a client (hidden ones too, marked), with its English name. */
+export type BookableService = {
+  slug: string;
+  name: string;
+  priceInr: number;
+  durationMinutes: number;
+  asks: BookingAsks;
+  hidden: boolean;
 };
 
 /** A booking's Razorpay payment. */
@@ -44,6 +63,9 @@ export type DashboardPayment = {
   refundedPaise: number;
   razorpayPaymentId: string | null;
   method: string | null;
+  /** Why the last attempt failed (Razorpay's words), and when. */
+  failureReason: string | null;
+  failedAt: string | null;
 };
 
 /** One change in a booking's history (`booking_events`). */
@@ -151,8 +173,8 @@ export type ClientSummary = {
   /** The latest session held. */
   lastSession: string | null;
   firstBooked: string;
-  /** Charged minus refunded, in paise. */
-  paidPaise: number;
+  /** Charged minus refunded, in paise; null for team members (only owners see money). */
+  paidPaise: number | null;
   /** Consultations booked, most recent first. */
   services: string[];
 };
@@ -173,6 +195,10 @@ export type PaymentEntry = {
   razorpayPaymentId: string | null;
   createdAt: string;
   capturedAt: string | null;
+  /** A failed attempt: Razorpay's reason and when (the client's phone, to follow up). */
+  failureReason: string | null;
+  failedAt: string | null;
+  clientPhone: string;
   refunds: DashboardRefund[];
 };
 

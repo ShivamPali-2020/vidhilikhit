@@ -7,7 +7,7 @@ import { Button } from "@/components/common/Button";
 import { fieldClass, labelClass } from "@/components/common/form/styles";
 import { EASE_OUT_SOFT } from "@/components/common/motion/presets";
 import { i18nConfig } from "@/config/i18n.config";
-import { addMember, loadTeam, removeMember, updateMember } from "@/lib/dashboard/team-data";
+import { addMember, loadTeam, removeMember, setOwner, updateMember } from "@/lib/dashboard/team-data";
 import { fillTemplate } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
 import type { TeamMember } from "@/types";
@@ -156,25 +156,32 @@ function AddMember({ team, onAdded }: { team: TeamMember[]; onAdded: (email: str
   );
 }
 
+/** What an owner can change about someone's role: make an admin an owner, an owner an admin, or step back themselves. */
+type OwnerChange = "makeOwner" | "makeAdmin" | "stepBack";
+
 type RowProps = {
   member: TeamMember;
   me: boolean;
   canEdit: boolean;
   canRemove: boolean;
+  /** Offered to owners (never for the last owner). */
+  ownerChange: OwnerChange | null;
   now: number;
   onNotify: (notify: boolean) => void;
   onRename: (name: string) => Promise<boolean>;
   onRemove: () => void;
+  onOwnerChange: () => void;
 };
 
-/** One person: who they are, when they last signed in, booking emails, and (for the owner) rename and remove. */
-function MemberRow({ member, me, canEdit, canRemove, now, onNotify, onRename, onRemove }: RowProps) {
+/** One person: who they are, when they last signed in, booking emails, and (for owners) rename, remove and owner or admin. */
+function MemberRow({ member, me, canEdit, canRemove, ownerChange, now, onNotify, onRename, onRemove, onOwnerChange }: RowProps) {
   const { content } = useDashboard();
   const t = content.team;
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState(member.name);
-  const [confirming, setConfirming] = useState(false);
+  const [confirming, setConfirming] = useState<null | "remove" | "owner">(null);
   const shown = nameOf(member);
+  const ownerQuestion = ownerChange ? fillTemplate(t[`${ownerChange}Confirm`], { name: shown }) : "";
 
   const rename = async (event: FormEvent) => {
     event.preventDefault();
@@ -234,7 +241,9 @@ function MemberRow({ member, me, canEdit, canRemove, now, onNotify, onRename, on
                   <Crown className="size-3" aria-hidden />
                   {t.owner}
                 </span>
-              ) : null}
+              ) : (
+                <span className="rounded-full bg-subtle px-2 py-0.5 text-[11px] font-semibold text-muted">{t.member}</span>
+              )}
               {me ? <span className="rounded-full bg-subtle px-2 py-0.5 text-[11px] font-semibold text-muted">{t.you}</span> : null}
               {canEdit ? (
                 <button
@@ -253,6 +262,16 @@ function MemberRow({ member, me, canEdit, canRemove, now, onNotify, onRename, on
           <p className="mt-0.5 text-xs text-muted">
             {member.lastSignInAt ? fillTemplate(t.signedIn, { time: ago(member.lastSignInAt, now) }) : t.neverSignedIn}
           </p>
+          {ownerChange && !renaming ? (
+            <button
+              type="button"
+              onClick={() => setConfirming("owner")}
+              className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-accent-ink underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              <Crown className="size-3" aria-hidden />
+              {t[ownerChange]}
+            </button>
+          ) : null}
         </div>
         <div className="flex w-full items-center gap-3 pl-14 sm:w-auto sm:pl-0">
           <label className="flex min-w-0 flex-1 items-center justify-between gap-3 sm:flex-none sm:justify-end">
@@ -265,7 +284,7 @@ function MemberRow({ member, me, canEdit, canRemove, now, onNotify, onRename, on
           {canRemove ? (
             <button
               type="button"
-              onClick={() => setConfirming(true)}
+              onClick={() => setConfirming("remove")}
               aria-label={fillTemplate(t.remove, { name: shown })}
               title={fillTemplate(t.remove, { name: shown })}
               className="grid size-10 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-rose-600/10 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent dark:hover:text-rose-300"
@@ -276,8 +295,34 @@ function MemberRow({ member, me, canEdit, canRemove, now, onNotify, onRename, on
         </div>
       </div>
       <AnimatePresence>
-        {confirming ? (
+        {confirming === "owner" ? (
           <m.div
+            key="owner"
+            role="alertdialog"
+            aria-label={ownerQuestion}
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, transition: { duration: 0.15 } }}
+            className="mt-3 flex flex-wrap items-center gap-3 rounded-2xl bg-accent/[0.1] p-3 sm:ml-14"
+          >
+            <p className="min-w-0 flex-1 text-sm text-fg">{ownerQuestion}</p>
+            <Button variant="ghost" className="h-10 px-4" onClick={() => setConfirming(null)}>
+              {t.keep}
+            </Button>
+            <Button
+              className="h-10 px-4"
+              onClick={() => {
+                setConfirming(null);
+                onOwnerChange();
+              }}
+            >
+              {t.changeYes}
+            </Button>
+          </m.div>
+        ) : null}
+        {confirming === "remove" ? (
+          <m.div
+            key="remove"
             role="alertdialog"
             aria-label={fillTemplate(t.removeConfirm, { name: shown })}
             initial={{ opacity: 0, y: -6 }}
@@ -286,7 +331,7 @@ function MemberRow({ member, me, canEdit, canRemove, now, onNotify, onRename, on
             className="mt-3 flex flex-wrap items-center gap-3 rounded-2xl bg-rose-600/[0.07] p-3 sm:ml-14"
           >
             <p className="min-w-0 flex-1 text-sm text-fg">{fillTemplate(t.removeConfirm, { name: shown })}</p>
-            <Button variant="ghost" className="h-10 px-4" onClick={() => setConfirming(false)}>
+            <Button variant="ghost" className="h-10 px-4" onClick={() => setConfirming(null)}>
               {t.keep}
             </Button>
             <button
@@ -305,9 +350,11 @@ function MemberRow({ member, me, canEdit, canRemove, now, onNotify, onRename, on
 
 /**
  * Team (`/dashboard/team/`): who can open the dashboard and who gets booking
- * emails. The owner adds people (then sends them the sign-in link), renames
- * and removes them; an admin can change only their own name and emails. The
- * database enforces the same, so this only hides what isn't allowed.
+ * emails. An owner adds people (then sends them the sign-in link), renames
+ * and removes them, and makes others owners or admins (stepping back
+ * themselves too, while another owner remains); an admin can change only
+ * their own name and emails. The database enforces the same, so this only
+ * hides what isn't allowed.
  */
 export function TeamPage() {
   const { content, email: myEmail, role } = useDashboard();
@@ -329,6 +376,7 @@ export function TeamPage() {
     };
   }, [attempt]);
 
+  const owners = load.status === "ready" ? load.team.filter((member) => member.isOwner).length : 0;
   const setTeam = (update: (team: TeamMember[]) => TeamMember[]) =>
     setLoad((current) => (current.status === "ready" ? { status: "ready", team: update(current.team) } : current));
   const reload = () => setAttempt((count) => count + 1);
@@ -366,6 +414,21 @@ export function TeamPage() {
     } catch {
       failed();
       return false;
+    }
+  };
+
+  const changeOwner = async (member: TeamMember) => {
+    const owner = !member.isOwner;
+    try {
+      await setOwner(member.email, owner);
+      toast({ text: fillTemplate(owner ? t.nowOwner : t.nowAdmin, { name: nameOf(member) }) });
+      // Stepping back changes what this page (and the dashboard) offers: start afresh.
+      if (member.email === myEmail) window.location.reload();
+      else reload();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : (error as { message?: string } | null)?.message ?? "";
+      toast({ text: message.includes("at least one owner") ? t.lastOwner : content.common.error, tone: "error" });
+      reload();
     }
   };
 
@@ -415,15 +478,20 @@ export function TeamPage() {
                     me={member.email === myEmail}
                     canEdit={isOwner || member.email === myEmail}
                     canRemove={isOwner && !member.isOwner}
+                    ownerChange={!isOwner ? null : !member.isOwner ? "makeOwner" : owners < 2 ? null : member.email === myEmail ? "stepBack" : "makeAdmin"}
                     now={now}
                     onNotify={(value) => notify(member, value)}
                     onRename={(name) => rename(member, name)}
                     onRemove={() => remove(member)}
+                    onOwnerChange={() => changeOwner(member)}
                   />
                 ))}
               </AnimatePresence>
             </ul>
-            <p className="mt-5 border-t border-border pt-4 text-xs text-muted">{isOwner ? t.ownersNote : t.ownerOnly}</p>
+            <div className="mt-5 space-y-2 border-t border-border pt-4 text-xs text-muted">
+              <p>{t.roles}</p>
+              <p>{isOwner ? t.ownersNote : t.ownerOnly}</p>
+            </div>
           </Panel>
         </>
       ) : null}

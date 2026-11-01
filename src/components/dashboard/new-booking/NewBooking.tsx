@@ -1,0 +1,590 @@
+"use client";
+
+import { ArrowLeft, Check, Loader2, Search, X } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useEffectEvent, useId, useMemo, useState, type FormEvent } from "react";
+import { BirthFields, completeBirth, emptyBirth, type BirthDraft } from "@/components/common/astro/BirthFields";
+import { Button } from "@/components/common/Button";
+import { PhoneField } from "@/components/common/form/PhoneField";
+import { fieldClass, hintClass, labelClass } from "@/components/common/form/styles";
+import { TimePicker } from "@/components/section/booking/TimePicker";
+import { looksLikeEmail } from "@/lib/account/auth";
+import { ApiError, api } from "@/lib/api/client";
+import { clientsFrom } from "@/lib/dashboard/clients";
+import { loadBookings } from "@/lib/dashboard/dashboard-data";
+import { fillTemplate, formatInr, formatWeekdayDateTime } from "@/lib/format";
+import { completePhone, emptyPhone, phoneDraft } from "@/lib/phone/phone";
+import { cn } from "@/lib/utils/cn";
+import type {
+  AvailabilityDay,
+  BirthDetails,
+  BirthJson,
+  BookableService,
+  BookingDetailsInput,
+  ClientSummary,
+  DashboardBooking,
+  Locale,
+  OwnerBookingPayment,
+  PhoneDraft,
+  UiDictionary,
+} from "@/types";
+import { useDashboard } from "../DashboardShell";
+import { IST, Notice } from "../parts";
+import { ChoiceChips, Panel, Segmented } from "../ui/controls";
+import { useToast } from "../ui/Toaster";
+
+type Kind = OwnerBookingPayment["kind"];
+type Hours = "1" | "3" | "12" | "24" | "48";
+const HOURS: readonly Hours[] = ["1", "3", "12", "24", "48"];
+const MINUTE = 60_000;
+const LOCALES: readonly Locale[] = ["en", "hi", "mr"];
+
+type Draft = {
+  name: string;
+  email: string;
+  phone: PhoneDraft;
+  locale: Locale;
+  service: string;
+  /** One of the open times (ISO), or a time typed in (IST date and `HH:MM`). */
+  other: boolean;
+  slot: string | null;
+  date: string;
+  time: string;
+  showDetails: boolean;
+  birth: BirthDraft;
+  partner: BirthDraft;
+  address: string;
+  question: string;
+  kind: Kind;
+  /** Rupees, as typed. */
+  amount: string;
+  hours: Hours;
+  note: string;
+  notify: boolean;
+};
+
+type Times = { status: "idle" } | { status: "loading" } | { status: "error" } | { status: "ready"; days: AvailabilityDay[] };
+
+/** Past clients for the search, with what they last shared (to fill the details). */
+type Known = { summary: ClientSummary; latest: DashboardBooking | undefined };
+
+const emptyDraft = (): Draft => ({
+  name: "",
+  email: "",
+  phone: emptyPhone(),
+  locale: "en",
+  service: "",
+  other: false,
+  slot: null,
+  date: "",
+  time: "",
+  showDetails: false,
+  birth: emptyBirth(),
+  partner: emptyBirth(),
+  address: "",
+  question: "",
+  kind: "outside",
+  amount: "",
+  hours: "24",
+  note: "",
+  notify: true,
+});
+
+const birthJson = (birth: BirthDetails): BirthJson => ({
+  name: birth.name,
+  date: birth.date,
+  time: birth.time,
+  place: { name: birth.place.name, latitude: birth.place.latitude, longitude: birth.place.longitude, timeZone: birth.place.timeZone },
+});
+
+/** A moment's date in IST, `YYYY-MM-DD` (the earliest a typed-in time can be on). */
+const istDate = (instant: number) => new Date(instant + 330 * MINUTE).toISOString().slice(0, 10);
+
+/** Whether a past client matches the search (name, email or phone digits). */
+const matches = (client: ClientSummary, query: string) => {
+  const q = query.trim().toLowerCase();
+  const digits = q.replace(/\D/g, "");
+  return client.name.toLowerCase().includes(q) || client.email.includes(q) || (digits.length >= 3 && client.phone.replace(/\D/g, "").includes(digits));
+};
+
+/**
+ * A booking the team makes for a client who called or wrote
+ * (`/dashboard/booking/new/`): who (a past client from the search, or a new
+ * one), which consultation (hidden ones too), when (an open time, or any
+ * other time that doesn't clash), what they've shared so far (optional), and
+ * how they pay — already paid to Siddhesh, free, or a payment link with a
+ * deadline. Paid or free bookings are confirmed at once; a link confirms
+ * itself when paid. The backend checks it all again.
+ */
+export function NewBooking({ services, formLabels }: { services: BookableService[]; formLabels: UiDictionary["tools"]["form"] }) {
+  const { token, content } = useDashboard();
+  const t = content.newBooking;
+  const router = useRouter();
+  const toast = useToast();
+  const ids = { search: useId(), name: useId(), email: useId(), phone: useId(), service: useId(), date: useId(), time: useId(), address: useId(), question: useId(), amount: useId(), hours: useId(), note: useId(), notify: useId() };
+  const [draft, setDraft] = useState<Draft>(emptyDraft);
+  const [known, setKnown] = useState<Known[]>([]);
+  const [query, setQuery] = useState("");
+  const [picked, setPicked] = useState<string | null>(null);
+  const [times, setTimes] = useState<Times>({ status: "idle" });
+  const [timesAttempt, setTimesAttempt] = useState(0);
+  const [day, setDay] = useState<string | null>(null);
+  const [tried, setTried] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  // The clock, read after the first paint and every half minute (deadlines and "today" follow it).
+  const [now, setNow] = useState(0);
+  useEffect(() => {
+    const tick = () => setNow(Date.now());
+    const frame = requestAnimationFrame(tick);
+    const timer = window.setInterval(tick, 30_000);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.clearInterval(timer);
+    };
+  }, []);
+
+  const set = (change: Partial<Draft>) => {
+    setDraft((current) => ({ ...current, ...change }));
+    setProblem(null);
+  };
+  const service = services.find((item) => item.slug === draft.service);
+
+  const pick = (client: Known) => {
+    const latest = client.latest;
+    setPicked(client.summary.email);
+    setQuery("");
+    set({
+      name: client.summary.name,
+      email: client.summary.email,
+      phone: client.summary.phone ? phoneDraft(client.summary.phone) : emptyPhone(),
+      locale: LOCALES.find((locale) => locale === client.summary.locale) ?? "en",
+      birth: latest?.birth ? { ...latest.birth } : emptyBirth(),
+      partner: latest?.partner ? { ...latest.partner } : emptyBirth(),
+      address: latest?.address ?? "",
+      showDetails: Boolean(latest?.birth || latest?.address),
+    });
+  };
+
+  // Past clients for the search; `?email=` (from a client's page) starts with that client.
+  const startWith = useEffectEvent((list: Known[]) => {
+    const email = new URLSearchParams(window.location.search).get("email")?.toLowerCase();
+    const found = email ? list.find((client) => client.summary.email === email) : undefined;
+    if (found) pick(found);
+  });
+  useEffect(() => {
+    let active = true;
+    loadBookings().then(
+      (bookings) => {
+        if (!active) return;
+        const list = clientsFrom(bookings, Date.now()).map((summary) => ({
+          summary,
+          latest: bookings.filter((booking) => booking.contactEmail.toLowerCase() === summary.email).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0],
+        }));
+        setKnown(list);
+        startWith(list);
+      },
+      () => undefined,
+    );
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Open times for the chosen consultation (as the owner: from now on, further ahead).
+  useEffect(() => {
+    if (!draft.service) return;
+    let active = true;
+    api.ownerServiceTimes(draft.service, token).then(
+      ({ days }) => {
+        if (!active) return;
+        setTimes({ status: "ready", days });
+        setDay(days.find((item) => item.slots.length > 0)?.date ?? null);
+      },
+      () => active && setTimes({ status: "error" }),
+    );
+    return () => {
+      active = false;
+    };
+  }, [draft.service, token, timesAttempt]);
+
+  const chooseService = (slug: string) => {
+    const next = services.find((item) => item.slug === slug);
+    setTimes(slug ? { status: "loading" } : { status: "idle" });
+    set({ service: slug, slot: null, amount: next ? String(next.priceInr) : "" });
+  };
+
+  const results = useMemo(() => (query.trim().length >= 2 ? known.filter((client) => matches(client.summary, query)).slice(0, 6) : []), [known, query]);
+
+  // What would be sent, and what's still missing.
+  const startsAt = draft.other ? (draft.date && draft.time ? new Date(`${draft.date}T${draft.time}:00+05:30`).toISOString() : null) : draft.slot;
+  const start = startsAt ? Date.parse(startsAt) : 0;
+  const phoneEmpty = draft.phone.number.trim() === "";
+  const phone = phoneEmpty ? "" : completePhone(draft.phone);
+  const amountPaise = Math.round(Number(draft.amount) * 100);
+  const deadline = start && now ? Math.min(now + Number(draft.hours) * 60 * MINUTE, start - 60 * MINUTE) : 0;
+  const deadlineOk = deadline >= now + 10 * MINUTE;
+  const capped = start > 0 && deadline === start - 60 * MINUTE;
+  const missing: string[] = [];
+  if (!draft.name.trim()) missing.push(t.missing.name);
+  if (!looksLikeEmail(draft.email)) missing.push(t.missing.email);
+  if (phone === null) missing.push(t.missing.phone);
+  if (!service) missing.push(t.missing.service);
+  if (!startsAt || Number.isNaN(start)) missing.push(t.missing.time);
+  if (draft.kind !== "free" && !(amountPaise >= 100)) missing.push(t.missing.amount);
+  if (draft.kind === "link" && start && !deadlineOk) missing.push(t.missing.payBy);
+
+  const detailsOf = (): BookingDetailsInput => {
+    if (!draft.showDetails || !service) return {};
+    const birth = completeBirth(draft.birth);
+    const partner = completeBirth(draft.partner);
+    const question = draft.question.trim();
+    return {
+      ...((service.asks === "birth" || service.asks === "couple") && birth ? { birth: birthJson(birth) } : {}),
+      ...(service.asks === "couple" && partner ? { partner: birthJson(partner) } : {}),
+      ...(service.asks === "property" && draft.address.trim() ? { address: draft.address.trim() } : {}),
+      ...(question ? { question } : {}),
+    };
+  };
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setTried(true);
+    if (missing.length > 0 || !service || !startsAt) return;
+    const payment: OwnerBookingPayment =
+      draft.kind === "free" ? { kind: "free" } : draft.kind === "outside" ? { kind: "outside", amountPaise } : { kind: "link", amountPaise, payBy: new Date(deadline).toISOString() };
+    setBusy(true);
+    setProblem(null);
+    try {
+      const result = await api.createOwnerBooking(
+        {
+          service: service.slug,
+          startsAt,
+          locale: draft.locale,
+          contact: { name: draft.name.trim(), email: draft.email.trim(), phone: phone ?? "" },
+          details: detailsOf(),
+          payment,
+          note: draft.note.trim() || undefined,
+          notify: draft.notify,
+        },
+        token,
+      );
+      toast({ text: draft.kind === "link" ? t.done.link : result.calendar === "added" ? t.done.confirmed : t.done.confirmedNoMeet });
+      router.push(`/dashboard/booking/?id=${result.booking.id}`);
+    } catch (error) {
+      const code = error instanceof ApiError ? error.code : "";
+      setProblem(code in t.errors ? t.errors[code as keyof typeof t.errors] : t.errors.generic);
+      setBusy(false);
+    }
+  };
+
+  const textArea = cn(fieldClass, "min-h-20 resize-y leading-relaxed");
+  const errorLine = (show: boolean, text: string) => (show ? <p className="mt-1.5 text-xs text-red-700 dark:text-red-300">{text}</p> : null);
+
+  return (
+    <form onSubmit={submit} noValidate className="mx-auto max-w-3xl space-y-5">
+      <Link href="/dashboard/bookings/" className="inline-flex items-center gap-1.5 text-sm font-medium text-muted transition-colors hover:text-fg">
+        <ArrowLeft className="size-4" aria-hidden />
+        {t.back}
+      </Link>
+      <header>
+        <h1 className="font-display text-3xl font-semibold text-fg">{t.title}</h1>
+        <p className="mt-1 text-muted">{t.text}</p>
+      </header>
+
+      <Panel title={t.client.title}>
+        <div className="mt-4 space-y-4">
+          {picked ? (
+            <p className="flex flex-wrap items-center gap-2 rounded-2xl bg-accent/10 px-4 py-3 text-sm text-fg">
+              <Check className="size-4 text-accent-ink" aria-hidden />
+              <span className="min-w-0 flex-1">{fillTemplate(t.client.picked, { name: draft.name })}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setPicked(null);
+                  set({ name: "", email: "", phone: emptyPhone(), birth: emptyBirth(), partner: emptyBirth(), address: "", showDetails: false });
+                }}
+                className="inline-flex items-center gap-1 text-sm font-semibold text-accent-ink hover:underline"
+              >
+                <X className="size-3.5" aria-hidden />
+                {t.client.clear}
+              </button>
+            </p>
+          ) : (
+            <div>
+              <label htmlFor={ids.search} className={labelClass}>
+                {t.client.search}
+              </label>
+              <div className="relative mt-1.5">
+                <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
+                <input id={ids.search} type="search" value={query} onChange={(event) => setQuery(event.target.value)} autoComplete="off" className={cn(fieldClass, "pl-10")} />
+              </div>
+              <p className={hintClass}>{t.client.searchHint}</p>
+              {query.trim().length >= 2 ? (
+                results.length === 0 ? (
+                  <p className="mt-2 text-sm text-muted">{t.client.noMatch}</p>
+                ) : (
+                  <ul className="mt-2 divide-y divide-border overflow-hidden rounded-2xl border border-border">
+                    {results.map((client) => (
+                      <li key={client.summary.email}>
+                        <button type="button" onClick={() => pick(client)} className="w-full px-4 py-2.5 text-left transition-colors hover:bg-subtle focus-visible:bg-subtle focus-visible:outline-none">
+                          <span className="block font-medium text-fg">{client.summary.name}</span>
+                          <span className="block truncate text-xs text-muted">{[client.summary.email, client.summary.phone].filter(Boolean).join(" · ")}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )
+              ) : null}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor={ids.name} className={labelClass}>
+                {t.client.name}
+              </label>
+              <input id={ids.name} value={draft.name} onChange={(event) => set({ name: event.target.value })} maxLength={80} autoComplete="off" aria-invalid={(tried && !draft.name.trim()) || undefined} className={fieldClass} />
+              {errorLine(tried && !draft.name.trim(), t.missing.name)}
+            </div>
+            <div>
+              <label htmlFor={ids.email} className={labelClass}>
+                {t.client.email}
+              </label>
+              <input id={ids.email} type="email" inputMode="email" value={draft.email} onChange={(event) => set({ email: event.target.value })} maxLength={254} autoComplete="off" aria-invalid={(tried && !looksLikeEmail(draft.email)) || undefined} className={fieldClass} />
+              {tried && !looksLikeEmail(draft.email) ? errorLine(true, t.missing.email) : <p className={hintClass}>{t.client.emailHint}</p>}
+            </div>
+          </div>
+          <div>
+            <label htmlFor={ids.phone} className={labelClass}>
+              {t.client.phone}
+            </label>
+            <PhoneField id={ids.phone} value={draft.phone} onChange={(value) => set({ phone: value })} labels={content.phone} locale="en" showErrors={tried && !phoneEmpty} />
+          </div>
+          <ChoiceChips
+            label={t.client.language}
+            value={draft.locale}
+            choices={LOCALES.map((locale) => ({ value: locale, label: content.booking.languages[locale] }))}
+            onChange={(locale) => set({ locale })}
+          />
+        </div>
+      </Panel>
+
+      <Panel title={t.service.title}>
+        <div className="mt-4">
+          <label htmlFor={ids.service} className={labelClass}>
+            {t.service.label}
+          </label>
+          <select id={ids.service} value={draft.service} onChange={(event) => chooseService(event.target.value)} aria-invalid={(tried && !service) || undefined} className={cn(fieldClass, "cursor-pointer dark:[color-scheme:dark]")}>
+            <option value="">{t.service.choose}</option>
+            {services.map((item) => (
+              <option key={item.slug} value={item.slug}>
+                {`${item.name} · ${fillTemplate(t.service.facts, { price: formatInr(item.priceInr, "en"), minutes: item.durationMinutes })}${item.hidden ? ` ${t.service.hidden}` : ""}`}
+              </option>
+            ))}
+          </select>
+          {errorLine(tried && !service, t.missing.service)}
+        </div>
+      </Panel>
+
+      <Panel title={t.time.title} text={draft.other ? t.time.otherText : t.time.text}>
+        <div className="mt-4 space-y-4">
+          <Segmented
+            label={t.time.title}
+            value={draft.other ? "other" : "open"}
+            options={[
+              { value: "open", label: t.time.open },
+              { value: "other", label: t.time.other },
+            ]}
+            onChange={(value) => set({ other: value === "other" })}
+          />
+          {draft.other ? (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor={ids.date} className={labelClass}>
+                  {t.time.date}
+                </label>
+                <input id={ids.date} type="date" min={now ? istDate(now) : undefined} value={draft.date} onChange={(event) => set({ date: event.target.value })} className={cn(fieldClass, "dark:[color-scheme:dark]")} />
+              </div>
+              <div>
+                <label htmlFor={ids.time} className={labelClass}>
+                  {t.time.start}
+                </label>
+                <input id={ids.time} type="time" step={300} value={draft.time} onChange={(event) => set({ time: event.target.value })} className={cn(fieldClass, "dark:[color-scheme:dark]")} />
+              </div>
+            </div>
+          ) : !service ? (
+            <p className="text-sm text-muted">{t.time.pickService}</p>
+          ) : times.status === "loading" || times.status === "idle" ? (
+            <p role="status" className="flex items-center gap-2 py-4 text-sm text-muted">
+              <Loader2 className="size-4 animate-spin text-accent-ink" aria-hidden />
+              {content.time.loading}
+            </p>
+          ) : times.status === "error" ? (
+            <div>
+              <p role="alert" className="text-sm text-fg">
+                {content.time.error}
+              </p>
+              <Button
+                variant="secondary"
+                className="mt-3"
+                onClick={() => {
+                  setTimes({ status: "loading" });
+                  setTimesAttempt((count) => count + 1);
+                }}
+              >
+                {content.time.retry}
+              </Button>
+            </div>
+          ) : times.days.every((item) => item.slots.length === 0) ? (
+            <p className="text-sm text-muted">{content.time.noneAtAll}</p>
+          ) : (
+            <TimePicker
+              days={times.days}
+              date={day}
+              onDate={(next) => {
+                setDay(next);
+                set({ slot: null });
+              }}
+              slot={draft.slot}
+              onSlot={(slot) => set({ slot })}
+              labels={content.time}
+              locale="en"
+              visitorZone={null}
+            />
+          )}
+          {startsAt && !Number.isNaN(start) ? (
+            <p className="text-sm font-semibold text-fg">{fillTemplate(t.time.chosen, { time: formatWeekdayDateTime(startsAt, "en", IST) })}</p>
+          ) : (
+            errorLine(tried, t.missing.time)
+          )}
+        </div>
+      </Panel>
+
+      {service ? (
+        <Panel
+          title={t.details.title}
+          text={t.details.text}
+          actions={
+            <Button variant="ghost" onClick={() => set({ showDetails: !draft.showDetails })}>
+              {draft.showDetails ? t.details.hide : t.details.show}
+            </Button>
+          }
+        >
+          {draft.showDetails ? (
+            <div className="mt-4 space-y-5">
+              {service.asks === "birth" ? <BirthFields value={draft.birth} onChange={(birth) => set({ birth })} labels={formLabels} locale="en" /> : null}
+              {service.asks === "couple"
+                ? (
+                    [
+                      [formLabels.boy, draft.birth, (birth: BirthDraft) => set({ birth })],
+                      [formLabels.girl, draft.partner, (partner: BirthDraft) => set({ partner })],
+                    ] as const
+                  ).map(([label, value, onChange]) => (
+                    <fieldset key={label} className="min-w-0 rounded-2xl border border-border p-4">
+                      <legend className="px-1 font-display font-semibold text-fg">{label}</legend>
+                      <BirthFields value={value} onChange={onChange} labels={formLabels} locale="en" compact />
+                    </fieldset>
+                  ))
+                : null}
+              {service.asks === "property" ? (
+                <div>
+                  <label htmlFor={ids.address} className={labelClass}>
+                    {t.details.address}
+                  </label>
+                  <textarea id={ids.address} value={draft.address} onChange={(event) => set({ address: event.target.value })} maxLength={500} rows={2} className={textArea} />
+                </div>
+              ) : null}
+              <div>
+                <label htmlFor={ids.question} className={labelClass}>
+                  {service.asks === "question" ? t.details.question : t.details.note}
+                </label>
+                <textarea id={ids.question} value={draft.question} onChange={(event) => set({ question: event.target.value })} maxLength={1000} rows={3} className={textArea} />
+              </div>
+            </div>
+          ) : null}
+        </Panel>
+      ) : null}
+
+      <Panel title={t.payment.title}>
+        <div className="mt-4 space-y-4">
+          <Segmented
+            label={t.payment.label}
+            value={draft.kind}
+            options={(["outside", "free", "link"] as const).map((kind) => ({ value: kind, label: t.payment.kinds[kind] }))}
+            onChange={(kind) => set({ kind })}
+          />
+          <p className="text-sm text-muted">{draft.kind === "outside" ? t.payment.outsideText : draft.kind === "free" ? t.payment.freeText : t.payment.linkText}</p>
+          {draft.kind !== "free" ? (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor={ids.amount} className={labelClass}>
+                  {t.payment.amount}
+                </label>
+                <input
+                  id={ids.amount}
+                  type="number"
+                  inputMode="decimal"
+                  min={1}
+                  step="any"
+                  value={draft.amount}
+                  onChange={(event) => set({ amount: event.target.value })}
+                  aria-invalid={(tried && !(amountPaise >= 100)) || undefined}
+                  className={cn(fieldClass, "tabular-nums")}
+                />
+                {tried && !(amountPaise >= 100) ? errorLine(true, t.missing.amount) : <p className={hintClass}>{t.payment.amountHint}</p>}
+              </div>
+              {draft.kind === "link" ? (
+                <div>
+                  <label htmlFor={ids.hours} className={labelClass}>
+                    {t.payment.payBy}
+                  </label>
+                  <select id={ids.hours} value={draft.hours} onChange={(event) => set({ hours: event.target.value as Hours })} className={cn(fieldClass, "cursor-pointer dark:[color-scheme:dark]")}>
+                    {HOURS.map((hours) => (
+                      <option key={hours} value={hours}>
+                        {t.payment.hours[hours]}
+                      </option>
+                    ))}
+                  </select>
+                  {start && deadlineOk ? (
+                    <p className={hintClass}>{fillTemplate(capped ? t.payment.capped : t.payment.until, { time: formatWeekdayDateTime(new Date(deadline).toISOString(), "en", IST) })}</p>
+                  ) : (
+                    errorLine(Boolean(start), t.missing.payBy)
+                  )}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+          <div>
+            <label htmlFor={ids.note} className={labelClass}>
+              {t.payment.note}
+            </label>
+            <textarea id={ids.note} value={draft.note} onChange={(event) => set({ note: event.target.value })} placeholder={t.payment.notePlaceholder} maxLength={400} rows={2} className={textArea} />
+          </div>
+          <label htmlFor={ids.notify} className="flex cursor-pointer items-start gap-3 rounded-2xl border border-border p-4">
+            <input id={ids.notify} type="checkbox" checked={draft.notify} onChange={(event) => set({ notify: event.target.checked })} className="mt-0.5 size-4 shrink-0 accent-primary" />
+            <span>
+              <span className="block text-sm font-semibold text-fg">{t.notify}</span>
+              <span className="block text-xs text-muted">{t.notifyHint}</span>
+            </span>
+          </label>
+        </div>
+      </Panel>
+
+      {tried && missing.length > 0 ? <Notice text={missing.join(" ")} error /> : null}
+      {problem ? <Notice text={problem} error /> : null}
+      <div className="flex flex-wrap items-center gap-3 pb-4">
+        <Button type="submit" size="lg" disabled={busy}>
+          {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Check className="size-4" aria-hidden />}
+          {busy ? t.working : t.submit[draft.kind]}
+        </Button>
+        {service && startsAt && !Number.isNaN(start) ? (
+          <p className="text-sm text-muted">
+            {service.name} · {formatWeekdayDateTime(startsAt, "en", IST)} · {draft.kind === "free" ? content.booking.payment.free : formatInr(amountPaise / 100 || 0, "en")}
+          </p>
+        ) : null}
+      </div>
+    </form>
+  );
+}

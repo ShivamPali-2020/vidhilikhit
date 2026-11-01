@@ -4,6 +4,7 @@ import {
   CalendarPlus,
   CheckCircle2,
   CircleSlash,
+  CreditCard,
   Hourglass,
   Loader2,
   MessageCircle,
@@ -16,12 +17,15 @@ import {
 } from "lucide-react";
 import { useEffect, useEffectEvent, useState } from "react";
 import { Button, ButtonLink } from "@/components/common/Button";
+import { siteConfig } from "@/config/site.config";
 import { ApiError, api } from "@/lib/api/client";
 import { whatsappHref } from "@/lib/booking";
+import { openCheckout } from "@/lib/payments/checkout";
 import { fillTemplate, formatFullDateTime, formatPaise, formatTime } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
 import type { BookingStatus, Locale, PublicBooking } from "@/types";
 import type { BookingContent } from "./booking.schema";
+import { PaymentCheck } from "./PaymentCheck";
 
 type BookingStatusViewProps = {
   content: BookingContent;
@@ -52,12 +56,14 @@ const ICONS: Record<BookingStatus, LucideIcon> = {
 /** "20261103T043000Z": Google Calendar's date format. */
 const calendarStamp = (iso: string) => new Date(iso).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
 
-/** The payment line: held, charged, refunded or released. */
+/** The payment line: held, charged, refunded or released; paid to Siddhesh directly, or free. */
 const paymentLine = (booking: PublicBooking, labels: BookingContent["status"]["payment"], locale: Locale): string => {
   const amount = formatPaise(booking.amountPaise, locale);
+  if (booking.paidBy === "outside") return `${labels.outside}: ${amount}`;
+  if (booking.paidBy === "free") return labels.free;
   const payment = booking.payment;
   if (!payment || payment.status === "created") return labels.pending;
-  if (payment.status === "failed") return labels.failed;
+  if (payment.status === "failed") return payment.failureReason ? `${labels.failed}: ${payment.failureReason}` : labels.failed;
   if (payment.status === "authorized") return fillTemplate(labels.held, { amount });
   if (payment.status === "refunded" && ["declined", "cancelled", "expired"].includes(booking.status)) {
     return fillTemplate(labels.released, { amount });
@@ -70,9 +76,12 @@ const paymentLine = (booking: PublicBooking, labels: BookingContent["status"]["p
 
 /**
  * A booking's status, read with its id from the address: a big status card
- * (it updates by itself while waiting for the payment or Siddhesh), the
- * details, a three-step timeline, and what to do next — join Meet, add it
- * to a calendar, manage it in the account, or message Siddhesh.
+ * (it updates by itself while waiting for Siddhesh), the details, a
+ * three-step timeline, and what to do next — join Meet, add it to a
+ * calendar, manage it in the account, or message Siddhesh. While a payment
+ * is on its way (the client's own booking, or a payment link just paid or
+ * failed), "Checking your payment" takes the card's place for up to 3
+ * minutes and says how it ended.
  */
 export function BookingStatusView({ content, serviceNames, locale }: BookingStatusViewProps) {
   const s = content.status;
@@ -80,6 +89,10 @@ export function BookingStatusView({ content, serviceNames, locale }: BookingStat
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [visitorZone, setVisitorZone] = useState<string | null>(null);
+  const [paying, setPaying] = useState(false);
+  const [payProblem, setPayProblem] = useState(false);
+  /** A payment link was just paid, or an attempt failed: checking how it ended. */
+  const [checking, setChecking] = useState(false);
 
   const readAddress = useEffectEvent(() => {
     setId(new URLSearchParams(window.location.search).get("id"));
@@ -99,7 +112,8 @@ export function BookingStatusView({ content, serviceNames, locale }: BookingStat
       ({ booking }) => {
         if (!active) return;
         setLoad({ status: "ready", booking });
-        if (WAITING.includes(booking.status)) {
+        // The client's own unfinished payment is followed by the payment check instead.
+        if (WAITING.includes(booking.status) && !(booking.status === "held" && !booking.payLink)) {
           timer = window.setTimeout(() => setAttempt((count) => count + 1), POLL_MS);
         }
       },
@@ -143,7 +157,7 @@ export function BookingStatusView({ content, serviceNames, locale }: BookingStat
   }
 
   const { booking } = load;
-  const Icon = ICONS[booking.status];
+  const Icon = booking.payLink ? CreditCard : ICONS[booking.status];
   const service = serviceNames[booking.serviceSlug] ?? booking.serviceSlug;
   const good = booking.status === "confirmed" || booking.status === "completed";
   const closed = ["declined", "cancelled", "expired", "refund_pending", "refunded", "no_show"].includes(booking.status);
@@ -153,6 +167,63 @@ export function BookingStatusView({ content, serviceNames, locale }: BookingStat
     { label: s.timeline.confirm, done: good },
     { label: s.timeline.session, done: booking.status === "completed" },
   ];
+  const amount = formatPaise(booking.amountPaise, locale);
+  // Cancelled with nothing to give back online: paid to Siddhesh directly, free, or a link never paid.
+  const cancelledText =
+    booking.paidBy === "outside"
+      ? s.cancelledOutside
+      : booking.paidBy === "free" || !booking.payment || booking.payment.status === "created"
+        ? s.cancelledUnpaid
+        : booking.payment.status === "captured"
+          ? s.cancelledLate
+          : s.texts.cancelled;
+
+  /**
+   * A payment link: Razorpay's window for the booking's order. Paid, or an
+   * attempt failed: the payment check says how it ended. A problem opening
+   * the window says so (nothing was paid).
+   */
+  const pay = async () => {
+    setPaying(true);
+    setPayProblem(false);
+    setChecking(false);
+    let outcome;
+    try {
+      const checkout = await api.bookingCheckout(booking.id);
+      outcome = await openCheckout({
+        keyId: checkout.keyId,
+        orderId: checkout.orderId,
+        amountPaise: checkout.amountPaise,
+        name: siteConfig.name,
+        description: fillTemplate(s.payLink.checkout, { service, date: formatFullDateTime(booking.startsAt, locale, IST) }),
+        prefill: { name: checkout.contact.name, email: checkout.contact.email, contact: checkout.contact.phone },
+        timeoutSeconds: (Date.parse(checkout.holdExpiresAt) - Date.now()) / 1000,
+      });
+    } catch {
+      setPayProblem(true);
+      setPaying(false);
+      return;
+    }
+    if (outcome.kind === "paid") {
+      // If this call fails, the check asks Razorpay itself.
+      await api.verifyPayment({ bookingId: booking.id, orderId: outcome.orderId, paymentId: outcome.paymentId, signature: outcome.signature }).catch(() => undefined);
+      setChecking(true);
+    } else if (outcome.failure !== null) {
+      setChecking(true);
+    }
+    setPaying(false);
+  };
+
+  /** Paid: a moment to see it went through, then the booking as it is now. */
+  const paidNow = () => {
+    window.setTimeout(() => {
+      setChecking(false);
+      setAttempt((count) => count + 1);
+    }, 1200);
+  };
+  const helpHref = whatsappHref(fillTemplate(s.whatsappMessage, { reference: booking.reference }));
+  const showCheck = checking || (booking.status === "held" && !booking.payLink);
+
   const calendarHref = `https://calendar.google.com/calendar/render?${new URLSearchParams({
     action: "TEMPLATE",
     text: service,
@@ -162,57 +233,89 @@ export function BookingStatusView({ content, serviceNames, locale }: BookingStat
 
   return (
     <div className="space-y-5">
-      <div
-        role="status"
-        aria-live="polite"
-        className="relative isolate overflow-hidden rounded-[2rem] bg-brand-indigo px-6 py-8 text-center text-brand-ivory md:px-10 md:py-10"
-      >
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(60%_80%_at_50%_0%,rgb(var(--c-accent)/0.35),transparent_70%)]"
+      {showCheck ? (
+        <PaymentCheck
+          bookingId={booking.id}
+          labels={content.pay.check}
+          onPaid={paidNow}
+          onRetry={booking.payLink ? pay : undefined}
+          retryHref={`/book/${booking.serviceSlug}/`}
+          retryLabel={s.bookAgain}
+          helpHref={helpHref}
+          locale={locale}
         />
-        <p className="text-xs font-semibold text-brand-gold [:lang(en)_&]:uppercase [:lang(en)_&]:tracking-[0.18em]">{s.eyebrow}</p>
-        <span
-          aria-hidden
-          className={cn(
-            "mx-auto mt-4 grid size-16 place-items-center rounded-full ring-1",
-            good ? "bg-emerald-400/15 text-emerald-300 ring-emerald-300/40" : closed ? "bg-brand-ivory/10 text-brand-lavender ring-brand-ivory/20" : "bg-brand-gold/15 text-brand-gold ring-brand-gold/40",
-          )}
+      ) : (
+        <div
+          role="status"
+          aria-live="polite"
+          className="relative isolate overflow-hidden rounded-[2rem] bg-brand-indigo px-6 py-8 text-center text-brand-ivory md:px-10 md:py-10"
         >
-          <Icon className={cn("size-8", booking.status === "held" && "animate-spin")} />
-        </span>
-        <h1 className="mt-4 font-display text-3xl font-semibold md:text-4xl">{s.titles[booking.status]}</h1>
-        <p className="mx-auto mt-3 max-w-xl text-pretty text-brand-lavender">
-          {booking.status === "cancelled" && booking.payment?.status === "captured" ? s.cancelledLate : s.texts[booking.status]}
-        </p>
-        {booking.status === "awaiting_approval" && booking.confirmBy ? (
-          <p className="mx-auto mt-4 inline-flex rounded-full bg-brand-ivory/10 px-4 py-1.5 text-sm font-medium text-brand-ivory ring-1 ring-brand-ivory/15">
-            {fillTemplate(s.confirmBy, { deadline: formatFullDateTime(booking.confirmBy, locale, IST) })}
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(60%_80%_at_50%_0%,rgb(var(--c-accent)/0.35),transparent_70%)]"
+          />
+          <p className="text-xs font-semibold text-brand-gold [:lang(en)_&]:uppercase [:lang(en)_&]:tracking-[0.18em]">{s.eyebrow}</p>
+          <span
+            aria-hidden
+            className={cn(
+              "mx-auto mt-4 grid size-16 place-items-center rounded-full ring-1",
+              good ? "bg-emerald-400/15 text-emerald-300 ring-emerald-300/40" : closed ? "bg-brand-ivory/10 text-brand-lavender ring-brand-ivory/20" : "bg-brand-gold/15 text-brand-gold ring-brand-gold/40",
+            )}
+          >
+            <Icon className={cn("size-8", booking.status === "held" && !booking.payLink && "animate-spin")} />
+          </span>
+          <h1 className="mt-4 font-display text-3xl font-semibold md:text-4xl">{booking.payLink ? s.payLink.title : s.titles[booking.status]}</h1>
+          <p className="mx-auto mt-3 max-w-xl text-pretty text-brand-lavender">
+            {booking.payLink ? fillTemplate(s.payLink.text, { amount }) : booking.status === "cancelled" ? cancelledText : s.texts[booking.status]}
           </p>
-        ) : null}
-        {booking.status === "confirmed" && booking.meetUrl ? (
-          <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
-            <a
-              href={booking.meetUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex h-12 items-center gap-2 rounded-full bg-brand-gold px-6 font-semibold text-brand-indigo transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ivory"
-            >
-              <Video className="size-5" aria-hidden />
-              {s.join}
-            </a>
-            <a
-              href={calendarHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex h-12 items-center gap-2 rounded-full border border-brand-ivory/30 px-6 font-medium text-brand-ivory transition-colors hover:border-brand-ivory/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold"
-            >
-              <CalendarPlus className="size-5" aria-hidden />
-              {s.addToCalendar}
-            </a>
-          </div>
-        ) : null}
-      </div>
+          {booking.payLink && booking.holdExpiresAt ? (
+            <div className="mt-6 flex flex-col items-center gap-3">
+              <button
+                type="button"
+                onClick={pay}
+                disabled={paying}
+                className="inline-flex h-12 items-center gap-2 rounded-full bg-brand-gold px-7 font-semibold text-brand-indigo transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ivory disabled:opacity-70"
+              >
+                {paying ? <Loader2 className="size-5 animate-spin" aria-hidden /> : <CreditCard className="size-5" aria-hidden />}
+                {paying ? s.payLink.paying : fillTemplate(s.payLink.button, { amount })}
+              </button>
+              <p className="text-sm text-brand-ivory">{fillTemplate(s.payLink.deadline, { deadline: formatFullDateTime(booking.holdExpiresAt, locale, IST) })}</p>
+              {payProblem ? (
+                <p role="alert" className="text-sm text-brand-gold">
+                  {s.payLink.failed}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+          {booking.status === "awaiting_approval" && booking.confirmBy ? (
+            <p className="mx-auto mt-4 inline-flex rounded-full bg-brand-ivory/10 px-4 py-1.5 text-sm font-medium text-brand-ivory ring-1 ring-brand-ivory/15">
+              {fillTemplate(s.confirmBy, { deadline: formatFullDateTime(booking.confirmBy, locale, IST) })}
+            </p>
+          ) : null}
+          {booking.status === "confirmed" && booking.meetUrl ? (
+            <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
+              <a
+                href={booking.meetUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-12 items-center gap-2 rounded-full bg-brand-gold px-6 font-semibold text-brand-indigo transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ivory"
+              >
+                <Video className="size-5" aria-hidden />
+                {s.join}
+              </a>
+              <a
+                href={calendarHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-12 items-center gap-2 rounded-full border border-brand-ivory/30 px-6 font-medium text-brand-ivory transition-colors hover:border-brand-ivory/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold"
+              >
+                <CalendarPlus className="size-5" aria-hidden />
+                {s.addToCalendar}
+              </a>
+            </div>
+          ) : null}
+        </div>
+      )}
 
       <div className="rounded-[2rem] border border-border bg-surface p-6 md:p-8">
         <p className="font-display text-xl font-semibold text-fg">{service}</p>
@@ -257,7 +360,7 @@ export function BookingStatusView({ content, serviceNames, locale }: BookingStat
             {s.account}
           </ButtonLink>
           <a
-            href={whatsappHref(fillTemplate(s.whatsappMessage, { reference: booking.reference }))}
+            href={helpHref}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-border px-5 text-sm font-medium text-fg transition-colors hover:border-brand-whatsapp hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"

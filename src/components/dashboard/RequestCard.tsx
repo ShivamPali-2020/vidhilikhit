@@ -2,12 +2,12 @@
 
 import { AlertTriangle, ChevronRight, Clock, Users } from "lucide-react";
 import Link from "next/link";
-import { fillTemplate, formatPaise, formatWeekdayDateTime } from "@/lib/format";
+import { fillTemplate, formatWeekdayDateTime } from "@/lib/format";
 import type { DashboardBooking, RequestStanding } from "@/types";
 import { BookingActions, type ActionResult } from "./BookingActions";
 import type { DashboardContent } from "./dashboard.schema";
 import { useDashboard } from "./DashboardShell";
-import { BookingFacts, ContactLinks, IST } from "./parts";
+import { amountLabel, BookingFacts, ContactLinks, dotted, IST } from "./parts";
 
 /** The chips under a request's time: its deadline, a clash with a confirmed session, other requests for the time. */
 export function StandingChips({ booking, standing, labels }: { booking: DashboardBooking; standing: RequestStanding; labels: DashboardContent["booking"] }) {
@@ -61,7 +61,7 @@ export function RequestCard({
         <div className="min-w-0">
           <p className="truncate text-lg font-semibold text-fg">{booking.contactName}</p>
           <p className="text-sm text-muted">
-            {serviceName} · {formatPaise(booking.amountPaise, "en")}
+            {dotted(serviceName, amountLabel(booking, content.booking.payment.free))}
           </p>
         </div>
         <Link

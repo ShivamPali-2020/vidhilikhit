@@ -44,13 +44,16 @@
   "gate": {
     "checking": "Checking your access…",
     "signedOutTitle": "Sign in to open the dashboard",
-    "signedOutText": "Use the email address that has owner or admin access.",
+    "signedOutText": "Use the email address that has owner or team access.",
     "signIn": "Sign in",
     "notAllowedTitle": "This page is for Siddhesh and his team",
     "notAllowedText": "You're signed in as {email}, which doesn't have access. Ask Siddhesh to add it, or sign in with another address.",
     "account": "Go to my account",
     "error": "Couldn't load the dashboard. Check your connection and try again.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "ownerOnlyTitle": "This page is for the owners",
+    "ownerOnlyText": "Payments, the team and the business settings are only for owners. Ask an owner if you need something here.",
+    "ownerOnlyBack": "Back to Home"
   },
   "home": {
     "greeting": "Namaste, {name}",
@@ -72,6 +75,11 @@
       "tomorrow": "Tomorrow",
       "empty": "No sessions today or tomorrow.",
       "all": "All upcoming sessions"
+    },
+    "links": {
+      "title": "Waiting for payment",
+      "text": "Payment links you sent. The session confirms itself when they pay.",
+      "until": "Pay by {time}"
     }
   },
   "calendar": {
@@ -84,6 +92,7 @@
     "opening": "Opening Google…",
     "loading": "Checking the calendar…",
     "notSetUp": "Google Calendar isn't set up on the server yet.",
+    "ownerOnly": "Only an owner can connect or change the calendar.",
     "error": "Couldn't check the calendar connection.",
     "results": {
       "connected": "Google Calendar connected.",
@@ -94,7 +103,7 @@
   },
   "bookings": {
     "title": "Bookings",
-    "text": "Every paid booking. Unfinished payments aren't listed.",
+    "text": "Every booking, including the ones you made. A client's unfinished payments aren't listed.",
     "search": "Search by name, phone, email or reference",
     "tabs": {
       "requests": "Requests",
@@ -104,14 +113,15 @@
     },
     "empty": "Nothing here yet.",
     "noMatch": "No bookings match “{query}”.",
-    "loading": "Loading bookings…"
+    "loading": "Loading bookings…",
+    "new": "New booking"
   },
   "booking": {
     "back": "All bookings",
     "loading": "Loading the booking…",
     "notFound": "This booking doesn't exist, or you can't see it.",
     "statuses": {
-      "held": "Paying",
+      "held": "Waiting for payment",
       "awaiting_approval": "To confirm",
       "confirmed": "Confirmed",
       "completed": "Completed",
@@ -160,7 +170,50 @@
       "method": "Method",
       "refunds": "Refunds",
       "refundStatuses": { "pending": "Pending", "processed": "Done", "failed": "Failed" },
-      "released": "Hold released"
+      "released": "Hold released",
+      "outside": "Paid to you directly",
+      "outsideTeam": "Paid to Siddhesh directly",
+      "free": "Free session",
+      "link": "Payment link sent, not paid yet",
+      "lastFailed": "Last try didn't go through: {reason}",
+      "lastFailedPlain": "Last try didn't go through",
+      "refundedTeam": "Refunded",
+      "teamNote": "Amounts and refunds are for the owners."
+    },
+    "refund": {
+      "button": "Refund",
+      "cancelButton": "Cancel session",
+      "title": "Refund {name}",
+      "cancelTitle": "Cancel this session",
+      "paid": "Paid {amount}",
+      "already": "{amount} already refunded",
+      "howMuch": "How much goes back?",
+      "full": "Full · {amount}",
+      "part": "Part",
+      "none": "Nothing",
+      "amount": "Amount (₹)",
+      "amountHint": "Between ₹1 and {amount}.",
+      "tooMuch": "That's more than the {amount} left to refund.",
+      "tooLittle": "Enter at least ₹1.",
+      "note": "Note for the client (optional)",
+      "notePlaceholder": "For example: Sorry for the change; I've refunded the full amount.",
+      "notify": "Email the client",
+      "notifyHint": "They get an email with the amount and your note.",
+      "timing": "It goes back the way they paid (UPI, card or bank). Banks usually show it within 5–7 working days.",
+      "cancelText": "The calendar event is removed and the time opens again for others.",
+      "confirmRefund": "Refund {amount}",
+      "confirmCancel": "Cancel and refund {amount}",
+      "confirmCancelNone": "Cancel without a refund",
+      "done": "Refund of {amount} started. It shows as done once Razorpay finishes it.",
+      "doneCancel": "Session cancelled. {amount} is on its way back to the client.",
+      "doneCancelNone": "Session cancelled without a refund.",
+      "errors": {
+        "too_much": "That's more than what's left to refund. Reload the page and try again.",
+        "too_little": "Refund at least ₹1.",
+        "refund_failed": "Razorpay couldn't start the refund. Please try again.",
+        "not_refundable": "This booking has no charged online payment to refund.",
+        "cannot_cancel": "This session can't be cancelled any more. Reload the page."
+      }
     },
     "history": {
       "title": "History",
@@ -181,7 +234,13 @@
         "meet_added": "Meeting link added and emailed to the client",
         "details_changed": "The client changed their details",
         "reminder_sent": "Reminder emailed to the client",
-        "review_asked": "Review request emailed to the client"
+        "review_asked": "Review request emailed to the client",
+      "made_by_owner": "Booked by the team",
+      "paid_link": "Paid the payment link: confirmed",
+      "cancelled_by_owner": "Cancelled by the team",
+      "time_taken": "Paid after another session took the time: refunded",
+      "refunded_by_owner": "Refund started by an owner",
+      "contact_updated": "Client's contact details updated by an owner"
       },
       "other": "Status changed",
       "note": "Note: {note}"
@@ -204,7 +263,10 @@
       "declineNotePlaceholder": "For example: I'm travelling that day; please choose another time.",
       "declineConfirm": "Decline and release the payment",
       "cancelRefundText": "The client gets a full refund, and the calendar event is removed.",
-      "cancelRefundConfirm": "Cancel and refund in full"
+      "cancelRefundConfirm": "Cancel and refund in full",
+      "cancelSession": "Cancel session",
+      "cancelSessionText": "Nothing is refunded on the site: settle any money with the client yourself. They're emailed that it's cancelled, with your note.",
+      "cancelSessionConfirm": "Cancel session"
     },
     "done": {
       "confirmed": "Confirmed. The client is emailed the Google Meet link and invited in Google Calendar.",
@@ -213,7 +275,8 @@
       "moved": "Moved. The client has been emailed the new time.",
       "movedCalendarFailed": "Moved and the client emailed, but the calendar event couldn't be updated. Change it in Google Calendar too.",
       "declined": "Declined. The client's payment is released.",
-      "refunded": "Cancelled and refunded in full."
+      "refunded": "Cancelled and refunded in full.",
+      "cancelled": "Cancelled. The client has been emailed."
     },
     "meeting": {
       "title": "Google Meet",
@@ -241,15 +304,140 @@
         "mr": "नमस्कार {name}! तुमचा सल्ला {time} (भारतीय वेळ) साठी निश्चित झाला आहे.\n\nGoogle Meet वर सामील व्हा: {meet}\n\nतुमचे बुकिंग: {link}"
       }
     },
+    "madeByTeam": "Booked by the team",
+    "paymentLink": {
+      "title": "Waiting for payment",
+      "text": "The time is kept for {name} until {time}. When they pay, the session confirms itself and they get the Meet link.",
+      "copy": "Copy link",
+      "copied": "Payment link copied.",
+      "whatsapp": "Send on WhatsApp",
+      "message": {
+        "en": "Namaste {name}! I've set a time for your consultation: {time} (India time).\n\nPlease pay {amount} here to confirm it: {link}\n\nThe time is kept for you until {deadline}.",
+        "hi": "नमस्ते {name}! मैंने आपके परामर्श का समय तय किया है: {time} (भारतीय समय)।\n\nपुष्टि के लिए कृपया यहाँ {amount} का भुगतान करें: {link}\n\nयह समय {deadline} तक आपके लिए रखा गया है।",
+        "mr": "नमस्कार {name}! मी तुमच्या सल्ल्याची वेळ ठरवली आहे: {time} (भारतीय वेळ).\n\nपुष्टीसाठी कृपया येथे {amount} भरा: {link}\n\nही वेळ {deadline} पर्यंत तुमच्यासाठी राखून ठेवली आहे."
+      },
+      "messageTeam": {
+        "en": "Namaste {name}! I've set a time for your consultation: {time} (India time).\n\nPlease pay here to confirm it: {link}\n\nThe time is kept for you until {deadline}.",
+        "hi": "नमस्ते {name}! मैंने आपके परामर्श का समय तय किया है: {time} (भारतीय समय)।\n\nपुष्टि के लिए कृपया यहाँ भुगतान करें: {link}\n\nयह समय {deadline} तक आपके लिए रखा गया है।",
+        "mr": "नमस्कार {name}! मी तुमच्या सल्ल्याची वेळ ठरवली आहे: {time} (भारतीय वेळ).\n\nपुष्टीसाठी कृपया येथे पेमेंट करा: {link}\n\nही वेळ {deadline} पर्यंत तुमच्यासाठी राखून ठेवली आहे."
+      },
+      "cancel": "Cancel booking",
+      "cancelText": "The time is let go and the link stops working. The client isn't emailed: tell them yourself.",
+      "cancelConfirm": "Cancel booking",
+      "cancelled": "Cancelled. The payment link no longer works.",
+      "expired": "Not paid in time: the time was let go."
+    },
     "errors": {
       "time_taken": "Another session is already confirmed at this time. Confirm it at another time, or decline.",
       "time_unavailable": "That time isn't free any more. Please choose another.",
       "generic": "That didn't work. Please try again."
     }
   },
+  "newBooking": {
+    "title": "New booking",
+    "text": "For a client who called or wrote to you. Choose the consultation and time, then how they pay.",
+    "back": "All bookings",
+    "client": {
+      "title": "Client",
+      "search": "Find a client by name, phone or email",
+      "searchHint": "Pick someone who booked before, or fill in a new client below.",
+      "noMatch": "No one matches. Fill in their details below.",
+      "picked": "{name}'s details are filled in.",
+      "clear": "Clear",
+      "name": "Name",
+      "email": "Email",
+      "emailHint": "Their confirmation, or the payment link, goes here.",
+      "phone": "WhatsApp number (optional)",
+      "language": "Their language"
+    },
+    "service": {
+      "title": "Consultation",
+      "label": "Consultation",
+      "choose": "Choose a consultation",
+      "facts": "{price} · {minutes} min",
+      "hidden": "(hidden on the website)"
+    },
+    "time": {
+      "title": "Time",
+      "text": "Your open times, from now on. Confirmed sessions and time off are left out.",
+      "pickService": "Choose a consultation first.",
+      "other": "Another time",
+      "otherText": "Any time, even outside your hours. It can't overlap a confirmed session.",
+      "open": "Open times",
+      "date": "Date",
+      "start": "Start time",
+      "chosen": "Chosen: {time}"
+    },
+    "details": {
+      "title": "Their details",
+      "text": "Optional. Add what you have now; the client can add the rest from their account.",
+      "show": "Add details",
+      "hide": "Not now",
+      "address": "Property address",
+      "question": "Their question",
+      "note": "Anything else"
+    },
+    "payment": {
+      "title": "Payment",
+      "label": "How they pay",
+      "kinds": {
+        "outside": "Already paid",
+        "free": "Free",
+        "link": "Payment link"
+      },
+      "outsideText": "They paid you directly (UPI, cash). The session is confirmed now.",
+      "freeText": "No charge. The session is confirmed now.",
+      "linkText": "They get a link to pay online. When they pay, the session confirms itself; until then the time is kept for them.",
+      "amount": "Amount (₹)",
+      "amountHint": "The consultation's price. Change it for a discount.",
+      "payBy": "Pay by",
+      "hours": {
+        "1": "In 1 hour",
+        "3": "In 3 hours",
+        "12": "In 12 hours",
+        "24": "In 1 day",
+        "48": "In 2 days"
+      },
+      "until": "Until {time}",
+      "capped": "Until {time} (an hour before the session)",
+      "note": "Note for the booking (optional)",
+      "notePlaceholder": "For example: Paid by UPI on 1 November."
+    },
+    "notify": "Email the client",
+    "notifyHint": "The confirmation with the Meet link, or the payment link.",
+    "submit": {
+      "outside": "Book and confirm",
+      "free": "Book and confirm",
+      "link": "Book and send link"
+    },
+    "working": "Booking…",
+    "missing": {
+      "name": "Add their name.",
+      "email": "Add a full email address.",
+      "phone": "Check the WhatsApp number, or leave it empty.",
+      "service": "Choose a consultation.",
+      "time": "Choose a time.",
+      "amount": "Enter an amount of at least ₹1.",
+      "payBy": "There isn't time for a payment link before this session. Choose a later time, or another way to pay."
+    },
+    "done": {
+      "confirmed": "Booked and confirmed. The client is emailed the Meet link.",
+      "confirmedNoMeet": "Booked and confirmed. Google Calendar isn't connected: add a Meet link on the booking.",
+      "link": "Booked. Send the client the payment link below."
+    },
+    "errors": {
+      "time_taken": "Another session is already confirmed at this time. Choose another.",
+      "in_past": "That time has passed. Choose another.",
+      "bad_deadline": "The pay-by time must be at least 10 minutes away, and before the session.",
+      "payment_unavailable": "Razorpay couldn't make the payment link. Try again, or mark it as paid.",
+      "generic": "That didn't work. Please try again."
+    },
+    "forClient": "Book a session"
+  },
   "clients": {
     "title": "Clients",
     "text": "Everyone who has booked, with their sessions and what they've paid.",
+    "textTeam": "Everyone who has booked, with their sessions.",
     "loading": "Loading clients…",
     "search": "Search by name, email or phone",
     "sort": {
@@ -281,20 +469,41 @@
       "birth": "Birth details (from their profile)",
       "bookings": "Bookings",
       "reviews": "Their reviews",
-      "noReviews": "No reviews from them yet."
+      "noReviews": "No reviews from them yet.",
+      "edit": {
+        "button": "Edit details",
+        "title": "Client details",
+        "name": "Name",
+        "email": "Email",
+        "emailHint": "Only to correct a mistyped address: their bookings move to it, and they see them after signing in with it.",
+        "phone": "WhatsApp number",
+        "language": "Language of their emails",
+        "applies": "Saved on all {count} of their bookings. Their own account profile stays as they set it.",
+        "save": "Save details",
+        "cancel": "Cancel",
+        "saved": "Client details saved.",
+        "invalidName": "Enter their name.",
+        "invalidEmail": "Enter a full email address.",
+        "invalidPhone": "Check the number, or leave it empty."
+      }
     }
   },
   "payments": {
     "title": "Payments",
-    "text": "Every payment a client made: held until you confirm, charged, or returned. Attempts that didn't go through aren't listed.",
+    "text": "Every payment a client made: held until you confirm, charged, or returned. Attempts that didn't go through are under their own filter, with Razorpay's reason, so you can follow up.",
     "loading": "Loading payments…",
     "search": "Search by name, email or reference",
     "filters": {
       "all": "All",
       "captured": "Charged",
       "authorized": "Held",
-      "refunded": "Returned"
+      "refunded": "Returned",
+      "failed": "Didn't go through"
     },
+    "failedHint": "These attempts didn't go through, so nothing was charged and they don't count in the totals.",
+    "reason": "Razorpay: {reason}",
+    "noReason": "Razorpay gave no reason.",
+    "followUp": "Message on WhatsApp",
     "month": "Month",
     "allMonths": "All time",
     "totals": {
@@ -311,7 +520,7 @@
       "created": "Not paid",
       "authorized": "Held",
       "captured": "Charged",
-      "failed": "Failed",
+      "failed": "Didn't go through",
       "refunded": "Returned"
     },
     "csv": {
@@ -540,6 +749,7 @@
     "new": "New",
     "minutes": "{count} min",
     "hiddenHint": "Hidden consultations can't be booked; bookings already made stay.",
+    "teamNote": "Prices, lengths, the order and which consultations show are set by the owners. You can edit their words.",
     "editor": {
       "back": "All consultations",
       "newTitle": "New consultation",
@@ -1057,6 +1267,8 @@
     "text": "People who can open this dashboard. They sign in on the website with their own email, using a code or Google.",
     "loading": "Loading the team…",
     "owner": "Owner",
+    "member": "Team",
+    "roles": "Owners see and do everything. Team members run bookings (confirm, move, decline, book sessions, meeting links, notes), edit the website's words, reviews, Rashifal and hours, and publish; they never see payments, amounts, refunds, prices, the business settings or this page.",
     "you": "You",
     "signedIn": "Last signed in {time}",
     "neverSignedIn": "Hasn't signed in yet",
@@ -1073,8 +1285,18 @@
     "removeYes": "Remove access",
     "keep": "Keep",
     "removed": "{name} can't open the dashboard any more.",
-    "ownerOnly": "Only the owner can add or remove people.",
-    "ownersNote": "To change the owner, ask the developer.",
+    "ownerOnly": "Only an owner can add or remove people.",
+    "ownersNote": "Owners add and remove people, and choose who the owners are. There's always at least one owner.",
+    "makeOwner": "Make owner",
+    "makeAdmin": "Make team member",
+    "stepBack": "Step back to team member",
+    "makeOwnerConfirm": "Make {name} an owner? Owners see payments and earnings, give refunds, and manage the team.",
+    "makeAdminConfirm": "Make {name} a team member? They keep bookings and the website, but no longer see money or manage the team.",
+    "stepBackConfirm": "Step back to team member? You keep bookings and the website, but no longer see money, settings or the team.",
+    "changeYes": "Yes, change it",
+    "nowOwner": "{name} is now an owner.",
+    "nowAdmin": "{name} is now a team member.",
+    "lastOwner": "The team needs at least one owner.",
     "add": {
       "title": "Add someone",
       "email": "Their email",

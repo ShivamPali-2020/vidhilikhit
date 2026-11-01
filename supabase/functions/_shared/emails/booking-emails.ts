@@ -21,6 +21,10 @@ export type EmailBooking = {
   details: Record<string, unknown>;
   confirm_by: string | null;
   meet_url: string | null;
+  /** online, outside (paid to Siddhesh directly) or free; online when not given. */
+  paid_by?: string;
+  /** A payment link's deadline. */
+  hold_expires_at?: string | null;
 };
 
 const C = EMAIL_BRAND.colors;
@@ -203,7 +207,7 @@ const clientFacts = ({ booking, names }: Context, locale: BookingLocale, amountP
     [f.service, serviceName(booking.service_slug, locale, names)],
     [f.when, formatWhen(booking.starts_at, locale)],
     [f.reference, booking.reference],
-    [f.amount, formatAmount(amountPaise, locale)],
+    [f.amount, booking.paid_by === "free" ? f.free : formatAmount(amountPaise, locale)],
   ];
 };
 
@@ -258,6 +262,31 @@ export const bookingConfirmedEmail = (context: Context & { previous?: string }):
 };
 
 /**
+ * To the client when Siddhesh booked a session for them in the dashboard and
+ * sent a payment link: pay by the deadline to confirm it (then the usual
+ * confirmation follows, with the Meet link).
+ */
+export const paymentLinkEmail = (context: Context): RenderedEmail => {
+  const locale = bookingLocale(context.booking.locale);
+  const c = BOOKING_COPY[locale].payLink;
+  const payBy = context.booking.hold_expires_at ? formatWhen(context.booking.hold_expires_at, locale) : "";
+  const v = values(context, locale, { payBy });
+  return render(
+    {
+      locale,
+      subject: fill(c.subject, v),
+      preview: c.preview,
+      badge: c.badge,
+      title: fill(c.title, v),
+      paragraphs: [fill(c.intro, v), ...(payBy ? [fill(c.deadline, v)] : []), c.after],
+      facts: clientFacts(context, locale),
+      button: { label: c.button, href: statusPage(context, locale) },
+    },
+    context.siteUrl,
+  );
+};
+
+/**
  * To the client when a meeting link is added after confirming (the calendar
  * wasn't connected then, or making the event failed): "Siddhesh will send you
  * the meeting link" in the confirmation, kept.
@@ -277,6 +306,26 @@ export const meetLinkEmail = (context: Context): RenderedEmail => {
       facts: clientFacts(context, locale),
       button: { label: c.button, href: context.booking.meet_url ?? statusPage(context, locale) },
       link: { label: c.status, href: statusPage(context, locale) },
+    },
+    context.siteUrl,
+  );
+};
+
+/** To the client when Siddhesh refunds some or all of a payment and the booking stays as it is (with his note). */
+export const refundIssuedEmail = (context: Context & { refundPaise: number; note?: string }): RenderedEmail => {
+  const locale = bookingLocale(context.booking.locale);
+  const c = BOOKING_COPY[locale].refunded;
+  const v = values(context, locale, { amount: formatAmount(context.refundPaise, locale), note: context.note ?? "" });
+  return render(
+    {
+      locale,
+      subject: fill(c.subject, v),
+      preview: fill(c.preview, v),
+      badge: c.badge,
+      title: c.title,
+      paragraphs: [fill(c.intro, v), ...(context.note ? [fill(c.note, v)] : []), c.timing],
+      facts: clientFacts(context, locale).slice(0, 3),
+      button: { label: c.button, href: statusPage(context, locale) },
     },
     context.siteUrl,
   );
@@ -407,9 +456,15 @@ export const bookingMovedEmail = (context: Context & { previous: string }): Rend
 /**
  * To the client when a booking won't go ahead: declined by Siddhesh (with
  * his note), or not confirmed in time. `refundPaise` when the payment had
- * been charged; otherwise the hold is released.
+ * been charged (all of it, part, or 0 when he cancelled without a refund);
+ * otherwise the hold is released.
  */
+/** The declined email's money line: the hold released, all or part refunded, or nothing back. */
+const declinedMoney = (c: (typeof BOOKING_COPY)[BookingLocale]["declined"], refundPaise: number | undefined, amountPaise: number) =>
+  refundPaise === undefined ? c.release : refundPaise === 0 ? c.noRefund : refundPaise >= amountPaise ? c.refund : c.partRefund;
+
 export const bookingDeclinedEmail = (context: Context & { note?: string; late?: boolean; refundPaise?: number }): RenderedEmail => {
+  const paidBy = context.booking.paid_by ?? "online";
   const locale = bookingLocale(context.booking.locale);
   const c = BOOKING_COPY[locale].declined;
   const v = values(context, locale, {
@@ -427,7 +482,8 @@ export const bookingDeclinedEmail = (context: Context & { note?: string; late?: 
         fill(c.intro, v),
         ...(context.late ? [c.late] : []),
         ...(context.note ? [fill(c.note, v)] : []),
-        fill(context.refundPaise ? c.refund : c.release, v),
+        // Paid to Siddhesh directly: he settles it; free: nothing to say about money.
+        ...(paidBy === "outside" ? [c.outside] : paidBy === "free" ? [] : [fill(declinedMoney(c, context.refundPaise, context.booking.amount_paise), v)]),
       ],
       facts: clientFacts(context, locale),
       button: { label: c.button, href: `${context.siteUrl}/${locale}/book/${context.booking.service_slug}/` },
@@ -498,6 +554,34 @@ export const ownerNewBookingEmail = (context: Context & { locale: BookingLocale;
       paragraphs: [fill(c.intro, v), ...(context.taken ? [c.taken] : [])],
       facts,
       button: { label: c.button, href: dashboardPage(context) },
+    },
+    context.siteUrl,
+  );
+};
+
+/** To the team: the client paid the payment link Siddhesh sent, so the session confirmed itself. */
+export const ownerPaidEmail = (context: Context & { locale: BookingLocale }): RenderedEmail => {
+  const { locale, booking } = context;
+  const c = BOOKING_COPY[locale].owner;
+  const f = BOOKING_COPY[locale].facts;
+  const v = values(context, locale, { name: booking.contact_name });
+  return render(
+    {
+      locale,
+      subject: fill(c.paidSubject, v),
+      preview: fill(c.paidIntro, v),
+      badge: c.paidTitle,
+      title: c.paidTitle,
+      paragraphs: [fill(c.paidIntro, v)],
+      facts: [
+        [f.service, serviceName(booking.service_slug, locale, context.names)],
+        [f.when, formatWhen(booking.starts_at, locale)],
+        [f.client, booking.contact_name],
+        ...(booking.contact_phone ? ([[f.phone, booking.contact_phone]] as [string, string][]) : []),
+        [f.reference, booking.reference],
+        [f.amount, v.amount],
+      ],
+      button: { label: c.changedButton, href: dashboardPage(context) },
     },
     context.siteUrl,
   );

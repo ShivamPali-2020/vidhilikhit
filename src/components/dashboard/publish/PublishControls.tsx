@@ -129,9 +129,12 @@ function TrackerNote({ tracker, labels }: { tracker: PublishTracker; labels: Lab
   );
 }
 
-/** One unpublished document, with Discard (confirmed first). */
+/** Drafts only owners may change (business details, prices and the consultations list). */
+const OWNER_DOCUMENTS = new Set(["site", "services"]);
+
+/** One unpublished document, with Discard (confirmed first; an owners' document only for owners). */
 function PendingRow({ document }: { document: ContentDocument }) {
-  const { content } = useDashboard();
+  const { content, isOwner } = useDashboard();
   const labels = content.publish;
   const { discard } = usePublish();
   const toast = useToast();
@@ -157,7 +160,7 @@ function PendingRow({ document }: { document: ContentDocument }) {
           <span className="block text-sm font-medium text-fg">{documentLabel(document.key, content)}</span>
           <span className="block text-xs text-muted">{formatDateTime(document.updatedAt, "en", IST)}</span>
         </span>
-        {confirming ? null : (
+        {confirming || (!isOwner && OWNER_DOCUMENTS.has(document.key)) ? null : (
           <button
             type="button"
             onClick={() => setConfirming(true)}

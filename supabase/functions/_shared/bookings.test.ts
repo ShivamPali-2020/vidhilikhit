@@ -1,13 +1,18 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type {
   AvailabilityResponse,
+  BookingCheckoutResponse,
   BookingResponse,
   CancelBookingResponse,
   CreateOrderRequest,
   CreateOrderResponse,
+  CreateOwnerBookingRequest,
+  CreateOwnerBookingResponse,
   GoogleConnectResponse,
   OwnerActionResponse,
   OwnerTimesResponse,
+  PaymentCheckResponse,
+  RefundRequest,
   SweepResponse,
 } from "../../../src/types/api.ts";
 import { createApp } from "./app.ts";
@@ -453,6 +458,187 @@ describe("the owner", () => {
   });
 });
 
+describe("how a payment ended (the client's payment check)", () => {
+  const ordered = async () => (await (await post("/bookings/order", order())).json()) as CreateOrderResponse;
+  const check = async (id: string) => (await (await app.request(`/api/bookings/${id}/payment`)).json()) as PaymentCheckResponse;
+  const webhook = async (body: object) => {
+    const event = JSON.stringify(body);
+    await post("/webhooks/razorpay", event, undefined, { "X-Razorpay-Signature": await hmacHex("webhook-secret", event) });
+  };
+
+  it("finds a payment Razorpay holds even when neither Checkout's handler nor the webhook arrived", async () => {
+    const created = await ordered();
+    expect(await check(created.bookingId)).toMatchObject({ state: "pending", booking: { status: "held" } });
+    world.settings.orderPayments[created.orderId] = [
+      { id: "pay_TESTFAIL1", status: "failed", error_description: "Payment was declined by the bank.", created_at: 1 },
+      { id: "pay_TESTGOOD1", status: "authorized", method: "upi", created_at: 2 },
+    ];
+    const body = await check(created.bookingId);
+    expect(body).toMatchObject({ state: "paid", booking: { status: "awaiting_approval", payment: { status: "authorized" } } });
+    expect(paymentRow(created.bookingId)).toMatchObject({ razorpay_payment_id: "pay_TESTGOOD1", method: "upi" });
+    expect(world.emails.map((email) => email.to)).toEqual(["asha@example.com", "owner@example.com"]);
+    // Asked again (or the webhook arrives late): nothing happens twice.
+    await check(created.bookingId);
+    expect(world.emails).toHaveLength(2);
+  });
+
+  it("says failed, with Razorpay's reason, once no attempt is still going", async () => {
+    const created = await ordered();
+    world.settings.orderPayments[created.orderId] = [
+      { id: "pay_TESTFAIL1", status: "failed", error_description: "Payment was declined by the bank.", created_at: 1 },
+      { id: "pay_TESTWAIT1", status: "created", created_at: 2 },
+    ];
+    expect((await check(created.bookingId)).state).toBe("pending");
+    world.settings.orderPayments[created.orderId] = [
+      { id: "pay_TESTFAIL1", status: "failed", error_description: "Payment was declined by the bank.", created_at: 1 },
+      { id: "pay_TESTFAIL2", status: "failed", error_description: "The UPI request expired.", created_at: 2 },
+    ];
+    const body = await check(created.bookingId);
+    expect(body).toMatchObject({ state: "failed", booking: { status: "held", payment: { status: "failed", failureReason: "The UPI request expired." } } });
+    expect(paymentRow(created.bookingId)).toMatchObject({ razorpay_payment_id: "pay_TESTFAIL2", failed_at: new Date(clock).toISOString() });
+    expect(world.emails).toHaveLength(0);
+  });
+
+  it("records the webhook's failure reason, and a later success still counts", async () => {
+    const created = await ordered();
+    await webhook({ event: "payment.failed", payload: { payment: { entity: { id: "pay_TESTFAIL1", order_id: created.orderId, error_description: "Card declined." } } } });
+    expect(paymentRow(created.bookingId)).toMatchObject({ status: "failed", failure_reason: "Card declined." });
+    expect((await check(created.bookingId)).state).toBe("failed");
+    await webhook({ event: "payment.authorized", payload: { payment: { entity: { id: "pay_TESTGOOD1", order_id: created.orderId, method: "card" } } } });
+    expect(await check(created.bookingId)).toMatchObject({ state: "paid", booking: { status: "awaiting_approval" } });
+  });
+
+  it("stops asking Razorpay about old bookings, and doesn't fail the check when Razorpay is down", async () => {
+    const created = await ordered();
+    world.settings.razorpayDown = true;
+    expect((await check(created.bookingId)).state).toBe("pending");
+    world.settings.razorpayDown = false;
+    clock += 3 * 24 * HOUR;
+    const calls = world.razorpay.length;
+    await check(created.bookingId);
+    expect(world.razorpay).toHaveLength(calls);
+    expect((await app.request("/api/bookings/00000000-0000-4000-8000-000000000000/payment")).status).toBe(404);
+  });
+});
+
+describe("refunds by an owner", () => {
+  const refund = (id: string, body: Partial<RefundRequest>, token = "owner-token") =>
+    post(`/admin/bookings/${id}/refund`, { amountPaise: 329_900, cancel: false, notify: true, ...body }, token);
+  const confirmedSession = async () => {
+    const id = await bookAndPay();
+    await post(`/admin/bookings/${id}/confirm`, {}, "owner-token");
+    return id;
+  };
+
+  it("cancels a session with part of the money back, the calendar event removed, and the client told", async () => {
+    await connectGoogle();
+    const id = await confirmedSession();
+    const body = (await (await refund(id, { amountPaise: 150_000, cancel: true, note: "Siddhesh is travelling." })).json()) as OwnerActionResponse;
+    expect(body.booking).toMatchObject({ status: "refunded", payment: { status: "captured", refundedPaise: 150_000 } });
+    expect(world.razorpay.at(-1)).toMatchObject({ path: "/v1/payments/pay_TESTPAY01/refund", body: { amount: 150_000 } });
+    expect(world.google.some((call) => call.url.includes("/events/event-1"))).toBe(true);
+    expect(world.tables.booking_events!.filter((event) => event.booking_id === id).map((event) => event.kind)).toContain("cancelled_by_owner");
+    const email = world.emails.at(-1)!;
+    expect(email.html).toContain("₹1,500 of your payment is being refunded");
+    expect(email.html).toContain("Siddhesh is travelling.");
+  });
+
+  it("cancels without a refund when the owner chooses nothing back", async () => {
+    const id = await confirmedSession();
+    const before = world.razorpay.length;
+    const body = (await (await refund(id, { amountPaise: 0, cancel: true })).json()) as OwnerActionResponse;
+    expect(body.booking.status).toBe("cancelled");
+    expect(world.razorpay).toHaveLength(before);
+    expect(world.emails.at(-1)?.html).toContain("include a refund. Please message Siddhesh");
+  });
+
+  it("refunds a finished session without changing it, never more than what's left", async () => {
+    const id = await confirmedSession();
+    bookingRow(id).status = "completed";
+    world.settings.refundStatus = "pending";
+    const first = (await (await refund(id, { amountPaise: 100_000, note: "Thank you for your patience." })).json()) as OwnerActionResponse;
+    expect(first.booking.status).toBe("completed");
+    expect(world.tables.booking_events!.at(-1)).toMatchObject({ kind: "refunded_by_owner", note: "Thank you for your patience." });
+    expect(world.emails.at(-1)).toMatchObject({ subject: "Refund on its way: Career Consultation" });
+    expect(world.emails.at(-1)?.html).toContain("₹1,000");
+    // The pending ₹1,000 counts: ₹2,299 is left, not ₹3,299.
+    expect(await errorCode(await refund(id, { amountPaise: 230_000 }))).toBe("too_much");
+    expect(await errorCode(await refund(id, { amountPaise: 50 }))).toBe("too_little");
+    expect((await refund(id, { amountPaise: 229_900, notify: false })).status).toBe(200);
+    expect(world.emails.filter((email) => email.subject.startsWith("Refund on its way"))).toHaveLength(1);
+  });
+
+  it("only charged online payments, and only sessions still to come can be cancelled", async () => {
+    const request = await bookAndPay();
+    expect(await errorCode(await refund(request, {}))).toBe("not_refundable");
+    const id = await confirmedSession().catch(() => "");
+    expect(id).not.toBe("");
+    clock = Date.parse(TUESDAY_10) + HOUR;
+    expect(await errorCode(await refund(id, { cancel: true }))).toBe("cannot_cancel");
+  });
+});
+
+describe("an owner updates a client's details", () => {
+  const update = (body: object, token = "owner-token") =>
+    post("/admin/clients", { email: "asha@example.com", name: "Asha P. Patil", phone: "+919811111111", locale: "mr", ...body }, token);
+
+  it("saves the name, WhatsApp number and language on every booking of theirs, noted in each history", async () => {
+    const first = await bookAndPay();
+    const second = await bookAndPay(undefined, { startsAt: "2026-11-03T05:30:00.000Z" }, "pay_TESTPAY02");
+    const other = await bookAndPay(undefined, ravi, "pay_TESTPAY03");
+    const response = await update({});
+    expect(await response.json()).toEqual({ ok: true, email: "asha@example.com", bookings: 2 });
+    for (const id of [first, second]) {
+      expect(bookingRow(id)).toMatchObject({ contact_name: "Asha P. Patil", contact_phone: "+919811111111", locale: "mr" });
+      expect(world.tables.booking_events!.filter((event) => event.booking_id === id).at(-1)).toMatchObject({ kind: "contact_updated" });
+    }
+    expect(bookingRow(other).contact_name).toBe("Ravi Deshmukh");
+  });
+
+  it("moves bookings and team notes to a corrected email, into its account when it has one", async () => {
+    const id = await bookAndPay();
+    bookingRow(id).user_id = "user-client";
+    world.tables.team_notes!.push({ id: "n1", client_email: "asha@example.com", body: "Prefers evenings" });
+    world.tables.profiles!.push({ id: "user-asha2", email: "asha.patil@example.com" });
+    const body = (await (await update({ newEmail: "Asha.Patil@Example.com" })).json()) as { email: string };
+    expect(body.email).toBe("asha.patil@example.com");
+    expect(bookingRow(id)).toMatchObject({ contact_email: "asha.patil@example.com", user_id: "user-asha2" });
+    expect(world.tables.team_notes![0]).toMatchObject({ client_email: "asha.patil@example.com" });
+    // No account for this one: the booking waits for that email to sign in.
+    await update({ email: "asha.patil@example.com", newEmail: "asha.new@example.com" });
+    expect(bookingRow(id)).toMatchObject({ contact_email: "asha.new@example.com", user_id: null });
+  });
+
+  it("is for owners only, needs a real client and sensible details", async () => {
+    await bookAndPay();
+    expect(await errorCode(await update({}, "team-token"))).toBe("owner_only");
+    expect(await errorCode(await update({ email: "nobody@example.com" }))).toBe("not_found");
+    expect(await errorCode(await update({ name: " " }))).toBe("bad_request");
+    expect(await errorCode(await update({ phone: "98765" }))).toBe("bad_request");
+    expect(bookingRow(world.tables.bookings![0]!.id as string).contact_name).toBe("Asha Patil");
+  });
+});
+
+describe("the team role", () => {
+  it("runs sessions but can't refund, cancel a confirmed session or connect Google Calendar", async () => {
+    const id = await bookAndPay();
+    expect((await post(`/admin/bookings/${id}/confirm`, {}, "team-token")).status).toBe(200);
+    const refused = await post(`/admin/bookings/${id}/refund`, { amountPaise: 100, cancel: false, notify: false }, "team-token");
+    expect(refused.status).toBe(403);
+    expect(await errorCode(refused)).toBe("owner_only");
+    expect(await errorCode(await post(`/admin/bookings/${id}/decline`, {}, "team-token"))).toBe("owner_only");
+    expect(bookingRow(id).status).toBe("confirmed");
+    expect((await post("/admin/google/connect", { returnTo: "https://vidhilikhit.example/dashboard/" }, "team-token")).status).toBe(403);
+    expect((await post("/admin/bookings/" + id + "/refund", { amountPaise: 100, cancel: false, notify: false }, "client-token")).status).toBe(403);
+  });
+
+  it("declines a request (nothing is charged)", async () => {
+    const id = await bookAndPay();
+    expect((await post(`/admin/bookings/${id}/decline`, { note: "Not this week." }, "team-token")).status).toBe(200);
+    expect(bookingRow(id).status).toBe("declined");
+  });
+});
+
 describe("session notes", () => {
   it("are announced to the client by email once written, and the time recorded", async () => {
     const id = await bookAndPay();
@@ -616,6 +802,132 @@ describe("emails around a session", () => {
     world.tables.reviews!.push({ email: "asha@example.com", booking_id: null });
     clock = Date.parse("2026-11-04T10:00:00+05:30");
     expect((await sweep()).reviewsAsked).toBe(0);
+  });
+});
+
+describe("bookings the owner makes", () => {
+  const made = (overrides: Partial<CreateOwnerBookingRequest> = {}): CreateOwnerBookingRequest => ({
+    service: "career-consultation",
+    startsAt: TUESDAY_10,
+    locale: "en",
+    contact: { name: "Asha Patil", email: "Asha@Example.com", phone: "+919876543210" },
+    details: {},
+    payment: { kind: "outside", amountPaise: 150000 },
+    notify: true,
+    ...overrides,
+  });
+  const make = (overrides: Partial<CreateOwnerBookingRequest> = {}, token = "owner-token") => post("/admin/bookings", made(overrides), token);
+  const kinds = (id: string) => world.tables.booking_events!.filter((event) => event.booking_id === id).map((event) => event.kind);
+  const linkTo = (hours: number) => ({ kind: "link" as const, amountPaise: 219900, payBy: new Date(clock + hours * HOUR).toISOString() });
+  const pay = async (id: string, paymentId = "pay_TESTPAY09") => {
+    const orderId = String(paymentRow(id).razorpay_order_id);
+    return post("/bookings/verify", { bookingId: id, orderId, paymentId, signature: await hmacHex("razorpay-secret", `${orderId}|${paymentId}`) });
+  };
+
+  it("paid to Siddhesh: confirmed at once, in the calendar with Meet, the client emailed, in their account", async () => {
+    world.tables.profiles!.push({ id: "user-client", email: "asha@example.com" });
+    await connectGoogle();
+    const response = await make({ note: "Paid by UPI", details: { birth } });
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as CreateOwnerBookingResponse;
+    expect(body).toMatchObject({ calendar: "added", booking: { status: "confirmed", paidBy: "outside", payLink: false, meetUrl: "https://meet.google.com/abc-defg-hij" } });
+    expect(bookingRow(body.booking.id)).toMatchObject({ made_by: "user-owner", paid_by: "outside", amount_paise: 150000, user_id: "user-client", contact_email: "asha@example.com" });
+    expect(world.tables.booking_events!.find((event) => event.booking_id === body.booking.id)).toMatchObject({ kind: "made_by_owner", to_status: "confirmed", note: "Paid by UPI" });
+    expect(world.emails.map((email) => email.key)).toEqual([`confirmed-${body.booking.id}`]);
+    expect(world.razorpay).toHaveLength(0);
+  });
+
+  it("free: says so in the email; the client can't cancel it online, and Siddhesh cancels it without a refund", async () => {
+    world.tables.profiles!.push({ id: "user-client", email: "asha@example.com" });
+    const body = (await (await make({ payment: { kind: "free" } })).json()) as CreateOwnerBookingResponse;
+    expect(body.calendar).toBe("not_connected");
+    expect(bookingRow(body.booking.id)).toMatchObject({ status: "confirmed", paid_by: "free", amount_paise: 0 });
+    expect(world.emails[0]?.html).toContain("Free");
+
+    const cancel = await post(`/bookings/${body.booking.id}/cancel`, {}, "client-token");
+    expect(cancel.status).toBe(409);
+    expect(await errorCode(cancel)).toBe("cannot_cancel");
+
+    await post(`/admin/bookings/${body.booking.id}/decline`, { note: "Siddhesh is travelling" }, "owner-token");
+    expect(bookingRow(body.booking.id).status).toBe("cancelled");
+    expect(kinds(body.booking.id)).toContain("cancelled_by_owner");
+    expect(world.razorpay).toHaveLength(0);
+    const email = world.emails.at(-1)!;
+    expect(email.key).toBe(`declined-${body.booking.id}`);
+    expect(email.html).toContain("Siddhesh is travelling");
+    expect(email.html).not.toContain("refund");
+    expect(email.html).not.toContain("held");
+  });
+
+  it("a payment link: the time waits, the client pays from the status page, and it confirms itself once", async () => {
+    await connectGoogle();
+    const body = (await (await make({ payment: linkTo(3) })).json()) as CreateOwnerBookingResponse;
+    const id = body.booking.id;
+    expect(body.booking).toMatchObject({ status: "held", payLink: true, paidBy: "online" });
+    expect(paymentRow(id)).toMatchObject({ status: "created", amount_paise: 219900 });
+    expect(world.emails.map((email) => email.key)).toEqual([`paylink-${id}`]);
+    expect(world.emails[0]?.html).toContain("Pay and confirm");
+    expect(world.emails[0]?.html).toContain(`/en/book/status/?id=${id}`);
+
+    const checkout = (await (await app.request(`/api/bookings/${id}/checkout`)).json()) as BookingCheckoutResponse;
+    expect(checkout).toMatchObject({ orderId: paymentRow(id).razorpay_order_id, amountPaise: 219900, keyId: "rzp_test_key", contact: { name: "Asha Patil" } });
+
+    const paid = (await (await pay(id)).json()) as BookingResponse;
+    expect(paid.booking).toMatchObject({ status: "confirmed", payLink: false, meetUrl: "https://meet.google.com/abc-defg-hij" });
+    expect(paymentRow(id).status).toBe("captured");
+    expect(kinds(id)).toEqual(["made_by_owner", "paid_link"]);
+    expect(world.emails.slice(1).map((email) => [email.to, email.subject])).toEqual([
+      ["asha@example.com", "Confirmed: Career Consultation, Tuesday, 3 November 2026 at 10:00 am IST"],
+      ["owner@example.com", "Paid: Asha Patil, Tuesday, 3 November 2026 at 10:00 am IST"],
+    ]);
+
+    // The webhook arrives afterwards: nothing more is charged or sent.
+    const event = JSON.stringify({ event: "payment.authorized", payload: { payment: { entity: { id: "pay_TESTPAY09", order_id: paymentRow(id).razorpay_order_id, method: "upi" } } } });
+    await post("/webhooks/razorpay", event, undefined, { "X-Razorpay-Signature": await hmacHex("webhook-secret", event) });
+    expect(world.razorpay.filter((call) => call.path.endsWith("/capture"))).toHaveLength(1);
+    expect(world.emails).toHaveLength(3);
+    expect((await app.request(`/api/bookings/${id}/checkout`)).status).toBe(409);
+  });
+
+  it("a paid link whose time was taken meanwhile waits as a request instead", async () => {
+    const link = (await (await make({ payment: linkTo(3) })).json()) as CreateOwnerBookingResponse;
+    const other = await bookAndPay(undefined, ravi);
+    await post(`/admin/bookings/${other}/confirm`, {}, "owner-token");
+    await pay(link.booking.id);
+    expect(bookingRow(link.booking.id).status).toBe("awaiting_approval");
+    expect(paymentRow(link.booking.id).status).toBe("authorized");
+  });
+
+  it("a link nobody pays is let go at its deadline; Siddhesh can cancel one before, without emailing", async () => {
+    const late = (await (await make({ payment: linkTo(1) })).json()) as CreateOwnerBookingResponse;
+    const dropped = (await (await make({ payment: linkTo(5), startsAt: "2026-11-03T08:30:00.000Z" })).json()) as CreateOwnerBookingResponse;
+    const sent = world.emails.length;
+    await post(`/admin/bookings/${dropped.booking.id}/decline`, {}, "owner-token");
+    expect(bookingRow(dropped.booking.id).status).toBe("cancelled");
+    expect(world.emails).toHaveLength(sent);
+
+    clock += 2 * HOUR;
+    await post("/cron/sweep", {}, undefined, { "x-cron-secret": "cron-secret" });
+    expect(bookingRow(late.booking.id).status).toBe("expired");
+    expect((await app.request(`/api/bookings/${late.booking.id}/checkout`)).status).toBe(409);
+  });
+
+  it("refuses a confirmed time, a past time, a deadline after the session, and anyone outside the team", async () => {
+    const id = await bookAndPay();
+    await post(`/admin/bookings/${id}/confirm`, {}, "owner-token");
+    expect(await errorCode(await make())).toBe("time_taken");
+    expect(await errorCode(await make({ startsAt: "2026-11-01T04:30:00.000Z" }))).toBe("in_past");
+    expect(await errorCode(await make({ startsAt: "2026-11-04T04:30:00.000Z", payment: linkTo(72) }))).toBe("bad_deadline");
+    expect(await errorCode(await make({ payment: { kind: "outside", amountPaise: 0 } }))).toBe("bad_request");
+    expect((await make({}, "client-token")).status).toBe(403);
+  });
+
+  it("offers the owner times for any consultation, with no minimum notice and further ahead", async () => {
+    const owner = (await (await app.request("/api/admin/times?service=career-consultation", { headers: { Authorization: "Bearer owner-token" } })).json()) as OwnerTimesResponse;
+    const clients = ((await (await app.request("/api/bookings/availability?service=career-consultation")).json()) as AvailabilityResponse).days;
+    expect(owner.days.length).toBeGreaterThan(clients.length);
+    expect(owner.days[0]!.slots[0]! < clients.find((day) => day.slots.length > 0)!.slots[0]!).toBe(true);
+    expect((await app.request("/api/admin/times?service=career-consultation", { headers: { Authorization: "Bearer client-token" } })).status).toBe(403);
   });
 });
 

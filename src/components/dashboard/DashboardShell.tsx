@@ -1,7 +1,7 @@
 "use client";
 
 import type { Session } from "@supabase/supabase-js";
-import { ExternalLink, Loader2, ShieldAlert } from "lucide-react";
+import { ExternalLink, Loader2, LockKeyhole, ShieldAlert } from "lucide-react";
 import { domMax, LazyMotion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -31,8 +31,9 @@ type DashboardContextValue = {
   firstName: string;
   /** The signed-in person's email (lowercase). */
   email: string;
-  /** The owner manages the team; admins help with everything else. */
+  /** Owners see and do everything; team members (`admin`) run bookings and the website, without money. */
   role: Exclude<AccountRole, "client">;
+  isOwner: boolean;
   content: DashboardContent;
   /** Counts the waiting requests and reviews again (after acting on one). */
   refreshRequests: () => void;
@@ -48,6 +49,27 @@ export const useDashboard = (): DashboardContextValue => {
 };
 
 type Access = { status: "loading" } | { status: "ready"; role: AccountRole } | { status: "error" };
+
+/**
+ * An owners-only page (Payments, Team, Settings): team members get a polite
+ * stop instead (the database and backend refuse them anyway).
+ */
+export function OwnerOnly({ children }: { children: ReactNode }) {
+  const { isOwner, content } = useDashboard();
+  if (isOwner) return children;
+  return (
+    <div className="mx-auto mt-10 max-w-md rounded-[2rem] border border-border bg-surface p-7 text-center shadow-sm">
+      <span className="mx-auto grid size-12 place-items-center rounded-full bg-accent/15 text-accent-ink">
+        <LockKeyhole className="size-6" aria-hidden />
+      </span>
+      <h1 className="mt-4 font-display text-2xl font-semibold text-fg">{content.gate.ownerOnlyTitle}</h1>
+      <p className="mt-2 text-sm text-muted">{content.gate.ownerOnlyText}</p>
+      <Link href="/dashboard/" className={cn(buttonClasses({ variant: "secondary" }), "mt-6")}>
+        {content.gate.ownerOnlyBack}
+      </Link>
+    </div>
+  );
+}
 
 /** The account page, where signing in happens (in the site's default language). */
 const accountPath = `/${i18nConfig.defaultLocale}/account/`;
@@ -175,13 +197,14 @@ export function DashboardShell({ content, children }: { content: DashboardConten
       firstName: firstNameOf(fullName),
       email,
       role: access.role,
+      isOwner: access.role === "owner",
       content,
       refreshRequests,
     };
     body = children;
   }
 
-  const navProps = { content, counts, person, signingOut, onSignOut: leave };
+  const navProps = { content, counts, person, signingOut, onSignOut: leave, isOwner: access.status === "ready" && access.role === "owner" };
 
   const frame = (
       <div className={cn("min-h-dvh", allowed && "lg:pl-64")}>

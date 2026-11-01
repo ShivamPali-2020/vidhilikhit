@@ -4,19 +4,25 @@ import { meetLink } from "../../../src/lib/booking-rules/meet.ts";
 import type {
   AddMeetRequest,
   ConfirmRequest,
+  CreateOwnerBookingRequest,
+  CreateOwnerBookingResponse,
   GoogleConnectResponse,
   GoogleStatusResponse,
   OwnerActionResponse,
   OwnerTimesResponse,
+  RefundRequest,
   RescheduleRequest,
   ShareNotesRequest,
   ShareNotesResponse,
+  UpdateClientRequest,
+  UpdateClientResponse,
 } from "../../../src/types/api.ts";
 import type { BookingService } from "./booking-service.ts";
+import { detailsSchema, PHONE } from "./bookings.ts";
 import type { BackendEnv } from "./env.ts";
 import { readState, signState } from "./google.ts";
 import { bearerToken, failure, UUID, type Fetch } from "./http.ts";
-import { isAdmin, visitorFrom } from "./supabase.ts";
+import { roleOf, visitorFrom } from "./supabase.ts";
 
 /** The connect step must finish within this long. */
 const CONNECT_MINUTES = 10;
@@ -25,6 +31,40 @@ const confirmBody = z.object({ startsAt: z.iso.datetime().optional() }) satisfie
 const rescheduleBody = z.object({ startsAt: z.iso.datetime() }) satisfies z.ZodType<RescheduleRequest>;
 const shareNotesBody = z.object({ files: z.number().int().min(0).max(100) }) satisfies z.ZodType<ShareNotesRequest>;
 const addMeetBody = z.object({ url: z.string().max(300).optional() }) satisfies z.ZodType<AddMeetRequest>;
+const refundBody = z.object({
+  amountPaise: z.number().int().min(0).max(10_000_000),
+  cancel: z.boolean(),
+  note: z.string().max(400).optional(),
+  notify: z.boolean(),
+}) satisfies z.ZodType<RefundRequest>;
+const clientBody = z.object({
+  email: z.email().max(254),
+  name: z.string().trim().min(1).max(80),
+  phone: z.union([z.literal(""), z.string().regex(PHONE)]),
+  locale: z.enum(["en", "hi", "mr"]),
+  newEmail: z.email().max(254).optional(),
+}) satisfies z.ZodType<UpdateClientRequest>;
+
+/** ₹1 (Razorpay's least) to ₹1,00,000. */
+const amountPaise = z.number().int().min(100).max(10_000_000);
+const ownerBookingBody = z.object({
+  service: z.string().min(1).max(80),
+  startsAt: z.iso.datetime(),
+  locale: z.enum(["en", "hi", "mr"]),
+  contact: z.object({
+    name: z.string().trim().min(1).max(80),
+    email: z.email().max(254),
+    phone: z.union([z.literal(""), z.string().regex(PHONE)]),
+  }),
+  details: detailsSchema,
+  payment: z.discriminatedUnion("kind", [
+    z.object({ kind: z.literal("outside"), amountPaise }),
+    z.object({ kind: z.literal("free") }),
+    z.object({ kind: z.literal("link"), amountPaise, payBy: z.iso.datetime() }),
+  ]),
+  note: z.string().max(400).optional(),
+  notify: z.boolean(),
+}) satisfies z.ZodType<CreateOwnerBookingRequest>;
 
 /** Only pages of the website (or local development) may be returned to after connecting Google. */
 const allowedReturn = (env: BackendEnv, returnTo: string): string | null => {
@@ -38,28 +78,48 @@ const allowedReturn = (env: BackendEnv, returnTo: string): string | null => {
 };
 
 /**
- * The owner's and admins' routes (`/admin/*`), each checked with the
- * person's session and `is_admin()`:
+ * The owner's and the team's routes (`/admin/*`), each checked with the
+ * person's session and `my_role()`. Refunds, cancelling a confirmed session,
+ * changing a client's details and connecting Google Calendar are for owners only:
+ * - `POST /admin/bookings`: a booking made for a client (paid to Siddhesh, free, or a payment link)
+ * - `GET /admin/times?service=<slug>`: open times for booking a consultation (no minimum notice)
  * - `POST /admin/bookings/:id/confirm` (optionally `{ startsAt }`: confirm at another time)
  * - `POST /admin/bookings/:id/reschedule` (`{ startsAt }`: move a confirmed session)
  * - `GET /admin/bookings/:id/times`: open times the booking can move to
- * - `POST /admin/bookings/:id/decline`
+ * - `POST /admin/bookings/:id/decline` (a confirmed session: owners only)
+ * - `POST /admin/bookings/:id/refund` (owners only; `RefundRequest`)
+ * - `POST /admin/clients` (owners only; `UpdateClientRequest`): a client's contact details on all their bookings
  * - `POST /admin/bookings/:id/meet` (optionally `{ url }`): a meeting link for a confirmed session without one
  * - `POST /admin/bookings/:id/notes/share` (`{ files }`): emails the client that their session notes are ready
- * - `GET /admin/google`, `POST /admin/google/connect`, `POST /admin/google/disconnect`
+ * - `GET /admin/google`, `POST /admin/google/connect`, `POST /admin/google/disconnect` (connecting: owners only)
  */
 export const ownerRoutes = (env: BackendEnv, fetcher: Fetch, service: BookingService) => {
-  const app = new Hono<{ Variables: { userId: string } }>();
+  const app = new Hono<{ Variables: { userId: string; owner: boolean } }>();
 
   app.use("*", async (c, next) => {
     const token = bearerToken(c.req.header("Authorization"));
     if (!token) return c.json(failure("unauthorized", "Sign in first."), 401);
     const visitor = await visitorFrom(env, fetcher, token);
     if (!visitor) return c.json(failure("unauthorized", "Sign in again."), 401);
-    if (!(await isAdmin(env, fetcher, token))) return c.json(failure("forbidden", "Only Siddhesh and his team can do this."), 403);
+    const role = await roleOf(env, fetcher, token);
+    if (role === "client") return c.json(failure("forbidden", "Only Siddhesh and his team can do this."), 403);
     if (!service.ready) return c.json(failure("not_configured", "Online booking isn't set up yet."), 503);
     c.set("userId", visitor.id);
+    c.set("owner", role === "owner");
     await next();
+  });
+
+  const ownersOnly = () => failure("owner_only", "Only an owner can do this.");
+
+  app.post("/bookings", async (c) => {
+    const body = ownerBookingBody.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json(failure("bad_request", "Check the booking details."), 400);
+    return c.json({ ok: true, ...(await service.createByOwner(body.data, c.get("userId"))) } satisfies CreateOwnerBookingResponse);
+  });
+
+  app.get("/times", async (c) => {
+    const slug = c.req.query("service") ?? "";
+    return c.json({ ok: true, days: await service.ownerServiceTimes(slug) } satisfies OwnerTimesResponse);
   });
 
   app.post("/bookings/:id/confirm", async (c) => {
@@ -90,8 +150,25 @@ export const ownerRoutes = (env: BackendEnv, fetcher: Fetch, service: BookingSer
     const id = c.req.param("id");
     if (!UUID.test(id)) return c.json(failure("not_found", "No such booking."), 404);
     const body = z.object({ note: z.string().max(400).optional() }).safeParse(await c.req.json().catch(() => ({})));
-    const booking = await service.decline(id, body.success ? (body.data.note ?? "") : "");
+    const booking = await service.decline(id, body.success ? (body.data.note ?? "") : "", c.get("owner"));
     return c.json({ ok: true, booking } satisfies OwnerActionResponse);
+  });
+
+  app.post("/bookings/:id/refund", async (c) => {
+    if (!c.get("owner")) return c.json(ownersOnly(), 403);
+    const id = c.req.param("id");
+    if (!UUID.test(id)) return c.json(failure("not_found", "No such booking."), 404);
+    const body = refundBody.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json(failure("bad_request", "Check the refund amount."), 400);
+    const booking = await service.refundByOwner(id, body.data);
+    return c.json({ ok: true, booking } satisfies OwnerActionResponse);
+  });
+
+  app.post("/clients", async (c) => {
+    if (!c.get("owner")) return c.json(ownersOnly(), 403);
+    const body = clientBody.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json(failure("bad_request", "Check the client's details."), 400);
+    return c.json({ ok: true, ...(await service.updateClient(body.data)) } satisfies UpdateClientResponse);
   });
 
   app.post("/bookings/:id/meet", async (c) => {
@@ -119,6 +196,7 @@ export const ownerRoutes = (env: BackendEnv, fetcher: Fetch, service: BookingSer
   });
 
   app.post("/google/connect", async (c) => {
+    if (!c.get("owner")) return c.json(ownersOnly(), 403);
     if (!service.google.configured) return c.json(failure("not_configured", "Google Calendar isn't set up yet."), 503);
     const body = z.object({ returnTo: z.string().max(500) }).safeParse(await c.req.json().catch(() => null));
     const returnTo = body.success ? allowedReturn(env, body.data.returnTo) : null;
@@ -128,6 +206,7 @@ export const ownerRoutes = (env: BackendEnv, fetcher: Fetch, service: BookingSer
   });
 
   app.post("/google/disconnect", async (c) => {
+    if (!c.get("owner")) return c.json(ownersOnly(), 403);
     if (!service.google.configured) return c.json(failure("not_configured", "Google Calendar isn't set up yet."), 503);
     await service.google.disconnect();
     return c.json({ ok: true, connected: false, email: null, connectedAt: null } satisfies GoogleStatusResponse);

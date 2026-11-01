@@ -55,10 +55,13 @@ const merged = (booking: AccountBooking, updated: PublicBooking): AccountBooking
   meetUrl: updated.meetUrl,
   confirmBy: updated.confirmBy,
   payment: updated.payment,
+  payBy: updated.payLink ? updated.holdExpiresAt : null,
 });
 
 /** "Held, not charged", "Paid · Refunded ₹1,099.50", "Released"… */
 const paymentLabel = (booking: AccountBooking, labels: AccountContent["account"]["bookings"]["payment"], locale: Locale): string | null => {
+  if (booking.paidBy === "outside") return labels.outside;
+  if (booking.paidBy === "free") return null;
   const payment = booking.payment;
   if (!payment || payment.status === "created") return null;
   if (payment.status === "failed") return labels.failed;
@@ -172,7 +175,8 @@ export function AccountBookings({ bookings, content, serviceNames, locale, now, 
         <ul className="mt-5 space-y-3">
           {[...upcoming, ...past].map((booking) => {
             const isUpcoming = upcoming.includes(booking);
-            const terms = isUpcoming
+            // Paid to Siddhesh directly, or free: changed through him (WhatsApp), not cancelled here.
+            const terms = isUpcoming && booking.paidBy === "online"
               ? cancellationTerms({ status: booking.status, startsAt: booking.startsAt, amountPaise: booking.amountPaise, now, rules: bookingConfig })
               : null;
             const payment = paymentLabel(booking, content.payment, locale);
@@ -194,9 +198,12 @@ export function AccountBookings({ bookings, content, serviceNames, locale, now, 
                 </div>
                 <p className="mt-1 text-sm text-fg">{formatDateTime(booking.startsAt, locale, IST)}</p>
                 <p className="mt-0.5 text-xs text-muted">
-                  {fillTemplate(content.reference, { reference: booking.reference })} · {formatInr(booking.amountPaise / 100, locale)}
+                  {fillTemplate(content.reference, { reference: booking.reference })} · {booking.paidBy === "free" ? content.payment.free : formatInr(booking.amountPaise / 100, locale)}
                   {payment ? ` · ${payment}` : ""}
                 </p>
+                {booking.payBy && Date.parse(booking.payBy) > now ? (
+                  <p className="mt-1 text-xs font-medium text-accent-ink">{fillTemplate(content.payBy, { deadline: formatDateTime(booking.payBy, locale, IST) })}</p>
+                ) : null}
                 {booking.status === "awaiting_approval" && booking.confirmBy ? (
                   <p className="mt-1 text-xs text-accent-ink">
                     {fillTemplate(content.confirmBy, { deadline: formatDateTime(booking.confirmBy, locale, IST) })}
@@ -216,6 +223,16 @@ export function AccountBookings({ bookings, content, serviceNames, locale, now, 
                       <Video className="size-4" aria-hidden />
                       {content.join}
                     </a>
+                  ) : null}
+                  {booking.payBy && Date.parse(booking.payBy) > now ? (
+                    <LocalizedLink
+                      href={`/book/status/?id=${booking.id}`}
+                      locale={locale}
+                      className="inline-flex h-10 items-center gap-1.5 rounded-full bg-primary px-4 text-sm font-semibold text-on-primary transition-colors hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    >
+                      {content.pay}
+                      <ChevronRight className="size-4" aria-hidden />
+                    </LocalizedLink>
                   ) : null}
                   <LocalizedLink
                     href={`/book/status/?id=${booking.id}`}

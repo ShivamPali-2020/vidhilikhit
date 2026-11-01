@@ -1,17 +1,19 @@
 "use client";
 
-import { ArrowLeft, ChevronRight, RotateCw, UserRound } from "lucide-react";
+import { ArrowLeft, CalendarPlus, ChevronRight, PencilLine, RotateCw, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useEffectEvent, useState } from "react";
-import { Button } from "@/components/common/Button";
+import { Button, buttonClasses } from "@/components/common/Button";
 import { clientsFrom } from "@/lib/dashboard/clients";
 import { loadClient } from "@/lib/dashboard/client-data";
 import { fillTemplate, formatLongDate, formatPaise, formatWeekdayDateTime } from "@/lib/format";
+import { cn } from "@/lib/utils/cn";
 import type { BirthDetails, ClientSummary, DashboardBooking, DashboardReview } from "@/types";
 import { useDashboard } from "../DashboardShell";
 import { TeamNotes } from "../notes/TeamNotes";
-import { ContactLinks, IST, StatusPill } from "../parts";
+import { amountLabel, ContactLinks, dotted, IST, StatusPill } from "../parts";
 import { Panel } from "../ui/controls";
+import { EditClient } from "./EditClient";
 
 type Load =
   | { status: "waiting" }
@@ -23,12 +25,14 @@ type Load =
 const birthLine = (birth: BirthDetails) => [birth.name, formatLongDate(birth.date, "en"), birth.time, birth.place.name].filter(Boolean).join(" · ");
 
 /**
- * One client (`/dashboard/client/?email=…`): how to reach them, their totals,
- * birth details, every booking (each opens), the team's private notes, and
- * the reviews they sent.
+ * One client (`/dashboard/client/?email=…`): how to reach them, their totals
+ * (owners), birth details, every booking (each opens), the team's private
+ * notes, and the reviews they sent. Owners edit their contact details
+ * (`EditClient`), saved on every booking of theirs.
  */
 export function ClientDetail({ serviceNames }: { serviceNames: Record<string, string> }) {
-  const { content } = useDashboard();
+  const { content, isOwner } = useDashboard();
+  const [editing, setEditing] = useState(false);
   const c = content.clients.detail;
   const [email, setEmail] = useState<string | null>(null);
   const [load, setLoad] = useState<Load>({ status: "waiting" });
@@ -69,6 +73,14 @@ export function ClientDetail({ serviceNames }: { serviceNames: Record<string, st
     };
   }, [email, attempt]);
 
+  /** Saved: the page follows a corrected email, and loads again. */
+  const saved = (next: string) => {
+    if (next !== email) window.history.replaceState(null, "", `?email=${encodeURIComponent(next)}`);
+    setEditing(false);
+    setEmail(next);
+    setAttempt((count) => count + 1);
+  };
+
   const back = (
     <Link href="/dashboard/clients/" className="inline-flex items-center gap-1.5 text-sm font-medium text-muted transition-colors hover:text-fg">
       <ArrowLeft className="size-4" aria-hidden />
@@ -105,7 +117,8 @@ export function ClientDetail({ serviceNames }: { serviceNames: Record<string, st
   const stats = [
     { label: c.stats.sessions, value: String(summary.sessions) },
     { label: c.stats.bookings, value: String(summary.bookings) },
-    { label: c.stats.paid, value: formatPaise(summary.paidPaise, "en") },
+    // Team members see no money.
+    ...(summary.paidPaise === null ? [] : [{ label: c.stats.paid, value: formatPaise(summary.paidPaise, "en") }]),
   ];
 
   return (
@@ -133,10 +146,21 @@ export function ClientDetail({ serviceNames }: { serviceNames: Record<string, st
             </p>
           </div>
         </div>
-        <div className="mt-4">
+        <div className="mt-4 flex flex-wrap items-center gap-2">
           <ContactLinks booking={latest} labels={content.booking.contact} />
+          <Link href={`/dashboard/booking/new/?email=${encodeURIComponent(summary.email)}`} className={buttonClasses({ variant: "secondary" })}>
+            <CalendarPlus className="size-4" aria-hidden />
+            {content.newBooking.forClient}
+          </Link>
+          {isOwner && !editing ? (
+            <Button variant="ghost" onClick={() => setEditing(true)}>
+              <PencilLine className="size-4" aria-hidden />
+              {c.edit.button}
+            </Button>
+          ) : null}
         </div>
-        <dl className="mt-5 grid grid-cols-3 gap-3">
+        {editing ? <EditClient key={summary.email} client={summary} onSaved={saved} onClose={() => setEditing(false)} /> : null}
+        <dl className={cn("mt-5 grid gap-3", stats.length === 3 ? "grid-cols-3" : "grid-cols-2")}>
           {stats.map((stat) => (
             <div key={stat.label} className="rounded-2xl bg-subtle/70 p-3 sm:p-4">
               <dt className="text-xs font-medium text-muted">{stat.label}</dt>
@@ -159,7 +183,7 @@ export function ClientDetail({ serviceNames }: { serviceNames: Record<string, st
                     <span className="min-w-0 flex-1">
                       <span className="block font-medium text-fg">{formatWeekdayDateTime(booking.startsAt, "en", IST)}</span>
                       <span className="block truncate text-sm text-muted">
-                        {serviceNames[booking.serviceSlug] ?? booking.serviceSlug} · {formatPaise(booking.amountPaise, "en")} · {booking.reference}
+                        {dotted(serviceNames[booking.serviceSlug] ?? booking.serviceSlug, amountLabel(booking, content.booking.payment.free), booking.reference)}
                       </span>
                     </span>
                     <StatusPill status={booking.status} labels={content.booking.statuses} />

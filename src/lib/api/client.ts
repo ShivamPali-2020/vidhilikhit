@@ -2,18 +2,25 @@ import { getPublicEnv } from "@/config/env";
 import type {
   ApiErrorBody,
   AvailabilityResponse,
+  BookingCheckoutResponse,
   BookingResponse,
   CancelBookingResponse,
   CreateOrderRequest,
   CreateOrderResponse,
+  CreateOwnerBookingRequest,
+  CreateOwnerBookingResponse,
   GoogleConnectResponse,
   GoogleStatusResponse,
   HealthResponse,
   OwnerActionResponse,
   OwnerTimesResponse,
+  PaymentCheckResponse,
   PublishResponse,
   PublishStatusResponse,
+  RefundRequest,
   ShareNotesResponse,
+  UpdateClientRequest,
+  UpdateClientResponse,
   UpdateBookingDetailsRequest,
   VerifyPaymentRequest,
   WelcomeResponse,
@@ -75,6 +82,8 @@ export const api = {
   verifyPayment: (body: VerifyPaymentRequest) => post<BookingResponse>("/bookings/verify", body),
   /** A booking for its status page. */
   booking: (id: string) => request<BookingResponse>(`/bookings/${encodeURIComponent(id)}`),
+  /** How the booking's payment stands, asking Razorpay too (paid, failed or still pending). */
+  paymentCheck: (id: string) => request<PaymentCheckResponse>(`/bookings/${encodeURIComponent(id)}/payment`),
   /** Cancels the visitor's own booking (released or refunded under the policy). */
   cancelBooking: (id: string, token: string) => post<CancelBookingResponse>(`/bookings/${encodeURIComponent(id)}/cancel`, {}, token),
 
@@ -91,9 +100,20 @@ export const api = {
   /** Owner: the open times a booking can move to (no minimum notice). */
   ownerTimes: (id: string, token: string) =>
     request<OwnerTimesResponse>(`/admin/bookings/${encodeURIComponent(id)}/times`, { headers: auth(token) }),
+  /** Owner: open times for booking a consultation himself (no minimum notice). */
+  ownerServiceTimes: (service: string, token: string) =>
+    request<OwnerTimesResponse>(`/admin/times?service=${encodeURIComponent(service)}`, { headers: auth(token) }),
+  /** Owner: makes a booking for a client (paid to him, free, or a payment link). */
+  createOwnerBooking: (body: CreateOwnerBookingRequest, token: string) => post<CreateOwnerBookingResponse>("/admin/bookings", body, token),
+  /** What Razorpay Checkout needs to pay a payment link (the status page). */
+  bookingCheckout: (id: string) => request<BookingCheckoutResponse>(`/bookings/${encodeURIComponent(id)}/checkout`),
   /** Owner: declines a booking, with an optional note for the client. */
   declineBooking: (id: string, note: string, token: string) =>
     post<OwnerActionResponse>(`/admin/bookings/${encodeURIComponent(id)}/decline`, { note }, token),
+  /** Owners: money back on a charged online payment, optionally cancelling the session (the client is emailed when `notify`). */
+  refundBooking: (id: string, body: RefundRequest, token: string) => post<OwnerActionResponse>(`/admin/bookings/${encodeURIComponent(id)}/refund`, body, token),
+  /** Owners: a client's contact details on all their bookings (a new email moves them). */
+  updateClient: (body: UpdateClientRequest, token: string) => post<UpdateClientResponse>("/admin/clients", body, token),
   /** Owner: emails the client that their session notes (and `files` files) are ready in their account. */
   shareNotes: (id: string, files: number, token: string) => post<ShareNotesResponse>(`/admin/bookings/${encodeURIComponent(id)}/notes/share`, { files }, token),
   /** Owner: which Google account takes bookings. */

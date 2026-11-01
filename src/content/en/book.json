@@ -91,7 +91,22 @@
           "notConfigured": "Online booking isn't open yet. Please message Siddhesh on WhatsApp.",
           "missing": "Some details are missing. Please check the steps above."
         },
-        "checkoutDescription": "{service} · {date}"
+        "checkoutDescription": "{service} · {date}",
+        "check": {
+          "checking": "Checking your payment",
+          "checkingText": "This usually takes a few seconds. Please keep this page open.",
+          "left": "Checking for up to {time} more",
+          "paid": "Payment successful",
+          "paidText": "Opening your booking…",
+          "failed": "Payment didn't go through",
+          "failedText": "No money was taken. If any left your account, it comes back by itself within 5–7 working days.",
+          "reason": "Razorpay says: {reason}",
+          "retry": "Try again",
+          "timeout": "We haven't heard back yet",
+          "timeoutText": "Some payments, like UPI, take a little longer. If money left your account, your booking updates by itself and we'll email you.",
+          "checkAgain": "Check again",
+          "help": "Message Siddhesh"
+        }
       },
       "summary": {
         "title": "Your booking",
@@ -140,6 +155,17 @@
         },
         "confirmBy": "Siddhesh confirms by {deadline}.",
         "cancelledLate": "This booking is cancelled. It was less than 24 hours before the session, so no refund applies.",
+        "cancelledOutside": "This booking is cancelled. Siddhesh will settle anything you paid him directly.",
+        "cancelledUnpaid": "This booking is cancelled. Nothing was charged.",
+        "payLink": {
+          "title": "Pay to confirm your session",
+          "text": "Siddhesh has set this time for you. Pay {amount} to confirm it, and you'll get the Google Meet link straight away.",
+          "deadline": "Please pay by {deadline}.",
+          "button": "Pay {amount}",
+          "paying": "Opening the payment…",
+          "failed": "The payment window couldn't open. Please try again.",
+          "checkout": "{service}, {date}"
+        },
         "timeline": { "paid": "Booked and paid", "confirm": "Siddhesh confirms", "session": "Your session" },
         "payment": {
           "held": "Held, not charged: {amount}",
@@ -147,7 +173,9 @@
           "refunded": "Refunded: {amount}",
           "released": "Released: {amount}",
           "failed": "The payment didn't go through",
-          "pending": "Waiting for payment"
+          "pending": "Waiting for payment",
+          "outside": "Paid to Siddhesh directly",
+          "free": "Free session"
         },
         "join": "Join Google Meet",
         "addToCalendar": "Add to Google Calendar",

@@ -152,11 +152,14 @@ describe("availability and team", () => {
   });
 
   describe("the team", () => {
-    it("is listed for admins with names, booking emails and last sign-in; clients get nothing", async () => {
+    it("is listed for owners with names, booking emails and last sign-in; the team and clients get nothing", async () => {
       await t.asOwner();
       await t.db.query("update auth.users set last_sign_in_at = '2026-10-30T10:00:00Z' where id = $1", [owner]);
       await t.db.query("insert into public.admin_emails (email) values ('new-helper@example.com')");
+      // Owners only since 20261101140000_team_role.sql.
       await t.asUser(admin);
+      expect(await count("select 1 from public.team()")).toBe(0);
+      await t.asUser(owner);
       const { rows } = await t.db.query("select email, name, is_owner, notify, last_sign_in_at from public.team()");
       expect(rows).toEqual([
         { email: "siddhesh@example.com", name: "", is_owner: true, notify: true, last_sign_in_at: new Date("2026-10-30T10:00:00Z") },
@@ -179,7 +182,7 @@ describe("availability and team", () => {
       ]);
     });
 
-    it("lets an admin change only their own row, and nobody make an owner from the website", async () => {
+    it("lets only owners change the team (not even a team member's own row), and nobody make an owner from the website", async () => {
       await t.asUser(admin);
       await t.db.query("update public.admin_emails set notify = false, name = 'Priya K' where email = 'assistant@example.com'");
       await t.db.query("update public.admin_emails set name = 'Not me' where email = 'siddhesh@example.com'");
@@ -193,7 +196,7 @@ describe("availability and team", () => {
       await t.asOwner();
       const { rows } = await t.db.query("select email, name, notify, is_owner from public.admin_emails where email <> 'new-helper@example.com' order by email");
       expect(rows).toEqual([
-        { email: "assistant@example.com", name: "Priya K", notify: false, is_owner: false },
+        { email: "assistant@example.com", name: "Priya", notify: true, is_owner: false },
         { email: "siddhesh@example.com", name: "", notify: false, is_owner: true },
       ]);
     });

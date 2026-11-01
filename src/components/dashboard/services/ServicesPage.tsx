@@ -49,7 +49,7 @@ const unpublished = (documents: Record<string, ContentDocument | undefined>): Se
  * details and words, or add a new one. Everything goes live with Publish.
  */
 export function ServicesPage() {
-  const { content } = useDashboard();
+  const { content, isOwner } = useDashboard();
   const s = content.services;
   const toast = useToast();
   const { refresh: refreshPublish, setSheetOpen } = usePublish();
@@ -80,10 +80,12 @@ export function ServicesPage() {
         <h1 className="font-display text-3xl font-semibold text-fg">{s.title}</h1>
         <p className="mt-1 max-w-2xl text-muted">{s.text}</p>
       </div>
-      <Link href="/dashboard/service/?new=1" className={buttonClasses()}>
-        <Plus className="size-4" aria-hidden />
-        {s.add}
-      </Link>
+      {isOwner ? (
+        <Link href="/dashboard/service/?new=1" className={buttonClasses()}>
+          <Plus className="size-4" aria-hidden />
+          {s.add}
+        </Link>
+      ) : null}
     </header>
   );
 
@@ -141,7 +143,7 @@ export function ServicesPage() {
   return (
     <div className="space-y-6">
       {header}
-      <Panel title={s.title} text={s.hiddenHint}>
+      <Panel title={s.title} text={isOwner ? s.hiddenHint : s.teamNote}>
         <ul className="space-y-2">
           {list.map((service, index) => {
             const name = english.items[service.slug]?.name ?? service.slug;
@@ -155,7 +157,8 @@ export function ServicesPage() {
                   service.featured ? "border-accent-ink/40" : "border-border",
                 )}
               >
-                <div className="flex shrink-0 flex-col">
+                {/* Order, featuring and showing are the owners' (the `services` draft). */}
+                <div className={cn("flex shrink-0 flex-col", !isOwner && "hidden")}>
                   <button
                     type="button"
                     disabled={index === 0}
@@ -196,18 +199,20 @@ export function ServicesPage() {
                 <div className="ml-auto flex items-center gap-1 sm:ml-0">
                   <button
                     type="button"
+                    disabled={!isOwner}
                     onClick={() => update(service.slug, { featured: !service.featured })}
                     aria-pressed={Boolean(service.featured)}
                     aria-label={fillTemplate(s.feature, { name })}
                     title={s.featured}
                     className={cn(
-                      "grid size-10 place-items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+                      "grid size-10 place-items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:pointer-events-none",
                       service.featured ? "text-accent-ink" : "text-muted hover:bg-subtle hover:text-fg",
+                      !isOwner && !service.featured && "invisible",
                     )}
                   >
                     <Star className={cn("size-4", service.featured && "fill-current")} aria-hidden />
                   </button>
-                  <Switch checked={!service.hidden} onChange={(shown) => update(service.slug, { hidden: !shown })} label={fillTemplate(s.showName, { name })} className="mx-1" />
+                  <Switch checked={!service.hidden} onChange={(shown) => update(service.slug, { hidden: !shown })} label={fillTemplate(s.showName, { name })} disabled={!isOwner} className="mx-1" />
                   <Link
                     href={`/dashboard/service/?slug=${service.slug}`}
                     className="inline-flex h-10 items-center gap-0.5 rounded-full pl-3 pr-2 text-sm font-semibold text-accent-ink transition-colors hover:bg-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"

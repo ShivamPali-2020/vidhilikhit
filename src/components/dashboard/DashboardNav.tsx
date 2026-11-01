@@ -42,6 +42,8 @@ type NavItem = {
   matches: (path: string) => boolean;
   /** Which count shows on it. */
   badge?: keyof NavCounts;
+  /** Only owners see it (money, the team, the business settings). */
+  ownerOnly?: true;
 };
 
 /** Every page of the dashboard, in order; phones show the first three in the tab bar and the rest under More. */
@@ -50,16 +52,19 @@ const NAV: readonly NavItem[] = [
   { key: "bookings", href: "/dashboard/bookings/", icon: CalendarDays, group: "work", badge: "bookings", matches: (path) => path.startsWith("/dashboard/booking") },
   { key: "clients", href: "/dashboard/clients/", icon: Contact, group: "work", matches: (path) => path.startsWith("/dashboard/client") },
   { key: "availability", href: "/dashboard/availability/", icon: Clock3, group: "setup", matches: (path) => path.startsWith("/dashboard/availability") },
-  { key: "payments", href: "/dashboard/payments/", icon: IndianRupee, group: "work", matches: (path) => path.startsWith("/dashboard/payments") },
+  { key: "payments", href: "/dashboard/payments/", icon: IndianRupee, group: "work", ownerOnly: true, matches: (path) => path.startsWith("/dashboard/payments") },
   { key: "services", href: "/dashboard/services/", icon: Sparkles, group: "website", matches: (path) => path.startsWith("/dashboard/service") },
   { key: "pages", href: "/dashboard/pages/", icon: FileText, group: "website", matches: (path) => path.startsWith("/dashboard/page") },
   { key: "reviews", href: "/dashboard/reviews/", icon: MessageSquareQuote, group: "website", badge: "reviews", matches: (path) => path.startsWith("/dashboard/reviews") },
   { key: "rashifal", href: "/dashboard/rashifal/", icon: MoonStar, group: "website", matches: (path) => path.startsWith("/dashboard/rashifal") },
-  { key: "team", href: "/dashboard/team/", icon: Users, group: "setup", matches: (path) => path.startsWith("/dashboard/team") },
-  { key: "settings", href: "/dashboard/settings/", icon: Settings2, group: "setup", matches: (path) => path.startsWith("/dashboard/settings") },
+  { key: "team", href: "/dashboard/team/", icon: Users, group: "setup", ownerOnly: true, matches: (path) => path.startsWith("/dashboard/team") },
+  { key: "settings", href: "/dashboard/settings/", icon: Settings2, group: "setup", ownerOnly: true, matches: (path) => path.startsWith("/dashboard/settings") },
 ];
 
 const TAB_COUNT = 3;
+
+/** The pages this person may open: everything for owners, no owners-only pages for team members. */
+const navFor = (isOwner: boolean) => NAV.filter((item) => isOwner || !item.ownerOnly);
 
 /** A badge's spoken label: "2 to confirm", "1 waiting". */
 const badgeLabel = (badge: keyof NavCounts, counts: NavCounts, content: DashboardContent) =>
@@ -72,6 +77,7 @@ type NavProps = {
   person: { name: string; email: string; initial: string };
   signingOut: boolean;
   onSignOut: () => void;
+  isOwner: boolean;
 };
 
 /** The gold count on Bookings. */
@@ -97,7 +103,7 @@ const itemClass = (current: boolean) =>
  * count on Bookings, the publish card when saved changes aren't live, and the
  * signed-in person with Sign out at the foot.
  */
-export function DashboardSidebar({ content, counts, person, signingOut, onSignOut }: NavProps) {
+export function DashboardSidebar({ content, counts, person, signingOut, onSignOut, isOwner }: NavProps) {
   const pathname = usePathname();
   const groups = Object.entries(content.nav.groups) as [NavItem["group"], string][];
   return (
@@ -114,7 +120,7 @@ export function DashboardSidebar({ content, counts, person, signingOut, onSignOu
           <div key={group}>
             <p className="px-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">{title}</p>
             <ul className="mt-2 space-y-1">
-              {NAV.filter((item) => item.group === group).map((item) => {
+              {navFor(isOwner).filter((item) => item.group === group).map((item) => {
                 const current = item.matches(pathname);
                 const Icon = item.icon;
                 return (
@@ -166,12 +172,13 @@ const TAB_CLASS = "relative flex w-full flex-col items-center gap-1 py-2.5 text-
  * Availability, and More, which opens a sheet with the other pages, the
  * website and Sign out.
  */
-export function DashboardTabBar({ content, counts, person, signingOut, onSignOut }: NavProps) {
+export function DashboardTabBar({ content, counts, person, signingOut, onSignOut, isOwner }: NavProps) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const tabs = NAV.slice(0, TAB_COUNT);
-  const rest = NAV.slice(TAB_COUNT);
+  const pages = navFor(isOwner);
+  const tabs = pages.slice(0, TAB_COUNT);
+  const rest = pages.slice(TAB_COUNT);
   const moreCurrent = rest.some((item) => item.matches(pathname));
 
   useEffect(() => {

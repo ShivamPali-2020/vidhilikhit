@@ -76,6 +76,10 @@ export const dashboardSchema = z.object({
     account: text,
     error: text,
     retry: text,
+    /** A team member opened an owners-only page (Payments, Team, Settings). */
+    ownerOnlyTitle: text,
+    ownerOnlyText: text,
+    ownerOnlyBack: text,
   }),
   home: z.object({
     /** "{name}": first name. */
@@ -85,6 +89,8 @@ export const dashboardSchema = z.object({
     stats: z.object({ requests: text, today: text, week: text }),
     requests: z.object({ title: text, text: text, empty: text }),
     sessions: z.object({ title: text, today: text, tomorrow: text, empty: text, all: text }),
+    /** Payment links the team sent, not paid yet; "{time}" in `until`. */
+    links: z.object({ title: text, text: text, until: text }),
   }),
   calendar: z.object({
     title: text,
@@ -97,6 +103,8 @@ export const dashboardSchema = z.object({
     opening: text,
     loading: text,
     notSetUp: text,
+    /** Team members see the connection but can't change it. */
+    ownerOnly: text,
     error: text,
     results: z.object({ connected: text, denied: text, missing_scope: text, failed: text }),
   }),
@@ -109,6 +117,7 @@ export const dashboardSchema = z.object({
     /** "{query}". */
     noMatch: text,
     loading: text,
+    new: text,
   }),
   booking: z.object({
     back: text,
@@ -147,6 +156,50 @@ export const dashboardSchema = z.object({
       refunds: text,
       refundStatuses: z.object({ pending: text, processed: text, failed: text }),
       released: text,
+      /** Paid to Siddhesh directly (`outsideTeam`: as team members read it), a free session, a payment link not paid yet. */
+      outside: text,
+      outsideTeam: text,
+      free: text,
+      link: text,
+      /** A payment link's last attempt failed: "{reason}" (Razorpay's words), or without one. */
+      lastFailed: text,
+      lastFailedPlain: text,
+      /** For team members, who see no amounts. */
+      refundedTeam: text,
+      teamNote: text,
+    }),
+    /**
+     * Owners: money back on a charged online payment (`RefundPanel`), or
+     * cancelling a session with a chosen refund. "{name}", "{amount}" where shown.
+     */
+    refund: z.object({
+      button: text,
+      cancelButton: text,
+      title: text,
+      cancelTitle: text,
+      paid: text,
+      already: text,
+      howMuch: text,
+      full: text,
+      part: text,
+      none: text,
+      amount: text,
+      amountHint: text,
+      tooMuch: text,
+      tooLittle: text,
+      note: text,
+      notePlaceholder: text,
+      notify: text,
+      notifyHint: text,
+      timing: text,
+      cancelText: text,
+      confirmRefund: text,
+      confirmCancel: text,
+      confirmCancelNone: text,
+      done: text,
+      doneCancel: text,
+      doneCancelNone: text,
+      errors: z.object({ too_much: text, too_little: text, refund_failed: text, not_refundable: text, cannot_cancel: text }),
     }),
     history: z.object({
       title: text,
@@ -179,6 +232,10 @@ export const dashboardSchema = z.object({
       declineConfirm: text,
       cancelRefundText: text,
       cancelRefundConfirm: text,
+      /** A session paid to Siddhesh directly, or free: cancelled without a refund on the site. */
+      cancelSession: text,
+      cancelSessionText: text,
+      cancelSessionConfirm: text,
     }),
     done: z.object({
       confirmed: text,
@@ -188,6 +245,7 @@ export const dashboardSchema = z.object({
       movedCalendarFailed: text,
       declined: text,
       refunded: text,
+      cancelled: text,
     }),
     meeting: z.object({
       title: text,
@@ -212,11 +270,70 @@ export const dashboardSchema = z.object({
       /** To the client on WhatsApp, in their language: "{name}", "{time}", "{meet}", "{link}" (their booking page). */
       message: z.object({ en: text, hi: text, mr: text }),
     }),
+    madeByTeam: text,
+    /** A payment link waiting to be paid: "{name}", "{time}" (the deadline) in `text`. */
+    paymentLink: z.object({
+      title: text,
+      text: text,
+      copy: text,
+      copied: text,
+      whatsapp: text,
+      /** To the client on WhatsApp, in their language: "{name}", "{time}", "{amount}", "{link}", "{deadline}". */
+      message: z.object({ en: text, hi: text, mr: text }),
+      /** The same for team members, who don't see the amount (the link's page shows it). */
+      messageTeam: z.object({ en: text, hi: text, mr: text }),
+      cancel: text,
+      cancelText: text,
+      cancelConfirm: text,
+      cancelled: text,
+      expired: text,
+    }),
     errors: z.object({ time_taken: text, time_unavailable: text, generic: text }),
+  }),
+  /** A booking made in the dashboard (`/dashboard/booking/new/`). */
+  newBooking: z.object({
+    title: text,
+    text: text,
+    back: text,
+    /** "{name}" in `picked`. */
+    client: z.object({ title: text, search: text, searchHint: text, noMatch: text, picked: text, clear: text, name: text, email: text, emailHint: text, phone: text, language: text }),
+    /** "{price}", "{minutes}" in `facts`. */
+    service: z.object({ title: text, label: text, choose: text, facts: text, hidden: text }),
+    /** "{time}" in `chosen`. */
+    time: z.object({ title: text, text: text, pickService: text, other: text, otherText: text, open: text, date: text, start: text, chosen: text }),
+    details: z.object({ title: text, text: text, show: text, hide: text, address: text, question: text, note: text }),
+    /** "{time}" in `until` and `capped`; `hours` by how many hours from now. */
+    payment: z.object({
+      title: text,
+      label: text,
+      kinds: z.object({ outside: text, free: text, link: text }),
+      outsideText: text,
+      freeText: text,
+      linkText: text,
+      amount: text,
+      amountHint: text,
+      payBy: text,
+      hours: z.object({ "1": text, "3": text, "12": text, "24": text, "48": text }),
+      until: text,
+      capped: text,
+      note: text,
+      notePlaceholder: text,
+    }),
+    notify: text,
+    notifyHint: text,
+    submit: z.object({ outside: text, free: text, link: text }),
+    working: text,
+    missing: z.object({ name: text, email: text, phone: text, service: text, time: text, amount: text, payBy: text }),
+    done: z.object({ confirmed: text, confirmedNoMeet: text, link: text }),
+    errors: z.object({ time_taken: text, in_past: text, bad_deadline: text, payment_unavailable: text, generic: text }),
+    /** The client page's button. */
+    forClient: text,
   }),
   clients: z.object({
     title: text,
     text: text,
+    /** For team members (no money). */
+    textTeam: text,
     loading: text,
     search: text,
     sort: z.object({ label: text, recent: text, paid: text, sessions: text }),
@@ -244,6 +361,23 @@ export const dashboardSchema = z.object({
       bookings: text,
       reviews: text,
       noReviews: text,
+      /** Owners: the client's contact details on all their bookings; "{count}" in `applies`. */
+      edit: z.object({
+        button: text,
+        title: text,
+        name: text,
+        email: text,
+        emailHint: text,
+        phone: text,
+        language: text,
+        applies: text,
+        save: text,
+        cancel: text,
+        saved: text,
+        invalidName: text,
+        invalidEmail: text,
+        invalidPhone: text,
+      }),
     }),
   }),
   payments: z.object({
@@ -251,7 +385,12 @@ export const dashboardSchema = z.object({
     text: text,
     loading: text,
     search: text,
-    filters: z.object({ all: text, captured: text, authorized: text, refunded: text }),
+    filters: z.object({ all: text, captured: text, authorized: text, refunded: text, failed: text }),
+    /** Above the attempts that didn't go through; "{reason}" in `reason`. */
+    failedHint: text,
+    reason: text,
+    noReason: text,
+    followUp: text,
     month: text,
     allMonths: text,
     totals: z.object({ charged: text, refunded: text, net: text, held: text }),
@@ -450,6 +589,8 @@ export const dashboardSchema = z.object({
     /** "{count}". */
     minutes: text,
     hiddenHint: text,
+    /** Team members edit the words only. */
+    teamNote: text,
     editor: z.object({
       back: text,
       newTitle: text,
@@ -779,6 +920,9 @@ export const dashboardSchema = z.object({
     text: text,
     loading: text,
     owner: text,
+    /** A team member's badge, and what each role may do. */
+    member: text,
+    roles: text,
     you: text,
     /** "{time}". */
     signedIn: text,
@@ -799,6 +943,17 @@ export const dashboardSchema = z.object({
     removed: text,
     ownerOnly: text,
     ownersNote: text,
+    makeOwner: text,
+    makeAdmin: text,
+    stepBack: text,
+    /** "{name}" in these. */
+    makeOwnerConfirm: text,
+    makeAdminConfirm: text,
+    stepBackConfirm: text,
+    changeYes: text,
+    nowOwner: text,
+    nowAdmin: text,
+    lastOwner: text,
     add: z.object({
       title: text,
       email: text,

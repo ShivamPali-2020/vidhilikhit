@@ -30,22 +30,24 @@ export const webhookSignatureOk = async (secret: string, body: string, signature
 
 type Order = { id: string; amount: number; currency: string; status: string };
 type Payment = { id: string; status: string; amount: number };
+/** A payment made against an order: `created` (in progress), `authorized`, `captured`, `refunded` or `failed`. */
+export type OrderPayment = { id: string; status: string; method?: string; error_description?: string | null; created_at: number };
 type Refund = { id: string; status: string; amount: number };
 
 /**
- * Razorpay's REST API (orders, capture, refunds) with the key pair. Orders
+ * Razorpay's REST API (orders and their payments, capture, refunds) with the key pair. Orders
  * use manual capture: the client's money is only held until Siddhesh
  * confirms, and Razorpay returns it by itself if he doesn't.
  */
 export const createRazorpay = (env: BackendEnv, fetcher: Fetch) => {
-  const call = async <T>(path: string, body: object): Promise<T> => {
+  const call = async <T>(path: string, body?: object): Promise<T> => {
     const response = await fetcher(`${API}${path}`, {
-      method: "POST",
+      method: body ? "POST" : "GET",
       headers: {
         Authorization: `Basic ${btoa(`${env.razorpayKeyId}:${env.razorpayKeySecret}`)}`,
-        "Content-Type": "application/json",
+        ...(body ? { "Content-Type": "application/json" } : {}),
       },
-      body: JSON.stringify(body),
+      body: body ? JSON.stringify(body) : undefined,
     });
     const result = (await response.json()) as T & { error?: { code?: string; description?: string } };
     if (!response.ok) {
@@ -71,6 +73,11 @@ export const createRazorpay = (env: BackendEnv, fetcher: Fetch) => {
     capture: (paymentId: string, amountPaise: number) => {
       if (!PAYMENT_ID.test(paymentId)) throw new Error("bad payment id");
       return call<Payment>(`/payments/${paymentId}/capture`, { amount: amountPaise, currency: "INR" });
+    },
+    /** Every payment attempted against an order (Razorpay's own word, for when its webhook is late or missing). */
+    orderPayments: async (orderId: string) => {
+      if (!ORDER_ID.test(orderId)) throw new Error("bad order id");
+      return (await call<{ items: OrderPayment[] }>(`/orders/${orderId}/payments`)).items;
     },
     /** Refunds part or all of a charged payment (normal speed, so it costs nothing extra). */
     refund: (paymentId: string, amountPaise: number, notes: Record<string, string>) => {

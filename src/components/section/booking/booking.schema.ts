@@ -109,6 +109,25 @@ export const bookingSchema = z.object({
     errors: z.object({ slotTaken: text, payment: text, checkout: text, network: text, notConfigured: text, missing: text }),
     /** Shown in Razorpay's window: "{service} · {date}". */
     checkoutDescription: text,
+    /**
+     * Checking how a payment ended (asking every few seconds, up to 3
+     * minutes): "{time}" left in `left`, Razorpay's "{reason}" in `reason`.
+     */
+    check: z.object({
+      checking: text,
+      checkingText: text,
+      left: text,
+      paid: text,
+      paidText: text,
+      failed: text,
+      failedText: text,
+      reason: text,
+      retry: text,
+      timeout: text,
+      timeoutText: text,
+      checkAgain: text,
+      help: text,
+    }),
   }),
   summary: z.object({ title: text, when: text, pickTime: text, length: text, mode: text, online: text, total: text, charged: text }),
   statusMeta: z.object({ title: text, description: z.string().min(1).max(200) }),
@@ -126,8 +145,13 @@ export const bookingSchema = z.object({
     confirmBy: text,
     /** A confirmed session cancelled too late for a refund (status `cancelled`, payment charged). */
     cancelledLate: text,
+    /** Cancelled after the client paid Siddhesh directly; cancelled with nothing charged (free, or a payment link never paid). */
+    cancelledOutside: text,
+    cancelledUnpaid: text,
+    /** A payment link Siddhesh sent: "{amount}" in `text` and `button`, "{deadline}", and the Razorpay window's line ("{service}", "{date}"). */
+    payLink: z.object({ title: text, text: text, deadline: text, button: text, paying: text, failed: text, checkout: text }),
     timeline: z.object({ paid: text, confirm: text, session: text }),
-    payment: z.object({ held: text, charged: text, refunded: text, released: text, failed: text, pending: text }),
+    payment: z.object({ held: text, charged: text, refunded: text, released: text, failed: text, pending: text, outside: text, free: text }),
     join: text,
     addToCalendar: text,
     account: text,

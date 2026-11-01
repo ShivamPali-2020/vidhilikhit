@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, Download, RotateCw, Search } from "lucide-react";
+import { ChevronDown, Download, MessageCircle, RotateCw, Search } from "lucide-react";
 import { AnimatePresence, m } from "motion/react";
 import Link from "next/link";
 import { useDeferredValue, useEffect, useState } from "react";
@@ -19,7 +19,7 @@ import { ChoiceChips } from "../ui/controls";
 import { useToast } from "../ui/Toaster";
 
 type Load = { status: "loading" } | { status: "error" } | { status: "ready"; payments: PaymentEntry[] };
-type Filter = "all" | Exclude<PaymentStatus, "created" | "failed">;
+type Filter = "all" | Exclude<PaymentStatus, "created">;
 
 const TONES: Record<PaymentStatus, string> = {
   created: "bg-subtle text-muted",
@@ -29,15 +29,24 @@ const TONES: Record<PaymentStatus, string> = {
   failed: "bg-rose-600/10 text-rose-800 dark:text-rose-300",
 };
 
-/** The month a payment counts in ("2026-11"), India time: when it was charged, else when it was made. */
-const monthOf = (payment: PaymentEntry) => istDate(payment.capturedAt ?? payment.createdAt).slice(0, 7);
+/** When a payment happened: charged, else failed, else made. */
+const whenOf = (payment: PaymentEntry) => payment.capturedAt ?? payment.failedAt ?? payment.createdAt;
+/** The month a payment counts in ("2026-11"), India time. */
+const monthOf = (payment: PaymentEntry) => istDate(whenOf(payment)).slice(0, 7);
+/** WhatsApp to the client (no message: Siddhesh writes it). */
+const whatsappTo = (phone: string) => {
+  const digits = phone.replace(/\D/g, "");
+  return digits ? `https://wa.me/${digits}` : null;
+};
 const monthLabel = (month: string) => new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-15T12:00:00Z`));
 
 /**
- * Payments (`/dashboard/payments/`): every Razorpay payment with its client,
- * consultation and refunds; totals for the chosen month (charged, refunded,
- * kept, held now); filters by status and a search; and a CSV of what's shown,
- * for a spreadsheet or the accountant.
+ * Payments (`/dashboard/payments/`, owners only): every Razorpay payment with
+ * its client, consultation and refunds; totals for the chosen month (charged,
+ * refunded, kept, held now); filters by status and a search; and a CSV of
+ * what's shown, for a spreadsheet or the accountant. Attempts that didn't go
+ * through have their own filter (left out of All and the totals), with
+ * Razorpay's reason and WhatsApp to follow up.
  */
 export function PaymentsPage({ serviceNames }: { serviceNames: Record<string, string> }) {
   const { content } = useDashboard();
@@ -65,7 +74,8 @@ export function PaymentsPage({ serviceNames }: { serviceNames: Record<string, st
   const all = load.status === "ready" ? load.payments : [];
   const months = [...new Set(all.map(monthOf))].sort().reverse();
   const inPeriod = all.filter((payment) => (!month || monthOf(payment) === month) && (!search || [payment.clientName, payment.clientEmail, payment.reference].some((field) => field.toLowerCase().includes(search))));
-  const shown = inPeriod.filter((payment) => filter === "all" || payment.status === filter);
+  const shown = inPeriod.filter((payment) => (filter === "all" ? payment.status !== "failed" : payment.status === filter));
+  const failedCount = inPeriod.filter((payment) => payment.status === "failed").length;
   const charged = inPeriod.filter((payment) => payment.status === "captured" || payment.status === "refunded").reduce((sum, payment) => sum + payment.amountPaise, 0);
   const refunded = inPeriod.reduce((sum, payment) => sum + payment.refundedPaise, 0);
   const totals = [
@@ -148,8 +158,12 @@ export function PaymentsPage({ serviceNames }: { serviceNames: Record<string, st
             label={p.title}
             value={filter}
             onChange={setFilter}
-            choices={(Object.keys(p.filters) as Filter[]).map((value) => ({ value, label: p.filters[value] }))}
+            choices={(Object.keys(p.filters) as Filter[]).map((value) => ({
+              value,
+              label: value === "failed" && failedCount > 0 ? `${p.filters[value]} (${failedCount})` : p.filters[value],
+            }))}
           />
+          {filter === "failed" ? <p className="-mt-3 text-sm text-muted">{p.failedHint}</p> : null}
 
           {shown.length === 0 ? (
             <p className="rounded-3xl border border-dashed border-border px-5 py-12 text-center text-muted">{p.empty}</p>
@@ -165,10 +179,10 @@ export function PaymentsPage({ serviceNames }: { serviceNames: Record<string, st
                       onClick={() => setOpen(expanded ? null : payment.id)}
                       className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-4 py-3.5 text-left transition-colors hover:bg-subtle/60 focus-visible:bg-subtle focus-visible:outline-none sm:grid-cols-[7.5rem_minmax(0,1fr)_minmax(0,1fr)_7.5rem_7.5rem] sm:px-5"
                     >
-                      <span className="hidden text-sm tabular-nums text-muted sm:block">{formatDateTime(payment.capturedAt ?? payment.createdAt, "en", IST)}</span>
+                      <span className="hidden text-sm tabular-nums text-muted sm:block">{formatDateTime(whenOf(payment), "en", IST)}</span>
                       <span className="min-w-0">
                         <span className="block truncate font-medium text-fg">{payment.clientName}</span>
-                        <span className="block truncate text-xs text-muted sm:hidden">{formatDateTime(payment.capturedAt ?? payment.createdAt, "en", IST)} · {serviceNames[payment.serviceSlug] ?? payment.serviceSlug}</span>
+                        <span className="block truncate text-xs text-muted sm:hidden">{formatDateTime(whenOf(payment), "en", IST)} · {serviceNames[payment.serviceSlug] ?? payment.serviceSlug}</span>
                         <span className="hidden truncate text-xs text-muted sm:block">{payment.clientEmail}</span>
                       </span>
                       <span className="hidden min-w-0 sm:block">
@@ -208,6 +222,24 @@ export function PaymentsPage({ serviceNames }: { serviceNames: Record<string, st
                             </div>
                           </dl>
                           <div>
+                            {payment.status === "failed" ? (
+                              <div className="mb-2 space-y-2">
+                                <p className="rounded-2xl bg-rose-600/10 px-3 py-2 text-rose-800 dark:text-rose-200">
+                                  {payment.failureReason ? fillTemplate(p.reason, { reason: payment.failureReason }) : p.noReason}
+                                </p>
+                                {whatsappTo(payment.clientPhone) ? (
+                                  <a
+                                    href={whatsappTo(payment.clientPhone) ?? undefined}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex h-10 items-center gap-1.5 rounded-full border border-border bg-surface px-4 text-sm font-semibold text-fg transition-colors hover:border-brand-whatsapp focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                                  >
+                                    <MessageCircle className="size-4 text-brand-whatsapp" aria-hidden />
+                                    {p.followUp}
+                                  </a>
+                                ) : null}
+                              </div>
+                            ) : null}
                             {payment.refunds.length > 0 ? (
                               <>
                                 <p className="font-semibold text-fg">{content.booking.payment.refunds}</p>

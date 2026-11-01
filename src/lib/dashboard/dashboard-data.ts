@@ -4,13 +4,15 @@ import type { AccountRole, BookingHistoryEntry, DashboardBooking, DashboardPayme
 
 /**
  * What the dashboard reads, straight from Supabase in the browser. Row-level
- * security shows admins every client's bookings, payments, refunds and
- * history; anyone else sees only their own. Changes go through the backend
+ * security shows the team every client's bookings and history; payments,
+ * refunds and amounts only owners (team members get none, so their amounts
+ * are null and their payments missing). Changes go through the backend
  * (`api.confirmBooking` and friends). Every function throws on an error.
  */
 
+/** The amount isn't readable as a column; owners get it from `booking_amounts()`. */
 const COLUMNS =
-  "id, reference, user_id, service_slug, starts_at, ends_at, busy_until, status, amount_paise, meet_url, confirm_by, created_at, locale, contact_name, contact_email, contact_phone, details";
+  "id, reference, user_id, service_slug, starts_at, ends_at, busy_until, status, meet_url, confirm_by, created_at, locale, contact_name, contact_email, contact_phone, details, made_by, paid_by, hold_expires_at";
 
 type Row = {
   id: string;
@@ -21,7 +23,6 @@ type Row = {
   ends_at: string;
   busy_until: string;
   status: DashboardBooking["status"];
-  amount_paise: number;
   meet_url: string | null;
   confirm_by: string | null;
   created_at: string;
@@ -30,9 +31,16 @@ type Row = {
   contact_email: string;
   contact_phone: string;
   details: Json;
+  made_by: string | null;
+  paid_by: DashboardBooking["paidBy"];
+  hold_expires_at: string | null;
 };
 
-const bookingFrom = (row: Row, payments: Map<string, DashboardPayment>): DashboardBooking => {
+type Money = { payments: Map<string, DashboardPayment>; amounts: Map<string, number> };
+
+const NO_MONEY: Money = { payments: new Map(), amounts: new Map() };
+
+const bookingFrom = (row: Row, money: Money): DashboardBooking => {
   const details = (row.details && typeof row.details === "object" && !Array.isArray(row.details) ? row.details : {}) as Record<string, Json | undefined>;
   return {
     id: row.id,
@@ -43,9 +51,12 @@ const bookingFrom = (row: Row, payments: Map<string, DashboardPayment>): Dashboa
     endsAt: row.ends_at,
     busyUntil: row.busy_until,
     status: row.status,
-    amountPaise: row.amount_paise,
+    amountPaise: money.amounts.get(row.id) ?? null,
     meetUrl: row.meet_url,
     confirmBy: row.confirm_by,
+    madeByTeam: row.made_by !== null,
+    paidBy: row.paid_by,
+    holdExpiresAt: row.status === "held" ? row.hold_expires_at : null,
     createdAt: row.created_at,
     locale: row.locale,
     contactName: row.contact_name,
@@ -55,32 +66,47 @@ const bookingFrom = (row: Row, payments: Map<string, DashboardPayment>): Dashboa
     partner: birthFromJson(details.partner),
     address: typeof details.address === "string" ? details.address : "",
     question: typeof details.question === "string" ? details.question : "",
-    payment: payments.get(row.id) ?? null,
+    payment: money.payments.get(row.id) ?? null,
   };
 };
 
-const loadPayments = async (bookingIds: string[]): Promise<Map<string, DashboardPayment>> => {
-  if (bookingIds.length === 0) return new Map();
+/** Payments and amounts of some bookings: all for owners, none for team members (row-level security and `booking_amounts()`). */
+const loadMoney = async (bookingIds: string[]): Promise<Money> => {
+  if (bookingIds.length === 0) return NO_MONEY;
   const supabase = await getSupabase();
-  const { data, error } = await supabase
-    .from("payments")
-    .select("booking_id, status, refunded_paise, razorpay_payment_id, method")
-    .in("booking_id", bookingIds);
-  if (error) throw error;
-  return new Map(
-    (data ?? []).map((row) => [
-      row.booking_id,
-      { status: row.status, refundedPaise: row.refunded_paise, razorpayPaymentId: row.razorpay_payment_id, method: row.method },
-    ]),
-  );
+  const [payments, amounts] = await Promise.all([
+    supabase
+      .from("payments")
+      .select("booking_id, status, refunded_paise, razorpay_payment_id, method, failure_reason, failed_at")
+      .in("booking_id", bookingIds),
+    supabase.rpc("booking_amounts", { p_ids: bookingIds }),
+  ]);
+  if (payments.error) throw payments.error;
+  if (amounts.error) throw amounts.error;
+  return {
+    payments: new Map(
+      (payments.data ?? []).map((row) => [
+        row.booking_id,
+        {
+          status: row.status,
+          refundedPaise: row.refunded_paise,
+          razorpayPaymentId: row.razorpay_payment_id,
+          method: row.method,
+          failureReason: row.failure_reason,
+          failedAt: row.failed_at,
+        },
+      ]),
+    ),
+    amounts: new Map((amounts.data ?? []).map((row) => [row.id, row.amount_paise])),
+  };
 };
 
 const withPayments = async (rows: Row[]): Promise<DashboardBooking[]> => {
-  const payments = await loadPayments(rows.map((row) => row.id));
-  return rows.map((row) => bookingFrom(row, payments));
+  const money = await loadMoney(rows.map((row) => row.id));
+  return rows.map((row) => bookingFrom(row, money));
 };
 
-/** The signed-in person's role (`public.my_role()`): only owners and admins may use the dashboard. */
+/** The signed-in person's role (`public.my_role()`): owners and team members (`admin`) may use the dashboard. */
 export const loadRole = async (): Promise<AccountRole> => {
   const supabase = await getSupabase();
   const { data, error } = await supabase.rpc("my_role");
@@ -88,10 +114,14 @@ export const loadRole = async (): Promise<AccountRole> => {
   return data ?? "client";
 };
 
-/** The home page's desk: requests to confirm (soonest deadline first) and confirmed sessions to come. */
-export const loadDesk = async (): Promise<{ requests: DashboardBooking[]; upcoming: DashboardBooking[] }> => {
+/**
+ * The home page's desk: requests to confirm (soonest deadline first),
+ * confirmed sessions to come, and payment links the team sent that aren't
+ * paid yet (soonest deadline first).
+ */
+export const loadDesk = async (): Promise<{ requests: DashboardBooking[]; upcoming: DashboardBooking[]; links: DashboardBooking[] }> => {
   const supabase = await getSupabase();
-  const [requests, upcoming] = await Promise.all([
+  const [requests, upcoming, links] = await Promise.all([
     supabase.from("bookings").select(COLUMNS).eq("status", "awaiting_approval").order("confirm_by", { ascending: true }),
     supabase
       .from("bookings")
@@ -100,16 +130,26 @@ export const loadDesk = async (): Promise<{ requests: DashboardBooking[]; upcomi
       .gte("ends_at", new Date().toISOString())
       .order("starts_at", { ascending: true })
       .limit(200),
+    supabase.from("bookings").select(COLUMNS).eq("status", "held").not("made_by", "is", null).order("hold_expires_at", { ascending: true }),
   ]);
-  for (const result of [requests, upcoming]) if (result.error) throw result.error;
-  const all = await withPayments([...(requests.data ?? []), ...(upcoming.data ?? [])]);
-  return { requests: all.filter((item) => item.status === "awaiting_approval"), upcoming: all.filter((item) => item.status === "confirmed") };
+  for (const result of [requests, upcoming, links]) if (result.error) throw result.error;
+  const lists = { requests: requests.data ?? [], upcoming: upcoming.data ?? [], links: links.data ?? [] };
+  const money = await loadMoney([...lists.requests, ...lists.upcoming, ...lists.links].map((row) => row.id));
+  return {
+    requests: lists.requests.map((row) => bookingFrom(row, money)),
+    upcoming: lists.upcoming.map((row) => bookingFrom(row, money)),
+    links: lists.links.map((row) => bookingFrom(row, money)),
+  };
 };
 
-/** Every booking that was paid for (unfinished payments left out), latest session first; one client's when `email` is given. */
+/**
+ * Every booking that was paid for, latest session first; one client's when
+ * `email` is given. A client's unfinished payments are left out; the team's
+ * payment links stay (waiting, or not paid in time).
+ */
 export const loadBookings = async (options: { email?: string; limit?: number } = {}): Promise<DashboardBooking[]> => {
   const supabase = await getSupabase();
-  let query = supabase.from("bookings").select(COLUMNS).not("status", "in", "(held,expired)");
+  let query = supabase.from("bookings").select(COLUMNS).or("status.not.in.(held,expired),made_by.not.is.null");
   if (options.email) query = query.eq("contact_email", options.email.toLowerCase());
   const { data, error } = await query.order("starts_at", { ascending: false }).limit(options.limit ?? 500);
   if (error) throw error;
@@ -139,6 +179,7 @@ export const loadBooking = async (
   ]);
   for (const result of [history, nearby]) if (result.error) throw result.error;
 
+  // Owners only: a team member reads no payment, so no refunds either.
   let refunds: DashboardRefund[] = [];
   const paymentRow = await supabase.from("payments").select("id").eq("booking_id", id).maybeSingle();
   if (paymentRow.error) throw paymentRow.error;
@@ -152,7 +193,7 @@ export const loadBooking = async (
     refunds = (result.data ?? []).map((row) => ({ id: row.id, amountPaise: row.amount_paise, status: row.status, reason: row.reason, createdAt: row.created_at }));
   }
 
-  const around = (nearby.data ?? []).map((row) => bookingFrom(row, new Map()));
+  const around = (nearby.data ?? []).map((row) => bookingFrom(row, NO_MONEY));
   return {
     booking,
     history: (history.data ?? []).map((row) => ({
@@ -181,7 +222,7 @@ export const loadActiveBetween = async (from: number, to: number): Promise<Dashb
     .order("starts_at", { ascending: true })
     .limit(500);
   if (error) throw error;
-  return (data ?? []).map((row) => bookingFrom(row, new Map()));
+  return (data ?? []).map((row) => bookingFrom(row, NO_MONEY));
 };
 
 /** How many requests are waiting for a decision (the navigation's badge). */

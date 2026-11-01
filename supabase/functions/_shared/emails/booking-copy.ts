@@ -19,6 +19,8 @@ export type BookingEmailCopy = {
     property: string;
     question: string;
     confirmBy: string;
+    /** The amount line of a free session. */
+    free: string;
   };
   received: { subject: string; preview: string; badge: string; title: string; intro: string; held: string; ifNot: string; button: string };
   confirmed: {
@@ -35,8 +37,12 @@ export type BookingEmailCopy = {
     /** Confirmed at another time than the client asked for. */
     moved: string;
   };
+  /** Siddhesh booked the session in the dashboard; the client pays to confirm it ("{payBy}": the deadline). */
+  payLink: { subject: string; preview: string; badge: string; title: string; intro: string; deadline: string; after: string; button: string };
   /** The meeting link, added after confirming (the calendar wasn't connected then). */
   meetLink: { subject: string; preview: string; badge: string; title: string; intro: string; prepare: string; button: string; status: string };
+  /** Siddhesh refunded some or all of a payment (the booking itself stays as it is). */
+  refunded: { subject: string; preview: string; badge: string; title: string; intro: string; note: string; timing: string; button: string };
   /** Siddhesh shared notes (and maybe files) from the session. */
   notes: {
     subject: string;
@@ -98,6 +104,12 @@ export type BookingEmailCopy = {
     note: string;
     release: string;
     refund: string;
+    /** Siddhesh cancelled and refunds part of the payment. */
+    partRefund: string;
+    /** Siddhesh cancelled without a refund. */
+    noRefund: string;
+    /** Cancelled by Siddhesh after the client paid him directly. */
+    outside: string;
     button: string;
   };
   cancelled: {
@@ -134,6 +146,10 @@ export type BookingEmailCopy = {
     changedTitle: string;
     changedIntro: string;
     changedButton: string;
+    /** The client paid a payment link: the session confirmed itself. */
+    paidSubject: string;
+    paidTitle: string;
+    paidIntro: string;
   };
   /** After the time, so readers abroad know the zone. */
   zone: string;
@@ -155,6 +171,7 @@ export const BOOKING_COPY = {
       property: "Property address",
       question: "Question",
       confirmBy: "Confirm by",
+      free: "Free",
     },
     received: {
       subject: "Booking received: {service}",
@@ -179,6 +196,16 @@ export const BOOKING_COPY = {
       status: "See your booking",
       moved: "This is the new time agreed with Siddhesh (you first asked for {previous}).",
     },
+    payLink: {
+      subject: "Pay to confirm: {service}, {date}",
+      preview: "Siddhesh has set a time for you. Pay to confirm it.",
+      badge: "Payment needed",
+      title: "Your session is set, {name}",
+      intro: "Siddhesh has set a time for your consultation. Pay {amount} to confirm it.",
+      deadline: "Please pay by {payBy}. If it isn't paid by then, the time is released.",
+      after: "Once you pay, it's confirmed straight away and you'll get the Google Meet link.",
+      button: "Pay and confirm",
+    },
     meetLink: {
       subject: "Your meeting link: {service}, {date}",
       preview: "Join on Google Meet at your session time.",
@@ -188,6 +215,16 @@ export const BOOKING_COPY = {
       prepare: "Keep your questions ready, and join from a quiet place a few minutes early.",
       button: "Join Google Meet",
       status: "See your booking",
+    },
+    refunded: {
+      subject: "Refund on its way: {service}",
+      preview: "{amount} is on its way back to you.",
+      badge: "Refund",
+      title: "Your refund is on its way",
+      intro: "Namaste {name}, Siddhesh has refunded {amount} for your {service} booking.",
+      note: "His note: “{note}”",
+      timing: "It goes back the way you paid (UPI, card or bank). Banks usually show it within 5–7 working days.",
+      button: "See your booking",
     },
     notes: {
       subject: "Notes from your session: {service}",
@@ -246,6 +283,9 @@ export const BOOKING_COPY = {
       release:
         "You haven't been charged. The {amount} held for this booking is released by itself within a day of paying; banks usually show it within 5–7 working days.",
       refund: "Your payment of {amount} is being refunded in full. Banks usually show it within 5–7 working days.",
+      partRefund: "{amount} of your payment is being refunded. Banks usually show it within 5–7 working days.",
+      noRefund: "This cancellation doesn't include a refund. Please message Siddhesh if you have any questions.",
+      outside: "Siddhesh will settle anything you paid him directly.",
       button: "Choose another time",
     },
     cancelled: {
@@ -279,6 +319,9 @@ export const BOOKING_COPY = {
       changedTitle: "A client changed their details",
       changedIntro: "{name} changed what they shared for {service} on {date}. Their details now:",
       changedButton: "Open the booking",
+      paidSubject: "Paid: {name}, {date}",
+      paidTitle: "Payment received",
+      paidIntro: "{name} paid {amount} for the session you booked. It's confirmed, and the client has the meeting details.",
     },
     zone: "IST",
     footer: "Vidhilikhit by Nakshatra Astrology · Pusad, Maharashtra",
@@ -297,6 +340,7 @@ export const BOOKING_COPY = {
       property: "संपत्ति का पता",
       question: "प्रश्न",
       confirmBy: "पुष्टि की समय-सीमा",
+      free: "निःशुल्क",
     },
     received: {
       subject: "बुकिंग मिल गई: {service}",
@@ -321,6 +365,16 @@ export const BOOKING_COPY = {
       status: "अपनी बुकिंग देखें",
       moved: "यह सिद्धेश के साथ तय किया गया नया समय है (आपने पहले {previous} माँगा था)।",
     },
+    payLink: {
+      subject: "पुष्टि के लिए भुगतान करें: {service}, {date}",
+      preview: "सिद्धेश ने आपके लिए समय तय किया है। पुष्टि के लिए भुगतान करें।",
+      badge: "भुगतान बाकी",
+      title: "आपका समय तय है, {name}",
+      intro: "सिद्धेश ने आपके परामर्श का समय तय किया है। इसकी पुष्टि के लिए {amount} का भुगतान करें।",
+      deadline: "कृपया {payBy} तक भुगतान करें। तब तक भुगतान न होने पर यह समय छोड़ दिया जाएगा।",
+      after: "भुगतान होते ही बुकिंग की पुष्टि हो जाएगी और आपको Google Meet लिंक मिल जाएगा।",
+      button: "भुगतान करें और पुष्टि करें",
+    },
     meetLink: {
       subject: "आपकी मीटिंग का लिंक: {service}, {date}",
       preview: "अपने सत्र के समय Google Meet से जुड़ें।",
@@ -330,6 +384,16 @@ export const BOOKING_COPY = {
       prepare: "अपने प्रश्न तैयार रखें, और कुछ मिनट पहले किसी शांत जगह से जुड़ें।",
       button: "Google Meet से जुड़ें",
       status: "अपनी बुकिंग देखें",
+    },
+    refunded: {
+      subject: "रिफ़ंड भेजा गया: {service}",
+      preview: "{amount} आपको वापस भेजे जा रहे हैं।",
+      badge: "रिफ़ंड",
+      title: "आपका रिफ़ंड भेजा जा रहा है",
+      intro: "नमस्ते {name}, सिद्धेश ने आपकी {service} बुकिंग के लिए {amount} वापस किए हैं।",
+      note: "उनका संदेश: “{note}”",
+      timing: "राशि उसी तरीके से वापस आएगी जिससे आपने भुगतान किया था (UPI, कार्ड या बैंक)। बैंक में दिखने में आमतौर पर 5–7 कार्य-दिवस लगते हैं।",
+      button: "अपनी बुकिंग देखें",
     },
     notes: {
       subject: "आपके सत्र के नोट्स: {service}",
@@ -388,6 +452,9 @@ export const BOOKING_COPY = {
       release:
         "आपसे कोई राशि नहीं काटी गई। इस बुकिंग के लिए रोके गए {amount} भुगतान के एक दिन के भीतर अपने-आप छूट जाते हैं; बैंक में दिखने में आमतौर पर 5–7 कार्य-दिवस लगते हैं।",
       refund: "आपका {amount} का भुगतान पूरा वापस किया जा रहा है। बैंक में दिखने में आमतौर पर 5–7 कार्य-दिवस लगते हैं।",
+      partRefund: "आपके भुगतान में से {amount} वापस किए जा रहे हैं। बैंक में दिखने में आमतौर पर 5–7 कार्य-दिवस लगते हैं।",
+      noRefund: "इस रद्दीकरण में कोई राशि वापस नहीं की जा रही है। कोई प्रश्न हो तो सिद्धेश को संदेश भेजें।",
+      outside: "आपने सिद्धेश को सीधे जो भुगतान किया था, उसका हिसाब वे आपसे सीधे कर लेंगे।",
       button: "दूसरा समय चुनें",
     },
     cancelled: {
@@ -422,6 +489,9 @@ export const BOOKING_COPY = {
       changedTitle: "एक क्लाइंट ने अपनी जानकारी बदली",
       changedIntro: "{name} ने {date} के {service} के लिए दी गई जानकारी बदली है। अब उनकी जानकारी:",
       changedButton: "बुकिंग खोलें",
+      paidSubject: "भुगतान मिला: {name}, {date}",
+      paidTitle: "भुगतान मिल गया",
+      paidIntro: "{name} ने आपके द्वारा बुक किए गए सत्र के लिए {amount} का भुगतान किया। इसकी पुष्टि हो गई है और क्लाइंट को मीटिंग की जानकारी मिल गई है।",
     },
     zone: "IST",
     footer: "Vidhilikhit by Nakshatra Astrology · पुसद, महाराष्ट्र",
@@ -440,6 +510,7 @@ export const BOOKING_COPY = {
       property: "मालमत्तेचा पत्ता",
       question: "प्रश्न",
       confirmBy: "पुष्टीची अंतिम वेळ",
+      free: "मोफत",
     },
     received: {
       subject: "बुकिंग मिळाले: {service}",
@@ -464,6 +535,16 @@ export const BOOKING_COPY = {
       status: "तुमचे बुकिंग पाहा",
       moved: "ही सिद्धेश यांच्याशी ठरलेली नवी वेळ आहे (तुम्ही आधी {previous} ही वेळ मागितली होती).",
     },
+    payLink: {
+      subject: "पुष्टीसाठी पेमेंट करा: {service}, {date}",
+      preview: "सिद्धेश यांनी तुमच्यासाठी वेळ ठरवली आहे. पुष्टीसाठी पेमेंट करा.",
+      badge: "पेमेंट बाकी",
+      title: "तुमची वेळ ठरली आहे, {name}",
+      intro: "सिद्धेश यांनी तुमच्या सल्ल्याची वेळ ठरवली आहे. पुष्टीसाठी {amount} भरा.",
+      deadline: "कृपया {payBy} पर्यंत पेमेंट करा. तोपर्यंत पेमेंट न झाल्यास ही वेळ सोडली जाईल.",
+      after: "पेमेंट होताच बुकिंगची पुष्टी होईल आणि तुम्हाला Google Meet लिंक मिळेल.",
+      button: "पेमेंट करा आणि पुष्टी करा",
+    },
     meetLink: {
       subject: "तुमच्या मीटिंगची लिंक: {service}, {date}",
       preview: "तुमच्या सत्राच्या वेळी Google Meet वर सामील व्हा.",
@@ -473,6 +554,16 @@ export const BOOKING_COPY = {
       prepare: "तुमचे प्रश्न तयार ठेवा, आणि काही मिनिटे आधी शांत ठिकाणाहून सामील व्हा.",
       button: "Google Meet वर सामील व्हा",
       status: "तुमचे बुकिंग पाहा",
+    },
+    refunded: {
+      subject: "रिफंड पाठवला: {service}",
+      preview: "{amount} तुम्हाला परत पाठवले जात आहेत.",
+      badge: "रिफंड",
+      title: "तुमचा रिफंड पाठवला जात आहे",
+      intro: "नमस्कार {name}, सिद्धेश यांनी तुमच्या {service} बुकिंगसाठी {amount} परत केले आहेत.",
+      note: "त्यांचा संदेश: “{note}”",
+      timing: "रक्कम तुम्ही ज्या मार्गाने पेमेंट केले त्याच मार्गाने परत येईल (UPI, कार्ड किंवा बँक). बँकेत दिसायला साधारण 5–7 कामकाजाचे दिवस लागतात.",
+      button: "तुमचे बुकिंग पाहा",
     },
     notes: {
       subject: "तुमच्या सत्राच्या नोंदी: {service}",
@@ -531,6 +622,9 @@ export const BOOKING_COPY = {
       release:
         "तुमच्याकडून कोणतीही रक्कम कापलेली नाही. या बुकिंगसाठी राखून ठेवलेले {amount} पेमेंटनंतर एका दिवसात आपोआप मोकळे होतात; बँकेत दिसायला साधारण 5–7 कामकाजाचे दिवस लागतात.",
       refund: "तुमचे {amount} चे पेमेंट पूर्ण परत केले जात आहे. बँकेत दिसायला साधारण 5–7 कामकाजाचे दिवस लागतात.",
+      partRefund: "तुमच्या पेमेंटपैकी {amount} परत केले जात आहेत. बँकेत दिसायला साधारण 5–7 कामकाजाचे दिवस लागतात.",
+      noRefund: "या रद्द करण्यात कोणतीही रक्कम परत केली जात नाही. काही प्रश्न असल्यास सिद्धेश यांना संदेश पाठवा.",
+      outside: "तुम्ही सिद्धेश यांना थेट दिलेल्या पैशांचा हिशोब ते तुमच्याशी थेट करतील.",
       button: "दुसरी वेळ निवडा",
     },
     cancelled: {
@@ -565,6 +659,9 @@ export const BOOKING_COPY = {
       changedTitle: "एका क्लायंटने आपली माहिती बदलली",
       changedIntro: "{name} यांनी {date} च्या {service} साठी दिलेली माहिती बदलली आहे. आता त्यांची माहिती:",
       changedButton: "बुकिंग उघडा",
+      paidSubject: "पेमेंट मिळाले: {name}, {date}",
+      paidTitle: "पेमेंट मिळाले",
+      paidIntro: "तुम्ही बुक केलेल्या सत्रासाठी {name} यांनी {amount} भरले. त्याची पुष्टी झाली असून क्लायंटला मीटिंगची माहिती मिळाली आहे.",
     },
     zone: "IST",
     footer: "Vidhilikhit by Nakshatra Astrology · पुसद, महाराष्ट्र",

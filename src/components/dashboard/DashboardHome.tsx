@@ -1,14 +1,14 @@
 "use client";
 
-import { ChevronRight, Inbox, RotateCw, Video } from "lucide-react";
+import { ChevronRight, Hourglass, Inbox, Plus, RotateCw, Video } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Button } from "@/components/common/Button";
+import { Button, buttonClasses } from "@/components/common/Button";
 import { bookingConfig } from "@/config/booking.config";
 import { addDays, localDate } from "@/lib/booking-rules/slots";
 import { loadDesk } from "@/lib/dashboard/dashboard-data";
 import { requestStanding } from "@/lib/dashboard/standing";
-import { fillTemplate, formatTime } from "@/lib/format";
+import { fillTemplate, formatTime, formatWeekdayDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
 import type { DashboardBooking } from "@/types";
 import type { ActionResult } from "./BookingActions";
@@ -20,7 +20,7 @@ import { RequestCard } from "./RequestCard";
 type Load =
   | { status: "loading" }
   | { status: "error" }
-  | { status: "ready"; requests: DashboardBooking[]; upcoming: DashboardBooking[]; loadedAt: number };
+  | { status: "ready"; requests: DashboardBooking[]; upcoming: DashboardBooking[]; links: DashboardBooking[]; loadedAt: number };
 
 const WEEK = 7 * 24 * 3_600_000;
 
@@ -106,7 +106,13 @@ export function DashboardHome({ serviceNames }: { serviceNames: Record<string, s
 
   return (
     <div className="space-y-6">
-      <h1 className="font-display text-3xl font-semibold text-fg">{firstName ? fillTemplate(h.greeting, { name: firstName }) : h.greetingNoName}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-display text-3xl font-semibold text-fg">{firstName ? fillTemplate(h.greeting, { name: firstName }) : h.greetingNoName}</h1>
+        <Link href="/dashboard/booking/new/" className={buttonClasses({ variant: "secondary" })}>
+          <Plus className="size-4" aria-hidden />
+          {content.bookings.new}
+        </Link>
+      </div>
 
       {load.status === "loading" ? (
         <p role="status" className="py-16 text-center text-muted">
@@ -169,6 +175,32 @@ export function DashboardHome({ serviceNames }: { serviceNames: Record<string, s
             </section>
 
             <div className="space-y-6">
+              {load.links.length > 0 ? (
+                <section aria-labelledby="links-title" className="rounded-3xl border border-accent-ink/30 bg-accent/[0.06] p-5">
+                  <h2 id="links-title" className="flex items-center gap-2 font-display text-xl font-semibold text-fg">
+                    <Hourglass className="size-5 text-accent-ink" aria-hidden />
+                    {h.links.title}
+                  </h2>
+                  <p className="mt-1 text-sm text-muted">{h.links.text}</p>
+                  <ul className="mt-3 divide-y divide-border">
+                    {load.links.map((booking) => (
+                      <li key={booking.id}>
+                        <Link href={`/dashboard/booking/?id=${booking.id}`} className="block rounded-lg py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+                          <span className="block truncate font-medium text-fg">{booking.contactName}</span>
+                          <span className="block truncate text-sm text-muted">
+                            {nameOf(booking.serviceSlug)} · {formatWeekdayDateTime(booking.startsAt, "en", IST)}
+                          </span>
+                          {booking.holdExpiresAt ? (
+                            <span className="mt-1 inline-flex rounded-full bg-accent/15 px-2 py-0.5 text-xs font-semibold text-accent-ink">
+                              {fillTemplate(h.links.until, { time: formatWeekdayDateTime(booking.holdExpiresAt, "en", IST) })}
+                            </span>
+                          ) : null}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ) : null}
               <section id="sessions" aria-labelledby="sessions-title" className="scroll-mt-32 rounded-3xl border border-border bg-surface p-5">
                 <h2 id="sessions-title" className="font-display text-xl font-semibold text-fg">
                   {h.sessions.title}

@@ -8,7 +8,9 @@ import { themeConfig } from "@/config/theme.config";
 
 type RazorpaySuccess = { razorpay_payment_id: string; razorpay_order_id: string; razorpay_signature: string };
 
-type RazorpayWindow = { open: () => void };
+type RazorpayFailure = { error?: { description?: string } };
+
+type RazorpayWindow = { open: () => void; on: (event: "payment.failed", handler: (response: RazorpayFailure) => void) => void };
 
 type RazorpayConstructor = new (options: Record<string, unknown>) => RazorpayWindow;
 
@@ -39,10 +41,15 @@ const loadCheckout = (): Promise<void> => {
   return loading;
 };
 
-/** How the payment window ended: paid (with what the backend verifies), or closed by the client. */
+/**
+ * How the payment window ended: paid (with what the backend verifies), or
+ * closed by the client; `failure` is Razorpay's reason when an attempt
+ * failed before they closed it (with retries on, the window stays open after
+ * a failure, so a later success still ends as `paid`).
+ */
 export type CheckoutOutcome =
   | { kind: "paid"; paymentId: string; orderId: string; signature: string }
-  | { kind: "dismissed" };
+  | { kind: "dismissed"; failure: string | null };
 
 type CheckoutOptions = {
   keyId: string;
@@ -61,6 +68,7 @@ export const openCheckout = async (options: CheckoutOptions): Promise<CheckoutOu
   const Razorpay = window.Razorpay;
   if (!Razorpay) throw new Error("checkout_unavailable");
   return new Promise<CheckoutOutcome>((resolve) => {
+    let failure: string | null = null;
     const checkout = new Razorpay({
       key: options.keyId,
       order_id: options.orderId,
@@ -75,7 +83,10 @@ export const openCheckout = async (options: CheckoutOptions): Promise<CheckoutOu
       retry: { enabled: true },
       handler: (result: RazorpaySuccess) =>
         resolve({ kind: "paid", paymentId: result.razorpay_payment_id, orderId: result.razorpay_order_id, signature: result.razorpay_signature }),
-      modal: { ondismiss: () => resolve({ kind: "dismissed" }), confirm_close: true },
+      modal: { ondismiss: () => resolve({ kind: "dismissed", failure }), confirm_close: true },
+    });
+    checkout.on("payment.failed", (response) => {
+      failure = response.error?.description?.trim() || "";
     });
     checkout.open();
   });

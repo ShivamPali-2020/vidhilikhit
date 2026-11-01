@@ -83,3 +83,15 @@ export const isAdmin = async (env: BackendEnv, fetcher: Fetch, token: string): P
   });
   return response.ok && (await response.json()) === true;
 };
+
+/** The token owner's role (`my_role()`, asked as them): owners do everything, team members (`admin`) run sessions and the website. */
+export const roleOf = async (env: BackendEnv, fetcher: Fetch, token: string): Promise<"owner" | "admin" | "client"> => {
+  const response = await fetcher(`${env.supabaseUrl}/rest/v1/rpc/my_role`, {
+    method: "POST",
+    headers: { apikey: env.supabasePublishableKey, Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: "{}",
+  });
+  if (!response.ok) return "client";
+  const role: unknown = await response.json();
+  return role === "owner" || role === "admin" ? role : "client";
+};

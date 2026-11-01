@@ -124,12 +124,16 @@
             "error": "Couldn't save. Please check the details and try again."
           },
           "confirmBy": "Siddhesh confirms by {deadline}",
+          "payBy": "Pay by {deadline} to confirm this time.",
+          "pay": "Pay to confirm",
           "payment": {
             "held": "Held, not charged",
             "charged": "Paid",
             "refunded": "Refunded {amount}",
             "released": "Released",
-            "failed": "Payment didn't go through"
+            "failed": "Payment didn't go through",
+            "outside": "Paid to Siddhesh",
+            "free": "Free"
           }
         },
         "kundlis": {

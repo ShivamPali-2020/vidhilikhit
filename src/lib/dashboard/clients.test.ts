@@ -15,6 +15,9 @@ const booking = (id: string, email: string, startsAt: string, status: DashboardB
   amountPaise: 329_900,
   meetUrl: null,
   confirmBy: null,
+  madeByTeam: false,
+  paidBy: "online",
+  holdExpiresAt: null,
   createdAt: startsAt,
   locale: "en",
   contactName: "Asha",
@@ -27,7 +30,7 @@ const booking = (id: string, email: string, startsAt: string, status: DashboardB
   payment,
   ...extra,
 });
-const charged = { status: "captured" as const, refundedPaise: 0, razorpayPaymentId: "pay_1", method: "upi" };
+const charged = { status: "captured" as const, refundedPaise: 0, razorpayPaymentId: "pay_1", method: "upi", failureReason: null, failedAt: null };
 
 describe("clients", () => {
   it("are grouped by email with their sessions, money and what's next", () => {
@@ -55,6 +58,23 @@ describe("clients", () => {
     expect(clients[1]).toMatchObject({ bookings: 1, sessions: 0, paidPaise: 0 });
   });
 
+  it("count sessions paid to Siddhesh directly, but not free ones or cancelled ones", () => {
+    const [client] = clientsFrom(
+      [
+        booking("1", "walkin@example.com", "2026-11-01T05:00:00Z", "completed", null, { paidBy: "outside", amountPaise: 150_000, madeByTeam: true }),
+        booking("2", "walkin@example.com", "2026-11-12T05:00:00Z", "confirmed", null, { paidBy: "free", amountPaise: 0, madeByTeam: true }),
+        booking("3", "walkin@example.com", "2026-11-14T05:00:00Z", "cancelled", null, { paidBy: "outside", amountPaise: 150_000, madeByTeam: true }),
+      ],
+      NOW,
+    );
+    expect(client).toMatchObject({ bookings: 3, sessions: 1, paidPaise: 150_000 });
+  });
+
+  it("leave money out for team members, who see no amounts", () => {
+    const [client] = clientsFrom([booking("1", "asha@example.com", "2026-11-01T05:00:00Z", "completed", null, { amountPaise: null })], NOW);
+    expect(client).toMatchObject({ bookings: 1, sessions: 1, paidPaise: null });
+  });
+
   it("count only what was charged and kept", () => {
     expect(netPaise({ status: "captured", refundedPaise: 100_000 }, 329_900)).toBe(229_900);
     expect(netPaise({ status: "authorized", refundedPaise: 0 }, 329_900)).toBe(0);
@@ -79,6 +99,9 @@ describe("payments CSV", () => {
       razorpayPaymentId: "pay_1",
       createdAt: "2026-10-30T05:00:00Z",
       capturedAt: "2026-10-31T05:00:00Z",
+      failureReason: null,
+      failedAt: null,
+      clientPhone: "+919876543210",
       refunds: [],
     };
     const csv = paymentsCsv(

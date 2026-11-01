@@ -23,6 +23,7 @@ import { cn } from "@/lib/utils/cn";
 import type { AvailabilityDay, BookingDetailsInput, CreateOrderResponse, Locale, PhoneDraft, Service, UiDictionary } from "@/types";
 import type { BookingContent } from "./booking.schema";
 import { BookingSummary } from "./BookingSummary";
+import { PaymentCheck } from "./PaymentCheck";
 import { TimePicker } from "./TimePicker";
 
 type BookingFlowProps = {
@@ -45,6 +46,8 @@ type Payment =
   | { status: "paying"; order: CreateOrderResponse }
   | { status: "held"; order: CreateOrderResponse; message?: string }
   | { status: "verifying"; order: CreateOrderResponse }
+  /** Razorpay's window closed after paying or a failed attempt: asking how it ended (up to 3 minutes). */
+  | { status: "checking"; order: CreateOrderResponse }
   | { status: "error"; message: string };
 
 const IST = "Asia/Kolkata";
@@ -94,7 +97,9 @@ const clock = (milliseconds: number) => {
  * finished steps folded into a line with "Change". Saved birth details,
  * the account's profile (or a guest's last contact details) fill the form.
  * Paying holds the time for 10 minutes and opens Razorpay; the money is only
- * held until Siddhesh confirms. Then the status page takes over.
+ * held until Siddhesh confirms. When the window closes, "Checking your
+ * payment" says how it ended (paid, failed with Razorpay's reason, or not
+ * heard back yet); once paid, the status page takes over.
  */
 export function BookingFlow({ service, content, formLabels, phoneLabels, durationLabel, helpHref, locale }: BookingFlowProps) {
   const c = content;
@@ -306,15 +311,43 @@ export function BookingFlow({ service, content, formLabels, phoneLabels, duratio
       return;
     }
     if (outcome.kind === "dismissed") {
+      if (outcome.failure !== null) {
+        setPayment({ status: "checking", order });
+        return;
+      }
       setPayment({ status: "held", order });
+      // Closed without a failure: a UPI payment may still have gone through, so one quiet look.
+      api.paymentCheck(order.bookingId).then(
+        (result) => {
+          if (result.state === "paid") setPayment({ status: "checking", order });
+        },
+        () => undefined,
+      );
       return;
     }
     setPayment({ status: "verifying", order });
-    // The webhook records the payment too, so the status page is right even if this call fails.
+    // If this call fails, the check asks Razorpay itself (and the webhook records it too).
     await api
       .verifyPayment({ bookingId: order.bookingId, orderId: outcome.orderId, paymentId: outcome.paymentId, signature: outcome.signature })
       .catch(() => undefined);
-    router.push(`${localizedHref(locale, "/book/status/")}?id=${order.bookingId}`);
+    setPayment({ status: "checking", order });
+  };
+
+  /** Paid: a moment to see it went through, then the status page. */
+  const paid = (bookingId: string) => {
+    window.setTimeout(() => router.push(`${localizedHref(locale, "/book/status/")}?id=${bookingId}`), 1200);
+  };
+
+  /** Failed: Razorpay's window again while the time is held, else choose a time again. */
+  const retry = (order: CreateOrderResponse) => {
+    if (secondsUntil(order.holdExpiresAt) > 5) {
+      void openWindow(order);
+      return;
+    }
+    setPayment({ status: "error", message: c.pay.expired });
+    setSlot(null);
+    setAttempt((count) => count + 1);
+    goTo(0);
   };
 
   const pay = async () => {
@@ -573,6 +606,19 @@ export function BookingFlow({ service, content, formLabels, phoneLabels, duratio
             {show && savedPhone === "" ? <p className={errorClass}>{c.contact.phoneRequired}</p> : <p className={hintClass}>{c.contact.phoneHint}</p>}
           </div>
         </div>
+      );
+    }
+
+    if (payment.status === "checking") {
+      return (
+        <PaymentCheck
+          bookingId={payment.order.bookingId}
+          labels={c.pay.check}
+          onPaid={(booking) => paid(booking.id)}
+          onRetry={() => retry(payment.order)}
+          helpHref={helpHref}
+          locale={locale}
+        />
       );
     }
 

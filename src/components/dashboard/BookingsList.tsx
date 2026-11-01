@@ -1,21 +1,21 @@
 "use client";
 
-import { ChevronRight, RotateCw, Search } from "lucide-react";
+import { ChevronRight, Plus, RotateCw, Search } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useEffectEvent, useState } from "react";
-import { Button } from "@/components/common/Button";
+import { Button, buttonClasses } from "@/components/common/Button";
 import { fieldClass } from "@/components/common/form/styles";
 import { loadBookings } from "@/lib/dashboard/dashboard-data";
-import { fillTemplate, formatPaise, formatWeekdayDateTime } from "@/lib/format";
+import { fillTemplate, formatWeekdayDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
 import type { BookingStatus, DashboardBooking } from "@/types";
 import { useDashboard } from "./DashboardShell";
-import { IST, StatusPill } from "./parts";
+import { amountLabel, dotted, IST, StatusPill } from "./parts";
 
 type Tab = "requests" | "upcoming" | "past" | "closed";
 
 const TABS: readonly Tab[] = ["requests", "upcoming", "past", "closed"];
-const CLOSED: readonly BookingStatus[] = ["declined", "cancelled", "refund_pending", "refunded"];
+const CLOSED: readonly BookingStatus[] = ["declined", "cancelled", "refund_pending", "refunded", "expired"];
 
 type Load = { status: "loading" } | { status: "error" } | { status: "ready"; bookings: DashboardBooking[]; loadedAt: number };
 
@@ -23,7 +23,8 @@ type Load = { status: "loading" } | { status: "error" } | { status: "ready"; boo
 const tabOf = (booking: DashboardBooking, now: number): Tab => {
   if (booking.status === "awaiting_approval") return "requests";
   if (CLOSED.includes(booking.status)) return "closed";
-  if (booking.status === "confirmed" && Date.parse(booking.endsAt) >= now) return "upcoming";
+  // A payment link the team sent waits with the sessions to come.
+  if ((booking.status === "confirmed" || booking.status === "held") && Date.parse(booking.endsAt) >= now) return "upcoming";
   return "past";
 };
 
@@ -98,9 +99,15 @@ export function BookingsList({ serviceNames }: { serviceNames: Record<string, st
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="font-display text-3xl font-semibold text-fg">{t.title}</h1>
-        <p className="mt-1 text-sm text-muted">{t.text}</p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="font-display text-3xl font-semibold text-fg">{t.title}</h1>
+          <p className="mt-1 text-sm text-muted">{t.text}</p>
+        </div>
+        <Link href="/dashboard/booking/new/" className={buttonClasses()}>
+          <Plus className="size-4" aria-hidden />
+          {t.new}
+        </Link>
       </div>
 
       <div className="relative">
@@ -175,7 +182,7 @@ export function BookingsList({ serviceNames }: { serviceNames: Record<string, st
                     </div>
                     <p className="mt-0.5 text-sm text-fg">{formatWeekdayDateTime(booking.startsAt, "en", IST)}</p>
                     <p className="truncate text-sm text-muted">
-                      {serviceNames[booking.serviceSlug] ?? booking.serviceSlug} · {formatPaise(booking.amountPaise, "en")} · {booking.reference}
+                      {dotted(serviceNames[booking.serviceSlug] ?? booking.serviceSlug, amountLabel(booking, content.booking.payment.free), booking.reference)}
                     </p>
                   </div>
                   <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden />

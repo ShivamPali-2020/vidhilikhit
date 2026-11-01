@@ -18,17 +18,17 @@ type Sort = "recent" | "paid" | "sessions";
 
 const SORTS: Record<Sort, (a: ClientSummary, b: ClientSummary) => number> = {
   recent: () => 0,
-  paid: (a, b) => b.paidPaise - a.paidPaise,
+  paid: (a, b) => (b.paidPaise ?? 0) - (a.paidPaise ?? 0),
   sessions: (a, b) => b.sessions - a.sessions || b.bookings - a.bookings,
 };
 
 /**
  * Clients (`/dashboard/clients/`): everyone who booked, by email — sessions,
- * what they paid, their next or last session — searchable and sortable.
- * Each opens the client's page.
+ * what they paid (owners only), their next or last session — searchable and
+ * sortable. Each opens the client's page.
  */
 export function ClientsPage() {
-  const { content } = useDashboard();
+  const { content, isOwner } = useDashboard();
   const c = content.clients;
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -59,7 +59,7 @@ export function ClientsPage() {
     <div className="space-y-6">
       <header>
         <h1 className="font-display text-3xl font-semibold text-fg">{c.title}</h1>
-        <p className="mt-1 max-w-2xl text-muted">{c.text}</p>
+        <p className="mt-1 max-w-2xl text-muted">{isOwner ? c.text : c.textTeam}</p>
       </header>
 
       <div className="flex flex-wrap items-center gap-3">
@@ -80,7 +80,7 @@ export function ClientsPage() {
           onChange={setSort}
           choices={[
             { value: "recent", label: c.sort.recent },
-            { value: "paid", label: c.sort.paid },
+            ...(isOwner ? [{ value: "paid" as const, label: c.sort.paid }] : []),
             { value: "sessions", label: c.sort.sessions },
           ]}
         />
@@ -117,12 +117,12 @@ export function ClientsPage() {
                     <span className="block truncate font-semibold text-fg">{client.name}</span>
                     <span className="block truncate text-sm text-muted">{client.email}</span>
                     <span className="block text-xs tabular-nums text-muted sm:hidden">
-                      {formatPaise(client.paidPaise, "en")} ·{" "}
+                      {client.paidPaise === null ? null : `${formatPaise(client.paidPaise, "en")} · `}
                       {client.sessions === 0 ? c.noSessions : client.sessions === 1 ? c.sessionsOne : fillTemplate(c.sessions, { count: client.sessions })}
                     </span>
                   </span>
                   <span className="hidden shrink-0 text-right text-sm sm:block">
-                    <span className="block font-semibold tabular-nums text-fg">{formatPaise(client.paidPaise, "en")}</span>
+                    {client.paidPaise === null ? null : <span className="block font-semibold tabular-nums text-fg">{formatPaise(client.paidPaise, "en")}</span>}
                     <span className="block text-xs text-muted">
                       {client.sessions === 0 ? c.noSessions : client.sessions === 1 ? c.sessionsOne : fillTemplate(c.sessions, { count: client.sessions })}
                     </span>

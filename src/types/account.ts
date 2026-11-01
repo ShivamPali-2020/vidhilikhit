@@ -3,7 +3,7 @@
  * Database rows themselves are described in `./database.ts`.
  */
 import type { BirthDetails } from "./astro";
-import type { BookingStatus, Gender, PaymentStatus } from "./database";
+import type { BookingPaidBy, BookingStatus, Gender, PaymentStatus } from "./database";
 import type { Locale } from "./i18n";
 
 /** Where someone belongs after signing in (`public.my_role()`). */
@@ -52,6 +52,10 @@ export type AccountBooking = {
   confirmBy: string | null;
   /** Its Razorpay payment (held, charged, refunded), when there is one. */
   payment: { status: PaymentStatus; refundedPaise: number } | null;
+  /** Online (Razorpay), paid to Siddhesh directly, or free. */
+  paidBy: BookingPaidBy;
+  /** A payment link Siddhesh sent: pay before this to confirm (null otherwise). */
+  payBy: string | null;
   /** What Siddhesh shared after the session (a note and files), when he has. */
   notes: { body: string; files: { path: string; name: string }[] } | null;
 };

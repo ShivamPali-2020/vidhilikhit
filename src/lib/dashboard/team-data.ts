@@ -3,10 +3,10 @@ import type { TeamMember } from "@/types";
 
 /**
  * The Team page's reads and writes, straight to Supabase. Row-level security
- * decides who may do what: the owner adds, renames and removes admins and
- * picks who gets booking emails; an admin can change only their own booking
- * emails and name; owners are set in the SQL editor. Every function throws on
- * an error.
+ * decides who may do what: an owner adds, renames and removes admins, picks
+ * who gets booking emails and who the owners are (`set_owner()`, never none);
+ * an admin can change only their own booking emails and name. Every function
+ * throws on an error.
  */
 
 /** Everyone who can open the dashboard, owners first. */
@@ -49,4 +49,11 @@ export const removeMember = async (email: string): Promise<boolean> => {
   const { data, error } = await supabase.from("admin_emails").delete().eq("email", email).select("email");
   if (error) throw error;
   return (data ?? []).length > 0;
+};
+
+/** Makes someone an owner (`true`) or an admin (owners only; the team always keeps at least one owner). */
+export const setOwner = async (email: string, owner: boolean): Promise<void> => {
+  const supabase = await getSupabase();
+  const { error } = await supabase.rpc("set_owner", { p_email: email, p_owner: owner });
+  if (error) throw error;
 };

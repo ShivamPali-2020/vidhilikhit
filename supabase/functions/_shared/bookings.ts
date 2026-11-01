@@ -2,8 +2,10 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type {
   AvailabilityResponse,
+  BookingCheckoutResponse,
   BookingResponse,
   CancelBookingResponse,
+  PaymentCheckResponse,
   CreateOrderRequest,
   UpdateBookingDetailsRequest,
 } from "../../../src/types/api.ts";
@@ -25,6 +27,17 @@ const birth = z.object({
   }),
 });
 
+/** What a consultation asks for (the booking page, the client's changes, and bookings made in the dashboard). */
+export const detailsSchema = z.object({
+  birth: birth.optional(),
+  partner: birth.optional(),
+  address: z.string().trim().max(500).optional(),
+  question: z.string().trim().max(1000).optional(),
+});
+
+/** A WhatsApp number in international form. */
+export const PHONE = /^\+[1-9]\d{6,14}$/;
+
 const orderBody = z.object({
   service: z.string().min(1).max(80),
   startsAt: z.iso.datetime(),
@@ -32,14 +45,9 @@ const orderBody = z.object({
   contact: z.object({
     name: z.string().trim().min(1).max(80),
     email: z.email().max(254),
-    phone: z.string().regex(/^\+[1-9]\d{6,14}$/),
+    phone: z.string().regex(PHONE),
   }),
-  details: z.object({
-    birth: birth.optional(),
-    partner: birth.optional(),
-    address: z.string().trim().max(500).optional(),
-    question: z.string().trim().max(1000).optional(),
-  }),
+  details: detailsSchema,
 }) satisfies z.ZodType<CreateOrderRequest>;
 
 const detailsBody = z.object({
@@ -62,6 +70,8 @@ const verifyBody = z.object({
  *   joins it later by email.
  * - `POST /bookings/verify`: Checkout's success, checked by its signature.
  * - `GET /bookings/:id`: the status page (the id is a long random UUID).
+ * - `GET /bookings/:id/payment`: how the payment stands, asking Razorpay too (the "checking your payment" screen).
+ * - `GET /bookings/:id/checkout`: paying a payment link Siddhesh sent (its status page's Pay button).
  * - `POST /bookings/:id/cancel`: the client cancels their own booking.
  * - `POST /bookings/:id/details`: the client changes what they shared, or their WhatsApp number, before the session.
  */
@@ -105,6 +115,18 @@ export const bookingRoutes = (env: BackendEnv, fetcher: Fetch, service: BookingS
     const id = c.req.param("id");
     if (!UUID.test(id)) return c.json(failure("not_found", "No such booking."), 404);
     return c.json({ ok: true, booking: await service.publicBooking(id) } satisfies BookingResponse);
+  });
+
+  app.get("/:id/payment", async (c) => {
+    const id = c.req.param("id");
+    if (!UUID.test(id)) return c.json(failure("not_found", "No such booking."), 404);
+    return c.json({ ok: true, ...(await service.checkPayment(id)) } satisfies PaymentCheckResponse);
+  });
+
+  app.get("/:id/checkout", async (c) => {
+    const id = c.req.param("id");
+    if (!UUID.test(id)) return c.json(failure("not_found", "No such booking."), 404);
+    return c.json({ ok: true, ...(await service.checkout(id)) } satisfies BookingCheckoutResponse);
   });
 
   app.post("/:id/cancel", async (c) => {

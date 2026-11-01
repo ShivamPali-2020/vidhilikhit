@@ -138,7 +138,10 @@ export const accountSchema = z.object({
       }),
       /** "{deadline}". */
       confirmBy: text,
-      payment: z.object({ held: text, charged: text, refunded: text, released: text, failed: text }),
+      /** A payment link Siddhesh sent: "{deadline}" in `payBy`. */
+      payBy: text,
+      pay: text,
+      payment: z.object({ held: text, charged: text, refunded: text, released: text, failed: text, outside: text, free: text }),
     }),
     kundlis: z.object({
       title: text,

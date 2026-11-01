@@ -6,7 +6,7 @@ import type { BackendEnv } from "./env.ts";
 import { failure } from "./http.ts";
 import { webhookSignatureOk } from "./razorpay.ts";
 
-type PaymentEntity = { id: string; order_id: string; method?: string };
+type PaymentEntity = { id: string; order_id: string; method?: string; error_description?: string | null };
 
 type RazorpayEvent = {
   event: string;
@@ -46,7 +46,7 @@ export const webhookRoutes = (env: BackendEnv, service: BookingService) => {
         if (payment) await service.recordCapture(payment.order_id, payment.id);
         break;
       case "payment.failed":
-        if (payment) await service.recordFailure(payment.order_id, payment.id);
+        if (payment) await service.recordFailure(payment.order_id, payment.id, payment.error_description ?? null);
         break;
       case "refund.created":
       case "refund.processed":

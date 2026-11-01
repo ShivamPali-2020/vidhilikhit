@@ -59,17 +59,27 @@ export const createWorld = (now: () => number) => {
     site_content: [],
     content_publishes: [],
     session_notes: [],
+    team_notes: [],
     reviews: [],
   };
   const emails: { to: string; subject: string; key: string; html: string }[] = [];
   const razorpay: { path: string; body: Record<string, unknown> }[] = [];
   const google: { url: string; body: unknown }[] = [];
   const deployHooks: string[] = [];
-  const users: Record<string, { id: string; email: string; admin: boolean }> = {
+  const users: Record<string, { id: string; email: string; admin: boolean; owner?: boolean }> = {
     "client-token": { id: "user-client", email: "asha@example.com", admin: false },
-    "owner-token": { id: "user-owner", email: "owner@example.com", admin: true },
+    "owner-token": { id: "user-owner", email: "owner@example.com", admin: true, owner: true },
+    "team-token": { id: "user-team", email: "helper@example.com", admin: true },
   };
-  const settings = { calendarBusy: [] as { start: string; end: string }[], razorpayDown: false, refundStatus: "processed", deployHookStatus: 200, emailDown: false };
+  const settings = {
+    calendarBusy: [] as { start: string; end: string }[],
+    razorpayDown: false,
+    refundStatus: "processed",
+    deployHookStatus: 200,
+    emailDown: false,
+    /** What Razorpay says was attempted against each order (`GET /orders/:id/payments`). */
+    orderPayments: {} as Record<string, { id: string; status: string; method?: string; error_description?: string | null; created_at: number }[]>,
+  };
 
   const overlaps = (candidate: Row, ignoreId?: string) =>
     tables.bookings!.some(
@@ -87,6 +97,8 @@ export const createWorld = (now: () => number) => {
       meet_url: null,
       confirm_by: null,
       calendar_event_id: null,
+      made_by: null,
+      paid_by: "online",
       created_at: new Date(now()).toISOString(),
       ...body,
     };
@@ -223,6 +235,7 @@ export const createWorld = (now: () => number) => {
         return user ? json({ id: user.id, email: user.email }) : json({}, 401);
       }
       if (url.pathname === "/rest/v1/rpc/is_admin") return json(users[token]?.admin === true);
+      if (url.pathname === "/rest/v1/rpc/my_role") return json(users[token]?.owner ? "owner" : users[token]?.admin ? "admin" : "client");
       return rest(method, url, rawBody ? JSON.parse(rawBody) : undefined, headers.get("Prefer"));
     }
 
@@ -231,6 +244,7 @@ export const createWorld = (now: () => number) => {
       razorpay.push({ path: url.pathname, body });
       if (settings.razorpayDown) return json({ error: { code: "SERVER_ERROR", description: "down" } }, 500);
       if (url.pathname === "/v1/orders") return json({ id: `order_TEST${counter + 1}AB`, amount: body.amount, currency: "INR", status: "created" });
+      if (method === "GET" && url.pathname.endsWith("/payments")) return json({ entity: "collection", items: settings.orderPayments[url.pathname.split("/")[3] ?? ""] ?? [] });
       if (url.pathname.endsWith("/capture")) return json({ id: url.pathname.split("/")[3], status: "captured", amount: body.amount });
       if (url.pathname.endsWith("/refund")) return json({ id: `rfnd_TEST${++counter}AB`, status: settings.refundStatus, amount: body.amount });
     }

@@ -95,7 +95,7 @@ describe("content files", () => {
   it("has the dashboard's words, with a line for every kind of booking change the backend records", () => {
     const kinds = getDashboardContent().booking.history.kinds;
     const recorded = ["payment_authorized", "hold_expired", "order_failed", "confirmed", "confirmed_new_time", "rescheduled"];
-    for (const kind of [...recorded, "declined", "auto_declined", "cancelled_by_client", "refund_processed", "refund_failed", "completed", "meet_added", "details_changed", "reminder_sent", "review_asked"]) {
+    for (const kind of [...recorded, "declined", "auto_declined", "cancelled_by_client", "refund_processed", "refund_failed", "completed", "meet_added", "details_changed", "reminder_sent", "review_asked", "made_by_owner", "paid_link", "cancelled_by_owner", "time_taken", "refunded_by_owner", "contact_updated"]) {
       expect(kinds[kind], kind).toBeTruthy();
     }
   });

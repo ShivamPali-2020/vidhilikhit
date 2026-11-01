@@ -1,11 +1,18 @@
 import { Mail, MessageCircle, Phone } from "lucide-react";
-import { formatLongDate } from "@/lib/format";
+import { formatLongDate, formatPaise } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
 import type { BirthDetails, BookingStatus, DashboardBooking } from "@/types";
 import type { DashboardContent } from "./dashboard.schema";
 
 /** India time: every booking time is shown in it. */
 export const IST = "Asia/Kolkata";
+
+/** A booking's amount for a line ("₹2,199", or the free label); null for team members, who see no money. */
+export const amountLabel = (booking: Pick<DashboardBooking, "paidBy" | "amountPaise">, freeLabel: string): string | null =>
+  booking.paidBy === "free" ? freeLabel : booking.amountPaise === null ? null : formatPaise(booking.amountPaise, "en");
+
+/** Parts of a line joined by " · ", leaving out the missing ones. */
+export const dotted = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).join(" · ");
 
 /** Status colours: gold while waiting, green when on, rose when it isn't happening, grey when done. */
 const TONES: Record<BookingStatus, string> = {

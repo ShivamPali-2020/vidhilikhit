@@ -17,12 +17,12 @@ supabase/functions/
   _shared/app.ts    createApp(env, fetch?, now?): the Hono app, all routes under /api
   _shared/account.ts  routes for signed-in visitors (POST /api/account/welcome)
   _shared/bookings.ts  public booking routes (availability, order, verify, status, cancel)
-  _shared/owner.ts  /admin/* (confirm, reschedule, times, decline, Google connect) and GET /google/callback
+  _shared/owner.ts  /admin/* (new booking, confirm, reschedule, times, decline, refund, client details, Google connect) and GET /google/callback
   _shared/publish.ts  /content/publish: the dashboard's drafts go live, then Cloudflare's deploy hook rebuilds the site
   _shared/content.ts  what's live in the content store: consultations (published prices, hidden ones) and their names
   _shared/jobs.ts   POST /webhooks/razorpay and POST /cron/sweep
   _shared/booking-service.ts  what a booking goes through (shared by the routes above)
-  _shared/supabase.ts  REST access with the secret key; who a token belongs to; is_admin()
+  _shared/supabase.ts  REST access with the secret key; who a token belongs to; is_admin(), my_role() (roleOf)
   _shared/razorpay.ts  orders (manual capture), capture, refunds, signature checks
   _shared/google.ts  OAuth connect (state signed), busy times, events with Meet links
   _shared/crypto.ts  HMAC, constant-time compare, AES-GCM (Web Crypto only)
@@ -94,20 +94,26 @@ Never commit secrets; never put them in `NEXT_PUBLIC_*`.
 | `GET /api/bookings/availability?service=<slug>` | anyone | Open times to the end of the booking window (rules: `booking.config.ts` with the dashboard's saved `availability` laid over it − confirmed sessions with their gap − `time_off` − Google busy times) |
 | `POST /api/bookings/order` | anyone (signed in: the booking joins the account) | Validates (zod), re-checks the time, holds it 10 min, creates the Razorpay order (manual capture, the published price) |
 | `POST /api/bookings/verify` | anyone | Checkout's result; signature checked; booking → awaiting approval, emails client + owners |
-| `GET /api/bookings/:id` | anyone with the id | The status page's view (no contact details) |
+| `GET /api/bookings/:id` | anyone with the id | The status page's view (no contact details); `payment.failureReason` is Razorpay's reason for the last failed attempt |
+| `GET /api/bookings/:id/payment` | anyone with the id | The client's "Checking your payment" screen (asked every 4 s for up to 3 min): while a booking made in the last 2 days still waits for its payment, asks Razorpay (`GET /orders/:id/payments`) and records what it says — a payment that went through moves the booking on as the webhook would, a failure keeps its reason — so the answer doesn't depend on the webhook. `{ state: "paid" \| "failed" \| "pending", booking }`; Razorpay unreachable: `pending` |
 | `POST /api/bookings/:id/cancel` | the booking's own account | Releases a held payment or refunds a charged one under the policy |
-| `POST /api/admin/bookings/:id/confirm` | owner and admins (`is_admin()`) | Capture + Google event with Meet. Optional `{ startsAt }` confirms at another open time; a time already confirmed for someone else is refused (`time_taken`) before charging |
-| `POST /api/admin/bookings/:id/reschedule` | owner and admins | `{ startsAt }`: moves a confirmed session to another open time, moves its calendar event, emails the client |
-| `GET /api/admin/bookings/:id/times` | owner and admins | Open times the booking can move to (no minimum notice; its own time and calendar event don't count) |
-| `POST /api/admin/bookings/:id/decline` | owner and admins | Decline a request (note), or cancel-and-refund a confirmed session |
+| `POST /api/admin/bookings/:id/confirm` | owners and the team (`my_role()`) | Capture + Google event with Meet. Optional `{ startsAt }` confirms at another open time; a time already confirmed for someone else is refused (`time_taken`) before charging |
+| `POST /api/admin/bookings/:id/reschedule` | owners and the team | `{ startsAt }`: moves a confirmed session to another open time, moves its calendar event, emails the client |
+| `GET /api/admin/bookings/:id/times` | owners and the team | Open times the booking can move to (no minimum notice; its own time and calendar event don't count) |
+| `POST /api/admin/bookings` | owners and the team | A booking made for a client (`createByOwner`): any consultation and future time that doesn't overlap a confirmed session (`time_taken`, `in_past`); `payment` `outside` / `free` (confirmed at once, calendar and Meet, the client's confirmation) or `link` with `payBy` (`held` until then, Razorpay order, `paymentLinkEmail`; `bad_deadline`); `notify` emails the client; `note` goes in the history |
+| `GET /api/admin/times?service=` | owners and the team | Open times for booking a consultation himself (owner rules) |
+| `GET /api/bookings/:id/checkout` | anyone with the id | What Checkout needs to pay a payment link (`not_payable` once paid, cancelled or past its deadline); paying it confirms the session by itself |
+| `POST /api/admin/bookings/:id/decline` | owners and the team; a confirmed session: owners only (`owner_only`) | Decline a request (note), or cancel-and-refund a confirmed session; a session paid directly or free is cancelled without a refund (note emailed), an unpaid payment link is cancelled without an email |
+| `POST /api/admin/bookings/:id/refund` | owners only (`owner_only`) | `RefundRequest` `{ amountPaise, cancel, note?, notify }` on a charged online payment (`not_refundable` otherwise). Never more than what's left after earlier refunds, pending ones counted (`too_much`); at least ₹1 (`too_little`) unless cancelling with nothing back. `cancel`: a confirmed session still to come (`cannot_cancel`) → `refund_pending` (or `cancelled` with 0), calendar event removed, `bookingDeclinedEmail` with all / part / no refund. Without it the booking stays as it is: `refunded_by_owner` in its history and `refundIssuedEmail`. `notify: false` sends nothing. `refund_failed` when Razorpay refuses |
+| `POST /api/admin/clients` | owners only | `UpdateClientRequest` `{ email, name, phone, locale, newEmail? }`: the contact details on every booking with that email (`not_found` when none), `contact_updated` in each history, nobody emailed. `newEmail` moves the bookings to it (into that email's account if it has one, else `user_id` empty until it signs in) and the team's notes with them. Calendar invitations already sent keep the old address |
 | `POST /api/bookings/:id/details` | the signed-in client (their own booking) | `{ details, phone }` until the session starts (`awaiting_approval` or `confirmed`): saves them, records `details_changed`, emails the team (`ownerDetailsChangedEmail`). Unchanged: nothing happens. `cannot_edit` after the start, `missing_details` when the consultation's form needs more |
-| `POST /api/admin/bookings/:id/meet` | owner and admins | A meeting link for a confirmed session still to come that has none: without a body, a Google Calendar event with a Meet (`not_connected` when Google isn't); `{ url }` takes a pasted Google Meet link (`bad_meet_link` otherwise). Emails the client the link and records `meet_added` |
-| `POST /api/admin/bookings/:id/notes/share` | owner and admins | `{ files }`: emails the client (in their language) that Siddhesh's notes from the session are in their account, and records `shared_at`; needs a note or a file |
-| `GET /api/admin/google`, `POST /api/admin/google/connect` / `disconnect` | owner and admins | The calendar connection; connect returns Google's consent URL |
-| `GET /api/content/publish` | owner and admins | Whether a deploy hook is set |
-| `POST /api/content/publish` | owner and admins | Every saved draft goes live (`publish_content()`, logged in `content_publishes`), then the deploy hook rebuilds the site: `{ publishedAt, keys, build: "started" \| "not_configured" \| "failed" }` |
+| `POST /api/admin/bookings/:id/meet` | owners and the team | A meeting link for a confirmed session still to come that has none: without a body, a Google Calendar event with a Meet (`not_connected` when Google isn't); `{ url }` takes a pasted Google Meet link (`bad_meet_link` otherwise). Emails the client the link and records `meet_added` |
+| `POST /api/admin/bookings/:id/notes/share` | owners and the team | `{ files }`: emails the client (in their language) that Siddhesh's notes from the session are in their account, and records `shared_at`; needs a note or a file |
+| `GET /api/admin/google`, `POST /api/admin/google/connect` / `disconnect` | status: owners and the team; connect and disconnect: owners only | The calendar connection; connect returns Google's consent URL |
+| `GET /api/content/publish` | owners and the team | Whether a deploy hook is set |
+| `POST /api/content/publish` | owners and the team | Every saved draft goes live (`publish_content()`, logged in `content_publishes`), then the deploy hook rebuilds the site: `{ publishedAt, keys, build: "started" \| "not_configured" \| "failed" }` |
 | `GET /api/google/callback` | Google (signed `state`) | Saves the connection (encrypted) and returns to the account page with `?google=…` |
-| `POST /api/webhooks/razorpay` | Razorpay (signature) | Payment authorised / captured / failed, refunds settling |
+| `POST /api/webhooks/razorpay` | Razorpay (signature) | Payment authorised / captured / failed (with Razorpay's `error_description`, kept as `failure_reason`), refunds settling |
 | `POST /api/cron/sweep` | `pg_cron` (`x-cron-secret`) | Unpaid orders, overdue confirmations, finished sessions, reminder and review request emails; keeps the project awake |
 
 Booking errors are thrown as `BookingProblem(status, code, message)` and turned into `ApiErrorBody` centrally (`app.onError`). Details: `docs/booking-payments/SKILL.md`.

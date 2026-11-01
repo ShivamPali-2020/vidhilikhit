@@ -27,17 +27,20 @@ describe("site content", () => {
   });
 
   it("lets admins save drafts, stamped with the editor, and shows what isn't live yet", async () => {
-    await t.asUser(admin);
+    // Prices (`services`) and business details (`site`) are the owner's (20261101140000_team_role.sql).
+    await t.asUser(owner);
     await t.db.query(`insert into public.site_content (key, draft) values ('site', '{"contact":{"whatsapp":"919800000000"}}')`);
     await t.db.query(`insert into public.site_content (key, draft) values ('services', '{"items":{"prasna-analysis":{"priceInr":1799}}}')`);
     const { rows } = await t.db.query("select key, has_changes, updated_by from public.site_content order by key");
     expect(rows).toEqual([
-      { key: "services", has_changes: true, updated_by: admin },
-      { key: "site", has_changes: true, updated_by: admin },
+      { key: "services", has_changes: true, updated_by: owner },
+      { key: "site", has_changes: true, updated_by: owner },
     ]);
-    await t.asUser(owner);
     await t.db.query(`update public.site_content set draft = '{"contact":{"whatsapp":"919811111111"}}' where key = 'site'`);
     expect((await t.db.query("select updated_by from public.site_content where key = 'site'")).rows[0]).toEqual({ updated_by: owner });
+    await t.asUser(admin);
+    await t.db.query(`insert into public.site_content (key, draft) values ('page:home:en', '{}')`);
+    expect((await t.db.query("select updated_by, has_changes from public.site_content where key = 'page:home:en'")).rows[0]).toEqual({ updated_by: admin, has_changes: false });
   });
 
   it("refuses an upsert, which also writes the key (so the dashboard updates the draft, or inserts a new document)", async () => {
@@ -89,7 +92,7 @@ describe("site content", () => {
   });
 
   it("publishes only what changed since, and logs a rebuild with nothing new", async () => {
-    await t.asUser(admin);
+    await t.asUser(owner);
     await t.db.query(`update public.site_content set draft = '{"items":{"prasna-analysis":{"priceInr":1899}}}' where key = 'services'`);
     await t.asOwner();
     expect((await t.db.query<{ keys: string[] }>("select keys from public.publish_content(null)")).rows[0]?.keys).toEqual(["services"]);

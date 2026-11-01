@@ -10,6 +10,9 @@
 /** A JSON value stored in a `jsonb` column. */
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
+/** How a booking is paid (`bookings.paid_by`). */
+export type BookingPaidBy = "online" | "outside" | "free";
+
 /** Where a booking stands (`public.booking_status`). */
 export type BookingStatus =
   | "held"
@@ -56,6 +59,7 @@ type BookingRow = {
   contact_phone: string;
   locale: "en" | "hi" | "mr";
   details: Json;
+  /** Not readable from the website (column grant): owners and the booking's client get it through `booking_amounts()`. */
   amount_paise: number;
   meet_url: string | null;
   hold_expires_at: string | null;
@@ -65,6 +69,10 @@ type BookingRow = {
   /** While awaiting approval: confirm before this, or it is declined. */
   confirm_by: string | null;
   calendar_event_id: string | null;
+  /** The admin who made it in the dashboard; null when the client booked on the website. */
+  made_by: string | null;
+  /** online: Razorpay; outside: paid to Siddhesh directly; free: no charge. */
+  paid_by: BookingPaidBy;
   created_at: string;
   updated_at: string;
 };
@@ -80,6 +88,9 @@ type PaymentRow = {
   method: string | null;
   authorized_at: string | null;
   captured_at: string | null;
+  /** Why the last attempt failed (Razorpay's description), and when. */
+  failure_reason: string | null;
+  failed_at: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -343,6 +354,8 @@ export type Database = {
       };
       release_welcome: { Args: Record<string, never>; Returns: undefined };
       team: { Args: Record<string, never>; Returns: TeamRow[] };
+      set_owner: { Args: { p_email: string; p_owner: boolean }; Returns: undefined };
+      booking_amounts: { Args: { p_ids: string[] }; Returns: { id: string; amount_paise: number }[] };
       submit_review: {
         Args: {
           p_name: string;

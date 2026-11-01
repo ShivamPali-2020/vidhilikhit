@@ -5,7 +5,7 @@
  * types only, no `@/` paths; the only import is the (also self-contained)
  * database types, by relative path.
  */
-import type { BookingStatus, PaymentStatus } from "./database.ts";
+import type { BookingPaidBy, BookingStatus, PaymentStatus } from "./database.ts";
 
 /** Response of `GET /api/health`. */
 export type HealthResponse = {
@@ -126,7 +126,38 @@ export type PublicBooking = {
   meetUrl: string | null;
   holdExpiresAt: string | null;
   confirmBy: string | null;
-  payment: { status: PaymentStatus; refundedPaise: number } | null;
+  /** `failureReason`: why the last attempt failed, in Razorpay's words (null when none failed). */
+  payment: { status: PaymentStatus; refundedPaise: number; failureReason: string | null } | null;
+  /** Online (Razorpay), paid to Siddhesh directly, or free. */
+  paidBy: BookingPaidBy;
+  /** Siddhesh made it in the dashboard and it waits for the client to pay (`holdExpiresAt` is the deadline). */
+  payLink: boolean;
+};
+
+/** Response of `GET /api/bookings/:id/checkout`: what Razorpay Checkout needs to pay a payment link. */
+export type BookingCheckoutResponse = {
+  ok: true;
+  orderId: string;
+  amountPaise: number;
+  currency: "INR";
+  keyId: string;
+  /** Pay before then. */
+  holdExpiresAt: string;
+  contact: { name: string; email: string; phone: string };
+};
+
+/**
+ * Response of `GET /api/bookings/:id/payment`: the booking after asking
+ * Razorpay how its payment stands (the client's "checking your payment"
+ * screen asks every few seconds for up to 3 minutes).
+ * - `paid`: the payment went through (held or charged); the booking moved on.
+ * - `failed`: the last attempt failed and nothing went through (`booking.payment.failureReason` says why).
+ * - `pending`: no answer yet (an attempt in progress, or none made).
+ */
+export type PaymentCheckResponse = {
+  ok: true;
+  state: "paid" | "failed" | "pending";
+  booking: PublicBooking;
 };
 
 /** Response of the booking routes that return one booking. */
@@ -179,6 +210,46 @@ export type RescheduleRequest = {
   startsAt: string;
 };
 
+/**
+ * How a booking made in the dashboard is paid: already paid to Siddhesh
+ * (UPI, cash), free, or a payment link the client pays online before `payBy`
+ * (then it confirms itself).
+ */
+export type OwnerBookingPayment =
+  | { kind: "outside"; amountPaise: number }
+  | { kind: "free" }
+  | { kind: "link"; amountPaise: number; payBy: string };
+
+/** Body of `POST /api/admin/bookings`: a booking Siddhesh (or an admin) makes for a client. */
+export type CreateOwnerBookingRequest = {
+  service: string;
+  /** Any future start, ISO 8601 (a confirmed session can't overlap another). */
+  startsAt: string;
+  /** Language for the client's emails. */
+  locale: "en" | "hi" | "mr";
+  contact: {
+    name: string;
+    email: string;
+    /** International form, "+919876543210", or "" when not known. */
+    phone: string;
+  };
+  /** What the consultation asks for, as far as it's known (the client can add the rest later). */
+  details: BookingDetailsInput;
+  payment: OwnerBookingPayment;
+  /** A line for the booking's history: how it was paid, what was agreed. */
+  note?: string;
+  /** Email the client: the confirmation, or the payment link. */
+  notify: boolean;
+};
+
+/** Response of `POST /api/admin/bookings`. */
+export type CreateOwnerBookingResponse = {
+  ok: true;
+  booking: PublicBooking;
+  /** Paid or free: whether the Google Calendar event (with Meet) was made. A payment link waits for the payment. */
+  calendar?: "added" | "not_connected" | "failed";
+};
+
 /** Response of `GET /api/admin/bookings/:id/times`: times the booking can move to. */
 export type OwnerTimesResponse = {
   ok: true;
@@ -189,6 +260,46 @@ export type OwnerTimesResponse = {
 export type DeclineRequest = {
   /** Shown to the client in the email. */
   note?: string;
+};
+
+/**
+ * Body of `POST /api/admin/bookings/:id/refund` (owners only): money back on
+ * a charged online payment.
+ * - `cancel`: also cancel the session (a confirmed one still to come); then
+ *   `amountPaise` may be 0 (cancelled without a refund).
+ * - otherwise the booking stays as it is (a goodwill or part refund) and
+ *   `amountPaise` is at least ₹1.
+ * Never more than what's left after earlier refunds.
+ */
+export type RefundRequest = {
+  amountPaise: number;
+  cancel: boolean;
+  /** Shown to the client in the email. */
+  note?: string;
+  /** Email the client. */
+  notify: boolean;
+};
+
+/**
+ * Body of `POST /api/admin/clients` (owners only): a client's contact details,
+ * saved on every booking of theirs (found by `email`). `newEmail` corrects a
+ * mistyped address: their bookings move to it (into that email's account if
+ * it has one, else waiting for it to sign in), and so do the team's notes.
+ */
+export type UpdateClientRequest = {
+  email: string;
+  name: string;
+  /** International form, or "" when not known. */
+  phone: string;
+  locale: "en" | "hi" | "mr";
+  newEmail?: string;
+};
+
+/** Response of `POST /api/admin/clients`: the client's email now, and how many bookings changed. */
+export type UpdateClientResponse = {
+  ok: true;
+  email: string;
+  bookings: number;
 };
 
 /** Body of `POST /api/admin/bookings/:id/notes/share`: how many files are shared with the note. */

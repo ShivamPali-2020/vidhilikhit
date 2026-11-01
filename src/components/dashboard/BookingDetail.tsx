@@ -11,11 +11,12 @@ import { fillTemplate, formatDateTime, formatPaise, formatWeekdayDateTime } from
 import type { BookingHistoryEntry, DashboardBooking, DashboardRefund, RequestStanding } from "@/types";
 import { BookingActions, type ActionResult } from "./BookingActions";
 import { MeetingCard } from "./MeetingCard";
+import { PaymentLinkCard } from "./PaymentLinkCard";
 import type { DashboardContent } from "./dashboard.schema";
 import { useDashboard } from "./DashboardShell";
 import { SessionNotes } from "./notes/SessionNotes";
 import { TeamNotes } from "./notes/TeamNotes";
-import { BookingFacts, ContactLinks, IST, Notice, StatusPill } from "./parts";
+import { amountLabel, BookingFacts, ContactLinks, dotted, IST, Notice, StatusPill } from "./parts";
 import { StandingChips } from "./RequestCard";
 
 type Loaded = {
@@ -39,13 +40,41 @@ const historyLine = (entry: BookingHistoryEntry, labels: DashboardContent["booki
   return fillTemplate(labels.kinds[entry.kind] ?? labels.other, { from });
 };
 
-/** The payment's state in words. */
+/** The payment's state in words (owners, who see the payment). */
 const paymentStatus = (booking: DashboardBooking, labels: DashboardContent["booking"]["payment"]) => {
+  if (booking.paidBy === "outside") return labels.outside;
+  if (booking.paidBy === "free") return labels.free;
   const payment = booking.payment;
+  if (booking.status === "held" && booking.madeByTeam) return labels.link;
   if (!payment) return labels.created;
   if (payment.status === "refunded") return ["declined", "cancelled", "expired"].includes(booking.status) ? labels.released : labels.refunded;
   if (payment.status === "captured" && payment.refundedPaise > 0) return fillTemplate(labels.partlyRefunded, { amount: formatPaise(payment.refundedPaise, "en") });
   return labels[payment.status];
+};
+
+/** The payment's state in words for team members, from the booking alone (they see no payments or amounts); null when it says nothing useful. */
+const teamPaymentStatus = (booking: DashboardBooking, labels: DashboardContent["booking"]["payment"]): string | null => {
+  if (booking.paidBy === "outside") return labels.outsideTeam;
+  if (booking.paidBy === "free") return labels.free;
+  switch (booking.status) {
+    case "held":
+      return booking.madeByTeam ? labels.link : labels.created;
+    case "expired":
+      return labels.created;
+    case "awaiting_approval":
+      return labels.authorized;
+    case "confirmed":
+    case "completed":
+    case "no_show":
+      return labels.captured;
+    case "declined":
+      return labels.released;
+    case "refund_pending":
+    case "refunded":
+      return labels.refundedTeam;
+    case "cancelled":
+      return null;
+  }
 };
 
 /**
@@ -78,7 +107,7 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
  * how to reach them, the payment and refunds, and its whole history.
  */
 export function BookingDetail({ serviceNames }: { serviceNames: Record<string, string> }) {
-  const { content, refreshRequests } = useDashboard();
+  const { content, refreshRequests, isOwner } = useDashboard();
   const b = content.booking;
   const [id, setId] = useState<string | null>(null);
   const [load, setLoad] = useState<Load>({ status: "waiting" });
@@ -166,6 +195,10 @@ export function BookingDetail({ serviceNames }: { serviceNames: Record<string, s
   // When the client last changed what they shared (shown over it).
   const changedAt = history.findLast((entry) => entry.kind === "details_changed")?.createdAt ?? null;
   const isRequest = booking.status === "awaiting_approval";
+  const amount = amountLabel(booking, b.payment.free);
+  const status = isOwner ? paymentStatus(booking, b.payment) : teamPaymentStatus(booking, b.payment);
+  // An unpaid booking whose last attempt failed (owners see why).
+  const lastFailure = (booking.status === "held" || booking.status === "expired") && booking.payment?.status === "failed" ? booking.payment : null;
   const language = b.languages[booking.locale as keyof typeof b.languages] ?? booking.locale;
 
   return (
@@ -176,9 +209,10 @@ export function BookingDetail({ serviceNames }: { serviceNames: Record<string, s
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="min-w-0 break-words font-display text-2xl font-semibold text-fg sm:text-3xl">{booking.contactName}</h1>
           <StatusPill status={booking.status} labels={b.statuses} />
+          {booking.madeByTeam ? <span className="rounded-full bg-subtle px-2.5 py-0.5 text-xs font-semibold text-muted">{b.madeByTeam}</span> : null}
         </div>
         <p className="mt-1 text-sm text-muted">
-          {serviceNames[booking.serviceSlug] ?? booking.serviceSlug} · {formatPaise(booking.amountPaise, "en")} · {booking.reference}
+          {dotted(serviceNames[booking.serviceSlug] ?? booking.serviceSlug, amountLabel(booking, b.payment.free), booking.reference)}
         </p>
         <p className="mt-4 font-display text-xl font-semibold text-fg">{formatWeekdayDateTime(booking.startsAt, "en", IST)}</p>
         {isRequest ? (
@@ -192,13 +226,19 @@ export function BookingDetail({ serviceNames }: { serviceNames: Record<string, s
             <Notice text={notice.text} error={notice.error} />
           </div>
         ) : null}
+        {booking.status === "held" && booking.madeByTeam ? (
+          <div className="mt-5">
+            <PaymentLinkCard booking={booking} onDone={acted} />
+          </div>
+        ) : null}
+        {booking.status === "expired" && booking.madeByTeam ? <p className="mt-4 text-sm text-muted">{b.paymentLink.expired}</p> : null}
         {booking.status === "confirmed" && Date.parse(booking.endsAt) > loadedAt ? (
           <div className="mt-5">
             <MeetingCard key={booking.meetUrl ?? "none"} booking={booking} onDone={acted} />
           </div>
         ) : null}
         <div className="mt-5 empty:hidden">
-          <BookingActions booking={booking} takenBy={standing.takenBy} onDone={acted} now={loadedAt} />
+          <BookingActions booking={booking} takenBy={standing.takenBy} refunds={refunds} onDone={acted} now={loadedAt} />
         </div>
       </section>
 
@@ -215,10 +255,13 @@ export function BookingDetail({ serviceNames }: { serviceNames: Record<string, s
           {booking.status === "confirmed" || booking.status === "completed" ? <SessionNotes booking={booking} /> : null}
           <Card title={content.booking.history.title}>
             <ol className="space-y-3">
-              <li className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-3 text-sm">
-                <span className="tabular-nums text-muted">{formatDateTime(booking.createdAt, "en", IST)}</span>
-                <span className="text-fg">{b.history.created}</span>
-              </li>
+              {/* A booking the team made starts with its own "Booked by the team" entry (with its note). */}
+              {booking.madeByTeam ? null : (
+                <li className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-3 text-sm">
+                  <span className="tabular-nums text-muted">{formatDateTime(booking.createdAt, "en", IST)}</span>
+                  <span className="text-fg">{b.history.created}</span>
+                </li>
+              )}
               {history.map((entry) => (
                 <li key={entry.id} className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-3 text-sm">
                   <span className="tabular-nums text-muted">{formatDateTime(entry.createdAt, "en", IST)}</span>
@@ -259,14 +302,18 @@ export function BookingDetail({ serviceNames }: { serviceNames: Record<string, s
           </Card>
           <Card title={b.payment.title}>
             <dl className="space-y-1.5 text-sm">
-              <div className="flex justify-between gap-3">
-                <dt className="text-muted">{b.payment.amount}</dt>
-                <dd className="font-semibold text-fg">{formatPaise(booking.amountPaise, "en")}</dd>
-              </div>
-              <div className="flex justify-between gap-3">
-                <dt className="text-muted">{b.payment.status}</dt>
-                <dd className="text-right text-fg">{paymentStatus(booking, b.payment)}</dd>
-              </div>
+              {amount ? (
+                <div className="flex justify-between gap-3">
+                  <dt className="text-muted">{b.payment.amount}</dt>
+                  <dd className="font-semibold text-fg">{amount}</dd>
+                </div>
+              ) : null}
+              {status ? (
+                <div className="flex justify-between gap-3">
+                  <dt className="text-muted">{b.payment.status}</dt>
+                  <dd className="text-right text-fg">{status}</dd>
+                </div>
+              ) : null}
               {booking.payment?.method ? (
                 <div className="flex justify-between gap-3">
                   <dt className="text-muted">{b.payment.method}</dt>
@@ -280,6 +327,12 @@ export function BookingDetail({ serviceNames }: { serviceNames: Record<string, s
                 </div>
               ) : null}
             </dl>
+            {lastFailure ? (
+              <p className="mt-3 rounded-2xl bg-rose-600/10 px-3 py-2 text-sm text-rose-800 dark:text-rose-200">
+                {lastFailure.failureReason ? fillTemplate(b.payment.lastFailed, { reason: lastFailure.failureReason }) : b.payment.lastFailedPlain}
+                {lastFailure.failedAt ? <span className="block text-xs opacity-80">{formatDateTime(lastFailure.failedAt, "en", IST)}</span> : null}
+              </p>
+            ) : null}
             {refunds.length > 0 ? (
               <>
                 <h3 className="mt-4 text-sm font-semibold text-fg">{b.payment.refunds}</h3>
@@ -298,6 +351,7 @@ export function BookingDetail({ serviceNames }: { serviceNames: Record<string, s
                 </ul>
               </>
             ) : null}
+            {isOwner ? null : <p className="mt-3 text-xs text-muted">{b.payment.teamNote}</p>}
           </Card>
           <TeamNotes clientEmail={booking.contactEmail} booking={{ id: booking.id, reference: booking.reference }} />
         </div>
