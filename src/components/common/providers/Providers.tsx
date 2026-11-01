@@ -7,13 +7,14 @@ import { MotionProvider } from "../motion/MotionProvider";
 /**
  * Browser-side providers wrapped around every page.
  *
- * Theme: follows the device by default (`system`). `ThemeToggle` only offers
- * light and dark; once the visitor picks one it is remembered. `next-themes` sets the `dark` class before the first paint, so
- * there is no flash of the wrong theme on static pages.
+ * Theme: dark ("Midnight") until the visitor picks light with `ThemeToggle`;
+ * their pick is remembered. The device setting isn't followed. `next-themes`
+ * sets the `dark` class before the first paint, so there is no flash of the
+ * wrong theme on static pages.
  */
 export function Providers({ children }: { children: ReactNode }) {
   return (
-    <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+    <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false} disableTransitionOnChange>
       <MotionProvider>{children}</MotionProvider>
     </ThemeProvider>
   );
