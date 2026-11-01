@@ -45,7 +45,7 @@ Phases 1–2 are committed. In production, booking stays on WhatsApp until launc
 | Times / money | IST everywhere; prices in ₹ |
 | Kundli maths | Calculated in-house with `astronomy-engine` (MIT), no paid API |
 | Horoscope | Today, tomorrow, weekly and monthly per rashi, generated from real planet positions + editable templates; no blog |
-| Theme | Light and dark toggle; dark by default (the owner's choice, 2026-11-01); the visitor's choice is remembered |
+| Theme | Light and dark toggle; light by default (the owner's choice, 2026-11-01); the visitor's choice is remembered |
 | Trust facts | Siddhesh has practised **10+ years**; current site photo reused; no invented numbers |
 | Cost | **Everything free for now** — see §17 |
 | Shop | Dropped |
@@ -53,7 +53,7 @@ Phases 1–2 are committed. In production, booking stays on WhatsApp until launc
 | Hosting | Static Next.js site on Cloudflare + Supabase (database, login, storage, Edge Functions) + Resend — all free |
 | Razorpay | Developer's test account now, Siddhesh's live account later (keys only in env/secrets) |
 | Domain | Registered at Wix; move decided at launch |
-| Styling | Tailwind CSS **v3**, Framer Motion (`motion` package), light/dark themes (dark by default) |
+| Styling | Tailwind CSS **v3**, Framer Motion (`motion` package), light/dark themes (light by default) |
 
 ## 3. Tech stack (all free)
 
@@ -101,7 +101,7 @@ Derived from the logo: lotus mandala, **deep indigo `#16003B`** wordmark and **s
 
 - Exact values tuned for **WCAG AA contrast** during build; gold is never used for small text on light backgrounds.
 - **Logo:** no vector original exists, so the 5000×5000 PNG from the current site is traced once into SVG (shapes unchanged, checked side by side with the original). As SVG it scales sharply, takes the theme colour, and can animate. Indigo in light mode, the same logo recoloured ivory/gold in dark mode. The mandala icon alone is used for the favicon, loader and animated hero.
-- **Default theme:** dark for every visitor (changed from "follows the device" on 2026-11-01); the toggle offers light and dark, and the choice is remembered.
+- **Default theme:** light for every visitor, whatever the device is set to (the owner's choice, 2026-11-01); the toggle offers light and dark, and the choice is remembered.
 - **Fonts** (via `next/font`, self-hosted at build):
   - Headings: an elegant serif close to the wordmark (e.g. Cormorant Garamond) + Tiro Devanagari Hindi/Marathi for हिंदी/मराठी headings.
   - Body: Mukta (Latin + Devanagari in one family).

@@ -20,9 +20,9 @@ const MESSAGES: Record<Locale, { heading: string; link: string }> = {
 
 /**
  * Applies the visitor's saved theme (the same `theme` key next-themes uses),
- * dark unless they picked light — this page has no theme provider.
+ * light unless they picked dark — this page has no theme provider.
  */
-const themeScript = `try{if(localStorage.getItem("theme")!=="light")document.documentElement.classList.add("dark")}catch(e){document.documentElement.classList.add("dark")}`;
+const themeScript = `try{if(localStorage.getItem("theme")==="dark")document.documentElement.classList.add("dark")}catch(e){}`;
 
 /**
  * The one 404 page for every unknown URL (served by Cloudflare as `404.html`).

@@ -1,6 +1,6 @@
 ---
 name: vidhilikhit-design-system
-description: Vidhilikhit design system — logo-derived colour tokens, light/dark themes (dark by default), fonts for English/Hindi/Marathi, Tailwind usage rules, the Logo component, and Framer Motion conventions. Use for any styling, theming, animation or logo work.
+description: Vidhilikhit design system — logo-derived colour tokens, light/dark themes (light by default), fonts for English/Hindi/Marathi, Tailwind usage rules, the Logo component, and Framer Motion conventions. Use for any styling, theming, animation or logo work.
 ---
 
 # Design system
@@ -28,7 +28,7 @@ Use: `bg-surface`, `text-muted`, `border-border/60`, `text-accent-ink`, `bg-[rad
 
 ## Themes
 
-`next-themes` (`components/common/providers/Providers.tsx`): default **dark** ("Midnight") for every visitor, whatever the device is set to (`enableSystem={false}`); the 404 page's own script does the same. `ThemeToggle` switches between light and dark; once a visitor clicks, their choice is remembered (`localStorage` → `theme`). Applied before first paint; the toggle's icon uses `dark:` classes so it is right before React loads. Tailwind `dark:` variants work everywhere.
+`next-themes` (`components/common/providers/Providers.tsx`): default **light** ("Dawn") for every visitor, whatever the device is set to (`enableSystem={false}`); the 404 page's own script does the same. `ThemeToggle` switches between light and dark; once a visitor clicks, their choice is remembered (`localStorage` → `theme`). Applied before first paint; the toggle's icon uses `dark:` classes so it is right before React loads. Tailwind `dark:` variants work everywhere.
 
 ## Fonts (`src/lib/fonts.ts`)
 
