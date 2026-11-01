@@ -115,7 +115,7 @@ export function KundliResults({
         <DashaList dasha={kundli.dasha} names={names} labels={k} locale={locale} now={now} />
       </Block>
 
-      <div className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.1fr_0.9fr]">
         <div>
           <h3 className="sr-only">{labels.manglik.title}</h3>
           <ManglikCard

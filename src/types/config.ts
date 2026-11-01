@@ -68,6 +68,12 @@ export type FeatureKey =
 /** On/off switch for every feature. Hidden features disappear from navigation. */
 export type FeatureFlags = Record<FeatureKey, boolean>;
 
+/** Pages Siddhesh can switch off from the dashboard (the free tools and the marketing pages). */
+export type HideableFeature = Extract<FeatureKey, "kundli" | "kundliMatching" | "manglik" | "panchang" | "horoscope" | "remedies" | "about" | "reviews" | "contact">;
+
+/** The `pages` document in the content store: the pages switched off on the website. */
+export type PagesDocument = { hidden?: HideableFeature[] };
+
 /** Key of a label inside `ui.json` → `nav`. */
 export type NavLabelKey = keyof UiDictionary["nav"];
 

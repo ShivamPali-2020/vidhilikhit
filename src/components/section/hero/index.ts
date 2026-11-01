@@ -7,6 +7,7 @@ export const heroSection: SectionDefinition<HeroContent> = {
   schema: heroSchema,
   variants: heroVariants,
   component: Hero,
+  top: true,
 };
 
 export { Hero, heroSchema };

@@ -143,7 +143,8 @@
       "partner": "Partner",
       "property": "Property",
       "question": "Question",
-      "none": "No other details."
+      "none": "No other details.",
+      "updated": "Changed by the client · {time}"
     },
     "payment": {
       "title": "Payment",
@@ -177,6 +178,8 @@
         "refund_processed": "Refund completed",
         "refund_failed": "Refund failed",
         "completed": "Session completed",
+        "meet_added": "Meeting link added and emailed to the client",
+        "details_changed": "The client changed their details",
         "reminder_sent": "Reminder emailed to the client",
         "review_asked": "Review request emailed to the client"
       },
@@ -204,13 +207,39 @@
       "cancelRefundConfirm": "Cancel and refund in full"
     },
     "done": {
-      "confirmed": "Confirmed. The client has their Google Meet link.",
-      "confirmedNoMeet": "Confirmed. Connect Google Calendar to add Meet links automatically; for now, send this client the link yourself.",
-      "confirmedCalendarFailed": "Confirmed, but the calendar event couldn't be made. Send the client the Meet link yourself.",
+      "confirmed": "Confirmed. The client is emailed the Google Meet link and invited in Google Calendar.",
+      "confirmedNoMeet": "Confirmed. Google Calendar isn't connected, so there's no Meet link yet: add one below and the client is emailed it.",
+      "confirmedCalendarFailed": "Confirmed, but the calendar event couldn't be made. Add a Meet link below and the client is emailed it.",
       "moved": "Moved. The client has been emailed the new time.",
       "movedCalendarFailed": "Moved and the client emailed, but the calendar event couldn't be updated. Change it in Google Calendar too.",
       "declined": "Declined. The client's payment is released.",
       "refunded": "Cancelled and refunded in full."
+    },
+    "meeting": {
+      "title": "Google Meet",
+      "copy": "Copy link",
+      "copied": "Link copied.",
+      "whatsapp": "Send on WhatsApp",
+      "shared": "The client has this link in their email and on their booking page.",
+      "noneTitle": "No meeting link yet",
+      "noneText": "The client has no link to join yet. Add one and it's emailed to them at once.",
+      "add": "Add Google Meet",
+      "adding": "Adding…",
+      "paste": "Paste a link",
+      "pasteLabel": "Google Meet link",
+      "pastePlaceholder": "meet.google.com/abc-defg-hij",
+      "save": "Save and email the client",
+      "back": "Back",
+      "badLink": "Paste a Google Meet link, like meet.google.com/abc-defg-hij.",
+      "notConnected": "Google Calendar isn't connected, so a Meet can't be made here. Connect it on Home, or paste a link.",
+      "failed": "Google couldn't make the Meet just now. Try again, or paste a link.",
+      "added": "Meet link added. The client is emailed it and invited in Google Calendar.",
+      "pasted": "Link saved. The client is emailed it.",
+      "message": {
+        "en": "Namaste {name}! Your consultation is confirmed for {time} (India time).\n\nJoin on Google Meet: {meet}\n\nYour booking: {link}",
+        "hi": "नमस्ते {name}! आपका परामर्श {time} (भारतीय समय) के लिए पक्का है।\n\nGoogle Meet से जुड़ें: {meet}\n\nआपकी बुकिंग: {link}",
+        "mr": "नमस्कार {name}! तुमचा सल्ला {time} (भारतीय वेळ) साठी निश्चित झाला आहे.\n\nGoogle Meet वर सामील व्हा: {meet}\n\nतुमचे बुकिंग: {link}"
+      }
     },
     "errors": {
       "time_taken": "Another session is already confirmed at this time. Confirm it at another time, or decline.",
@@ -257,15 +286,14 @@
   },
   "payments": {
     "title": "Payments",
-    "text": "Every Razorpay payment: held until you confirm, charged, or returned.",
+    "text": "Every payment a client made: held until you confirm, charged, or returned. Attempts that didn't go through aren't listed.",
     "loading": "Loading payments…",
     "search": "Search by name, email or reference",
     "filters": {
       "all": "All",
       "captured": "Charged",
       "authorized": "Held",
-      "refunded": "Returned",
-      "failed": "Failed"
+      "refunded": "Returned"
     },
     "month": "Month",
     "allMonths": "All time",
@@ -304,6 +332,29 @@
       "file": "vidhilikhit-payments-{period}.csv",
       "allTime": "all"
     }
+  },
+  "writing": {
+    "language": "Writing in",
+    "languages": { "en": "English", "hi": "हिंदी", "mr": "मराठी" },
+    "short": { "en": "EN", "hi": "हिं", "mr": "मरा" },
+    "letters": "abc → {language}",
+    "lettersHint": "Type {language} with English letters: “namaste” becomes the word in {language} when you press space. Esc keeps a word in English.",
+    "keep": "Keep “{word}”",
+    "changed": "Changed “{word}”:",
+    "speak": "Speak",
+    "stop": "Stop",
+    "speakLabel": "Type by voice in {language}",
+    "listening": "Listening in {language}…",
+    "voiceTip": "Say “full stop”, “comma” or “new line”.",
+    "denied": "The microphone is blocked. Allow it for this site in the browser, then tap the mic again.",
+    "failed": "Voice typing stopped (no microphone, or no internet). Tap the mic to try again.",
+    "bold": "Bold",
+    "italic": "Italic",
+    "heading": "Heading",
+    "bullets": "List",
+    "numbers": "Numbered list",
+    "tooLong": "{count} characters too long",
+    "loading": "Opening the editor…"
   },
   "notes": {
     "team": {
@@ -371,6 +422,7 @@
       "servicesText": "Consultation words ({language})",
       "page": "{page} page ({language})",
       "layout": "{page} page: which sections show, in which order",
+      "pages": "Which pages show on the website",
       "reviews": "Reviews ({count} changed)",
       "rashifal": "Rashifal words ({language})",
       "other": "Other changes ({key})"
@@ -573,6 +625,15 @@
     },
     "edit": "Edit",
     "unpublished": "Not live yet",
+    "hidden": "Hidden",
+    "menu": {
+      "title": "Pages in the website menu",
+      "text": "Switch a page off to take it out of the menus, the footer, the Home page and Google. Its words stay saved, so it can come back any time. Changes go live when you publish.",
+      "shown": "In the menu",
+      "hidden": "Hidden from the website",
+      "showSaved": "{name} will show again after you publish.",
+      "hideSaved": "{name} will be hidden after you publish."
+    },
     "editor": {
       "back": "All pages",
       "loading": "Loading the page…",
@@ -581,8 +642,18 @@
       "search": "Search engines",
       "searchText": "How the page shows in Google search results.",
       "sections": "Sections",
-      "sectionsText": "Open a section to change its words. A hidden section stays saved but doesn't show on the website.",
+      "sectionsText": "Open a section to change its words.",
+      "visibility": {
+        "label": "Show {name} on the website",
+        "title": "Shown on the website",
+        "hiddenTitle": "Hidden on the website",
+        "on": "In the menus, the footer and Google.",
+        "off": "After you publish, it's gone from the menus, the footer, the Home page's tool cards and Google, and its address shows “not found”. Its words stay saved."
+      },
+      "layoutTitle": "Sections on this page",
+      "layoutText": "Switch a section off to hide it on the website, in every language; its words stay saved. The arrows change the order. Both go live when you publish.",
       "show": "Show {name} on the page",
+      "shown": "Shown",
       "hidden": "Hidden",
       "moveUp": "Move {name} up",
       "moveDown": "Move {name} down",
@@ -718,8 +789,10 @@
     "import": {
       "title": "Your current reviews",
       "text": "The website still shows {count} reviews from its files. Bring them here to order, highlight or hide them.",
+      "textOne": "The website still shows 1 review from its files. Bring it here to order, highlight or hide it.",
       "button": "Bring them here",
-      "done": "{count} reviews brought here. Publish to show them from the dashboard."
+      "done": "{count} reviews brought here. Publish to show them from the dashboard.",
+      "doneOne": "1 review brought here. Publish to show it from the dashboard."
     },
     "add": {
       "button": "Add a review",

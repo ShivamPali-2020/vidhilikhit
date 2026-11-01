@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { bookingConfig } from "@/config/booking.config";
+import { meetLink } from "./meet";
 import { cancellationTerms, confirmDeadline } from "./refunds";
 import { addDays, bookingWindow, isOpenSlot, localDate, openSlots } from "./slots";
 
@@ -104,5 +105,19 @@ describe("cancellationTerms", () => {
     expect(terms("confirmed", 0)).toBeNull();
     expect(terms("completed", 48)).toBeNull();
     expect(terms("declined", 48)).toBeNull();
+  });
+});
+
+describe("meetLink", () => {
+  it("takes a Meet link however it's pasted, in its plain form", () => {
+    expect(meetLink("https://meet.google.com/abc-defg-hij")).toBe("https://meet.google.com/abc-defg-hij");
+    expect(meetLink("  meet.google.com/ABC-DEFG-HIJ?authuser=0 ")).toBe("https://meet.google.com/abc-defg-hij");
+    expect(meetLink("http://meet.google.com/abc-defg-hij/")).toBe("https://meet.google.com/abc-defg-hij");
+  });
+
+  it("refuses anything else", () => {
+    for (const input of ["", "abc-defg-hij", "https://zoom.us/j/123", "https://meet.google.com.evil.example/abc-defg-hij", "https://meet.google.com/abc-defg-hi", "javascript:alert(1)"]) {
+      expect(meetLink(input)).toBeNull();
+    }
   });
 });

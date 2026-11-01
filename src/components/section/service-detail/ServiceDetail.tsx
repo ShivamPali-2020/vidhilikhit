@@ -47,7 +47,7 @@ export function ServiceDetail({ service, related, categories, breadcrumbs, local
         <StarField className="-z-10 opacity-70" />
         <Container>
           <Breadcrumbs {...breadcrumbs} locale={locale} className="motion-safe:animate-rise" />
-          <div className="mt-8 grid items-center gap-12 lg:grid-cols-[1.25fr_1fr]">
+          <div className="mt-8 grid grid-cols-1 items-center gap-12 lg:grid-cols-[1.25fr_1fr]">
             <div>
               <Eyebrow className="motion-safe:animate-rise motion-safe:[animation-delay:60ms]">
                 {service.categories.map((category) => categories[category]).join(" · ")}

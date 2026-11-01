@@ -19,6 +19,7 @@ import { IST } from "../parts";
 import { usePublish } from "../publish/PublishProvider";
 import { Panel, Segmented } from "../ui/controls";
 import { useToast } from "../ui/Toaster";
+import { SmartText } from "../writing/SmartText";
 
 type Labels = DashboardContent["reviews"];
 type Load = { status: "loading" } | { status: "error" } | { status: "ready"; reviews: DashboardReview[] };
@@ -108,7 +109,17 @@ function EditReview({
       <p className="rounded-2xl bg-accent/10 px-4 py-2.5 text-sm text-fg">{e.note}</p>
       <label className="block">
         <span className={labelClass}>{e.words}</span>
-        <textarea ref={words} lang={draft.lang} value={draft.text} rows={5} maxLength={1500} onChange={(event) => setDraft({ ...draft, text: event.target.value })} className={cn(fieldClass, "resize-y leading-relaxed")} />
+        <SmartText
+          fieldRef={(node) => {
+            words.current = node as HTMLTextAreaElement | null;
+          }}
+          language={draft.lang}
+          value={draft.text}
+          onChange={(text) => setDraft({ ...draft, text })}
+          rows={5}
+          maxLength={1500}
+          className={cn(fieldClass, "resize-y leading-relaxed")}
+        />
       </label>
       <div>
         <p className={labelClass}>{e.highlight}</p>
@@ -340,7 +351,7 @@ function AddReview({ services, labels, onAdd, onClose }: { services: ReviewsPage
           </div>
           <label className="block">
             <span className={labelClass}>{a.words}</span>
-            <textarea value={draft.text} rows={5} maxLength={1500} lang={draft.lang} onChange={(event) => setDraft({ ...draft, text: event.target.value })} className={cn(fieldClass, "resize-y leading-relaxed")} />
+            <SmartText language={draft.lang} value={draft.text} onChange={(text) => setDraft({ ...draft, text })} rows={5} maxLength={1500} className={cn(fieldClass, "resize-y leading-relaxed")} />
           </label>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
@@ -567,7 +578,7 @@ export function ReviewsPage({ services, seed }: ReviewsPageProps) {
       setLoad({ status: "ready", reviews: [...created, ...reviews] });
       setTab("approved");
       changed();
-      toast({ text: fillTemplate(r.import.done, { count: created.length }), action: publishAction });
+      toast({ text: created.length === 1 ? r.import.doneOne : fillTemplate(r.import.done, { count: created.length }), action: publishAction });
     } catch {
       toast({ text: content.common.error, tone: "error" });
     } finally {
@@ -593,7 +604,7 @@ export function ReviewsPage({ services, seed }: ReviewsPageProps) {
                   aria-selected={selected}
                   onClick={() => setTab(status)}
                   className={cn(
-                    "inline-flex h-10 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+                    "inline-flex h-10 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[13px] font-medium sm:gap-2 sm:px-4 sm:text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
                     selected ? "bg-surface text-fg shadow-sm" : "text-muted hover:text-fg",
                   )}
                 >
@@ -627,7 +638,7 @@ export function ReviewsPage({ services, seed }: ReviewsPageProps) {
         </div>
         <div className="space-y-6 lg:sticky lg:top-8">
           {canImport ? (
-            <Panel title={r.import.title} text={fillTemplate(r.import.text, { count: seed.length })}>
+            <Panel title={r.import.title} text={seed.length === 1 ? r.import.textOne : fillTemplate(r.import.text, { count: seed.length })}>
               <Button variant="secondary" disabled={importing} onClick={bringIn}>
                 <Download className="size-4" aria-hidden />
                 {r.import.button}

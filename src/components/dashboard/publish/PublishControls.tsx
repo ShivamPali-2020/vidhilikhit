@@ -29,6 +29,7 @@ export const documentLabel = (key: string, content: DashboardContent): string =>
   const language = (code: string | undefined) => languages[code as keyof typeof languages] ?? code ?? "";
   if (key === "site") return p.site;
   if (key === "services") return p.services;
+  if (key === "pages") return p.pages;
   if (kind === "services" && first) return fillTemplate(p.servicesText, { language: language(first) });
   // Content store keys spell pages with hyphens ("kundli-matching"); the names are by page key ("kundliMatching").
   const page = (name: string) => {

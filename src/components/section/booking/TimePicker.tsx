@@ -46,10 +46,15 @@ export function TimePicker({ days, date, onDate, slot, onSlot, labels, locale, v
     .map((group) => ({ group, slots: (day?.slots ?? []).filter((item) => groupOf(item) === group) }))
     .filter((entry) => entry.slots.length > 0);
 
-  // Keep the chosen day in view (it starts on the first day with times).
+  // Keep the chosen day in view (it starts on the first day with times) by
+  // scrolling the strip only: scrollIntoView would also scroll the page down
+  // to the strip when it's below the fold on phones.
   useEffect(() => {
-    const chosen = stripRef.current?.querySelector<HTMLElement>("[aria-pressed='true']");
-    chosen?.scrollIntoView({ block: "nearest", inline: "center", behavior: "auto" });
+    const strip = stripRef.current;
+    const chosen = strip?.querySelector<HTMLElement>("[aria-pressed='true']");
+    if (!strip || !chosen) return;
+    const offset = chosen.getBoundingClientRect().left - strip.getBoundingClientRect().left;
+    strip.scrollTo({ left: strip.scrollLeft + offset - (strip.clientWidth - chosen.offsetWidth) / 2 });
   }, [date]);
 
   const scrollBy = (direction: 1 | -1) =>

@@ -18,7 +18,7 @@ export function MeetSiddhesh({ id, content, variant, locale }: SectionProps<Meet
 
   return (
     <section id={id} aria-labelledby={`${id}-title`} className="relative scroll-mt-24 overflow-hidden bg-subtle py-20 md:py-24">
-      <Container className="grid items-start gap-14 md:grid-cols-[0.9fr_1.1fr] md:gap-16">
+      <Container className="grid grid-cols-1 items-start gap-14 md:grid-cols-[0.9fr_1.1fr] md:gap-16">
         <Reveal className="md:sticky md:top-28">
           <div className="relative mx-auto aspect-square w-full max-w-[22rem]">
             {/* Mandala halo, larger than the photo, turning slowly. */}

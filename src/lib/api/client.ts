@@ -14,6 +14,7 @@ import type {
   PublishResponse,
   PublishStatusResponse,
   ShareNotesResponse,
+  UpdateBookingDetailsRequest,
   VerifyPaymentRequest,
   WelcomeResponse,
 } from "@/types";
@@ -83,6 +84,10 @@ export const api = {
   /** Owner: moves a confirmed session to another open time (the client is emailed). */
   rescheduleBooking: (id: string, startsAt: string, token: string) =>
     post<OwnerActionResponse>(`/admin/bookings/${encodeURIComponent(id)}/reschedule`, { startsAt }, token),
+  /** Client: changes what they shared, or their WhatsApp number, before the session (the team is emailed). */
+  updateBookingDetails: (id: string, body: UpdateBookingDetailsRequest, token: string) => post<BookingResponse>(`/bookings/${encodeURIComponent(id)}/details`, body, token),
+  /** Owner: a meeting link for a confirmed session without one (made in Google Calendar, or `url` pasted); the client is emailed it. */
+  addMeet: (id: string, token: string, url?: string) => post<OwnerActionResponse>(`/admin/bookings/${encodeURIComponent(id)}/meet`, url ? { url } : {}, token),
   /** Owner: the open times a booking can move to (no minimum notice). */
   ownerTimes: (id: string, token: string) =>
     request<OwnerTimesResponse>(`/admin/bookings/${encodeURIComponent(id)}/times`, { headers: auth(token) }),

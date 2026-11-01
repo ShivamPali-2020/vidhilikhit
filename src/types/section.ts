@@ -93,6 +93,12 @@ export type SectionDefinition<TContent = unknown> = {
   /** Allowed variants; the first is the default. */
   variants: readonly [string, ...string[]];
   component: ComponentType<SectionProps<TContent>>;
+  /**
+   * Made to open a page: it leaves room for the fixed header itself. When a
+   * page starts with any other section (its first one hidden), the page adds
+   * that room.
+   */
+  top?: boolean;
 };
 
 export type {

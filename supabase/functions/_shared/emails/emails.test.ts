@@ -7,6 +7,7 @@ import {
   bookingDeclinedEmail,
   bookingMovedEmail,
   bookingReceivedEmail,
+  meetLinkEmail,
   ownerNewBookingEmail,
   reviewRequestEmail,
   serviceName,
@@ -129,6 +130,17 @@ describe("booking emails", () => {
     const noMeet = sessionReminderEmail({ booking: { ...booking, locale: "en", meet_url: null }, siteUrl, whatsapp: "919422000000" });
     expect(noMeet.text).toContain(BOOKING_COPY.en.reminder.noMeet);
     expect(noMeet.html).toContain(`${siteUrl}/en/book/status/?id=${booking.id}`);
+  });
+
+  it("sends the meeting link added after confirming, in the client's language", () => {
+    for (const locale of ["en", "hi", "mr"] as const) {
+      const email = meetLinkEmail({ booking: { ...booking, locale }, siteUrl });
+      expect(email.html).toContain(`lang="${locale}"`);
+      expect(email.subject).toContain(BOOKING_COPY[locale].meetLink.subject.split(":")[0]);
+      expect(email.html).toContain('href="https://meet.google.com/abc-defg-hij"');
+      expect(email.html).toContain(`${siteUrl}/${locale}/book/status/?id=${booking.id}`);
+      expect(email.text).not.toMatch(/\{\w+\}/);
+    }
   });
 
   it("asks for a review with the review page already holding their name, consultation and reference", () => {

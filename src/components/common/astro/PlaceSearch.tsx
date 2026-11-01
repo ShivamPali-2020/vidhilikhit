@@ -270,9 +270,15 @@ export function PlaceSearch({ id, value, onChange, labels, invalid, label }: Pla
       >
         {message ?? (value ? `${value.latitude.toFixed(2)}°, ${value.longitude.toFixed(2)}° · ${value.timeZone}` : "")}
       </p>
-      <button type="button" onClick={toggleManual} className="mt-1 text-sm font-medium text-accent-ink hover:underline">
-        {labels.manual}
-      </button>
+      <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <button type="button" onClick={toggleManual} className="text-sm font-medium text-accent-ink hover:underline">
+          {labels.manual}
+        </button>
+        {/* The place list's licence (CC BY 4.0) asks for this credit where its data is used. */}
+        <a href="https://www.geonames.org" target="_blank" rel="noopener noreferrer" className="text-[11px] text-muted underline-offset-2 hover:underline">
+          {labels.placesCredit}
+        </a>
+      </div>
     </div>
   );
 }

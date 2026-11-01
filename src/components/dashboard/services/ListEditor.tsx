@@ -5,6 +5,8 @@ import { m } from "motion/react";
 import { useState } from "react";
 import { fillTemplate } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
+import type { WritingLanguage } from "@/types";
+import { SmartText } from "../writing/SmartText";
 
 type ListEditorProps = {
   /** The list's heading (also each item's spoken name). */
@@ -19,6 +21,8 @@ type ListEditorProps = {
   multiline?: boolean;
   invalid?: boolean;
   max?: number;
+  /** The items' language (Hindi and Marathi can be typed with English letters). */
+  language?: WritingLanguage;
 };
 
 const fieldClass =
@@ -30,7 +34,7 @@ const fieldClass =
  * be edited, moved up or down, or removed, and more added. Items glide into
  * their new place when moved.
  */
-export function ListEditor({ label, items, onChange, itemLabel, addLabel, labels, multiline, invalid, max = 12 }: ListEditorProps) {
+export function ListEditor({ label, items, onChange, itemLabel, addLabel, labels, multiline, invalid, max = 12, language = "en" }: ListEditorProps) {
   // Stable keys, so an item keeps its field (and glides) when it moves; renewed if the list is replaced from outside.
   const [keys, setKeys] = useState(() => items.map((_, index) => index + 1));
   const [last, setLast] = useState(items.length);
@@ -70,24 +74,16 @@ export function ListEditor({ label, items, onChange, itemLabel, addLabel, labels
               <span className="mt-2.5 w-5 shrink-0 text-right text-xs font-semibold tabular-nums text-muted" aria-hidden>
                 {index + 1}
               </span>
-              {multiline ? (
-                <textarea
-                  value={item}
-                  rows={3}
-                  aria-label={`${label}: ${name}`}
-                  aria-invalid={(invalid && !item.trim()) || undefined}
-                  onChange={(event) => set(index, event.target.value)}
-                  className={cn(fieldClass, "resize-y leading-relaxed")}
-                />
-              ) : (
-                <input
-                  value={item}
-                  aria-label={`${label}: ${name}`}
-                  aria-invalid={(invalid && !item.trim()) || undefined}
-                  onChange={(event) => set(index, event.target.value)}
-                  className={fieldClass}
-                />
-              )}
+              <SmartText
+                single={!multiline}
+                value={item}
+                onChange={(next) => set(index, next)}
+                language={language}
+                rows={3}
+                aria-label={`${label}: ${name}`}
+                aria-invalid={(invalid && !item.trim()) || undefined}
+                className={cn(fieldClass, multiline && "resize-y leading-relaxed")}
+              />
               <span className="flex shrink-0 flex-col sm:flex-row">
                 <button
                   type="button"

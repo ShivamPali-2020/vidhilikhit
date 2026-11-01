@@ -20,7 +20,7 @@ import { changedWords, humanize, problemsOf } from "@/lib/dashboard/page-form";
 import { editablePage, type EditablePage } from "@/lib/dashboard/pages";
 import { fillTemplate } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
-import type { ContentDocument, Locale } from "@/types";
+import type { ContentDocument, HideableFeature, Locale, PagesDocument } from "@/types";
 import type { DashboardContent } from "../dashboard.schema";
 import { useDashboard } from "../DashboardShell";
 import { usePublish } from "../publish/PublishProvider";
@@ -36,7 +36,17 @@ type Load =
   | { status: "loading" }
   | { status: "missing" }
   | { status: "error" }
-  | { status: "ready"; page: EditablePage; words: Record<Locale, Words>; layout: { saved: PageLayoutDoc; draft: PageLayoutDoc } };
+  | {
+      status: "ready";
+      page: EditablePage;
+      words: Record<Locale, Words>;
+      layout: { saved: PageLayoutDoc; draft: PageLayoutDoc };
+      /** Whether the page shows on the website (null for pages that can't be switched off). */
+      shown: { saved: boolean; draft: boolean } | null;
+    };
+
+/** The pages switched off, from the `pages` document's draft. */
+const hiddenOf = (document: ContentDocument | undefined): HideableFeature[] => ((document?.draft ?? {}) as PagesDocument).hidden ?? [];
 
 /** The search fields' schemas (title, description…), for their limits. */
 const META_FIELDS = pageContentSchema.shape.meta.shape as Record<string, unknown>;
@@ -64,30 +74,64 @@ function SearchPreview({ meta, path, locale }: { meta: Record<string, unknown>; 
   );
 }
 
-/** One section of the page: its name, Hidden, move and show controls, and its fields when open. */
+const arrowClass =
+  "grid size-9 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-subtle hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-25";
+
+/**
+ * Which sections the page shows, in which order: one row each with Shown or
+ * Hidden, its switch and the arrows (marketing pages only).
+ */
+function LayoutList({
+  sections,
+  nameOf,
+  onMove,
+  onShow,
+  labels,
+}: {
+  sections: readonly { id: string; type: string; enabled: boolean }[];
+  nameOf: (section: { id: string; type: string }) => string;
+  onMove: (id: string, by: -1 | 1) => void;
+  onShow: (id: string, shown: boolean) => void;
+  labels: DashboardContent["pages"]["editor"];
+}) {
+  return (
+    <ul className="-my-1 divide-y divide-border">
+      {sections.map((section, index) => {
+        const name = nameOf(section);
+        return (
+          <m.li key={section.id} layout transition={{ type: "spring", stiffness: 500, damping: 40 }} className="flex items-center gap-1 py-2">
+            <span className="min-w-0 flex-1">
+              <span className={cn("block truncate text-sm font-semibold", section.enabled ? "text-fg" : "text-muted line-through decoration-muted/60")}>{name}</span>
+              <span className={cn("block text-xs", section.enabled ? "text-emerald-700 dark:text-emerald-300" : "text-muted")}>{section.enabled ? labels.shown : labels.hidden}</span>
+            </span>
+            <button type="button" disabled={index === 0} onClick={() => onMove(section.id, -1)} aria-label={fillTemplate(labels.moveUp, { name })} className={arrowClass}>
+              <ArrowUp className="size-4" aria-hidden />
+            </button>
+            <button type="button" disabled={index === sections.length - 1} onClick={() => onMove(section.id, 1)} aria-label={fillTemplate(labels.moveDown, { name })} className={arrowClass}>
+              <ArrowDown className="size-4" aria-hidden />
+            </button>
+            <Switch checked={section.enabled} onChange={(on) => onShow(section.id, on)} label={fillTemplate(labels.show, { name })} className="ml-1" />
+          </m.li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** One section of the page: its name (and Hidden), and its fields when open. */
 function SectionCard({
   name,
   hidden,
-  layout,
-  first,
-  last,
   open,
   onToggle,
-  onMove,
-  onShow,
   problems,
   labels,
   children,
 }: {
   name: string;
   hidden: boolean;
-  layout: boolean;
-  first: boolean;
-  last: boolean;
   open: boolean;
   onToggle: () => void;
-  onMove: (by: -1 | 1) => void;
-  onShow: (shown: boolean) => void;
   problems: number;
   labels: DashboardContent["pages"]["editor"];
   children: ReactNode;
@@ -106,29 +150,6 @@ function SectionCard({
           {problems > 0 ? <span className="size-2 shrink-0 rounded-full bg-rose-500" aria-hidden /> : null}
           <ChevronDown className={cn("ml-auto size-4 shrink-0 text-muted transition-transform", open && "rotate-180")} aria-hidden />
         </button>
-        {layout ? (
-          <>
-            <button
-              type="button"
-              disabled={first}
-              onClick={() => onMove(-1)}
-              aria-label={fillTemplate(labels.moveUp, { name })}
-              className="grid size-9 place-items-center rounded-full text-muted transition-colors hover:bg-subtle hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-25"
-            >
-              <ArrowUp className="size-4" aria-hidden />
-            </button>
-            <button
-              type="button"
-              disabled={last}
-              onClick={() => onMove(1)}
-              aria-label={fillTemplate(labels.moveDown, { name })}
-              className="grid size-9 place-items-center rounded-full text-muted transition-colors hover:bg-subtle hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-25"
-            >
-              <ArrowDown className="size-4" aria-hidden />
-            </button>
-            <Switch checked={!hidden} onChange={onShow} label={fillTemplate(labels.show, { name })} className="mx-1" />
-          </>
-        ) : null}
       </div>
       <AnimatePresence initial={false}>
         {open ? (
@@ -188,7 +209,7 @@ export function PageEditor() {
       };
     }
     const locales = i18nConfig.locales;
-    Promise.all([loadDocuments([...locales.map((code) => pageKey(page.key, code)), layoutKey(page.key)]), Promise.all(locales.map((code) => loadPageSeed(page.key, code)))]).then(
+    Promise.all([loadDocuments([...locales.map((code) => pageKey(page.key, code)), layoutKey(page.key), "pages"]), Promise.all(locales.map((code) => loadPageSeed(page.key, code)))]).then(
       ([rows, seeds]) => {
         if (!active) return;
         const documents: Record<string, ContentDocument> = Object.fromEntries(rows.map((row) => [row.key, row]));
@@ -201,7 +222,8 @@ export function PageEditor() {
           }),
         ) as Record<Locale, Words>;
         const layout = (documents[layoutKey(page.key)]?.draft ?? {}) as PageLayoutDoc;
-        setLoad({ status: "ready", page, words, layout: { saved: layout, draft: layout } });
+        const shown = page.canHide && page.feature ? !hiddenOf(documents.pages).includes(page.feature as HideableFeature) : null;
+        setLoad({ status: "ready", page, words, layout: { saved: layout, draft: layout }, shown: shown === null ? null : { saved: shown, draft: shown } });
         setOpen(new Set(page.config.sections.slice(0, 1).map((section) => section.id)));
       },
       () => active && setLoad({ status: "error" }),
@@ -263,11 +285,12 @@ export function PageEditor() {
     );
   }
 
-  const { page, words, layout } = load;
+  const { page, words, layout, shown } = load;
   const current = words[locale];
   const dirtyLocales = i18nConfig.locales.filter((code) => !sameJson(words[code].saved, words[code].draft));
   const layoutDirty = !sameJson(layout.saved, layout.draft);
-  const dirty = dirtyLocales.length > 0 || layoutDirty;
+  const shownDirty = shown !== null && shown.saved !== shown.draft;
+  const dirty = dirtyLocales.length > 0 || layoutDirty || shownDirty;
   const valid = dirtyLocales.every((code) => problems[code].size === 0);
   const sections = applyLayout(page.config.sections, layout.draft);
   const hidden = sections.filter((section) => !section.enabled).map((section) => section.id);
@@ -294,6 +317,7 @@ export function PageEditor() {
     problems: problems[locale],
     showProblems: tried,
     onFocusText: (text) => setFocus(text ? { text, at: Date.now() } : null),
+    locale,
   };
 
   const save = async () => {
@@ -313,7 +337,15 @@ export function PageEditor() {
         nextWords[code] = { ...entry, saved: entry.draft };
       }
       if (layoutDirty) await saveDraft(layoutKey(page.key), layout.draft as Record<string, unknown>);
-      setLoad({ ...load, words: nextWords, layout: { saved: layout.draft, draft: layout.draft } });
+      if (shownDirty && shown && page.feature) {
+        // The pages document is shared by every page: change this page's switch in its latest draft.
+        const [latest] = await loadDocuments(["pages"]);
+        const hidden = new Set(hiddenOf(latest));
+        if (shown.draft) hidden.delete(page.feature as HideableFeature);
+        else hidden.add(page.feature as HideableFeature);
+        await saveDraft("pages", { hidden: [...hidden] });
+      }
+      setLoad({ ...load, words: nextWords, layout: { saved: layout.draft, draft: layout.draft }, shown: shown ? { saved: shown.draft, draft: shown.draft } : null });
       setTried(false);
       refreshPublish();
       toast({ text: p.editor.saved, action: { label: content.publish.short, run: () => setSheetOpen(true) } });
@@ -324,7 +356,13 @@ export function PageEditor() {
     }
   };
 
-  const discard = () => setLoad({ ...load, words: Object.fromEntries(i18nConfig.locales.map((code) => [code, { ...words[code], draft: words[code].saved }])) as Record<Locale, Words>, layout: { ...layout, draft: layout.saved } });
+  const discard = () =>
+    setLoad({
+      ...load,
+      words: Object.fromEntries(i18nConfig.locales.map((code) => [code, { ...words[code], draft: words[code].saved }])) as Record<Locale, Words>,
+      layout: { ...layout, draft: layout.saved },
+      shown: shown ? { ...shown, draft: shown.saved } : null,
+    });
 
   const preview = (fill: boolean) => (
     <PagePreview path={page.path} locale={locale} words={previewWords} hidden={hidden} focus={focus} labels={p.preview} fill={fill} />
@@ -348,6 +386,20 @@ export function PageEditor() {
           }))}
         />
       </header>
+
+      {shown ? (
+        <div className={cn("flex items-center gap-4 rounded-3xl border p-4 transition-colors sm:p-5", shown.draft ? "border-border bg-surface" : "border-dashed border-accent-ink/40 bg-accent/[0.06]")}>
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold text-fg">{shown.draft ? p.editor.visibility.title : p.editor.visibility.hiddenTitle}</span>
+            <span className="mt-0.5 block text-sm text-muted">{shown.draft ? p.editor.visibility.on : p.editor.visibility.off}</span>
+          </span>
+          <Switch
+            checked={shown.draft}
+            onChange={(on) => setLoad({ ...load, shown: { ...shown, draft: on } })}
+            label={fillTemplate(p.editor.visibility.label, { name: p.names[page.key as keyof typeof p.names] ?? page.key })}
+          />
+        </div>
+      ) : null}
 
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
         <div className="space-y-5" lang={locale}>
@@ -373,13 +425,19 @@ export function PageEditor() {
             </div>
           </Panel>
 
+          {page.layout ? (
+            <Panel title={p.editor.layoutTitle} text={p.editor.layoutText}>
+              <LayoutList sections={sections} nameOf={(section) => p.sectionNames[section.type] ?? humanize(section.id)} onMove={moveSection} onShow={showSection} labels={p.editor} />
+            </Panel>
+          ) : null}
+
           <section aria-labelledby="sections-title">
             <h2 id="sections-title" className="font-display text-lg font-semibold text-fg">
               {p.editor.sections}
             </h2>
             <p className="mt-1 text-sm text-muted">{p.editor.sectionsText}</p>
             <ul className="mt-3 space-y-3">
-              {sections.map((section, index) => {
+              {sections.map((section) => {
                 const name = p.sectionNames[section.type] ?? humanize(section.id);
                 const value = current.draft.sections[section.id];
                 const live = current.live.sections[section.id];
@@ -391,13 +449,8 @@ export function PageEditor() {
                     key={section.id}
                     name={name}
                     hidden={!section.enabled}
-                    layout={page.layout}
-                    first={index === 0}
-                    last={index === sections.length - 1}
                     open={shown}
                     onToggle={() => setOpen(new Set(shown ? [...open].filter((id) => id !== section.id) : [...open, section.id]))}
-                    onMove={(by) => moveSection(section.id, by)}
-                    onShow={(on) => showSection(section.id, on)}
                     problems={count}
                     labels={p.editor}
                   >

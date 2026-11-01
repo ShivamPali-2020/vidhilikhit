@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowRight, CalendarCheck, ChevronRight, Menu, MessageCircle, Phone, Sparkles, UserRound, X } from "lucide-react";
+import { ArrowRight, CalendarCheck, ChevronRight, LayoutDashboard, Menu, MessageCircle, Phone, Sparkles, UserRound, X } from "lucide-react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { RashiGlyph } from "@/components/common/astro/RashiGlyph";
@@ -110,15 +111,24 @@ export function MenuSheet({ locale, dict, tools, extras, cta, rashiNames, trigge
                     <p className="truncate font-display text-lg font-semibold text-fg">
                       {me.firstName ? fillTemplate(dict.menu.greeting, { name: me.firstName }) : dict.menu.myAccount}
                     </p>
-                    <LocalizedLink
-                      href="/account/"
-                      locale={locale}
-                      onClick={close}
-                      className="inline-flex items-center gap-1 text-sm font-medium text-accent-ink hover:underline"
-                    >
-                      {dict.menu.myAccount}
-                      <ArrowRight className="size-3.5" aria-hidden />
-                    </LocalizedLink>
+                    <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                      <LocalizedLink
+                        href="/account/"
+                        locale={locale}
+                        onClick={close}
+                        className="inline-flex items-center gap-1 text-sm font-medium text-accent-ink hover:underline"
+                      >
+                        {dict.menu.myAccount}
+                        <ArrowRight className="size-3.5" aria-hidden />
+                      </LocalizedLink>
+                      {/* Siddhesh and his team: straight to the dashboard (English, no language in its address). */}
+                      {me.staff ? (
+                        <Link href="/dashboard/" onClick={close} className="inline-flex items-center gap-1 text-sm font-medium text-accent-ink hover:underline">
+                          <LayoutDashboard className="size-3.5" aria-hidden />
+                          {dict.menu.dashboard}
+                        </Link>
+                      ) : null}
+                    </span>
                   </div>
                 </div>
               ) : (

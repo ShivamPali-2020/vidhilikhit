@@ -25,6 +25,7 @@ const matches = (row: Row, params: URLSearchParams): boolean => {
     const value = rest.join(".");
     const field = row[key];
     if (op === "eq" && String(field) !== value) return false;
+    if (op === "is" && value === "null" && field != null) return false;
     if (op === "in") {
       const list = value.replace(/^\(|\)$/g, "").split(",").map((item) => item.replace(/^"|"$/g, ""));
       if (!list.includes(String(field))) return false;

@@ -129,7 +129,8 @@ export const dashboardSchema = z.object({
     /** "{count}". */
     othersMany: text,
     contact: z.object({ title: text, call: text, whatsapp: text, email: text }),
-    details: z.object({ title: text, birth: text, partner: text, property: text, question: text, none: text }),
+    /** "{time}" in `updated`: when the client last changed them. */
+    details: z.object({ title: text, birth: text, partner: text, property: text, question: text, none: text, updated: text }),
     payment: z.object({
       title: text,
       amount: text,
@@ -188,6 +189,29 @@ export const dashboardSchema = z.object({
       declined: text,
       refunded: text,
     }),
+    meeting: z.object({
+      title: text,
+      copy: text,
+      copied: text,
+      whatsapp: text,
+      shared: text,
+      noneTitle: text,
+      noneText: text,
+      add: text,
+      adding: text,
+      paste: text,
+      pasteLabel: text,
+      pastePlaceholder: text,
+      save: text,
+      back: text,
+      badLink: text,
+      notConnected: text,
+      failed: text,
+      added: text,
+      pasted: text,
+      /** To the client on WhatsApp, in their language: "{name}", "{time}", "{meet}", "{link}" (their booking page). */
+      message: z.object({ en: text, hi: text, mr: text }),
+    }),
     errors: z.object({ time_taken: text, time_unavailable: text, generic: text }),
   }),
   clients: z.object({
@@ -227,7 +251,7 @@ export const dashboardSchema = z.object({
     text: text,
     loading: text,
     search: text,
-    filters: z.object({ all: text, captured: text, authorized: text, refunded: text, failed: text }),
+    filters: z.object({ all: text, captured: text, authorized: text, refunded: text }),
     month: text,
     allMonths: text,
     totals: z.object({ charged: text, refunded: text, net: text, held: text }),
@@ -240,6 +264,32 @@ export const dashboardSchema = z.object({
     statuses: z.object({ created: text, authorized: text, captured: text, failed: text, refunded: text }),
     /** The CSV's column titles (in order) and file name ("{period}": the month, or `allTime`). */
     csv: z.object({ headers: z.array(text).length(12), file: text, allTime: text }),
+  }),
+  writing: z.object({
+    language: text,
+    languages: z.object({ en: text, hi: text, mr: text }),
+    short: z.object({ en: text, hi: text, mr: text }),
+    /** "{language}" in these. */
+    letters: text,
+    lettersHint: text,
+    /** "{word}". */
+    keep: text,
+    changed: text,
+    speak: text,
+    stop: text,
+    speakLabel: text,
+    listening: text,
+    voiceTip: text,
+    denied: text,
+    failed: text,
+    bold: text,
+    italic: text,
+    heading: text,
+    bullets: text,
+    numbers: text,
+    /** "{count}". */
+    tooLong: text,
+    loading: text,
   }),
   notes: z.object({
     team: z.object({ title: text, text: text, placeholder: text, add: text, empty: text, delete: text, deleted: text, added: text, aboutBooking: text }),
@@ -298,7 +348,7 @@ export const dashboardSchema = z.object({
     close: text,
     savedToast: text,
     /** What each content store document is called; "{language}", "{page}", "{key}". */
-    docs: z.object({ site: text, services: text, servicesText: text, page: text, layout: text, reviews: text, rashifal: text, other: text }),
+    docs: z.object({ site: text, services: text, servicesText: text, page: text, layout: text, pages: text, reviews: text, rashifal: text, other: text }),
     steps: z.object({ saved: text, building: text, live: text }),
   }),
   availability: z.object({
@@ -480,6 +530,9 @@ export const dashboardSchema = z.object({
     }),
     edit: text,
     unpublished: text,
+    hidden: text,
+    /** The switches at the top of the Pages list: which pages show on the website (and in its menus). */
+    menu: z.object({ title: text, text: text, shown: text, hidden: text, showSaved: text, hideSaved: text }),
     editor: z.object({
       back: text,
       loading: text,
@@ -489,8 +542,13 @@ export const dashboardSchema = z.object({
       searchText: text,
       sections: text,
       sectionsText: text,
+      /** "{name}" in `label`. */
+      visibility: z.object({ label: text, title: text, hiddenTitle: text, on: text, off: text }),
+      layoutTitle: text,
+      layoutText: text,
       /** "{name}" in these. */
       show: text,
+      shown: text,
       hidden: text,
       moveUp: text,
       moveDown: text,
@@ -520,7 +578,7 @@ export const dashboardSchema = z.object({
     empty: z.object({ pending: text, approved: text, hidden: text }),
     share: z.object({ title: text, text: text, copy: text, copied: text, whatsapp: text, message: text }),
     /** "{count}" in `text` and `done`. */
-    import: z.object({ title: text, text: text, button: text, done: text }),
+    import: z.object({ title: text, text: text, textOne: text, button: text, done: text, doneOne: text }),
     add: z.object({
       button: text,
       title: text,

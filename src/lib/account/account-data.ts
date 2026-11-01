@@ -1,6 +1,6 @@
 import { isLocale } from "@/config/i18n.config";
 import { getSupabase } from "@/lib/supabase/client";
-import type { AccountBooking, AccountProfile, AccountRole, BirthDetails, Gender, Json, Locale, PaymentStatus, SavedKundli } from "@/types";
+import type { AccountBooking, AccountProfile, AccountRole, BirthDetails, BookingDetailsInput, Gender, Json, Locale, PaymentStatus, SavedKundli } from "@/types";
 import { birthFromJson, birthToJson } from "./birth-json";
 
 /**
@@ -199,4 +199,12 @@ export const deleteKundli = async (id: string): Promise<void> => {
   const supabase = await getSupabase();
   const { error } = await supabase.from("saved_kundlis").delete().eq("id", id);
   if (error) throw error;
+};
+
+/** What the client shared for one of their bookings, and the WhatsApp number on it (to change them before the session). */
+export const loadBookingDetails = async (bookingId: string): Promise<{ details: BookingDetailsInput; phone: string }> => {
+  const supabase = await getSupabase();
+  const { data, error } = await supabase.from("bookings").select("details, contact_phone").eq("id", bookingId).single();
+  if (error) throw error;
+  return { details: (data.details ?? {}) as BookingDetailsInput, phone: data.contact_phone ?? "" };
 };

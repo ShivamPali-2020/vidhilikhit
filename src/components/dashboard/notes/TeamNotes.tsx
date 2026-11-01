@@ -2,16 +2,21 @@
 
 import { Lock, Loader2, Trash2 } from "lucide-react";
 import { AnimatePresence, m } from "motion/react";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/common/Button";
+import { NoteView } from "@/components/common/NoteView";
 import { EASE_OUT_SOFT } from "@/components/common/motion/presets";
 import { addTeamNote, deleteTeamNote, loadTeamNotes } from "@/lib/dashboard/notes-data";
 import { fillTemplate, formatDateTime } from "@/lib/format";
-import type { TeamNote } from "@/types";
+import type { TeamNote, WritingLanguage } from "@/types";
 import { useDashboard } from "../DashboardShell";
 import { IST } from "../parts";
 import { Panel } from "../ui/controls";
 import { useToast } from "../ui/Toaster";
+import { NoteField } from "./NoteField";
+
+/** What a team note may hold (the database refuses more). */
+const MAX = 4000;
 
 type TeamNotesProps = {
   clientEmail: string;
@@ -32,6 +37,7 @@ export function TeamNotes({ clientEmail, booking, references }: TeamNotesProps) 
   const toast = useToast();
   const [notes, setNotes] = useState<TeamNote[] | null>(null);
   const [draft, setDraft] = useState("");
+  const [language, setLanguage] = useState<WritingLanguage>("en");
   const [saving, setSaving] = useState(false);
 
   const bookingId = booking?.id;
@@ -46,9 +52,8 @@ export function TeamNotes({ clientEmail, booking, references }: TeamNotesProps) 
     };
   }, [clientEmail, bookingId]);
 
-  const add = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!draft.trim()) return;
+  const add = async () => {
+    if (!draft.trim() || draft.length > MAX || saving) return;
     setSaving(true);
     try {
       const note = await addTeamNote({ clientEmail, bookingId: booking?.id ?? null, body: draft });
@@ -75,18 +80,16 @@ export function TeamNotes({ clientEmail, booking, references }: TeamNotesProps) 
 
   return (
     <Panel title={n.title} text={n.text} actions={<Lock className="size-4 text-muted" aria-hidden />}>
-      <form onSubmit={add} className="space-y-2">
-        <textarea
-          value={draft}
-          rows={2}
-          maxLength={4000}
-          aria-label={n.title}
-          placeholder={n.placeholder}
-          onChange={(event) => setDraft(event.target.value)}
-          className="w-full resize-y rounded-2xl border border-border bg-bg px-3.5 py-2.5 text-base leading-relaxed text-fg placeholder:text-muted/70 focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent/40 sm:text-sm"
-        />
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          void add();
+        }}
+        className="space-y-2"
+      >
+        <NoteField value={draft} onChange={setDraft} language={language} onLanguage={setLanguage} placeholder={n.placeholder} label={n.title} max={MAX} onSubmit={add} />
         {draft.trim() ? (
-          <Button type="submit" className="h-9 px-4" disabled={saving}>
+          <Button type="submit" className="h-9 px-4" disabled={saving || draft.length > MAX}>
             {saving ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
             {n.add}
           </Button>
@@ -108,7 +111,7 @@ export function TeamNotes({ clientEmail, booking, references }: TeamNotesProps) 
                   transition={{ duration: 0.25, ease: EASE_OUT_SOFT }}
                   className="group rounded-2xl bg-subtle/70 px-3.5 py-2.5"
                 >
-                  <p className="whitespace-pre-line text-sm text-fg [overflow-wrap:anywhere]">{note.body}</p>
+                  <NoteView text={note.body} />
                   <div className="mt-1 flex items-center gap-2">
                     <p className="min-w-0 flex-1 text-xs text-muted">
                       {formatDateTime(note.createdAt, "en", IST)}

@@ -102,7 +102,7 @@ export function ManglikTool({ content, names, labels, locale }: ManglikToolProps
             action={{ label: content.cta.label, href: content.cta.href }}
           />
 
-          <div className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.15fr_0.85fr]">
             {/* The verdict is in the band; this card shows how it was reached (houses, cancellations). */}
             <ManglikCard result={result.kundli.manglik} labels={labels.manglik} names={names} detailed hideVerdict />
             <div className="rounded-[2rem] border border-border bg-surface p-5 md:p-7">

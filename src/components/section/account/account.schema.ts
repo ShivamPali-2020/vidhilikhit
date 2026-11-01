@@ -116,6 +116,23 @@ export const accountSchema = z.object({
       cancelling: text,
       cancelDone: text,
       cancelError: text,
+      /** Changing what they shared (and their WhatsApp number) before the session. */
+      edit: z.object({
+        button: text,
+        title: text,
+        text: text,
+        address: text,
+        question: text,
+        note: text,
+        phone: text,
+        required: text,
+        save: text,
+        saving: text,
+        close: text,
+        loading: text,
+        saved: text,
+        error: text,
+      }),
       /** "{deadline}". */
       confirmBy: text,
       payment: z.object({ held: text, charged: text, refunded: text, released: text, failed: text }),

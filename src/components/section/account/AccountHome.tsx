@@ -57,7 +57,7 @@ export function AccountHome({
         if (!active) return;
         setLoad({ status: "ready", data, loadedAt: Date.now() });
         bringBirthToDevice(data.profile.birthDetails);
-        void rememberProfile(data.profile);
+        void rememberProfile(data.profile, data.role !== "client");
       },
       () => active && setLoad({ status: "error" }),
     );
@@ -156,7 +156,7 @@ export function AccountHome({
         </div>
       ) : null}
       {load.status === "ready" ? (
-        <div className="grid items-start gap-6 lg:grid-cols-[1.3fr_1fr]">
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
           <div className="space-y-6">
             <AccountForYou
               birth={load.data.profile.birthDetails}
@@ -172,6 +172,8 @@ export function AccountHome({
               now={load.loadedAt}
               token={session.access_token}
               onChange={bookingChanged}
+              formLabels={formLabels}
+              phoneLabels={phoneLabels}
             />
             <SavedKundlis
               kundlis={load.data.kundlis}

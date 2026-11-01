@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, CalendarClock, Check, Loader2, Video, X } from "lucide-react";
+import { ArrowLeft, CalendarClock, Check, Loader2, X } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { Button } from "@/components/common/Button";
 import { fieldClass, labelClass } from "@/components/common/form/styles";
@@ -126,9 +126,6 @@ function MoveTime({
   );
 }
 
-const meetClass =
-  "inline-flex h-11 items-center justify-center gap-2 rounded-full bg-emerald-700 px-5 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg";
-
 const dangerButton =
   "inline-flex h-11 items-center justify-center gap-2 rounded-full bg-rose-700 px-5 text-sm font-semibold text-white transition-colors hover:bg-rose-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg disabled:opacity-60";
 
@@ -136,8 +133,8 @@ const dangerButton =
  * What the owner can do with a booking:
  * - a request: Confirm (unless its time is already confirmed for someone
  *   else), Confirm at another time, or Decline with a note;
- * - a confirmed session still to come: Join Meet, Move to another time, or
- *   Cancel and refund.
+ * - a confirmed session still to come: Move to another time, or Cancel and
+ *   refund (its meeting link is on `MeetingCard`).
  * Every action runs on the backend, which checks it again; the page then
  * loads the booking afresh.
  */
@@ -166,14 +163,7 @@ export function BookingActions({
 
   const isRequest = booking.status === "awaiting_approval";
   const isUpcoming = booking.status === "confirmed" && Date.parse(booking.startsAt) > now;
-  if (!isRequest && !isUpcoming) {
-    return booking.status === "confirmed" && booking.meetUrl && Date.parse(booking.endsAt) > now ? (
-      <a href={booking.meetUrl} target="_blank" rel="noopener noreferrer" className={meetClass}>
-        <Video className="size-4" aria-hidden />
-        {a.join}
-      </a>
-    ) : null;
-  }
+  if (!isRequest && !isUpcoming) return null;
 
   const run = async (work: () => Promise<string>) => {
     setBusy(true);
@@ -241,12 +231,6 @@ export function BookingActions({
             </>
           ) : (
             <>
-              {booking.meetUrl ? (
-                <a href={booking.meetUrl} target="_blank" rel="noopener noreferrer" className={meetClass}>
-                  <Video className="size-4" aria-hidden />
-                  {a.join}
-                </a>
-              ) : null}
               <Button variant="secondary" disabled={busy} onClick={() => open("move")}>
                 <CalendarClock className="size-4" aria-hidden />
                 {a.reschedule}

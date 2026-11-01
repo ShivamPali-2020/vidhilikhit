@@ -5,6 +5,7 @@ import { JsonLd } from "@/components/common/JsonLd";
 import { SectionRenderer } from "@/components/common/SectionRenderer";
 import { RashifalDetail } from "@/components/section/rashifal-detail/RashifalDetail";
 import { rashifalDetailSchema } from "@/components/section/rashifal-detail/rashifal-detail.schema";
+import { isFeatureOn } from "@/config/features.config";
 import { rashifalPeriods, rashiSlugs } from "@/config/horoscope.config";
 import { isLocale } from "@/config/i18n.config";
 import { horoscopeRashiPageConfig } from "@/config/pages/horoscope.config";
@@ -32,7 +33,8 @@ type Params = PageProps<"/[lang]/horoscope/[period]/[rashi]">["params"];
 const load = async (params: Params) => {
   const { lang, period, rashi: slug } = await params;
   const rashi = (rashiSlugs as readonly string[]).indexOf(slug);
-  if (!isLocale(lang) || rashi < 0 || !(rashifalPeriods as readonly string[]).includes(period)) notFound();
+  // Also "not found" while Rashifal is switched off in the dashboard.
+  if (!isLocale(lang) || rashi < 0 || !(rashifalPeriods as readonly string[]).includes(period) || !isFeatureOn("horoscope")) notFound();
   const locale: Locale = lang;
   const [page, names] = await Promise.all([getPageContent("horoscopeRashi", locale), getAstroNames(locale)]);
   const parsed = rashifalDetailSchema.safeParse(page.sections.reading);

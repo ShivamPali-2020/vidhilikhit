@@ -34,6 +34,8 @@ export type Me = {
   gender: Gender | null;
   /** Moon sign from their birth details (0 = Mesh … 11 = Meen), when known. */
   moonSign: number | null;
+  /** Siddhesh or his team (owner or admin): the menus offer the dashboard. */
+  staff: boolean;
 };
 
 /** One booking in the account's list. */

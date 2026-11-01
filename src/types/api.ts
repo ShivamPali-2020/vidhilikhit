@@ -135,6 +135,12 @@ export type BookingResponse = {
   booking: PublicBooking;
 };
 
+/** Body of `POST /api/bookings/:id/details`: what the client shared, and their WhatsApp number (international form). */
+export type UpdateBookingDetailsRequest = {
+  details: BookingDetailsInput;
+  phone: string;
+};
+
 /** Response of `POST /api/bookings/:id/cancel`: the booking and what goes back to the client. */
 export type CancelBookingResponse = {
   ok: true;
@@ -150,8 +156,17 @@ export type OwnerActionResponse = {
   /**
    * Confirm and reschedule: the Google Calendar event was made (`added`, with
    * its Meet link) or moved (`moved`), Google isn't connected, or it failed.
+   * Adding a meeting link: made in the calendar (`added`) or pasted (`pasted`).
    */
-  calendar?: "added" | "moved" | "not_connected" | "failed";
+  calendar?: "added" | "moved" | "not_connected" | "failed" | "pasted";
+};
+
+/**
+ * Body of `POST /api/admin/bookings/:id/meet`: a Google Meet link to use;
+ * without one, a Meet is made in the connected Google Calendar.
+ */
+export type AddMeetRequest = {
+  url?: string;
 };
 
 /** Body of `POST /api/admin/bookings/:id/confirm`: optionally a different start (confirming at another time). */

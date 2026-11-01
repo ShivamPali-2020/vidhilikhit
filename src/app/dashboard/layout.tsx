@@ -4,6 +4,7 @@ import { DashboardShell } from "@/components/dashboard/DashboardShell";
 import { getDashboardContent } from "@/components/dashboard/dashboard.schema";
 import { Providers } from "@/components/common/providers/Providers";
 import { fontVariables } from "@/lib/fonts";
+import { cn } from "@/lib/utils/cn";
 import "../globals.css";
 
 const content = getDashboardContent();
@@ -23,7 +24,8 @@ export const metadata: Metadata = {
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   return (
     // `suppressHydrationWarning`: next-themes adds the theme class before React loads.
-    <html lang="en" className={fontVariables} suppressHydrationWarning>
+    // `overflow-x-clip`: the page itself never scrolls sideways on phones.
+    <html lang="en" className={cn(fontVariables, "overflow-x-clip")} suppressHydrationWarning>
       <body className="min-h-dvh bg-bg font-sans text-fg antialiased selection:bg-accent/30">
         <Providers>
           <DashboardShell content={content}>{children}</DashboardShell>

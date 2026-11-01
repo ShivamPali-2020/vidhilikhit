@@ -11,7 +11,7 @@ import { Logo } from "@/components/common/logo/Logo";
 import { i18nConfig } from "@/config/i18n.config";
 import { useSession } from "@/hooks/use-session";
 import { signOut } from "@/lib/account/auth";
-import { firstNameOf } from "@/lib/account/me";
+import { firstNameOf, rememberStaff } from "@/lib/account/me";
 import { countRequests, loadRole } from "@/lib/dashboard/dashboard-data";
 import { countPendingReviews } from "@/lib/dashboard/reviews-data";
 import { fillTemplate } from "@/lib/format";
@@ -78,7 +78,12 @@ export function DashboardShell({ content, children }: { content: DashboardConten
     if (!userId) return;
     let active = true;
     loadRole().then(
-      (role) => active && setAccess({ status: "ready", role }),
+      (role) => {
+        if (!active) return;
+        setAccess({ status: "ready", role });
+        // The website's menus then offer the dashboard (or stop offering it).
+        rememberStaff(role !== "client");
+      },
       () => active && setAccess({ status: "error" }),
     );
     return () => {

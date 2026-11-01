@@ -1,4 +1,4 @@
-import { isFeatureOn } from "@/config/features.config";
+import { isFeatureBuilt } from "@/config/features.config";
 import { aboutPageConfig } from "@/config/pages/about.config";
 import { contactPageConfig } from "@/config/pages/contact.config";
 import { homePageConfig } from "@/config/pages/home.config";
@@ -33,22 +33,24 @@ export type EditablePage = {
   layout: boolean;
   /** Which group the list puts it in. */
   group: "main" | "tools" | "policies";
+  /** It can be switched off on the website (its feature; the pages that share it follow). */
+  canHide?: boolean;
 };
 
 const PAGES: EditablePage[] = [
   { key: "home", path: "/", config: homePageConfig, layout: true, group: "main" },
-  { key: "about", path: "/about/", config: aboutPageConfig, feature: "about", layout: true, group: "main" },
+  { key: "about", path: "/about/", config: aboutPageConfig, feature: "about", layout: true, group: "main", canHide: true },
   { key: "services", path: "/services/", config: servicesPageConfig, feature: "services", layout: true, group: "main" },
   { key: "service", path: `/services/${servicesConfig[0].slug}/`, config: servicePageConfig, feature: "services", layout: false, group: "main" },
-  { key: "remedies", path: "/remedies/", config: remediesPageConfig, feature: "remedies", layout: true, group: "main" },
-  { key: "reviews", path: "/reviews/", config: reviewsPageConfig, feature: "reviews", layout: true, group: "main" },
+  { key: "remedies", path: "/remedies/", config: remediesPageConfig, feature: "remedies", layout: true, group: "main", canHide: true },
+  { key: "reviews", path: "/reviews/", config: reviewsPageConfig, feature: "reviews", layout: true, group: "main", canHide: true },
   { key: "review", path: "/review/", config: reviewPageConfig, feature: "reviews", layout: false, group: "main" },
-  { key: "contact", path: "/contact/", config: contactPageConfig, feature: "contact", layout: true, group: "main" },
-  { key: "kundli", path: "/kundli/", config: kundliPageConfig, feature: "kundli", layout: false, group: "tools" },
-  { key: "kundliMatching", path: "/kundli-matching/", config: kundliMatchingPageConfig, feature: "kundliMatching", layout: false, group: "tools" },
-  { key: "manglik", path: "/manglik-dosha/", config: manglikPageConfig, feature: "manglik", layout: false, group: "tools" },
-  { key: "panchang", path: "/panchang/", config: panchangPageConfig, feature: "panchang", layout: false, group: "tools" },
-  { key: "horoscope", path: "/horoscope/", config: horoscopePageConfig, feature: "horoscope", layout: false, group: "tools" },
+  { key: "contact", path: "/contact/", config: contactPageConfig, feature: "contact", layout: true, group: "main", canHide: true },
+  { key: "kundli", path: "/kundli/", config: kundliPageConfig, feature: "kundli", layout: false, group: "tools", canHide: true },
+  { key: "kundliMatching", path: "/kundli-matching/", config: kundliMatchingPageConfig, feature: "kundliMatching", layout: false, group: "tools", canHide: true },
+  { key: "manglik", path: "/manglik-dosha/", config: manglikPageConfig, feature: "manglik", layout: false, group: "tools", canHide: true },
+  { key: "panchang", path: "/panchang/", config: panchangPageConfig, feature: "panchang", layout: false, group: "tools", canHide: true },
+  { key: "horoscope", path: "/horoscope/", config: horoscopePageConfig, feature: "horoscope", layout: false, group: "tools", canHide: true },
   { key: "horoscopeRashi", path: "/horoscope/today/mesh/", config: horoscopeRashiPageConfig, feature: "horoscope", layout: false, group: "tools" },
   { key: "privacy", path: "/privacy/", config: legalPageConfig, layout: false, group: "policies" },
   { key: "terms", path: "/terms/", config: legalPageConfig, layout: false, group: "policies" },
@@ -56,8 +58,8 @@ const PAGES: EditablePage[] = [
   { key: "disclaimer", path: "/disclaimer/", config: legalPageConfig, layout: false, group: "policies" },
 ];
 
-/** The editable pages that are switched on. */
-export const editablePages = (): EditablePage[] => PAGES.filter((page) => isFeatureOn(page.feature));
+/** The editable pages that are built (pages switched off in the dashboard stay listed, to switch back on). */
+export const editablePages = (): EditablePage[] => PAGES.filter((page) => isFeatureBuilt(page.feature));
 
 /** One editable page by key, if it's switched on. */
 export const editablePage = (key: string | null): EditablePage | undefined => editablePages().find((page) => page.key === key);

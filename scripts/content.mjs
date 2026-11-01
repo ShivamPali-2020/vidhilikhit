@@ -6,6 +6,7 @@
  *                                 approved reviews under `reviews`
  *   src/generated/site.json       just the business details (small; client code imports it)
  *   src/generated/rashifal.json   the Rashifal words' changes by language (client code imports it)
+ *   src/generated/pages.json      which pages Siddhesh switched off (`{ hidden: [feature…] }`; client code imports it)
  *   public/build-info.json        when this build ran and the content it holds
  *
  *   node scripts/content.mjs pull     fetch (npm run build and dev run this first)
@@ -24,6 +25,7 @@ const files = {
   published: join(root, "src/generated/published.json"),
   site: join(root, "src/generated/site.json"),
   rashifal: join(root, "src/generated/rashifal.json"),
+  pages: join(root, "src/generated/pages.json"),
   info: join(root, "public/build-info.json"),
 };
 
@@ -36,6 +38,7 @@ const ensure = () => {
   if (!existsSync(files.published)) write(files.published, {});
   if (!existsSync(files.site)) write(files.site, {});
   if (!existsSync(files.rashifal)) write(files.rashifal, {});
+  if (!existsSync(files.pages)) write(files.pages, {});
   if (!existsSync(files.info)) write(files.info, { builtAt: null, contentVersion: null });
 };
 
@@ -44,6 +47,7 @@ const fromSeed = (reason) => {
   write(files.published, {});
   write(files.site, {});
   write(files.rashifal, {});
+  write(files.pages, {});
   write(files.info, { builtAt: new Date().toISOString(), contentVersion: null });
 };
 
@@ -111,6 +115,7 @@ const pull = async () => {
   write(files.published, published);
   write(files.site, published.site ?? {});
   write(files.rashifal, Object.fromEntries(["en", "hi", "mr"].flatMap((lang) => (published[`rashifal:${lang}`] ? [[lang, published[`rashifal:${lang}`]]] : []))));
+  write(files.pages, published.pages ?? {});
   write(files.info, { builtAt: new Date().toISOString(), contentVersion: versions.at(-1) ?? null });
   const reviewCount = Array.isArray(published.reviews) ? published.reviews.length : 0;
   console.log(`content: ${rows.length} published document${rows.length === 1 ? "" : "s"} (${rows.map((row) => row.key).join(", ") || "none"}), ${reviewCount} approved review${reviewCount === 1 ? "" : "s"}.`);

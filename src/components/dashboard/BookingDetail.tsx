@@ -10,6 +10,7 @@ import { firstNameOf } from "@/lib/account/me";
 import { fillTemplate, formatDateTime, formatPaise, formatWeekdayDateTime } from "@/lib/format";
 import type { BookingHistoryEntry, DashboardBooking, DashboardRefund, RequestStanding } from "@/types";
 import { BookingActions, type ActionResult } from "./BookingActions";
+import { MeetingCard } from "./MeetingCard";
 import type { DashboardContent } from "./dashboard.schema";
 import { useDashboard } from "./DashboardShell";
 import { SessionNotes } from "./notes/SessionNotes";
@@ -162,6 +163,8 @@ export function BookingDetail({ serviceNames }: { serviceNames: Record<string, s
   }
 
   const { booking, history, refunds, standing, loadedAt } = load;
+  // When the client last changed what they shared (shown over it).
+  const changedAt = history.findLast((entry) => entry.kind === "details_changed")?.createdAt ?? null;
   const isRequest = booking.status === "awaiting_approval";
   const language = b.languages[booking.locale as keyof typeof b.languages] ?? booking.locale;
 
@@ -189,14 +192,24 @@ export function BookingDetail({ serviceNames }: { serviceNames: Record<string, s
             <Notice text={notice.text} error={notice.error} />
           </div>
         ) : null}
-        <div className="mt-5">
+        {booking.status === "confirmed" && Date.parse(booking.endsAt) > loadedAt ? (
+          <div className="mt-5">
+            <MeetingCard key={booking.meetUrl ?? "none"} booking={booking} onDone={acted} />
+          </div>
+        ) : null}
+        <div className="mt-5 empty:hidden">
           <BookingActions booking={booking} takenBy={standing.takenBy} onDone={acted} now={loadedAt} />
         </div>
       </section>
 
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <div className="space-y-5">
           <Card title={b.details.title}>
+            {changedAt ? (
+              <p className="mb-3 inline-flex rounded-full bg-accent/15 px-2.5 py-0.5 text-xs font-semibold text-accent-ink">
+                {fillTemplate(b.details.updated, { time: formatDateTime(changedAt, "en", IST) })}
+              </p>
+            ) : null}
             <BookingFacts booking={booking} labels={b.details} />
           </Card>
           {booking.status === "confirmed" || booking.status === "completed" ? <SessionNotes booking={booking} /> : null}

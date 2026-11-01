@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { isFeatureOn } from "@/config/features.config";
 import { isLocale } from "@/config/i18n.config";
 import { getPageContent } from "@/lib/content/get-page-content";
 import { applyLayout } from "@/lib/content/page-layout";
 import { layoutKey } from "@/lib/content/page-seeds";
 import { publishedChanges } from "@/lib/content/published";
 import { getDictionary } from "@/lib/i18n/dictionary";
+import { featureOfPath } from "@/lib/navigation";
+import { getSectionDefinition } from "@/components/section/registry";
 import { breadcrumbJsonLd } from "@/lib/seo/json-ld";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import type { Breadcrumbs, Locale, PageConfig, PageContent, PageKey } from "@/types";
@@ -56,9 +59,12 @@ const withBreadcrumbs = (
  * ```
  */
 export const createSectionPage = ({ page, path, config, jsonLd, noindex }: SectionPageOptions) => {
+  // A page switched off in the dashboard (its feature) shows "not found".
+  const shown = isFeatureOn(featureOfPath(path));
+
   const generateMetadata = async ({ params }: LangParams): Promise<Metadata> => {
     const { lang } = await params;
-    if (!isLocale(lang)) return {};
+    if (!isLocale(lang) || !shown) return {};
     const { meta } = await getPageContent(page, lang);
     const metadata = buildPageMetadata(lang, path, meta);
     return noindex ? { ...metadata, robots: { index: false, follow: false } } : metadata;
@@ -66,7 +72,7 @@ export const createSectionPage = ({ page, path, config, jsonLd, noindex }: Secti
 
   async function Page({ params }: LangParams) {
     const { lang } = await params;
-    if (!isLocale(lang)) notFound();
+    if (!isLocale(lang) || !shown) notFound();
     const [content, dict] = await Promise.all([getPageContent(page, lang), getDictionary(lang)]);
 
     const isHome = path === "/";
@@ -82,9 +88,14 @@ export const createSectionPage = ({ page, path, config, jsonLd, noindex }: Secti
       ...(jsonLd ? jsonLd(lang, content) : []),
     ];
 
+    // A page whose opening section is hidden starts below the fixed header (h-16, md:h-20) instead of under it.
+    const first = layout.sections.find((section) => section.enabled);
+    const room = first !== undefined && !getSectionDefinition(first.type).top;
+
     return (
       <>
         {structuredData.length > 0 ? <JsonLd data={structuredData} /> : null}
+        {room ? <div aria-hidden className="h-20 md:h-24" /> : null}
         <SectionRenderer sections={layout.sections} content={sections} locale={lang} />
       </>
     );

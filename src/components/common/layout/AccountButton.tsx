@@ -1,6 +1,7 @@
 "use client";
 
-import { UserRound } from "lucide-react";
+import { LayoutDashboard, UserRound } from "lucide-react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useMe } from "@/hooks/use-me";
 import { fillTemplate } from "@/lib/format";
@@ -17,14 +18,16 @@ type AccountButtonProps = {
 
 /**
  * The header's way to the account: a person icon, or once signed in, a gold
- * circle with the person's initial (their name in its tooltip).
+ * circle with the person's initial (their name in its tooltip). Siddhesh and
+ * his team also get a Dashboard button beside it on wider screens (phones
+ * have it in the menu).
  */
 export function AccountButton({ locale, dict, className }: AccountButtonProps) {
   const me = useMe();
   const pathname = usePathname();
   const label = me?.firstName ? `${fillTemplate(dict.menu.greeting, { name: me.firstName })} · ${dict.menu.myAccount}` : dict.nav.account;
 
-  return (
+  const account = (
     <LocalizedLink
       href="/account/"
       locale={locale}
@@ -44,5 +47,18 @@ export function AccountButton({ locale, dict, className }: AccountButtonProps) {
         <UserRound className="size-5" aria-hidden />
       )}
     </LocalizedLink>
+  );
+  if (!me?.staff) return account;
+  return (
+    <>
+      <Link
+        href="/dashboard/"
+        className="hidden h-9 shrink-0 items-center gap-1.5 rounded-full border border-border px-3 text-sm font-semibold text-fg transition-colors hover:border-accent-ink/50 hover:text-accent-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent md:inline-flex"
+      >
+        <LayoutDashboard className="size-4 text-accent-ink" aria-hidden />
+        {dict.menu.dashboard}
+      </Link>
+      {account}
+    </>
   );
 }

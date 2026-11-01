@@ -1,4 +1,5 @@
 import type { ComponentProps } from "react";
+import { isPathOn } from "@/lib/navigation";
 import { cn } from "@/lib/utils/cn";
 import { LocalizedLink } from "./LocalizedLink";
 
@@ -34,6 +35,8 @@ type ButtonLinkProps = ComponentProps<typeof LocalizedLink> & StyleProps;
 
 /** A link styled as a button (most calls to action are links). */
 export function ButtonLink({ variant, size, className, ...props }: ButtonLinkProps) {
+  // A button to a page switched off in the dashboard isn't shown.
+  if (!isPathOn(props.href)) return null;
   return <LocalizedLink className={cn(buttonClasses({ variant, size }), className)} {...props} />;
 }
 

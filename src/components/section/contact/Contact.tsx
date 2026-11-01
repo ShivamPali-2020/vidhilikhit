@@ -33,7 +33,7 @@ export async function Contact({ id, content, locale }: SectionProps<ContactConte
 
   return (
     <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-24 py-16 md:py-24">
-      <Container className="grid gap-10 lg:grid-cols-[1fr_1.15fr]">
+      <Container className="grid grid-cols-1 gap-10 lg:grid-cols-[1fr_1.15fr]">
         <div>
           <h2 id={`${id}-title`} className="font-display text-3xl font-semibold text-fg md:text-4xl">
             {content.title}

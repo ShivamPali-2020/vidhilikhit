@@ -57,7 +57,7 @@ Read `node_modules/next/dist/docs/` before using any Next.js API — this versio
 
 - Server Components by default; add `"use client"` only for state, effects, browser APIs or Framer Motion.
 - Section components never fetch data; they get validated `content` props (so the dashboard can preview them).
-- Heavy libraries load on demand with `import()`: the astrology engine when a tool calculates, `html-to-image` + `jspdf` when a PDF is downloaded, the place list when a place field is focused. Big client sections load through `.lazy.tsx` wrappers (`docs/sections/SKILL.md`).
+- Heavy libraries load on demand with `import()`: the astrology engine when a tool calculates, `html-to-image` + `jspdf` when a PDF is downloaded, the place list when a place field is focused, the notes editor (Tiptap, dashboard only) when a note field shows. Big client sections load through `.lazy.tsx` wrappers (`docs/sections/SKILL.md`).
 - No hard-coded copy in components: text comes from `src/content/<lang>/`.
 - `npm run check` (lint with zero warnings + typecheck + tests) must pass before any commit.
 - JSDoc on every exported function/component/type; inline comments only where the *why* isn't obvious.

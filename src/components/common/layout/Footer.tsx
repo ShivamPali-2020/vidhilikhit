@@ -31,7 +31,8 @@ type FooterLink = { label: string; href: string };
 /**
  * Site footer: brand, contact details (the `#contact` anchor), link columns
  * from `navigation.config.ts` (empty columns are skipped, so tool links appear
- * as the tools go live), trust badges, copyright and the GeoNames credit.
+ * as the tools go live), trust badges and copyright. (The GeoNames credit
+ * for birth places is under the place field, where its data is used.)
  */
 export async function Footer({ locale, dict }: FooterProps) {
   const names = await getAstroNames(locale);
@@ -189,17 +190,7 @@ export async function Footer({ locale, dict }: FooterProps) {
           <p>
             © {new Date().getFullYear()} {siteConfig.name} · {siteConfig.practice}. {dict.footer.rights}
           </p>
-          <p>
-            {dict.brand.byline}
-            {isFeatureOn("kundli") ? (
-              <>
-                {" · "}
-                <a href="https://www.geonames.org" className="underline-offset-4 hover:underline">
-                  {dict.footer.placesCredit}
-                </a>
-              </>
-            ) : null}
-          </p>
+          <p>{dict.brand.byline}</p>
         </Container>
       </div>
     </footer>

@@ -16,7 +16,7 @@ export function Faq({ id, content, locale }: SectionProps<FaqContent>) {
   return (
     <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-24 py-20 md:py-24">
       <JsonLd data={faqJsonLd(content.items)} />
-      <Container className="grid gap-12 lg:grid-cols-[0.8fr_1.2fr]">
+      <Container className="grid grid-cols-1 gap-12 lg:grid-cols-[0.8fr_1.2fr]">
         <div>
           <SectionHeading
             id={`${id}-title`}

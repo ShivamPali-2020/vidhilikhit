@@ -36,7 +36,7 @@ Rules:
    export const fooVariants = ["default"] as const;
    ```
 2. `<Name>.tsx`: `export function Foo({ id, content, variant, locale }: SectionProps<FooContent>)`.
-3. `index.ts`: `export const fooSection: SectionDefinition<FooContent> = { schema, variants, component }`.
+3. `index.ts`: `export const fooSection: SectionDefinition<FooContent> = { schema, variants, component }`. Add `top: true` only for a section made to open a page under the fixed header (it leaves the header's room itself: `hero`, `page-hero`, `account`). When a page starts with any other section (its opening one hidden in the dashboard), `createSectionPage` adds the header's room before it.
 4. `src/types/section.ts`: add `foo: FooContent` to `SectionContentMap` (and re-export the type).
 5. `src/components/section/registry.ts`: add `foo: fooSection`, and `src/components/section/schemas.ts`: add `foo: fooSchema` (TypeScript errors until you do; `registry.test.ts` checks they match). The dashboard's page editor builds the section's form from the schema: strings become text fields (long ones and keys like `subtitle`, `text`, `answer` get several lines; `href` a link field; `z.iso.date()` a date), booleans switches, lists of strings and of objects editable lists; enums, literals and keys like `src`, `icon`, `tool` are codes and aren't shown. Name new keys so they read well, or add a friendly name in `dashboard.json` → `pages.fields`.
 6. Add `{ id, type: "foo", enabled: true }` to the page config and its content to all three language files.

@@ -9,6 +9,7 @@ import { fillTemplate, formatList } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
 import type { Locale } from "@/types";
 import type { DashboardContent } from "../dashboard.schema";
+import { SmartText } from "../writing/SmartText";
 
 type Labels = DashboardContent["rashifal"]["words"];
 
@@ -129,20 +130,20 @@ export function SentenceField({ field, label, hint, texts, changed, required, pr
                     {index + 1}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <textarea
-                      ref={(element) => {
-                        areas.current[index] = element;
+                    <SmartText
+                      fieldRef={(element) => {
+                        areas.current[index] = element as HTMLTextAreaElement | null;
                       }}
                       value={text}
+                      onChange={(next) => setText(index, next)}
+                      language={locale}
                       rows={rowsFor(text)}
-                      lang={locale}
                       aria-label={`${label}: ${fillTemplate(labels.wording, { number: index + 1 })}`}
                       aria-invalid={problem ? true : undefined}
                       onFocus={() => {
                         lastVariant.current = index;
                         onFocus(index);
                       }}
-                      onChange={(event) => setText(index, event.target.value)}
                       className={cn(areaClass, focused === index && "border-accent-ink/60")}
                     />
                     {problem ? <span className="mt-1 block text-xs text-rose-700 dark:text-rose-300">{problem}</span> : null}
@@ -180,17 +181,17 @@ export function SentenceField({ field, label, hint, texts, changed, required, pr
         </ol>
       ) : (
         <div className="mt-3">
-          <textarea
-            ref={(element) => {
-              areas.current[0] = element;
+          <SmartText
+            fieldRef={(element) => {
+              areas.current[0] = element as HTMLTextAreaElement | null;
             }}
             value={texts[0] ?? ""}
+            onChange={(next) => setText(0, next)}
+            language={locale}
             rows={rowsFor(texts[0] ?? "")}
-            lang={locale}
             aria-label={label}
             aria-invalid={problemText(problems.get(id)) ? true : undefined}
             onFocus={() => onFocus(undefined)}
-            onChange={(event) => setText(0, event.target.value)}
             className={cn(areaClass, isFocused && "border-accent-ink/60")}
           />
           {problemText(problems.get(id)) ? <span className="mt-1 block text-xs text-rose-700 dark:text-rose-300">{problemText(problems.get(id))}</span> : null}

@@ -24,6 +24,7 @@ import { ChoiceChips, Panel, Segmented, Switch } from "../ui/controls";
 import { SaveBar } from "../ui/SaveBar";
 import { useToast } from "../ui/Toaster";
 import { ListEditor } from "./ListEditor";
+import { SmartText } from "../writing/SmartText";
 
 /** The website's card labels in one language, for the live preview. */
 export type CardPreviewLabels = { card: ConsultationLabels; duration: string };
@@ -447,17 +448,18 @@ export function ServiceEditor({ previews }: { previews: Record<Locale, CardPrevi
                 ) : null}
                 <label className="block">
                   <span className={labelClass}>{e.name}</span>
-                  <input value={text.name} maxLength={80} onChange={(event) => setText({ name: event.target.value })} aria-invalid={(showProblems && !text.name.trim()) || undefined} className={fieldClass} />
+                  <SmartText single value={text.name} onChange={(name) => setText({ name })} language={language} maxLength={80} aria-invalid={(showProblems && !text.name.trim()) || undefined} className={fieldClass} />
                 </label>
                 <label className="block">
                   <span className="flex items-end justify-between gap-3">
                     <span className={labelClass}>{e.summary}</span>
                     <span className={cn("text-xs tabular-nums", text.summary.length > 200 ? "text-rose-700 dark:text-rose-300" : "text-muted")}>{text.summary.length}/200</span>
                   </span>
-                  <textarea
+                  <SmartText
                     value={text.summary}
+                    onChange={(summary) => setText({ summary })}
+                    language={language}
                     rows={3}
-                    onChange={(event) => setText({ summary: event.target.value })}
                     aria-invalid={(showProblems && (!text.summary.trim() || text.summary.length > 200)) || undefined}
                     className={cn(fieldClass, "resize-y leading-relaxed")}
                   />
@@ -472,9 +474,10 @@ export function ServiceEditor({ previews }: { previews: Record<Locale, CardPrevi
                   labels={e}
                   multiline
                   invalid={showProblems}
+                  language={language}
                 />
-                <ListEditor label={e.includes} items={text.includes} onChange={(includes) => setText({ includes })} itemLabel={e.item} addLabel={e.addItem} labels={e} invalid={showProblems} />
-                <ListEditor label={e.keepReady} items={text.keepReady} onChange={(keepReady) => setText({ keepReady })} itemLabel={e.item} addLabel={e.addItem} labels={e} invalid={showProblems} />
+                <ListEditor label={e.includes} items={text.includes} onChange={(includes) => setText({ includes })} itemLabel={e.item} addLabel={e.addItem} labels={e} invalid={showProblems} language={language} />
+                <ListEditor label={e.keepReady} items={text.keepReady} onChange={(keepReady) => setText({ keepReady })} itemLabel={e.item} addLabel={e.addItem} labels={e} invalid={showProblems} language={language} />
               </div>
             )}
           </Panel>

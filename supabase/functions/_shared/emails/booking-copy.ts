@@ -35,6 +35,8 @@ export type BookingEmailCopy = {
     /** Confirmed at another time than the client asked for. */
     moved: string;
   };
+  /** The meeting link, added after confirming (the calendar wasn't connected then). */
+  meetLink: { subject: string; preview: string; badge: string; title: string; intro: string; prepare: string; button: string; status: string };
   /** Siddhesh shared notes (and maybe files) from the session. */
   notes: {
     subject: string;
@@ -127,6 +129,11 @@ export type BookingEmailCopy = {
     cancelledRefund: string;
     /** Cancelled too late for a refund. */
     cancelledNone: string;
+    /** The client changed what they shared (or their WhatsApp number) before the session. */
+    changedSubject: string;
+    changedTitle: string;
+    changedIntro: string;
+    changedButton: string;
   };
   /** After the time, so readers abroad know the zone. */
   zone: string;
@@ -171,6 +178,16 @@ export const BOOKING_COPY = {
       button: "Join Google Meet",
       status: "See your booking",
       moved: "This is the new time agreed with Siddhesh (you first asked for {previous}).",
+    },
+    meetLink: {
+      subject: "Your meeting link: {service}, {date}",
+      preview: "Join on Google Meet at your session time.",
+      badge: "Meeting link",
+      title: "Your meeting link, {name}",
+      intro: "Here is the Google Meet link for your consultation with Siddhesh. Join at the time above.",
+      prepare: "Keep your questions ready, and join from a quiet place a few minutes early.",
+      button: "Join Google Meet",
+      status: "See your booking",
     },
     notes: {
       subject: "Notes from your session: {service}",
@@ -258,6 +275,10 @@ export const BOOKING_COPY = {
       cancelledIntro: "{name} cancelled {service} on {date}.",
       cancelledRefund: "Going back to the client: {amount}.",
       cancelledNone: "It was less than 24 hours before, so nothing goes back under the policy.",
+      changedSubject: "Details changed: {service}, {date}",
+      changedTitle: "A client changed their details",
+      changedIntro: "{name} changed what they shared for {service} on {date}. Their details now:",
+      changedButton: "Open the booking",
     },
     zone: "IST",
     footer: "Vidhilikhit by Nakshatra Astrology · Pusad, Maharashtra",
@@ -299,6 +320,16 @@ export const BOOKING_COPY = {
       button: "Google Meet से जुड़ें",
       status: "अपनी बुकिंग देखें",
       moved: "यह सिद्धेश के साथ तय किया गया नया समय है (आपने पहले {previous} माँगा था)।",
+    },
+    meetLink: {
+      subject: "आपकी मीटिंग का लिंक: {service}, {date}",
+      preview: "अपने सत्र के समय Google Meet से जुड़ें।",
+      badge: "मीटिंग लिंक",
+      title: "आपकी मीटिंग का लिंक, {name}",
+      intro: "सिद्धेश के साथ आपके परामर्श का Google Meet लिंक यह रहा। ऊपर दिए समय पर जुड़ें।",
+      prepare: "अपने प्रश्न तैयार रखें, और कुछ मिनट पहले किसी शांत जगह से जुड़ें।",
+      button: "Google Meet से जुड़ें",
+      status: "अपनी बुकिंग देखें",
     },
     notes: {
       subject: "आपके सत्र के नोट्स: {service}",
@@ -387,6 +418,10 @@ export const BOOKING_COPY = {
       cancelledIntro: "{name} ने {date} की बुकिंग ({service}) रद्द कर दी है।",
       cancelledRefund: "क्लाइंट को वापस: {amount}।",
       cancelledNone: "यह 24 घंटे से कम पहले रद्द हुआ, इसलिए नीति के अनुसार कुछ भी वापस नहीं होगा।",
+      changedSubject: "जानकारी बदली गई: {service}, {date}",
+      changedTitle: "एक क्लाइंट ने अपनी जानकारी बदली",
+      changedIntro: "{name} ने {date} के {service} के लिए दी गई जानकारी बदली है। अब उनकी जानकारी:",
+      changedButton: "बुकिंग खोलें",
     },
     zone: "IST",
     footer: "Vidhilikhit by Nakshatra Astrology · पुसद, महाराष्ट्र",
@@ -428,6 +463,16 @@ export const BOOKING_COPY = {
       button: "Google Meet वर सामील व्हा",
       status: "तुमचे बुकिंग पाहा",
       moved: "ही सिद्धेश यांच्याशी ठरलेली नवी वेळ आहे (तुम्ही आधी {previous} ही वेळ मागितली होती).",
+    },
+    meetLink: {
+      subject: "तुमच्या मीटिंगची लिंक: {service}, {date}",
+      preview: "तुमच्या सत्राच्या वेळी Google Meet वर सामील व्हा.",
+      badge: "मीटिंग लिंक",
+      title: "तुमच्या मीटिंगची लिंक, {name}",
+      intro: "सिद्धेश यांच्यासोबतच्या तुमच्या सल्ल्याची Google Meet लिंक ही आहे. वर दिलेल्या वेळी सामील व्हा.",
+      prepare: "तुमचे प्रश्न तयार ठेवा, आणि काही मिनिटे आधी शांत ठिकाणाहून सामील व्हा.",
+      button: "Google Meet वर सामील व्हा",
+      status: "तुमचे बुकिंग पाहा",
     },
     notes: {
       subject: "तुमच्या सत्राच्या नोंदी: {service}",
@@ -516,6 +561,10 @@ export const BOOKING_COPY = {
       cancelledIntro: "{name} यांनी {date} चे बुकिंग ({service}) रद्द केले आहे.",
       cancelledRefund: "क्लायंटला परत: {amount}.",
       cancelledNone: "हे 24 तासांपेक्षा कमी आधी रद्द झाले, त्यामुळे धोरणानुसार काहीही परत जात नाही.",
+      changedSubject: "माहिती बदलली: {service}, {date}",
+      changedTitle: "एका क्लायंटने आपली माहिती बदलली",
+      changedIntro: "{name} यांनी {date} च्या {service} साठी दिलेली माहिती बदलली आहे. आता त्यांची माहिती:",
+      changedButton: "बुकिंग उघडा",
     },
     zone: "IST",
     footer: "Vidhilikhit by Nakshatra Astrology · पुसद, महाराष्ट्र",

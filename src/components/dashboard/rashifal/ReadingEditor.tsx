@@ -14,6 +14,7 @@ import { fillTemplate, formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
 import type { LifeArea, Locale, RashifalPeriod, RashifalReading, UiDictionary, WrittenReading } from "@/types";
 import { useDashboard } from "../DashboardShell";
+import { SmartText } from "../writing/SmartText";
 import { IST } from "../parts";
 import { useToast } from "../ui/Toaster";
 
@@ -224,15 +225,17 @@ export function ReadingEditor({ rashi, name, locale, language, target, reading, 
 
       <label className="mt-5 block">
         <span className={labelClass}>{r.yourReading}</span>
-        <textarea
-          ref={field}
+        <SmartText
+          fieldRef={(node) => {
+            field.current = node as HTMLTextAreaElement | null;
+          }}
           value={text}
+          onChange={setText}
+          language={locale}
           rows={8}
           maxLength={MAX}
-          lang={locale}
           placeholder={fillTemplate(r.placeholder, { language })}
           aria-invalid={(tried && short) || undefined}
-          onChange={(event) => setText(event.target.value)}
           className="mt-1.5 w-full resize-y rounded-2xl border border-border bg-bg px-4 py-3 text-base leading-relaxed text-fg placeholder:text-muted/70 focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent/40 aria-[invalid=true]:border-rose-600 sm:text-sm dark:aria-[invalid=true]:border-rose-400"
         />
       </label>

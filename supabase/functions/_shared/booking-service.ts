@@ -21,7 +21,9 @@ import {
   bookingLocale,
   bookingMovedEmail,
   bookingReceivedEmail,
+  meetLinkEmail,
   ownerCancelledEmail,
+  ownerDetailsChangedEmail,
   reviewRequestEmail,
   sessionNotesEmail,
   sessionReminderEmail,
@@ -397,6 +399,17 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
   /** What every email needs: the booking, the site's address and the consultations' live names. */
   const context = async (booking: BookingRow) => ({ booking, siteUrl: env.siteUrl, names: await content.serviceNames() });
 
+  /** The session in the connected Google Calendar, with a Meet link (Google invites the client). */
+  const meetEventFor = async (booking: BookingRow, start: number, end: number) =>
+    google.createMeetEvent({
+      requestId: booking.id,
+      summary: `${serviceName(booking.service_slug, bookingLocale(booking.locale), await content.serviceNames())} · ${booking.contact_name}`,
+      description: [`Vidhilikhit · ${booking.reference}`, booking.contact_phone].filter(Boolean).join("\n"),
+      start: iso(start),
+      end: iso(end),
+      attendee: booking.contact_email,
+    });
+
   return {
     /** Whether payments can be taken (secret key and Razorpay keys set). */
     ready: Boolean(env.supabaseUrl && env.supabaseSecretKey && env.razorpayKeyId && env.razorpayKeySecret),
@@ -527,6 +540,31 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
     paymentOf,
 
     /**
+     * The client changes what they shared (birth details, partner, property,
+     * question) or their WhatsApp number, until the session starts. The
+     * consultation's form rules still apply; the team is emailed and the
+     * booking's history notes it. Nothing changed: nothing happens.
+     */
+    updateDetails: async (bookingId: string, userId: string, input: { details: BookingDetailsInput; phone: string }): Promise<PublicBooking> => {
+      const booking = await bookingById(bookingId);
+      if (!booking || booking.user_id !== userId) throw new BookingProblem(404, "not_found", "No such booking.");
+      if ((booking.status !== "awaiting_approval" && booking.status !== "confirmed") || Date.parse(booking.starts_at) <= now()) {
+        throw new BookingProblem(409, "cannot_edit", "These details can't be changed any more.");
+      }
+      const service = (await content.services()).find((item) => item.slug === booking.service_slug);
+      if (service && !detailsComplete(service.asks, input.details)) throw new BookingProblem(400, "missing_details", "Some details are missing.");
+      const details = JSON.parse(JSON.stringify(input.details)) as Record<string, unknown>;
+      if (JSON.stringify(details) === JSON.stringify(booking.details) && input.phone === booking.contact_phone) return publicById(booking.id);
+
+      const [updated] = await db.update<BookingRow>(`bookings?id=eq.${q(booking.id)}&status=in.(awaiting_approval,confirmed)`, { details, contact_phone: input.phone });
+      if (!updated) throw new BookingProblem(409, "cannot_edit", "This booking just changed. Please reload.");
+      await db.insert("booking_events", { booking_id: booking.id, kind: "details_changed", from_status: updated.status, to_status: updated.status });
+      const ctx = await context(updated);
+      await emailOwners((locale) => ownerDetailsChangedEmail({ ...ctx, locale }), `details-${updated.id}-${now()}`);
+      return toPublic(updated, await paymentOf(updated.id));
+    },
+
+    /**
      * The client cancels their own booking: a held payment is released, a
      * charged one refunded under the policy, and the calendar event removed.
      */
@@ -613,19 +651,11 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       }
       await db.update(`payments?id=eq.${payment.id}`, { status: "captured", captured_at: iso(now()) });
 
-      const locale = bookingLocale(booking.locale);
       let calendar: "added" | "not_connected" | "failed" = "not_connected";
       let patch: Record<string, string | null> = moving ? { starts_at: iso(start), ends_at: iso(end) } : {};
       if (google.configured && (await google.status()).connected) {
         try {
-          const event = await google.createMeetEvent({
-            requestId: booking.id,
-            summary: `${serviceName(booking.service_slug, locale, await content.serviceNames())} · ${booking.contact_name}`,
-            description: [`Vidhilikhit · ${booking.reference}`, booking.contact_phone].filter(Boolean).join("\n"),
-            start: iso(start),
-            end: iso(end),
-            attendee: booking.contact_email,
-          });
+          const event = await meetEventFor(booking, start, end);
           patch = { ...patch, meet_url: event.meetUrl, calendar_event_id: event.eventId };
           calendar = "added";
         } catch (error) {
@@ -651,6 +681,51 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       if (!moved) throw new BookingProblem(409, "not_awaiting", "This booking just changed. Please reload.");
       await send(moved.contact_email, bookingConfirmedEmail({ ...(await context(moved)), previous: moving ? booking.starts_at : undefined }), `confirmed-${moved.id}`);
       return { booking: toPublic(moved, await paymentOf(moved.id)), calendar };
+    },
+
+    /**
+     * A meeting link for a confirmed session that has none (it was confirmed
+     * before Google Calendar was connected, or making the event failed): a
+     * calendar event with a new Meet (Google invites the client), or a Meet
+     * link Siddhesh `pasted`. Either way the client is emailed the link, and
+     * the website and the dashboard show it.
+     */
+    addMeet: async (bookingId: string, pasted?: string): Promise<{ booking: PublicBooking; calendar: "added" | "pasted" }> => {
+      const booking = await bookingById(bookingId);
+      if (!booking) throw new BookingProblem(404, "not_found", "No such booking.");
+      if (booking.status !== "confirmed") throw new BookingProblem(409, "not_confirmed", "Only a confirmed session gets a meeting link.");
+      if (Date.parse(booking.ends_at) <= now()) throw new BookingProblem(409, "ended", "This session has already ended.");
+      if (booking.meet_url) throw new BookingProblem(409, "has_meet", "This session already has a meeting link.");
+
+      let patch: Record<string, string>;
+      if (pasted) {
+        patch = { meet_url: pasted };
+      } else {
+        if (booking.calendar_event_id) {
+          throw new BookingProblem(409, "meet_missing", "This session is in the calendar without a Meet link. Paste a link instead.");
+        }
+        if (!google.configured || !(await google.status()).connected) {
+          throw new BookingProblem(409, "not_connected", "Connect Google Calendar first, or paste a link.");
+        }
+        let event: Awaited<ReturnType<typeof meetEventFor>>;
+        try {
+          event = await meetEventFor(booking, Date.parse(booking.starts_at), Date.parse(booking.ends_at));
+        } catch (error) {
+          console.error("calendar event failed", error);
+          throw new BookingProblem(502, "calendar_failed", "Google Calendar couldn't make the event. Try again, or paste a link.");
+        }
+        if (!event.meetUrl) {
+          await db.update(`bookings?id=eq.${q(booking.id)}`, { calendar_event_id: event.eventId });
+          throw new BookingProblem(502, "meet_missing", "The event is in the calendar, but Google gave no Meet link. Paste a link instead.");
+        }
+        patch = { meet_url: event.meetUrl, calendar_event_id: event.eventId };
+      }
+
+      const [updated] = await db.update<BookingRow>(`bookings?id=eq.${q(booking.id)}&status=eq.confirmed&meet_url=is.null`, patch);
+      if (!updated) throw new BookingProblem(409, "not_confirmed", "This booking just changed. Please reload.");
+      await db.insert("booking_events", { booking_id: booking.id, kind: "meet_added", from_status: "confirmed", to_status: "confirmed" });
+      await send(updated.contact_email, meetLinkEmail(await context(updated)), `meet-${updated.id}`);
+      return { booking: toPublic(updated, await paymentOf(updated.id)), calendar: pasted ? "pasted" : "added" };
     },
 
     /**

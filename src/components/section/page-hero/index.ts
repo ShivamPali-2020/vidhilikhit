@@ -7,4 +7,5 @@ export const pageHeroSection: SectionDefinition<PageHeroContent> = {
   schema: pageHeroSchema,
   variants: pageHeroVariants,
   component: PageHero,
+  top: true,
 };

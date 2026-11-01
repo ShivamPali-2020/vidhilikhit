@@ -13,7 +13,7 @@ Everything a non-developer might want to change lives in data, not in components
 |---|---|
 | `site.config.ts` | Brand name, practice, astrologer (years of practice), contact details, the phone field's countries (`phoneCountries`: where it starts, which come first), social links. `baseSiteConfig` is the seed; `siteConfig` has the contact details and social profiles published from the dashboard's Settings page laid over it (`src/lib/content/site-settings.ts`) |
 | `i18n.config.ts` | Languages, default language, labels, `isLocale()` |
-| `features.config.ts` | On/off switch per feature. Off → its links disappear everywhere |
+| `features.config.ts` | On/off switch per feature. Off → its links disappear everywhere. Siddhesh can also switch the free tools and marketing pages off in the dashboard (`HIDEABLE_FEATURES`; the published `pages` document, written to `src/generated/pages.json` before the build): `isFeatureOn()` is both, `isFeatureBuilt()` only this file (the dashboard lists every built page so it can be switched back on) |
 | `navigation.config.ts` | Header links (`"tools"` marks where "Free tools ▾" sits), the free `tools` (desktop panel and the menu sheet's tiles), the sheet's "More" links, phones' tab bar (shown once 3+ items are live; "Menu" is added after them), header CTA, footer columns and trust badges (hrefs are language-free) |
 | `services.config.ts` / `remedies.config.ts` | Consultation prices, lengths, life areas and what the booking form asks for (`asks`: birth / couple / property / question), the seed the dashboard's Consultations page edits; `serviceIcons`, `bookingAsks`; remedy → consultation links (see `docs/catalogs/SKILL.md`) |
 | `booking.config.ts` | Booking rules: opening hours per weekday (IST), gap, start-time step, notice, days ahead (the starting values: the dashboard's Availability page replaces them once saved), hold, capture window, confirm deadline, refund policy numbers, and `availabilityChoices` (what the dashboard offers) (`docs/booking-payments/SKILL.md`). The backend reads it too |
@@ -49,6 +49,8 @@ Write site links without a language: `"/kundli/"`. They become `/en/kundli/`, `/
 **Change a piece of text**: edit it in all three `src/content/<lang>/*.json` files. Run `npm test`.
 
 **Turn on a feature** (once its page exists): set it to `true` in `features.config.ts`. Its header/tab-bar links appear automatically.
+
+**A page switched off** (here or in the dashboard): its header, menu, tab bar and footer links, its Home tool card and its sitemap entry disappear; `createSectionPage` shows "not found" (the feature comes from the page's path, `featureOfPath()` in `src/lib/navigation.ts`); a `ButtonLink` to it isn't rendered, and a `LocalizedLink` to it keeps its words but stops being a link. A page with its own route checks `isFeatureOn()` itself (the Rashifal sign pages do).
 
 **Add a nav link**: add `{ label, href, feature? }` to `navigation.config.ts`; add the label key to `nav` in all three `ui.json` files.
 

@@ -19,7 +19,7 @@ import { ChoiceChips } from "../ui/controls";
 import { useToast } from "../ui/Toaster";
 
 type Load = { status: "loading" } | { status: "error" } | { status: "ready"; payments: PaymentEntry[] };
-type Filter = "all" | Exclude<PaymentStatus, "created">;
+type Filter = "all" | Exclude<PaymentStatus, "created" | "failed">;
 
 const TONES: Record<PaymentStatus, string> = {
   created: "bg-subtle text-muted",

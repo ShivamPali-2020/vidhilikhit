@@ -48,7 +48,7 @@ function ReviewCard({ review, serviceName, labels }: ReviewCardProps) {
   const toggleId = `review-more-${review.id}`;
   const toggleLabel = "cursor-pointer text-sm font-medium text-accent-ink hover:underline peer-focus-visible:rounded peer-focus-visible:ring-2 peer-focus-visible:ring-accent";
   return (
-    <figure className="flex h-full flex-col rounded-3xl border border-border bg-surface p-6 shadow-[0_20px_50px_-40px_rgb(var(--c-primary)/0.5)] transition duration-300 hover:-translate-y-1 hover:border-accent-ink/30 md:p-7">
+    <figure className="relative flex h-full flex-col rounded-3xl border border-border bg-surface p-6 shadow-[0_20px_50px_-40px_rgb(var(--c-primary)/0.5)] transition duration-300 hover:-translate-y-1 hover:border-accent-ink/30 md:p-7">
       <div className="flex items-center justify-between gap-3">
         <span className="grid size-10 place-items-center rounded-full bg-accent/15 text-accent-ink">
           <Quote className="size-4 fill-current" aria-hidden />

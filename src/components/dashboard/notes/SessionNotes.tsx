@@ -9,15 +9,18 @@ import { api } from "@/lib/api/client";
 import { listSessionFiles, loadSessionNote, removeSessionFile, saveSessionNote, sessionFileLink, uploadSessionFile } from "@/lib/dashboard/notes-data";
 import { fillTemplate, formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
-import type { DashboardBooking, SessionFile } from "@/types";
+import type { DashboardBooking, SessionFile, WritingLanguage } from "@/types";
 import { useDashboard } from "../DashboardShell";
 import { IST } from "../parts";
 import { Panel } from "../ui/controls";
 import { useToast } from "../ui/Toaster";
+import { NoteField } from "./NoteField";
 
 /** What the private bucket takes (it refuses anything else too). */
 const TYPES = ["application/pdf", "image/jpeg", "image/png", "image/webp", "text/plain"];
 const MAX_BYTES = 10 * 1024 * 1024;
+/** What a session note may hold (the database refuses more). */
+const MAX_NOTE = 8000;
 
 const sizeLabel = (bytes: number) => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
 
@@ -35,6 +38,7 @@ export function SessionNotes({ booking }: { booking: DashboardBooking }) {
   const input = useRef<HTMLInputElement>(null);
   const [loaded, setLoaded] = useState(false);
   const [body, setBody] = useState("");
+  const [language, setLanguage] = useState<WritingLanguage>(booking.locale === "hi" || booking.locale === "mr" ? booking.locale : "en");
   const [savedBody, setSavedBody] = useState("");
   const [sharedAt, setSharedAt] = useState<string | null>(null);
   const [files, setFiles] = useState<SessionFile[]>([]);
@@ -144,19 +148,9 @@ export function SessionNotes({ booking }: { booking: DashboardBooking }) {
   return (
     <Panel title={s.title} text={s.text}>
       {!booking.hasAccount ? <p className="mb-3 rounded-2xl bg-accent/10 px-4 py-2.5 text-sm text-fg [overflow-wrap:anywhere]">{fillTemplate(s.guest, { email: booking.contactEmail })}</p> : null}
-      <textarea
-        value={body}
-        rows={5}
-        maxLength={8000}
-        disabled={!loaded}
-        aria-label={s.title}
-        placeholder={s.placeholder}
-        onChange={(event) => setBody(event.target.value)}
-        lang={booking.locale}
-        className="w-full resize-y rounded-2xl border border-border bg-bg px-3.5 py-3 text-base leading-relaxed text-fg placeholder:text-muted/70 focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent/40 disabled:opacity-60 sm:text-sm"
-      />
+      <NoteField value={body} onChange={setBody} language={language} onLanguage={setLanguage} placeholder={s.placeholder} label={s.title} max={MAX_NOTE} disabled={!loaded} tall />
       {dirty ? (
-        <Button className="mt-2 h-9 px-4" disabled={busy !== null} onClick={save}>
+        <Button className="mt-2 h-9 px-4" disabled={busy !== null || body.length > MAX_NOTE} onClick={save}>
           {busy === "saving" ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
           {s.save}
         </Button>
@@ -224,7 +218,7 @@ export function SessionNotes({ booking }: { booking: DashboardBooking }) {
       </div>
 
       <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-border pt-4">
-        <Button disabled={busy !== null || !hasSomething} onClick={share}>
+        <Button disabled={busy !== null || !hasSomething || body.length > MAX_NOTE} onClick={share}>
           {busy === "sharing" ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Send className="size-4" aria-hidden />}
           {sharedAt ? s.shareAgain : s.share}
         </Button>

@@ -100,6 +100,8 @@ Never commit secrets; never put them in `NEXT_PUBLIC_*`.
 | `POST /api/admin/bookings/:id/reschedule` | owner and admins | `{ startsAt }`: moves a confirmed session to another open time, moves its calendar event, emails the client |
 | `GET /api/admin/bookings/:id/times` | owner and admins | Open times the booking can move to (no minimum notice; its own time and calendar event don't count) |
 | `POST /api/admin/bookings/:id/decline` | owner and admins | Decline a request (note), or cancel-and-refund a confirmed session |
+| `POST /api/bookings/:id/details` | the signed-in client (their own booking) | `{ details, phone }` until the session starts (`awaiting_approval` or `confirmed`): saves them, records `details_changed`, emails the team (`ownerDetailsChangedEmail`). Unchanged: nothing happens. `cannot_edit` after the start, `missing_details` when the consultation's form needs more |
+| `POST /api/admin/bookings/:id/meet` | owner and admins | A meeting link for a confirmed session still to come that has none: without a body, a Google Calendar event with a Meet (`not_connected` when Google isn't); `{ url }` takes a pasted Google Meet link (`bad_meet_link` otherwise). Emails the client the link and records `meet_added` |
 | `POST /api/admin/bookings/:id/notes/share` | owner and admins | `{ files }`: emails the client (in their language) that Siddhesh's notes from the session are in their account, and records `shared_at`; needs a note or a file |
 | `GET /api/admin/google`, `POST /api/admin/google/connect` / `disconnect` | owner and admins | The calendar connection; connect returns Google's consent URL |
 | `GET /api/content/publish` | owner and admins | Whether a deploy hook is set |

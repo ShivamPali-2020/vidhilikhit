@@ -34,7 +34,9 @@ Built in Phase 4. Design notes: `docs/PLAN.md` §8. The backend side is in `docs
 4. **Siddhesh confirms** in the dashboard (`/dashboard/`, `docs/dashboard/SKILL.md`), at the asked time or **at another time** agreed with the client by phone or WhatsApp ("Confirm at another time"). A time already confirmed for someone else is refused before anything is charged. Then the payment is captured (charged), and:
    - a Google Calendar event with a Meet link is made on the connected account, and Google emails the client the invitation;
    - the client gets "Confirmed" with the Meet link (and, when moved, the time they first asked for).
-   - Without a Google connection it is still confirmed, and the dashboard says to send the link by hand.
+   - Without a Google connection it is still confirmed without a link ("Siddhesh will send you the meeting link"); the booking's page then offers **Add Google Meet** (once the calendar is connected) or **Paste a link** (`POST /admin/bookings/:id/meet`), and the client is emailed "Your meeting link" at once (`meetLinkEmail`, history `meet_added`).
+   - On a confirmed session's page, **Send on WhatsApp** opens WhatsApp to the client with the time and Meet link in their language, ready to send (free; nothing is sent automatically).
+   - Until the session starts, the client can change what they shared and their WhatsApp number on their account page (`POST /bookings/:id/details`, signed in, their own booking; the consultation's form rules apply). The team gets "Details changed" and the booking's history notes `details_changed`. The time doesn't change this way.
 5. **Or moves a confirmed session** ("Move to another time", after agreeing with the client): the booking keeps its status with the new time, the calendar event moves (Google tells the client), and the client gets "Your session has a new time". The owner can choose any open time, with no minimum notice.
 6. **Or declines** (optional note). The booking becomes `declined` and nothing is charged. Razorpay can't release a held payment early, so **the money returns when the capture window ends (24 h after paying)**; banks then take their usual 5–7 days.
 7. **The sweep** (every 5 min):
@@ -104,7 +106,7 @@ Every change goes through `move_booking()` (one step, recorded in `booking_event
 ## Emails
 
 Sent by the backend through Brevo, or Resend while there's no Brevo key (`supabase/functions/_shared/emails/booking-*.ts`, en/hi/mr, in the booking's language):
-- to the client: received, confirmed (Meet link; the first-asked time when confirmed at another time), new time (rescheduled), declined, cancelled (what goes back, or that nothing does), notes from your session (when Siddhesh shares them from the dashboard), the reminder the day before, and the review request after;
+- to the client: received, confirmed (Meet link; the first-asked time when confirmed at another time), the meeting link when it's added later, new time (rescheduled), declined, cancelled (what goes back, or that nothing does), notes from your session (when Siddhesh shares them from the dashboard), the reminder the day before, and the review request after;
 - to the team members with booking emails on (Team page; by default the owners): new request (warning when its time is already confirmed for someone else), client cancelled (in their profile's language). Their buttons open the booking in the dashboard.
 
 They need the backend secret `BREVO_API_KEY` (or, for testing, `RESEND_API_KEY`) and `EMAIL_FROM`. Without a key, bookings still work but no email is sent and nothing reports it, so check `npx supabase secrets list` first when an email doesn't arrive; failed sends are in the function logs (`email <key> failed (brevo): …`).

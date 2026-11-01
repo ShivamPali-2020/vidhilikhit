@@ -40,7 +40,8 @@ export default async function LanguageLayout({ children, params }: LayoutProps<"
 
   return (
     // `suppressHydrationWarning`: next-themes adds the theme class before React loads.
-    <html lang={lang} className={fontVariables} suppressHydrationWarning>
+    // `overflow-x-clip`: the page itself never scrolls sideways on phones (rows that swipe scroll inside themselves).
+    <html lang={lang} className={cn(fontVariables, "overflow-x-clip")} suppressHydrationWarning>
       <body
         className={cn(
           "min-h-dvh bg-bg font-sans text-fg antialiased selection:bg-accent/30",

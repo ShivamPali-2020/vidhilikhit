@@ -69,6 +69,7 @@ Traced once from the original 5000 px PNG into `public/brand/logo-sprite.svg` (s
 - Inline `style` only for computed values (e.g. star positions, chart coordinates).
 - Merge classes with `cn()` (`src/lib/utils/cn.ts`; `tailwind-merge` v2 because the project is on Tailwind v3).
 - Mobile first; 16px side gutter (`Container`). Test at 360px wide.
+- The page never scrolls sideways: `<html>` has `overflow-x-clip` (both root layouts), rows that swipe scroll inside themselves (`overflow-x-auto`), and anything visually hidden inside one (`sr-only` checkboxes) sits in a `relative` parent, or it escapes the row and widens the page. Grids that gain columns at a breakpoint start with `grid-cols-1`, so long content (a path, a row of chips) can't stretch the one column on phones.
 - Focus: `focus-visible:ring-2 focus-visible:ring-accent`.
 
 ## Motion

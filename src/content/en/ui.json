@@ -46,6 +46,7 @@
     "signInText": "Save kundlis and see your bookings",
     "greeting": "Namaste, {name}",
     "myAccount": "My account",
+    "dashboard": "Dashboard",
     "rashiToday": "{rashi} today",
     "toolHints": {
       "kundli": "Birth chart, dasha and a PDF",
@@ -125,8 +126,7 @@
       "meet": "Sessions on Google Meet",
       "languages": "English · हिंदी · मराठी",
       "razorpay": "Secure payments by Razorpay"
-    },
-    "placesCredit": "Place data © GeoNames (CC BY 4.0)"
+    }
   },
   "tools": {
     "form": {
@@ -137,6 +137,7 @@
       "timeHint": "Starts at 12:00 PM (noon); 12 AM is midnight. Change it to your exact birth time: the ascendant shifts about every two hours.",
       "place": "Place of birth",
       "placePlaceholder": "Start typing a town or city",
+      "placesCredit": "Places © GeoNames (CC BY 4.0)",
       "placeLoading": "Loading places…",
       "placeEmpty": "No match. Try a nearby larger town, or enter coordinates.",
       "placeError": "Couldn't load the place list. Check your connection or enter coordinates.",

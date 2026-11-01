@@ -7,4 +7,5 @@ export const accountSection: SectionDefinition<AccountContent> = {
   schema: accountSchema,
   variants: accountVariants,
   component: AccountSection,
+  top: true,
 };

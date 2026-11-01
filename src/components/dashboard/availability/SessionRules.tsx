@@ -34,7 +34,7 @@ export function SessionRules({ settings, onChange, labels }: { settings: Availab
   return (
     <div className="divide-y divide-border">
       {rows.map(({ rule, copy, label }) => (
-        <div key={rule} className="grid gap-3 py-4 first:pt-0 last:pb-0 md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)] md:gap-6">
+        <div key={rule} className="grid grid-cols-1 gap-3 py-4 first:pt-0 last:pb-0 md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)] md:gap-6">
           <div>
             <p className="font-semibold text-fg">{copy.label}</p>
             <p className="mt-0.5 text-sm text-muted">{copy.hint}</p>

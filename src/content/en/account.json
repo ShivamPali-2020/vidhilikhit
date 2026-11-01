@@ -105,6 +105,22 @@
           "cancelling": "Cancelling…",
           "cancelDone": "Cancelled. We've emailed you the details.",
           "cancelError": "Couldn't cancel. Please try again.",
+          "edit": {
+            "button": "Change details",
+            "title": "Your details for this session",
+            "text": "Siddhesh sees the changes at once. To change the time, message him on WhatsApp.",
+            "address": "Property address",
+            "question": "Your question",
+            "note": "Anything else for Siddhesh (optional)",
+            "phone": "WhatsApp number",
+            "required": "Please fill this in.",
+            "save": "Save changes",
+            "saving": "Saving…",
+            "close": "Cancel",
+            "loading": "Loading your details…",
+            "saved": "Saved. Siddhesh has your new details.",
+            "error": "Couldn't save. Please check the details and try again."
+          },
           "confirmBy": "Siddhesh confirms by {deadline}",
           "payment": {
             "held": "Held, not charged",

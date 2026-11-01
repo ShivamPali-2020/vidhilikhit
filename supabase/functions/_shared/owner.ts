@@ -1,6 +1,8 @@
 import { Hono } from "hono";
 import { z } from "zod";
+import { meetLink } from "../../../src/lib/booking-rules/meet.ts";
 import type {
+  AddMeetRequest,
   ConfirmRequest,
   GoogleConnectResponse,
   GoogleStatusResponse,
@@ -22,6 +24,7 @@ const CONNECT_MINUTES = 10;
 const confirmBody = z.object({ startsAt: z.iso.datetime().optional() }) satisfies z.ZodType<ConfirmRequest>;
 const rescheduleBody = z.object({ startsAt: z.iso.datetime() }) satisfies z.ZodType<RescheduleRequest>;
 const shareNotesBody = z.object({ files: z.number().int().min(0).max(100) }) satisfies z.ZodType<ShareNotesRequest>;
+const addMeetBody = z.object({ url: z.string().max(300).optional() }) satisfies z.ZodType<AddMeetRequest>;
 
 /** Only pages of the website (or local development) may be returned to after connecting Google. */
 const allowedReturn = (env: BackendEnv, returnTo: string): string | null => {
@@ -41,6 +44,7 @@ const allowedReturn = (env: BackendEnv, returnTo: string): string | null => {
  * - `POST /admin/bookings/:id/reschedule` (`{ startsAt }`: move a confirmed session)
  * - `GET /admin/bookings/:id/times`: open times the booking can move to
  * - `POST /admin/bookings/:id/decline`
+ * - `POST /admin/bookings/:id/meet` (optionally `{ url }`): a meeting link for a confirmed session without one
  * - `POST /admin/bookings/:id/notes/share` (`{ files }`): emails the client that their session notes are ready
  * - `GET /admin/google`, `POST /admin/google/connect`, `POST /admin/google/disconnect`
  */
@@ -88,6 +92,16 @@ export const ownerRoutes = (env: BackendEnv, fetcher: Fetch, service: BookingSer
     const body = z.object({ note: z.string().max(400).optional() }).safeParse(await c.req.json().catch(() => ({})));
     const booking = await service.decline(id, body.success ? (body.data.note ?? "") : "");
     return c.json({ ok: true, booking } satisfies OwnerActionResponse);
+  });
+
+  app.post("/bookings/:id/meet", async (c) => {
+    const id = c.req.param("id");
+    if (!UUID.test(id)) return c.json(failure("not_found", "No such booking."), 404);
+    const body = addMeetBody.safeParse(await c.req.json().catch(() => ({})));
+    const pasted = body.success && body.data.url ? meetLink(body.data.url) : undefined;
+    if (!body.success || pasted === null) return c.json(failure("bad_meet_link", "That isn't a Google Meet link."), 400);
+    const { booking, calendar } = await service.addMeet(id, pasted);
+    return c.json({ ok: true, booking, calendar } satisfies OwnerActionResponse);
   });
 
   app.post("/bookings/:id/notes/share", async (c) => {

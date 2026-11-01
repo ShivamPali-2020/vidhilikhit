@@ -43,7 +43,7 @@ export async function Remedies({ id, content, variant, locale }: SectionProps<Re
                 <article
                   id={remedy.id}
                   className={cn(
-                    "group grid scroll-mt-28 items-center gap-8 rounded-[2rem] border border-border bg-surface p-6 md:gap-12 md:p-10",
+                    "group grid scroll-mt-28 grid-cols-1 items-center gap-8 rounded-[2rem] border border-border bg-surface p-6 md:gap-12 md:p-10",
                     // Art alternates sides; the columns swap with it.
                     index % 2 === 1 ? "md:grid-cols-[1fr_16rem]" : "md:grid-cols-[16rem_1fr]",
                   )}

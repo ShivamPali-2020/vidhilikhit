@@ -302,6 +302,44 @@ describe("the owner", () => {
     expect(body).toMatchObject({ calendar: "not_connected", booking: { status: "confirmed", meetUrl: null } });
   });
 
+  it("adds a Meet link later to a session confirmed before Google was connected, and emails the client", async () => {
+    const id = await bookAndPay();
+    await post(`/admin/bookings/${id}/confirm`, {}, "owner-token");
+    const notYet = await post(`/admin/bookings/${id}/meet`, {}, "owner-token");
+    expect(notYet.status).toBe(409);
+    expect(await errorCode(notYet)).toBe("not_connected");
+
+    await connectGoogle();
+    const body = (await (await post(`/admin/bookings/${id}/meet`, {}, "owner-token")).json()) as OwnerActionResponse;
+    expect(body).toMatchObject({ calendar: "added", booking: { meetUrl: "https://meet.google.com/abc-defg-hij" } });
+    expect(bookingRow(id).calendar_event_id).toBe("event-1");
+    expect(world.google.find((call) => call.url.includes("/events?"))?.body).toMatchObject({ attendees: [{ email: "asha@example.com" }] });
+    expect(world.emails.at(-1)).toMatchObject({ to: "asha@example.com", key: `meet-${id}` });
+    expect(world.emails.at(-1)?.html).toContain("https://meet.google.com/abc-defg-hij");
+    expect(world.tables.booking_events!.some((event) => event.booking_id === id && event.kind === "meet_added")).toBe(true);
+    // Only once.
+    expect(await errorCode(await post(`/admin/bookings/${id}/meet`, {}, "owner-token"))).toBe("has_meet");
+  });
+
+  it("takes a pasted Meet link (and nothing else) without touching the calendar", async () => {
+    const id = await bookAndPay();
+    await post(`/admin/bookings/${id}/confirm`, {}, "owner-token");
+    expect(await errorCode(await post(`/admin/bookings/${id}/meet`, { url: "https://zoom.us/j/123" }, "owner-token"))).toBe("bad_meet_link");
+    const body = (await (await post(`/admin/bookings/${id}/meet`, { url: "meet.google.com/XYZ-ABCD-EFG?authuser=0" }, "owner-token")).json()) as OwnerActionResponse;
+    expect(body).toMatchObject({ calendar: "pasted", booking: { meetUrl: "https://meet.google.com/xyz-abcd-efg" } });
+    expect(world.google.some((call) => call.url.includes("/events"))).toBe(false);
+    expect(world.emails.at(-1)?.html).toContain("https://meet.google.com/xyz-abcd-efg");
+  });
+
+  it("gives a meeting link only to a confirmed session still to come", async () => {
+    const id = await bookAndPay();
+    expect(await errorCode(await post(`/admin/bookings/${id}/meet`, { url: "https://meet.google.com/abc-defg-hij" }, "owner-token"))).toBe("not_confirmed");
+    await post(`/admin/bookings/${id}/confirm`, {}, "owner-token");
+    clock = Date.parse(TUESDAY_10) + 2 * HOUR;
+    expect(await errorCode(await post(`/admin/bookings/${id}/meet`, { url: "https://meet.google.com/abc-defg-hij" }, "owner-token"))).toBe("ended");
+    expect((await post(`/admin/bookings/${id}/meet`, {}, "client-token")).status).toBe(403);
+  });
+
   it("declining before confirming releases the hold (no charge, no refund)", async () => {
     const id = await bookAndPay();
     const before = world.razorpay.length;
@@ -433,6 +471,36 @@ describe("session notes", () => {
     expect(await errorCode(await post(`/admin/bookings/${id}/notes/share`, { files: 0 }, "owner-token"))).toBe("no_notes");
     expect((await post(`/admin/bookings/${id}/notes/share`, { files: 1 }, "client-token")).status).toBe(403);
     expect((await post(`/admin/bookings/${id}/notes/share`, { files: -1 }, "owner-token")).status).toBe(400);
+  });
+});
+
+describe("the client changes their details", () => {
+  const changed = { details: { birth: { ...birth, time: "07:15" }, question: "Is March good for a new job?" }, phone: "+919811111111" };
+
+  it("until the session starts: saved, noted in the history, and the team emailed", async () => {
+    const id = await bookAndPay("client-token");
+    await post(`/admin/bookings/${id}/confirm`, {}, "owner-token");
+    const response = await post(`/bookings/${id}/details`, changed, "client-token");
+    expect(response.status).toBe(200);
+    expect(bookingRow(id)).toMatchObject({ contact_phone: "+919811111111", details: { birth: { time: "07:15" }, question: "Is March good for a new job?" } });
+    expect(world.tables.booking_events!.some((event) => event.booking_id === id && event.kind === "details_changed")).toBe(true);
+    const email = world.emails.at(-1)!;
+    expect(email.to).toBe("owner@example.com");
+    expect(email.html).toContain("Is March good for a new job?");
+    // The same again changes nothing and emails no one.
+    const sent = world.emails.length;
+    await post(`/bookings/${id}/details`, changed, "client-token");
+    expect(world.emails).toHaveLength(sent);
+  });
+
+  it("not for someone else's booking, nor after the session started, nor missing what the consultation needs", async () => {
+    const id = await bookAndPay("client-token");
+    expect((await post(`/bookings/${id}/details`, changed)).status).toBe(401);
+    expect(await errorCode(await post(`/bookings/${id}/details`, changed, "owner-token"))).toBe("not_found");
+    expect(await errorCode(await post(`/bookings/${id}/details`, { ...changed, details: { question: "only this" } }, "client-token"))).toBe("missing_details");
+    expect((await post(`/bookings/${id}/details`, { ...changed, phone: "98111" }, "client-token")).status).toBe(400);
+    clock = Date.parse(TUESDAY_10) + 1;
+    expect(await errorCode(await post(`/bookings/${id}/details`, changed, "client-token"))).toBe("cannot_edit");
   });
 });
 

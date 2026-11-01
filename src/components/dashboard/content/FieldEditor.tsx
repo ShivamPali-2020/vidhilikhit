@@ -8,9 +8,11 @@ import { EASE_OUT_SOFT } from "@/components/common/motion/presets";
 import { blankLike, childSchema, humanize, kindOf, limitsOf, pathKey } from "@/lib/dashboard/page-form";
 import { fillTemplate } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
+import type { Locale } from "@/types";
 import type { DashboardContent } from "../dashboard.schema";
 import { ListEditor } from "../services/ListEditor";
 import { Switch } from "../ui/controls";
+import { SmartText } from "../writing/SmartText";
 
 type Labels = DashboardContent["pages"];
 
@@ -21,6 +23,8 @@ export type FormContext = {
   showProblems: boolean;
   /** Called with the live text of the field that got focus (the preview scrolls to it). */
   onFocusText: (text: string) => void;
+  /** The language being edited (Hindi and Marathi can be typed with English letters). */
+  locale: Locale;
 };
 
 type FieldEditorProps = {
@@ -117,12 +121,13 @@ export function FieldEditor({ name, schema, value, live, path, onChange, context
           {max !== undefined ? <span className={cn("text-xs tabular-nums", text.length > max ? "text-rose-700 dark:text-rose-300" : "text-muted")}>{`${text.length}/${max}`}</span> : null}
         </span>
         {kind === "longtext" ? (
-          <textarea
+          <SmartText
             id={id}
             value={text}
+            onChange={onChange}
+            language={context.locale}
             rows={Math.min(8, Math.max(2, Math.ceil(text.length / 70) + 1))}
             onFocus={focus}
-            onChange={(event) => onChange(event.target.value)}
             aria-invalid={issue ? true : undefined}
             className={cn(inputClass, "resize-y leading-relaxed")}
           />
@@ -131,16 +136,10 @@ export function FieldEditor({ name, schema, value, live, path, onChange, context
             <Link2 className="pointer-events-none absolute left-3 top-1/2 mt-[3px] size-4 -translate-y-1/2 text-muted" aria-hidden />
             <input id={id} value={text} onChange={(event) => onChange(event.target.value.trim())} aria-invalid={issue ? true : undefined} className={cn(inputClass, "pl-9 font-mono text-sm")} />
           </span>
+        ) : kind === "date" ? (
+          <input id={id} type="date" value={text} onFocus={focus} onChange={(event) => onChange(event.target.value)} aria-invalid={issue ? true : undefined} className={cn(inputClass, "w-48")} />
         ) : (
-          <input
-            id={id}
-            type={kind === "date" ? "date" : "text"}
-            value={text}
-            onFocus={focus}
-            onChange={(event) => onChange(event.target.value)}
-            aria-invalid={issue ? true : undefined}
-            className={cn(inputClass, kind === "date" && "w-48")}
-          />
+          <SmartText single id={id} value={text} onChange={onChange} language={context.locale} onFocus={focus} aria-invalid={issue ? true : undefined} className={inputClass} />
         )}
         {kind === "link" && !issue ? <span className="mt-1 block text-xs text-muted">{labels.editor.linkHint}</span> : null}
         <Problem issue={issue} labels={labels} />
@@ -163,6 +162,7 @@ export function FieldEditor({ name, schema, value, live, path, onChange, context
           multiline={name === "paragraphs"}
           invalid={showProblems}
           max={max ?? 20}
+          language={context.locale}
         />
         <Problem issue={issue} labels={labels} />
       </div>

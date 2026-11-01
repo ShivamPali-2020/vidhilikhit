@@ -257,6 +257,58 @@ export const bookingConfirmedEmail = (context: Context & { previous?: string }):
   );
 };
 
+/**
+ * To the client when a meeting link is added after confirming (the calendar
+ * wasn't connected then, or making the event failed): "Siddhesh will send you
+ * the meeting link" in the confirmation, kept.
+ */
+export const meetLinkEmail = (context: Context): RenderedEmail => {
+  const locale = bookingLocale(context.booking.locale);
+  const c = BOOKING_COPY[locale].meetLink;
+  const v = values(context, locale);
+  return render(
+    {
+      locale,
+      subject: fill(c.subject, v),
+      preview: c.preview,
+      badge: c.badge,
+      title: fill(c.title, v),
+      paragraphs: [c.intro, c.prepare],
+      facts: clientFacts(context, locale),
+      button: { label: c.button, href: context.booking.meet_url ?? statusPage(context, locale) },
+      link: { label: c.status, href: statusPage(context, locale) },
+    },
+    context.siteUrl,
+  );
+};
+
+/** To the team when a client changes what they shared (or their WhatsApp number) before the session. */
+export const ownerDetailsChangedEmail = (context: Context & { locale: BookingLocale }): RenderedEmail => {
+  const { locale, booking } = context;
+  const c = BOOKING_COPY[locale].owner;
+  const f = BOOKING_COPY[locale].facts;
+  const v = values(context, locale, { name: booking.contact_name });
+  return render(
+    {
+      locale,
+      subject: fill(c.changedSubject, v),
+      preview: fill(c.changedIntro, v),
+      badge: c.changedTitle,
+      title: c.changedTitle,
+      paragraphs: [fill(c.changedIntro, v)],
+      facts: [
+        [f.client, booking.contact_name],
+        [f.phone, booking.contact_phone],
+        ...sharedFacts(booking.details, locale),
+        [f.when, formatWhen(booking.starts_at, locale)],
+        [f.reference, booking.reference],
+      ],
+      button: { label: c.changedButton, href: dashboardPage(context) },
+    },
+    context.siteUrl,
+  );
+};
+
 /** To the client when Siddhesh shares notes (and maybe files) from their session: they're in the account. */
 export const sessionNotesEmail = (context: Context & { files: number }): RenderedEmail => {
   const locale = bookingLocale(context.booking.locale);
@@ -408,12 +460,24 @@ export const bookingCancelledEmail = (context: Context & { terms: { kind: "relea
 };
 
 /** To the owner: a paid request to confirm, with everything the client gave; `taken` when the time is already confirmed for someone else. */
+/** What the client shared (birth details, partner, property, question), as fact rows. */
+const sharedFacts = (details: Record<string, unknown>, locale: BookingLocale): [string, string][] => {
+  const f = BOOKING_COPY[locale].facts;
+  const rows: [string, string][] = [];
+  const birth = birthLine(details.birth, locale);
+  const partner = birthLine(details.partner, locale);
+  if (birth) rows.push([f.birth, birth]);
+  if (partner) rows.push([f.partner, partner]);
+  if (typeof details.address === "string" && details.address) rows.push([f.property, details.address]);
+  if (typeof details.question === "string" && details.question) rows.push([f.question, details.question]);
+  return rows;
+};
+
 export const ownerNewBookingEmail = (context: Context & { locale: BookingLocale; taken?: boolean }): RenderedEmail => {
   const { locale, booking } = context;
   const c = BOOKING_COPY[locale].owner;
   const f = BOOKING_COPY[locale].facts;
   const v = values(context, locale, { name: booking.contact_name });
-  const details = booking.details;
   const facts: [string, string][] = [
     [f.service, serviceName(booking.service_slug, locale, context.names)],
     [f.when, formatWhen(booking.starts_at, locale)],
@@ -421,13 +485,8 @@ export const ownerNewBookingEmail = (context: Context & { locale: BookingLocale;
     [f.client, booking.contact_name],
     [f.phone, booking.contact_phone],
     [f.email, booking.contact_email],
+    ...sharedFacts(booking.details, locale),
   ];
-  const birth = birthLine(details.birth, locale);
-  const partner = birthLine(details.partner, locale);
-  if (birth) facts.push([f.birth, birth]);
-  if (partner) facts.push([f.partner, partner]);
-  if (typeof details.address === "string" && details.address) facts.push([f.property, details.address]);
-  if (typeof details.question === "string" && details.question) facts.push([f.question, details.question]);
   facts.push([f.reference, booking.reference], [f.amount, v.amount]);
   return render(
     {

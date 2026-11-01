@@ -1,9 +1,10 @@
 "use client";
 
-import { CalendarDays, CalendarPlus, ChevronRight, FileText, Info, Loader2, MessageCircle, Sparkles, Video } from "lucide-react";
+import { CalendarDays, CalendarPlus, ChevronRight, FileText, Info, Loader2, MessageCircle, PenLine, Sparkles, Video } from "lucide-react";
 import { useState } from "react";
 import { ButtonLink } from "@/components/common/Button";
 import { LocalizedLink } from "@/components/common/LocalizedLink";
+import { NoteView } from "@/components/common/NoteView";
 import { bookingConfig } from "@/config/booking.config";
 import { sessionFileUrl } from "@/lib/account/account-data";
 import { api } from "@/lib/api/client";
@@ -11,7 +12,8 @@ import { whatsappHref } from "@/lib/booking";
 import { cancellationTerms } from "@/lib/booking-rules/refunds";
 import { fillTemplate, formatDateTime, formatInr, formatPaise } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
-import type { AccountBooking, AccountContent, BookingStatus, Locale, PublicBooking } from "@/types";
+import type { AccountBooking, AccountContent, BookingStatus, Locale, PublicBooking, UiDictionary } from "@/types";
+import { EditBookingDetails } from "./EditBookingDetails";
 
 type AccountBookingsProps = {
   bookings: AccountBooking[];
@@ -22,8 +24,11 @@ type AccountBookingsProps = {
   now: number;
   /** The visitor's access token, for cancelling. */
   token: string;
-  /** A booking changed (cancelled). */
+  /** A booking changed (cancelled, or its details). */
   onChange: (booking: AccountBooking) => void;
+  /** For changing details: the birth details' and phone field's labels. */
+  formLabels: UiDictionary["tools"]["form"];
+  phoneLabels: UiDictionary["phone"];
 };
 
 /** Status pill colours: green when it's on, gold while waiting, rose when it isn't happening, grey when done. */
@@ -85,7 +90,7 @@ function SharedNotes({ notes, content }: { notes: NonNullable<AccountBooking["no
         <Sparkles className="size-4" aria-hidden />
         {content.notesTitle}
       </p>
-      {notes.body ? <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-fg">{notes.body}</p> : null}
+      {notes.body ? <NoteView text={notes.body} className="mt-2" /> : null}
       {notes.files.length > 0 ? (
         <ul className="mt-3 flex flex-wrap gap-2" aria-label={content.notesFiles}>
           {notes.files.map((file) => (
@@ -120,8 +125,9 @@ function SharedNotes({ notes, content }: { notes: NonNullable<AccountBooking["no
  * under the refund policy (under 24 hours: nothing, so it offers the free
  * move on WhatsApp first).
  */
-export function AccountBookings({ bookings, content, serviceNames, locale, now, token, onChange }: AccountBookingsProps) {
+export function AccountBookings({ bookings, content, serviceNames, locale, now, token, onChange, formLabels, phoneLabels }: AccountBookingsProps) {
   const [cancelling, setCancelling] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ id: string; text: string; error: boolean } | null>(null);
 
@@ -173,6 +179,8 @@ export function AccountBookings({ bookings, content, serviceNames, locale, now, 
             const open = cancelling === booking.id;
             // Under 24 hours: nothing back, so moving it (free, once) comes first.
             const late = terms?.kind === "refund" && terms.amountPaise === 0;
+            // What they shared can change until the session starts.
+            const editable = (booking.status === "awaiting_approval" || booking.status === "confirmed") && Date.parse(booking.startsAt) > now;
             return (
               <li
                 key={booking.id}
@@ -217,11 +225,26 @@ export function AccountBookings({ bookings, content, serviceNames, locale, now, 
                     {content.open}
                     <ChevronRight className="size-4" aria-hidden />
                   </LocalizedLink>
+                  {editable && editing !== booking.id ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditing(booking.id);
+                        setCancelling(null);
+                        setNotice(null);
+                      }}
+                      className="inline-flex h-10 items-center gap-1.5 rounded-full border border-border px-4 text-sm font-medium text-fg transition-colors hover:border-accent-ink/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    >
+                      <PenLine className="size-4 text-accent-ink" aria-hidden />
+                      {content.edit.button}
+                    </button>
+                  ) : null}
                   {terms && !open ? (
                     <button
                       type="button"
                       onClick={() => {
                         setCancelling(booking.id);
+                        setEditing(null);
                         setNotice(null);
                       }}
                       className="inline-flex h-10 items-center rounded-full px-3 text-sm font-medium text-rose-700 transition-colors hover:bg-rose-600/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent dark:text-rose-300"
@@ -230,6 +253,23 @@ export function AccountBookings({ bookings, content, serviceNames, locale, now, 
                     </button>
                   ) : null}
                 </div>
+
+                {editable && editing === booking.id ? (
+                  <EditBookingDetails
+                    bookingId={booking.id}
+                    content={content.edit}
+                    formLabels={formLabels}
+                    phoneLabels={phoneLabels}
+                    locale={locale}
+                    token={token}
+                    onClose={() => setEditing(null)}
+                    onSaved={(updated) => {
+                      setEditing(null);
+                      onChange(merged(booking, updated));
+                      setNotice({ id: booking.id, text: content.edit.saved, error: false });
+                    }}
+                  />
+                ) : null}
 
                 {terms && open ? (
                   <div role="group" aria-label={content.cancelTitle} className="mt-3 rounded-2xl border border-rose-600/25 bg-rose-600/[0.06] p-4">

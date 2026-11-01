@@ -5,6 +5,7 @@ import type {
   BookingResponse,
   CancelBookingResponse,
   CreateOrderRequest,
+  UpdateBookingDetailsRequest,
 } from "../../../src/types/api.ts";
 import type { BookingService } from "./booking-service.ts";
 import type { BackendEnv } from "./env.ts";
@@ -41,6 +42,11 @@ const orderBody = z.object({
   }),
 }) satisfies z.ZodType<CreateOrderRequest>;
 
+const detailsBody = z.object({
+  details: orderBody.shape.details,
+  phone: orderBody.shape.contact.shape.phone,
+}) satisfies z.ZodType<UpdateBookingDetailsRequest>;
+
 const verifyBody = z.object({
   bookingId: z.string().regex(UUID),
   orderId: z.string().regex(ORDER_ID),
@@ -57,6 +63,7 @@ const verifyBody = z.object({
  * - `POST /bookings/verify`: Checkout's success, checked by its signature.
  * - `GET /bookings/:id`: the status page (the id is a long random UUID).
  * - `POST /bookings/:id/cancel`: the client cancels their own booking.
+ * - `POST /bookings/:id/details`: the client changes what they shared, or their WhatsApp number, before the session.
  */
 export const bookingRoutes = (env: BackendEnv, fetcher: Fetch, service: BookingService) => {
   const app = new Hono();
@@ -109,6 +116,19 @@ export const bookingRoutes = (env: BackendEnv, fetcher: Fetch, service: BookingS
     if (!UUID.test(id)) return c.json(failure("not_found", "No such booking."), 404);
     const { booking, terms } = await service.cancel(id, visitor.id);
     return c.json({ ok: true, booking, terms } satisfies CancelBookingResponse);
+  });
+
+  app.post("/:id/details", async (c) => {
+    const id = c.req.param("id");
+    const token = bearerToken(c.req.header("Authorization"));
+    if (!token) return c.json(failure("unauthorized", "Sign in first."), 401);
+    const visitor = await visitorFrom(env, fetcher, token);
+    if (!visitor) return c.json(failure("unauthorized", "Sign in again."), 401);
+    if (!UUID.test(id)) return c.json(failure("not_found", "No such booking."), 404);
+    const body = detailsBody.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json(failure("bad_request", "Some details aren't valid."), 400);
+    const booking = await service.updateDetails(id, visitor.id, body.data);
+    return c.json({ ok: true, booking } satisfies BookingResponse);
   });
 
   return app;

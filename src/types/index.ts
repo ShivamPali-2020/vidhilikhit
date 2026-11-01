@@ -11,6 +11,7 @@ export type * from "./content";
 export type * from "./dashboard";
 export type * from "./database";
 export type * from "./i18n";
+export type * from "./notes";
 export type * from "./phone";
 export type * from "./rashifal";
 export type * from "./section";

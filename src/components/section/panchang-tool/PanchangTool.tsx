@@ -110,7 +110,7 @@ export function PanchangTool({ content, initial, names, labels, locale }: Pancha
 
   return (
     <div className="space-y-8">
-      <div className="mx-auto grid max-w-4xl gap-4 rounded-[2rem] border border-border bg-surface p-5 shadow-[0_30px_80px_-50px_rgb(var(--c-primary)/0.45)] md:grid-cols-[0.8fr_1.2fr] md:p-7">
+      <div className="mx-auto grid max-w-4xl grid-cols-1 gap-4 rounded-[2rem] border border-border bg-surface p-5 shadow-[0_30px_80px_-50px_rgb(var(--c-primary)/0.45)] md:grid-cols-[0.8fr_1.2fr] md:p-7">
         <div>
           <label htmlFor={dateId} className={labelClass}>
             {p.date}

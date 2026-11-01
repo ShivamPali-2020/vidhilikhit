@@ -11,7 +11,8 @@ export const loadPayments = async (): Promise<PaymentEntry[]> => {
   const { data: payments, error } = await supabase
     .from("payments")
     .select("id, booking_id, amount_paise, refunded_paise, status, method, razorpay_payment_id, created_at, captured_at")
-    .neq("status", "created")
+    // Only money a client really paid: attempts that failed or were never finished stay out.
+    .in("status", ["authorized", "captured", "refunded"])
     .order("created_at", { ascending: false })
     .limit(2000);
   if (error) throw error;
