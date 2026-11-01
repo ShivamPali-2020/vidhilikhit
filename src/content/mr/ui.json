@@ -113,6 +113,7 @@
     "address": "पत्ता",
     "rights": "सर्व हक्क राखीव.",
     "follow": "सिद्धेश यांना फॉलो करा",
+    "madeBy": "{name} यांनी प्रेमाने बनवले",
     "social": { "instagram": "Instagram", "facebook": "Facebook", "youtube": "YouTube", "x": "X", "linkedin": "LinkedIn", "threads": "Threads" },
     "columns": {
       "tools": "मोफत साधने",

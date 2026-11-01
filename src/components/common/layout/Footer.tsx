@@ -1,4 +1,4 @@
-import { ArrowUpRight, Languages, Lock, Mail, MapPin, MessageCircle, Phone, ShieldCheck, Video, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, Heart, Languages, Lock, Mail, MapPin, MessageCircle, Phone, ShieldCheck, Video, type LucideIcon } from "lucide-react";
 import { isFeatureOn } from "@/config/features.config";
 import { rashiSlugs } from "@/config/horoscope.config";
 import { navigationConfig } from "@/config/navigation.config";
@@ -31,7 +31,8 @@ type FooterLink = { label: string; href: string };
 /**
  * Site footer: brand, contact details (the `#contact` anchor), link columns
  * from `navigation.config.ts` (empty columns are skipped, so tool links appear
- * as the tools go live), trust badges and copyright. (The GeoNames credit
+ * as the tools go live), trust badges, copyright and the "Made with love by"
+ * credit (`siteConfig.credit`). (The GeoNames credit
  * for birth places is under the place field, where its data is used.)
  */
 export async function Footer({ locale, dict }: FooterProps) {
@@ -77,6 +78,8 @@ export async function Footer({ locale, dict }: FooterProps) {
     .filter((column) => column.links.length > 0);
 
   const badges = navigationConfig.footer.badges.filter((badge: FooterBadge) => isFeatureOn(badge.feature));
+  // "Made with love by {name}": the name is a link, wherever the language puts it.
+  const [madeBefore = "", madeAfter = ""] = dict.footer.madeBy.split("{name}");
 
   return (
     <footer className="relative border-t border-border bg-subtle">
@@ -186,11 +189,24 @@ export async function Footer({ locale, dict }: FooterProps) {
 
       <div className="border-t border-border">
         {/* Extra bottom/right padding keeps the floating WhatsApp button off the copyright line. */}
-        <Container className="flex flex-col gap-2 pb-24 pt-6 text-sm text-muted sm:flex-row sm:items-center sm:justify-between sm:pr-20 md:pb-6">
+        <Container className="flex flex-col gap-x-6 gap-y-2 pb-24 pt-6 text-sm text-muted sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:pr-20 md:pb-6">
           <p>
             © {new Date().getFullYear()} {siteConfig.name} · {siteConfig.practice}. {dict.footer.rights}
           </p>
           <p>{dict.brand.byline}</p>
+          <p className="text-xs sm:basis-full">
+            {madeBefore}
+            <a
+              href={siteConfig.credit.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-fg underline-offset-4 transition-colors hover:text-accent-ink hover:underline"
+            >
+              {siteConfig.credit.name}
+            </a>
+            {madeAfter}
+            <Heart className="ml-1 inline-block size-3 fill-rose-600 text-rose-600 dark:fill-rose-400 dark:text-rose-400" aria-hidden />
+          </p>
         </Container>
       </div>
     </footer>

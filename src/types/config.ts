@@ -48,6 +48,8 @@ export type SiteConfig = {
   social: { platform: string; url: string }[];
   /** Calendar year the site was first published, for the copyright line. */
   since: number;
+  /** Who built the site: the footer's "Made with love by" line links to them. */
+  credit: { name: string; url: string };
 };
 
 /** Pages and tools that can be switched on as they are built. */

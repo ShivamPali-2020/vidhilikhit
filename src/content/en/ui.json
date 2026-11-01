@@ -113,6 +113,7 @@
     "address": "Address",
     "rights": "All rights reserved.",
     "follow": "Follow Siddhesh",
+    "madeBy": "Made with love by {name}",
     "social": { "instagram": "Instagram", "facebook": "Facebook", "youtube": "YouTube", "x": "X", "linkedin": "LinkedIn", "threads": "Threads" },
     "columns": {
       "tools": "Free tools",
