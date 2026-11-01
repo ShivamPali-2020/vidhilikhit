@@ -12,7 +12,7 @@
     },
     "rashis": {
       "title": "Choose your rashi",
-      "subtitle": "Your rashi is your Moon sign. Not sure of yours? The free Kundli shows it.",
+      "subtitle": "Your rashi is your Moon sign. Not sure of yours? Find it just below from your birth details.",
       "note": "Daily readings follow the Moon's transit through the houses from your rashi; weekly ones add any planet changing sign or direction; monthly ones follow the Sun, Jupiter, Saturn and Rahu. A personal reading from your own chart is always more precise."
     },
     "faq": {
@@ -26,7 +26,7 @@
         },
         {
           "question": "How do I find my rashi?",
-          "answer": "Make your free Kundli and look at \"Moon sign (Rashi)\". You need your date, time and place of birth."
+          "answer": "Use \"Find my rashi\" on this page: enter your date, time and place of birth, and it shows the sign the Moon was in. If you don't know the time, it checks the whole day. Your free Kundli shows it too, as \"Moon sign (Rashi)\"."
         },
         {
           "question": "How are these readings written?",

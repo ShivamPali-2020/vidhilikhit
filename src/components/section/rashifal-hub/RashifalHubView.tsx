@@ -2,10 +2,11 @@
 
 import { Sparkle } from "lucide-react";
 import { useState } from "react";
+import { FindRashi } from "@/components/common/astro/rashifal/FindRashi";
 import { RashifalCard } from "@/components/common/astro/rashifal/RashifalCard";
 import { useLiveRashifal } from "@/components/common/astro/rashifal/use-live-rashifal";
 import { rashifalPeriods } from "@/config/horoscope.config";
-import { useMe } from "@/hooks/use-me";
+import { useMyRashi } from "@/hooks/use-my-rashi";
 import { summarize } from "@/lib/astro/rashifal-summary";
 import { formatPeriod } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
@@ -15,20 +16,21 @@ type RashifalHubViewProps = {
   summaries: Record<RashifalPeriod, RashifalSummary[]>;
   names: AstroNames;
   labels: UiDictionary["horoscope"];
+  formLabels: UiDictionary["tools"]["form"];
   locale: Locale;
 };
 
-/** The twelve cards for one period, refreshed if the build is out of date. A signed-in visitor's own rashi is marked. */
+/** The twelve cards for one period, refreshed if the build is out of date. The visitor's own rashi (found here, or from their profile) is marked. */
 function PeriodGrid({
   period,
   initial,
   names,
   labels,
   locale,
-}: Omit<RashifalHubViewProps, "summaries"> & { period: RashifalPeriod; initial: RashifalSummary[] }) {
+}: Omit<RashifalHubViewProps, "summaries" | "formLabels"> & { period: RashifalPeriod; initial: RashifalSummary[] }) {
   const { items, refreshing } = useLiveRashifal(period, initial, locale, (readings) => readings.map(summarize));
   const first = items[0];
-  const mine = useMe()?.moonSign ?? null;
+  const mine = useMyRashi().rashi;
   return (
     <div aria-busy={refreshing}>
       {first ? (
@@ -56,15 +58,16 @@ function PeriodGrid({
   );
 }
 
-/** Period tabs over the twelve rashi cards. */
-export function RashifalHubView({ summaries, names, labels, locale }: RashifalHubViewProps) {
+/** "Find my rashi", then period tabs over the twelve rashi cards. */
+export function RashifalHubView({ summaries, names, labels, formLabels, locale }: RashifalHubViewProps) {
   const [period, setPeriod] = useState<RashifalPeriod>("today");
   return (
     <div>
+      <FindRashi names={names} labels={labels} formLabels={formLabels} locale={locale} />
       <div
         role="tablist"
         aria-label={labels.periodNav}
-        className="mx-auto flex w-fit flex-wrap justify-center gap-2 rounded-full border border-border bg-surface p-1.5"
+        className="mx-auto mt-10 flex w-fit flex-wrap justify-center gap-2 rounded-full border border-border bg-surface p-1.5"
       >
         {rashifalPeriods.map((option) => (
           <button

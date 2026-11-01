@@ -20,4 +20,4 @@ Route: `src/app/[lang]/horoscope/[period]/[rashi]/page.tsx` — 4 periods × 12 
 
 ## Behaviour
 
-Hero with glyph, period links (`aria-current`), the reading (paragraphs, meters with lines, lucky colour and number), and a sidebar with the booking card and links to the other rashis. Baked at build; `LiveReading` recalculates when the build is older than the period.
+Hero with glyph, period links (`aria-current`), the reading (paragraphs, meters with lines, lucky colour and number), and a sidebar with the booking card, links to the other rashis and "Don't know your rashi?", which opens Find my rashi on the hub (`/horoscope/#find-rashi`). Baked at build; `LiveReading` recalculates when the build is older than the period.

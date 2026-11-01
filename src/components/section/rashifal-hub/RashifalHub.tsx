@@ -28,7 +28,7 @@ export async function RashifalHub({ id, content, locale }: SectionProps<Rashifal
       <Container>
         <SectionHeading id={`${id}-title`} title={content.title} subtitle={content.subtitle} />
         <div className="mt-10">
-          <RashifalHubViewLazy summaries={summaries} names={names} labels={dict.horoscope} locale={locale} />
+          <RashifalHubViewLazy summaries={summaries} names={names} labels={dict.horoscope} formLabels={dict.tools.form} locale={locale} />
         </div>
         <p className="mx-auto mt-10 max-w-2xl text-center text-sm text-muted">{content.note}</p>
       </Container>

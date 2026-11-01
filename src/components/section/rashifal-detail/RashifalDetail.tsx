@@ -132,7 +132,7 @@ export function RashifalDetail({
                 ))}
               </ul>
               <LocalizedLink
-                href="/kundli/"
+                href="/horoscope/#find-rashi"
                 locale={locale}
                 className="mt-4 block text-sm font-semibold text-accent-ink hover:underline"
               >

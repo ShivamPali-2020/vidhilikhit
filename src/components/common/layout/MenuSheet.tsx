@@ -9,6 +9,7 @@ import { i18nConfig } from "@/config/i18n.config";
 import { rashiSlugs } from "@/config/horoscope.config";
 import { siteConfig } from "@/config/site.config";
 import { useMe } from "@/hooks/use-me";
+import { useMyRashi } from "@/hooks/use-my-rashi";
 import { whatsappHref } from "@/lib/booking";
 import { fillTemplate } from "@/lib/format";
 import { localizedHref, switchLocaleInPath } from "@/lib/i18n/paths";
@@ -52,6 +53,7 @@ export function MenuSheet({ locale, dict, tools, extras, cta, rashiNames, trigge
   const dialogRef = useRef<HTMLDialogElement>(null);
   const pathname = usePathname();
   const me = useMe();
+  const myRashi = useMyRashi().rashi;
   const close = () => setOpen(false);
 
   useEffect(() => onOpenMenu(() => setOpen(true)), []);
@@ -158,16 +160,16 @@ export function MenuSheet({ locale, dict, tools, extras, cta, rashiNames, trigge
               </button>
             </div>
 
-            {me && me.moonSign !== null ? (
+            {myRashi !== null ? (
               <LocalizedLink
-                href={`/horoscope/today/${at(rashiSlugs, me.moonSign)}/`}
+                href={`/horoscope/today/${at(rashiSlugs, myRashi)}/`}
                 locale={locale}
                 onClick={close}
                 className="group mt-3 flex items-center gap-3 rounded-2xl bg-brand-indigo px-4 py-3 text-brand-ivory ring-1 ring-brand-gold/20"
               >
-                <RashiGlyph rashi={me.moonSign} className="size-6 shrink-0 text-brand-gold" />
+                <RashiGlyph rashi={myRashi} className="size-6 shrink-0 text-brand-gold" />
                 <span className="flex-1 text-sm font-medium">
-                  {fillTemplate(dict.menu.rashiToday, { rashi: at(rashiNames, me.moonSign) })}
+                  {fillTemplate(dict.menu.rashiToday, { rashi: at(rashiNames, myRashi) })}
                 </span>
                 <ArrowRight className="size-4 shrink-0 text-brand-gold transition-transform group-hover:translate-x-0.5" aria-hidden />
               </LocalizedLink>

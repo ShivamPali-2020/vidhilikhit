@@ -20,5 +20,6 @@ Readings come from the Rashifal generator (`docs/astro-engine/SKILL.md` → Rash
 
 - From `md`: a ring of twelve glyph buttons (`role="group"`, `aria-pressed`); choosing one springs the ring the short way round until it is at the top. Phones: a swipeable chip row.
 - Panel: Today/Tomorrow toggle, opening paragraph, four meters, lucky colour and number, link to the full reading.
-- The choice is remembered in `localStorage` (`vl-rashi`, wrapped in try/catch). Before any choice, a signed-in visitor starts on their own Moon sign (`Me.moonSign`).
+- The choice is remembered in `localStorage` (`vl-rashi`, wrapped in try/catch). Before any choice, the visitor starts on their own rashi: the one found with "Find my rashi" (`vl-my-rashi`), else a signed-in profile's Moon sign (`Me.moonSign`).
+- Until their rashi is known, a "Don't know your rashi?" link under the panel opens the finder (`/horoscope/#find-rashi`).
 - Baked readings are refreshed in the browser when the build is older than today (`useLiveRashifal`).

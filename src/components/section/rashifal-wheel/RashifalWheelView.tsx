@@ -10,7 +10,9 @@ import { RashiGlyph } from "@/components/common/astro/RashiGlyph";
 import { ButtonLink } from "@/components/common/Button";
 import { LocalizedLink } from "@/components/common/LocalizedLink";
 import { rashiSlugs } from "@/config/horoscope.config";
+import { useMyRashi } from "@/hooks/use-my-rashi";
 import { meSnapshot, parseMe } from "@/lib/account/me";
+import { foundRashiSnapshot, parseRashi } from "@/lib/account/my-rashi";
 import { summarize } from "@/lib/astro/rashifal-summary";
 import { at } from "@/lib/utils/at";
 import { cn } from "@/lib/utils/cn";
@@ -33,7 +35,8 @@ const SPRING = { type: "spring", stiffness: 70, damping: 16 } as const;
  * The wheel: twelve glyphs on a ring. Choosing one turns the wheel (a spring)
  * until it sits at the top, and shows its reading for today or tomorrow.
  * Phones get a swipeable row of chips instead of the ring. The choice is
- * remembered in this browser; a signed-in visitor starts on their own rashi.
+ * remembered in this browser; before one, the visitor starts on their own
+ * rashi (found with "Find my rashi", or from a signed-in profile).
  */
 export function RashifalWheelView({ today, tomorrow, names, labels, locale, cta }: RashifalWheelViewProps) {
   const [selected, setSelected] = useState(0);
@@ -45,13 +48,14 @@ export function RashifalWheelView({ today, tomorrow, names, labels, locale, cta 
     tomorrow: useLiveRashifal("tomorrow", tomorrow, locale, (readings) => readings.map(summarize)).items,
   };
   const summary = live[day][selected] ?? at(live[day], 0);
+  const knowsRashi = useMyRashi().rashi !== null;
   const rashi = at(names.rashis, selected);
 
   const restore = useEffectEvent(() => {
     try {
-      // The visitor's last choice; otherwise, when signed in, their own Moon sign.
+      // The visitor's last choice; otherwise their own rashi (found here, or their profile's Moon sign).
       const stored = window.localStorage.getItem(STORAGE_KEY);
-      const saved = stored === null ? (parseMe(meSnapshot())?.moonSign ?? 0) : Number(stored);
+      const saved = stored === null ? (parseRashi(foundRashiSnapshot()) ?? parseMe(meSnapshot())?.moonSign ?? 0) : Number(stored);
       if (Number.isInteger(saved) && saved > 0 && saved < 12) {
         setSelected(saved);
         setTurn(-saved * 30);
@@ -197,6 +201,11 @@ export function RashifalWheelView({ today, tomorrow, names, labels, locale, cta 
             {cta.label}
           </LocalizedLink>
         </div>
+        {knowsRashi ? null : (
+          <LocalizedLink href="/horoscope/#find-rashi" locale={locale} className="mt-4 inline-block text-sm text-muted hover:text-fg hover:underline">
+            {labels.dontKnow}
+          </LocalizedLink>
+        )}
       </div>
     </div>
   );

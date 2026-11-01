@@ -391,10 +391,31 @@
     "readMore": "Read the full reading",
     "choose": "Choose your rashi",
     "otherRashis": "Other rashis",
-    "dontKnow": "Don't know your rashi? Your free Kundli shows it.",
+    "dontKnow": "Don't know your rashi? Find it from your birth details.",
     "periodNav": "Reading period",
     "rashiNav": "Rashis",
     "refreshing": "Updating for today…",
-    "yourRashi": "Your rashi"
+    "yourRashi": "Your rashi",
+    "find": {
+      "title": "Find your rashi",
+      "text": "Your rashi is the sign the Moon was in when you were born. Enter your birth details and we'll work it out.",
+      "open": "Find my rashi",
+      "noTime": "I don't know my birth time",
+      "noTimeHint": "We'll check the whole day. The Moon changes sign about every two and a half days.",
+      "submit": "Show my rashi",
+      "working": "Working it out…",
+      "cancel": "Cancel",
+      "yours": "Your rashi is {rashi}",
+      "fromBirth": "The Moon was in {rashi} when you were born. Saved on this device and marked on the cards.",
+      "fromProfile": "From the birth details in your profile.",
+      "either": "Your rashi is {first} or {second}",
+      "eitherText": "On the day you were born, the Moon moved from {first} to {second} at about {time}. Pick the one that fits your birth time.",
+      "pickBefore": "{rashi}: born before {time}",
+      "pickAfter": "{rashi}: born after {time}",
+      "read": "Read today's {rashi} Rashifal",
+      "again": "Not right? Find again",
+      "forget": "Forget",
+      "problem": "Couldn't work it out. Please check the details and try again."
+    }
   }
 }

@@ -31,6 +31,7 @@ Pure TypeScript in `src/lib/astro/`, built on `astronomy-engine` (MIT). Runs in 
 | `panchang.ts` | `calculatePanchang(date, place)`: limbs from sunrise to next sunrise with end times, sunrise/sunset (upper limb + refraction), moonrise, Amanta + Purnimanta month, adhika, Shaka/Vikram, Rahu Kaal, Yamaganda, Gulika, Abhijit |
 | `rashifal.ts`, `rashifal-periods.ts`, `rashifal-words.ts` | Generator (below) |
 | `rashifal-build.ts` / `rashifal-live.ts` | Build-time readings (cached per period and language) / in-browser refresh |
+| `rashi-finder.ts` | `findMoonRashi(date, time \| null, timeZone)`: the Moon sign (rashi) at birth; without a time, the whole day: one rashi, or both and the minute the Moon changed sign (bisection). "Find my rashi" on the Rashifal page |
 | `places.ts` | Birth-place search over `public/data/places-v1.json` |
 | `birth-link.ts` | Birth details ↔ URL hash (`n d t p la lo z`, with a prefix for two people) |
 | `names.ts` | Tithi/paksha/month display names |
@@ -84,7 +85,7 @@ Pages bake the build day's readings; `useLiveRashifal` recalculates in the brows
 - **PDF rules:** report layouts use fixed columns, never screen breakpoints (a phone would otherwise reflow the A4 page); SVG shapes inside a report take explicit colours (`palette={reportPalette}`), because the renderer ignores CSS on shapes inside an `<svg>`; no `dark:` classes in anything a report renders; glows are gradients, not `blur` (Safari's renderer drops filters).
 - **PDF look:** every page opens with a night-sky band like the results on screen (brand, title, `details` chips such as the formatted birth date, time and place from `birthSummary()`, the gold mandala) and closes with the disclaimer and page number. A page clips whatever runs past its foot, so check the longest language (Marathi) whenever a report grows. The Kundli is two pages, the others one.
 - **PDF download:** files are named `vidhilikhit-<tool>-<name>.pdf` and carry a title and author. `downloadPdf` saves the file and returns it; `ToolActions` then says where it went ("PDF saved…", `tools.actions.pdfSaved`) and, where the phone can share files, offers **Send PDF** (`navigator.share` with the file: WhatsApp, Drive…).
-- Rashifal UI: `rashifal/AreaMeters`, `LuckyChips`, `RashifalCard`, `use-live-rashifal.ts`.
+- Rashifal UI: `rashifal/AreaMeters`, `LuckyChips`, `RashifalCard`, `FindRashi`, `use-live-rashifal.ts`. **Rashi means the Moon sign everywhere** (readings count houses from it; "Your rashi" comes from "Find my rashi" or the profile's birth details, `useMyRashi`); the Sun sign appears only as a Kundli fact.
 
 ## Adding a tool
 
