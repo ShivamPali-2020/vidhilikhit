@@ -31,6 +31,11 @@
         "submit": "See my Kundli",
         "note": "Calculated on your device. Saved only here, never sent to us.",
         "badges": ["North & South Indian charts", "Free PDF report"]
+      },
+      "app": {
+        "title": "Vidhilikhit, now as an app",
+        "text": "Your bookings and the free Kundli tools, one tap away on your home screen. No app store needed.",
+        "textComputer": "Your bookings and the free Kundli tools, one click away on your computer, in their own window. No app store needed."
       }
     },
     "sky": {

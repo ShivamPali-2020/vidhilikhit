@@ -34,6 +34,16 @@ export const heroSchema = z
         badges: z.array(z.string().min(1)).max(2).default([]),
       })
       .optional(),
+    /** The "Get the app" strip under the stats (hidden in the installed app). The button and its steps use `ui.json` → `app`. */
+    app: z
+      .object({
+        title: z.string().min(1),
+        /** On phones and tablets. */
+        text: z.string().min(1),
+        /** On computers (a mouse or trackpad); `text` when left out. */
+        textComputer: z.string().min(1).optional(),
+      })
+      .optional(),
   })
   .refine((hero) => !hero.titleHighlight || hero.title.includes(hero.titleHighlight), {
     message: "titleHighlight must be part of title",

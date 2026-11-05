@@ -52,8 +52,21 @@ export const dashboardSchema = z.object({
     get: text,
     title: text,
     text,
-    iosSteps: z.array(text).min(1),
-    otherSteps: z.array(text).min(1),
+    /** The sheet's line on a computer (a window, not the home screen). */
+    textComputer: text,
+    /** The install steps for each phone and browser (`InstallGuide` in `src/lib/app/install.ts`). */
+    guides: z.object({
+      iosSafari: z.array(text).min(1),
+      iosOther: z.array(text).min(1),
+      android: z.array(text).min(1),
+      samsung: z.array(text).min(1),
+      firefoxAndroid: z.array(text).min(1),
+      macSafari: z.array(text).min(1),
+      chrome: z.array(text).min(1),
+      edge: z.array(text).min(1),
+    }),
+    /** The last step for Chrome and Edge on a computer: where the app ends up, by system. */
+    endings: z.object({ windows: text, mac: text, linux: text, chromeos: text }),
     close: text,
     notifications: z.object({
       title: text,

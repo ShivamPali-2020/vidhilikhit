@@ -40,8 +40,23 @@
     "get": "Get the app",
     "title": "Install the Vidhilikhit app",
     "text": "It opens like any other app, right from your home screen. Nothing to download from a store, and it's always up to date.",
-    "iosSteps": ["Tap the Share button (the square with an arrow) at the bottom or top of your browser.", "Scroll and tap “Add to Home Screen”.", "Tap “Add”. The app appears on your home screen."],
-    "otherSteps": ["Open your browser's menu (⋮ or ⋯).", "Tap “Install app” or “Add to Home screen”.", "The app appears on your home screen or desktop."],
+    "textComputer": "It opens in its own window like any other app. Nothing to download from a store, and it's always up to date.",
+    "guides": {
+      "iosSafari": ["Tap the Share button (the square with an arrow). If you don't see it, tap ⋯ first.", "Scroll down and tap “Add to Home Screen”.", "Tap “Add”. The app appears on your home screen."],
+      "iosOther": ["Tap the Share button (the square with an arrow) next to the address bar, or find “Share” in the browser's menu.", "Tap “Add to Home Screen”.", "Tap “Add”. The app appears on your home screen."],
+      "android": ["Open the browser's menu (⋮ at the top right in Chrome, ≡ at the bottom in Edge).", "Tap “Install app”, “Add to Home screen” or “Add to phone”.", "Tap “Install”. The app appears on your home screen."],
+      "samsung": ["Tap the menu (☰) at the bottom right.", "Tap “Add page to”, then “Home screen”.", "Tap “Add”. The app appears on your home screen."],
+      "firefoxAndroid": ["Tap the menu (⋮).", "Tap “Add app to Home screen” (or “Install”).", "Tap “Add”. The app appears on your home screen."],
+      "macSafari": ["In the menu bar at the top, click File, then “Add to Dock”.", "Click “Add”. The app appears in your Dock and your Applications folder."],
+      "chrome": ["Click the install icon (a screen with a down arrow) at the right end of the address bar.", "No icon? Open the menu ⋮ → Cast, save, and share → Install page."],
+      "edge": ["Click the install icon at the right end of the address bar, if you see it.", "No icon? Open the menu ⋯ → Apps → Install this site as an app."]
+    },
+    "endings": {
+      "windows": "Click “Install”. The app opens in its own window and is in your Start menu; right-click its taskbar icon to pin it.",
+      "mac": "Click “Install”. The app opens in its own window and is in your Applications folder and Launchpad; keep it in the Dock if you like.",
+      "linux": "Click “Install”. The app opens in its own window and is in your list of apps.",
+      "chromeos": "Click “Install”. The app opens in its own window and is in your launcher."
+    },
     "close": "Close",
     "notifications": {
       "title": "Notifications on this device",

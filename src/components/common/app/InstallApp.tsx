@@ -2,7 +2,7 @@
 
 import { Download, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
-import { getInstallState, promptInstall, subscribeInstall, type InstallState } from "@/lib/app/install";
+import { COMPUTER_GUIDES, getInstallState, installHelp, promptInstall, subscribeInstall, type InstallHelp, type InstallState } from "@/lib/app/install";
 import { cn } from "@/lib/utils/cn";
 import type { AppLabels } from "@/types";
 import { buttonClasses } from "../Button";
@@ -11,21 +11,37 @@ type InstallAppProps = {
   labels: AppLabels;
   /** `button`: a secondary pill. `row`: a full-width row (the menu sheet, the dashboard's sidebar). */
   look?: "button" | "row";
+  /**
+   * Show the button in the page's HTML, before the script knows the browser,
+   * where its place is kept anyway (the hero's app strip); otherwise it
+   * appears once the script runs.
+   */
+  beforeLoad?: boolean;
   className?: string;
+};
+
+/** The steps for this browser; Chrome and Edge on a computer end with where the app lands on that system. */
+const stepsFor = ({ guide, os }: InstallHelp, labels: AppLabels): string[] => {
+  const steps = labels.guides[guide];
+  if ((guide === "chrome" || guide === "edge") && (os === "windows" || os === "mac" || os === "linux" || os === "chromeos")) return [...steps, labels.endings[os]];
+  return [...steps];
 };
 
 /** Before the page's script runs, there's nothing to offer (the server can't know the browser). */
 const serverState = (): InstallState => "installed";
+const serverStateShown = (): InstallState => "steps";
 
 /**
  * "Get the app": opens the browser's own install window where there is one
  * (Chrome, Edge on Android and computers); elsewhere a sheet with the steps
- * (iPhone: Share → Add to Home Screen; other browsers: their menu). Hidden
- * once the site runs as the installed app.
+ * for that phone and browser (iPhone: Share → Add to Home Screen; Samsung
+ * Internet, Firefox, Mac Safari: their menus). Hidden once the site runs as
+ * the installed app, and wherever the site can't be installed (inside
+ * Instagram, Facebook and other apps' browsers; Firefox on a computer).
  */
-export function InstallApp({ labels, look = "button", className }: InstallAppProps) {
-  const state = useSyncExternalStore(subscribeInstall, getInstallState, serverState);
-  const [help, setHelp] = useState<"ios" | "manual" | null>(null);
+export function InstallApp({ labels, look = "button", beforeLoad, className }: InstallAppProps) {
+  const state = useSyncExternalStore(subscribeInstall, getInstallState, beforeLoad ? serverStateShown : serverState);
+  const [help, setHelp] = useState<InstallHelp | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
@@ -36,21 +52,22 @@ export function InstallApp({ labels, look = "button", className }: InstallAppPro
     if (!help && dialog.open) dialog.close();
   }, [help]);
 
-  if (state === "installed") return null;
+  if (state === "installed" || state === "unavailable") return null;
 
   const open = async () => {
     if (state === "prompt") {
       await promptInstall();
       return;
     }
-    setHelp(state);
+    setHelp(installHelp());
   };
 
   const onBackdrop = (event: MouseEvent<HTMLDialogElement>) => {
     if (event.target === event.currentTarget) setHelp(null);
   };
 
-  const steps = help === "ios" ? labels.iosSteps : labels.otherSteps;
+  const computer = help !== null && COMPUTER_GUIDES.includes(help.guide);
+  const steps = help ? stepsFor(help, labels) : [];
 
   return (
     <>
@@ -85,7 +102,7 @@ export function InstallApp({ labels, look = "button", className }: InstallAppPro
               <h2 id={titleId} className="font-display text-xl font-semibold text-fg">
                 {labels.title}
               </h2>
-              <p className="mt-1 text-sm text-muted">{labels.text}</p>
+              <p className="mt-1 text-sm text-muted">{computer ? labels.textComputer : labels.text}</p>
             </div>
             <button
               type="button"

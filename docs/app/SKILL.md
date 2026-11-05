@@ -11,16 +11,32 @@ The website installs as an app: on Android and computers with one tap, on iPhone
 
 | Piece | Where |
 |---|---|
-| Manifest (name, icons, colours, opens at `/`) | `src/app/manifest.ts` → `/manifest.webmanifest` (linked on every page by Next) |
+| Manifest (name, icons, colours, opens at `/`, `related_applications` naming itself) | `src/app/manifest.ts` → `/manifest.webmanifest` (linked on every page by Next) |
 | Icons (192, 512, maskable 512, status-bar badge) | `public/app/`, made by `node scripts/build-app-icons.mjs` from `src/app/icon.svg` |
 | iPhone home-screen title | `appleWebApp` in `buildSiteMetadata` and the dashboard layout's metadata |
 | Service worker: shows notifications, opens the page when tapped; caches nothing | `public/sw.js` (served `no-cache`, `public/_headers`); registered by `src/lib/app/service-worker.ts` |
-| Install prompt store (`installed` / `prompt` / `ios` / `manual`) | `src/lib/app/install.ts`; started on every page by `AppSetup` (in `Providers`) |
-| "Get the app" button and its steps sheet | `src/components/common/app/InstallApp.tsx`: footer, the menu sheet, the account page, the dashboard's sidebar and More sheet |
+| Install prompt store (`installed` / `unavailable` / `prompt` / `steps`) and which steps to show (`supportFor`, `stateFrom`, `installHelp`; tested in `install.test.ts`) | `src/lib/app/install.ts`; started on every page by `AppSetup` (in `Providers`) |
+| "Get the app" button and its steps sheet | `src/components/common/app/InstallApp.tsx`: the home page's hero (an app strip under the stats, `beforeLoad` so it's in the page's HTML), footer, the menu sheet, the account page, the dashboard's sidebar and More sheet |
 | Notifications switch | `src/components/common/app/PushToggle.tsx` + `src/lib/app/push.ts`: the account page, the dashboard's Home |
-| Words | `ui.json` → `app` (en/hi/mr, `AppLabels`); `dashboard.json` → `app` (English) |
+| Words | `ui.json` → `app` (en/hi/mr, `AppLabels`): `guides` (the steps for each browser), `endings` (Chrome/Edge's last step per computer system), `textComputer`; `dashboard.json` → `app` (English, the same shape) |
 
-**The button:** where the browser has its own install window (Chrome, Edge), it opens that; on iPhone and in other browsers it shows the steps. It hides once the site runs as the installed app. Chrome may not offer its window until the visitor has used the site a little; the steps sheet covers that case.
+**The button and the hero's strip show only where the site can really be installed, and isn't already.** `supportFor(userAgent)` in `install.ts` decides from the user agent (tested with real ones for each phone, tablet, computer and browser in `install.test.ts`), and `stateFrom` turns that into the button's state:
+
+| Device | Browser | What "Get the app" does |
+|---|---|---|
+| iPhone / iPad | Safari (any version) | steps `iosSafari`: Share → Add to Home Screen → Add (Apple allows no install window) |
+| iPhone / iPad | Chrome, Edge, Firefox, Opera on iOS 16.4+ | steps `iosOther`: Share by the address bar → Add to Home Screen |
+| Android phone / tablet | Chrome, Edge, Opera, Brave | its own install window; until it's offered, steps `android` |
+| Android | Samsung Internet | its window, or steps `samsung` (☰ → Add page to → Home screen) |
+| Android | Firefox | steps `firefoxAndroid` (⋮ → Add app to Home screen) |
+| Windows, Mac, Linux (Ubuntu…), Chromebook | Chrome (and Brave, Vivaldi, Chromium) / Edge | its own window; until it's offered, steps `chrome` / `edge`, whose last step (`endings`) says where the app lands on that system: Start menu and taskbar, Applications and Launchpad, the apps list, the launcher |
+| Mac | Safari 17+ | steps `macSafari` (File → Add to Dock) |
+| Windows, Android | Opera on a computer, Yandex, Mi, UC, Vivo… (`ifOffered`) | nothing, unless the browser offers its own window; then the strip appears and opens it |
+| any | inside Instagram, Facebook, Snapchat, LinkedIn, X, TikTok, the Google app; Android web views (`; wv)`); Firefox on a computer; Safari before 17 on a Mac; iPhone browsers other than Safari before iOS 16.4; crawlers | nothing (`unavailable`) |
+
+**Already installed:** nothing shows inside the app (`display-mode: standalone`, also hidden by CSS before the script loads), right after installing (`appinstalled`), when Chrome or Edge say the app is on the device (`getInstalledRelatedApps`; the manifest lists itself in `related_applications`), or when it was installed from this browser before (remembered in `localStorage`, `vidhilikhit:app-installed`). If the browser offers its install window again, the app was removed: the button comes back and the memory is cleared.
+
+The sheet says "opens in its own window" on computers (`textComputer`) and "home screen" on phones; the hero strip picks its line the same way by CSS (a mouse or trackpad: `textComputer`). Chrome may not offer its window until the visitor has used the site a little; the steps cover that. One limit: Safari 17 also runs on macOS Ventura, which lacks Add to Dock, and Safari's user agent doesn't say the macOS version.
 
 ## Notifications (web push)
 

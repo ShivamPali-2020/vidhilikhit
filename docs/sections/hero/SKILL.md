@@ -5,7 +5,7 @@ description: The hero section of the Vidhilikhit homepage — its content fields
 
 # Hero section
 
-Files: `src/components/section/hero/` (`Hero.tsx`, `hero.schema.ts`, `index.ts`).
+Files: `src/components/section/hero/` (`Hero.tsx`, `HeroApp.tsx`, `hero.schema.ts`, `index.ts`).
 
 ## Content (`hero.schema.ts`)
 
@@ -20,6 +20,7 @@ Files: `src/components/section/hero/` (`Hero.tsx`, `hero.schema.ts`, `index.ts`)
 | `secondaryCta` | `{ label, href }`, optional | Outline button (sparkle icon) |
 | `stats` | `{ value, label }[]` (max 4) | Trust figures in a tiled row ("10+" / "Years of practice"). Real facts only — never invented numbers |
 | `quickKundli` | `{ title, text?, submit, note, badges? }`, optional | The Quick Kundli card; shown only while feature `kundli` is on. `badges` (max 2): short facts floating at the card's corners from `sm` |
+| `app` | `{ title, text, textComputer? }`, optional | The "Get the app" strip under the stats (`HeroApp.tsx`): app icon, this line and the `InstallApp` button with its steps sheet (words from `ui.json` → `app`). In the page's HTML, so nothing moves on load; hidden in the installed app by CSS (`[@media(display-mode:standalone)]:hidden`), once the visitor installs, when the app is on the device already, and wherever the browser can't install (docs/app/SKILL.md has the full list). `text` on phones and tablets, `textComputer` with a mouse or trackpad (CSS) |
 
 Variants: `default`.
 

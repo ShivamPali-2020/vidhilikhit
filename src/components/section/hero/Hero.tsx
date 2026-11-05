@@ -8,6 +8,7 @@ import { isFeatureOn } from "@/config/features.config";
 import { getDictionary } from "@/lib/i18n/dictionary";
 import { cn } from "@/lib/utils/cn";
 import type { HeroContent, SectionProps } from "@/types";
+import { HeroApp } from "./HeroApp";
 import { HeroGreeting } from "./HeroGreeting";
 import { QuickKundliCardLazy } from "./QuickKundliCard.lazy";
 
@@ -45,7 +46,7 @@ function HeroTitle({ title, highlight }: { title: string; highlight?: string }) 
 
 /**
  * Opening section: brand pill, headline with a gold highlight, calls to
- * action and trust figures on the left; on the right a turning zodiac wheel
+ * action, trust figures and the "Get the app" strip on the left; on the right a turning zodiac wheel
  * (twelve rashis, the nine grahas, the logo mandala) framing the Quick Kundli
  * card.
  *
@@ -54,9 +55,9 @@ function HeroTitle({ title, highlight }: { title: string; highlight?: string }) 
  * fast. Without the Kundli tool the wheel stands alone as the illustration.
  */
 export async function Hero({ id, content, locale }: SectionProps<HeroContent>) {
-  const { eyebrow, greeting, title, titleHighlight, subtitle, primaryCta, secondaryCta, stats, quickKundli } = content;
+  const { eyebrow, greeting, title, titleHighlight, subtitle, primaryCta, secondaryCta, stats, quickKundli, app } = content;
   const card = quickKundli && isFeatureOn("kundli") ? quickKundli : null;
-  const dict = card ? await getDictionary(locale) : null;
+  const dict = card || app ? await getDictionary(locale) : null;
 
   return (
     // Clip sideways only, so a date picker opened in the card can hang below the section.
@@ -117,6 +118,14 @@ export async function Hero({ id, content, locale }: SectionProps<HeroContent>) {
                 </div>
               ))}
             </dl>
+          ) : null}
+
+          {app && dict ? (
+            <HeroApp
+              content={app}
+              labels={dict.app}
+              className={cn(stats.length > 0 ? "mt-4" : "mt-10", "motion-safe:animate-rise motion-safe:[animation-delay:450ms]")}
+            />
           ) : null}
         </div>
 
