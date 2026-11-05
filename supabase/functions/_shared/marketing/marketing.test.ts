@@ -143,12 +143,34 @@ describe("campaigns", () => {
     expect(marketingEmails()).toHaveLength(2);
   });
 
-  it("go only to the chosen clients who are still subscribed", async () => {
-    const { id } = draft({ audience: "chosen", chosen: ["Ravi@example.com", "meera@example.com", "someone@example.com"] });
-    await post(`/admin/campaigns/${id}/send`, {}, "owner-token");
-    expect(marketingEmails().map((email) => email.to)).toEqual(["ravi@example.com"]);
+  it("go to every chosen client, asked or not, but never to one who said no", async () => {
+    // Kiran booked but never said yes or no.
+    world.tables.bookings!.push({ id: "kiran-1", contact_email: "kiran@example.com", contact_name: "Kiran Joshi", locale: "mr", status: "completed", created_at: "2026-10-01T05:00:00.000Z" });
+    const { id } = draft({ audience: "chosen", chosen: ["Ravi@example.com", "meera@example.com", "kiran@example.com"] });
+    expect(await (await post(`/admin/campaigns/${id}/send`, {}, "owner-token")).json()).toMatchObject({ recipients: 2 });
+    expect(marketingEmails().map((email) => email.to).sort()).toEqual(["kiran@example.com", "ravi@example.com"]);
 
-    const nobody = draft({ audience: "chosen", chosen: ["meera@example.com"] });
+    // Kiran's email is in their language, with their name and an unsubscribe link of their own; they're still not subscribed.
+    const kiran = marketingEmails().find((email) => email.to === "kiran@example.com")!;
+    expect(kiran.subject).toBe("Happy Diwali, Kiran");
+    const row = world.tables.email_subscribers!.find((item) => item.email === "kiran@example.com")!;
+    expect(row).toMatchObject({ name: "Kiran Joshi", locale: "mr", subscribed: null });
+    expect(kiran.html).toContain(`https://vidhilikhit.example/mr/unsubscribe/?t=${row.token}&amp;c=${id}`);
+    // Never told they said yes: the footer says Siddhesh sent it himself.
+    expect(kiran.html).toContain("सिद्धेश यांनी स्वतः");
+    expect(kiran.html).not.toContain("होकार दिला होता");
+    expect(marketingEmails().find((email) => email.to === "ravi@example.com")!.text).toContain("because you said yes");
+
+    // "Everyone subscribed" still means those who said yes.
+    const everyone = draft();
+    expect(await (await post(`/admin/campaigns/${everyone.id}/send`, {}, "owner-token")).json()).toMatchObject({ recipients: 2 });
+    expect(marketingEmails().filter((email) => email.key.includes(everyone.id)).map((email) => email.to).sort()).toEqual(["asha@example.com", "ravi@example.com"]);
+
+    // Once Kiran unsubscribes, choosing them again sends nothing.
+    expect(await (await post("/marketing/unsubscribe", { token: row.token, campaign: id })).json()).toEqual({ ok: true, subscribed: false });
+    expect(row.subscribed).toBe(false);
+    expect(campaign(id).unsubscribed).toBe(1);
+    const nobody = draft({ audience: "chosen", chosen: ["meera@example.com", "kiran@example.com"] });
     const refused = await post(`/admin/campaigns/${nobody.id}/send`, {}, "owner-token");
     expect(refused.status).toBe(409);
     expect(nobody.status).toBe("draft");
@@ -169,12 +191,18 @@ describe("campaigns", () => {
     expect((await post(`/admin/campaigns/${again.id}/send`, {}, "owner-token")).status).toBe(409);
   });
 
-  it("go to a tag's subscribed clients, and to nobody once the tag is gone", async () => {
-    world.tables.client_tags!.push({ id: "tag-vip", name: "VIP" });
-    world.tables.client_tag_members!.push({ tag_id: "tag-vip", email: "ravi@example.com" }, { tag_id: "tag-vip", email: "meera@example.com" });
-    const { id } = draft({ audience: "tag", tag_id: "tag-vip" });
+  it("go to a tag's clients except those who said no, and to nobody once the tag is gone", async () => {
+    world.tables.client_tags!.push({ id: "tag-family", name: "Family" });
+    world.tables.client_tag_members!.push(
+      { tag_id: "tag-family", email: "ravi@example.com" },
+      { tag_id: "tag-family", email: "meera@example.com" },
+      { tag_id: "tag-family", email: "aai@example.com" },
+    );
+    const { id } = draft({ audience: "tag", tag_id: "tag-family" });
     await post(`/admin/campaigns/${id}/send`, {}, "owner-token");
-    expect(marketingEmails().map((email) => email.to)).toEqual(["ravi@example.com"]);
+    // Meera said no; Aai never booked or said yes, and is greeted as a friend in English.
+    expect(marketingEmails().map((email) => email.to).sort()).toEqual(["aai@example.com", "ravi@example.com"]);
+    expect(world.tables.email_subscribers!.find((row) => row.email === "aai@example.com")).toMatchObject({ name: "", locale: "en", subscribed: null });
 
     const orphan = draft({ audience: "tag", tag_id: null });
     expect((await post(`/admin/campaigns/${orphan.id}/send`, {}, "owner-token")).status).toBe(409);

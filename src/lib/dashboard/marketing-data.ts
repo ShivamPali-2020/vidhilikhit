@@ -53,20 +53,34 @@ const campaignFrom = (row: CampaignRow): Campaign => ({
   updatedAt: row.updated_at,
 });
 
-/** Everyone who said yes (or later no), most recent change first. */
+/**
+ * Everyone who said yes (or later no), most recent change first. Rows the
+ * backend added for clients emailed only because an owner picked them
+ * (`subscribed` null: never asked) are left out, as if there were none.
+ */
 export const loadSubscribers = async (): Promise<Subscriber[]> => {
   const supabase = await getSupabase();
-  const { data, error } = await supabase.from("email_subscribers").select("email, name, locale, subscribed, changed_by, changed_at").order("changed_at", { ascending: false }).limit(5000);
+  const { data, error } = await supabase
+    .from("email_subscribers")
+    .select("email, name, locale, subscribed, changed_by, changed_at")
+    .not("subscribed", "is", null)
+    .order("changed_at", { ascending: false })
+    .limit(5000);
   if (error) throw error;
-  return data.map((row) => ({ email: row.email, name: row.name, locale: row.locale, subscribed: row.subscribed, changedBy: row.changed_by, changedAt: row.changed_at }));
+  return data.map((row) => ({ email: row.email, name: row.name, locale: row.locale, subscribed: row.subscribed === true, changedBy: row.changed_by, changedAt: row.changed_at }));
 };
 
 /** One email's subscription, or null when they never said yes or no. */
 export const loadSubscriber = async (email: string): Promise<Subscriber | null> => {
   const supabase = await getSupabase();
-  const { data, error } = await supabase.from("email_subscribers").select("email, name, locale, subscribed, changed_by, changed_at").eq("email", email.toLowerCase()).maybeSingle();
+  const { data, error } = await supabase
+    .from("email_subscribers")
+    .select("email, name, locale, subscribed, changed_by, changed_at")
+    .eq("email", email.toLowerCase())
+    .not("subscribed", "is", null)
+    .maybeSingle();
   if (error) throw error;
-  return data ? { email: data.email, name: data.name, locale: data.locale, subscribed: data.subscribed, changedBy: data.changed_by, changedAt: data.changed_at } : null;
+  return data ? { email: data.email, name: data.name, locale: data.locale, subscribed: data.subscribed === true, changedBy: data.changed_by, changedAt: data.changed_at } : null;
 };
 
 /** An owner subscribes a client who agreed another way, or unsubscribes one. */

@@ -102,10 +102,10 @@ function Ask({ text, yes, no, onYes, onNo, danger }: { text: string; yes: string
 /**
  * One campaign (`/dashboard/campaign/?id=…`, owners). A draft: what it is,
  * the subject and the email (the notes editor; `{name}` becomes each
- * client's first name), who gets it (everyone subscribed, the Loyal clients,
- * a tag's clients, or the clients
- * chosen on the Clients page), now or at a time, a test to the owner, and a
- * preview. Saved with the save bar; sending saves first. Once scheduled or
+ * client's first name), who gets it (everyone subscribed, the Loyal clients
+ * who are, a tag's clients or clients picked by hand: those two whether or
+ * not they said yes, never anyone who unsubscribed), now or at a time, a test
+ * to the owner, and a preview. Saved with the save bar; sending saves first. Once scheduled or
  * sent it's read-only, with its counts, **Unschedule to edit** or **Stop
  * sending**.
  */
@@ -465,6 +465,7 @@ export function CampaignEditor() {
               draft={draft}
               set={set}
               data={load}
+              onTypes={(types) => setLoad({ ...load, types })}
               tagGone={campaign.audience === "tag" && campaign.tagId === null}
               onAgreed={agreed}
               labels={e}

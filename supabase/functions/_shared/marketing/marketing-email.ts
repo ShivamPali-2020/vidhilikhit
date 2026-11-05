@@ -104,6 +104,8 @@ export type CampaignEmail = {
   unsubscribeUrl: string;
   siteUrl: string;
   test?: boolean;
+  /** Sent because an owner chose them, not because they said yes: the footer says so. */
+  chosen?: boolean;
 };
 
 /**
@@ -111,7 +113,7 @@ export type CampaignEmail = {
  * gets it and the unsubscribe link in their language. Tables and inline
  * styles only, like the booking emails.
  */
-export const campaignEmail = ({ subject, body, kind, files = [], name, locale, unsubscribeUrl, siteUrl, test }: CampaignEmail): RenderedEmail => {
+export const campaignEmail = ({ subject, body, kind, files = [], name, locale, unsubscribeUrl, siteUrl, test, chosen }: CampaignEmail): RenderedEmail => {
   const copy = MARKETING_COPY[locale];
   // {lang} in a button's link takes the client to the website in their language.
   const values = { name: name.trim().split(/\s+/)[0] || copy.friend, lang: locale };
@@ -159,7 +161,7 @@ export const campaignEmail = ({ subject, body, kind, files = [], name, locale, u
         </tr>
         <tr>
           <td class="vl-pad" align="center" style="padding:8px 32px 28px;border-top:1px solid ${C.border}">
-            <p style="margin:18px 0 8px;font-family:${EMAIL_FONTS.body};font-size:12px;line-height:18px;color:${C.muted}">${escapeHtml(copy.reason)}</p>
+            <p style="margin:18px 0 8px;font-family:${EMAIL_FONTS.body};font-size:12px;line-height:18px;color:${C.muted}">${escapeHtml(chosen ? copy.chosenReason : copy.reason)}</p>
             <p style="margin:0 0 8px"><a href="${escapeHtml(unsubscribeUrl)}" target="_blank" style="font-family:${EMAIL_FONTS.body};font-size:12px;font-weight:600;color:${C.accentInk}">${escapeHtml(copy.unsubscribe)}</a></p>
             <p style="margin:0;font-family:${EMAIL_FONTS.body};font-size:12px;line-height:18px;color:${C.muted}">${escapeHtml(copy.address)}</p>
           </td>
@@ -171,6 +173,6 @@ export const campaignEmail = ({ subject, body, kind, files = [], name, locale, u
 </body>
 </html>`;
 
-  const text = [...(test ? [TEST_BANNER, ""] : []), content.text, ...(attached ? ["", attached] : []), "", "—", copy.reason, `${copy.unsubscribe}: ${unsubscribeUrl}`, copy.address].join("\n");
+  const text = [...(test ? [TEST_BANNER, ""] : []), content.text, ...(attached ? ["", attached] : []), "", "—", chosen ? copy.chosenReason : copy.reason, `${copy.unsubscribe}: ${unsubscribeUrl}`, copy.address].join("\n");
   return { subject: finalSubject, html, text };
 };

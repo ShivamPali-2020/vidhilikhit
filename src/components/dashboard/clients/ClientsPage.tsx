@@ -21,7 +21,7 @@ import { ClientTypeBadges } from "./ClientTypes";
 import { TagsManager } from "./TagsManager";
 import { useToast } from "../ui/Toaster";
 
-type Load = { status: "loading" } | { status: "error" } | { status: "ready"; clients: ClientSummary[]; now: number; subscribed: Set<string>; types: ClientTypes };
+type Load = { status: "loading" } | { status: "error" } | { status: "ready"; clients: ClientSummary[]; now: number; subscribed: Set<string>; saidNo: Set<string>; types: ClientTypes };
 type Sort = "recent" | "paid" | "sessions";
 type Emails = "all" | "subscribed" | "unsubscribed";
 
@@ -35,8 +35,8 @@ const SORTS: Record<Sort, (a: ClientSummary, b: ClientSummary) => number> = {
  * Clients (`/dashboard/clients/`): everyone who booked, by email — sessions,
  * what they paid (owners only), their next or last session — searchable and
  * sortable. Each opens the client's page. Owners also see who gets marketing
- * emails (a filter and a label), and can choose subscribed clients to write
- * them a campaign. Everyone sees each client's type (Loyal, tags) and can
+ * emails (a filter and a label), and can choose clients (subscribed or not;
+ * never anyone who unsubscribed) to write them a campaign. Everyone sees each client's type (Loyal, tags) and can
  * filter by it; owners manage the tags (`TagsManager`).
  */
 export function ClientsPage() {
@@ -69,6 +69,7 @@ export function ClientsPage() {
           clients: clientsFrom(bookings, now),
           now,
           subscribed: new Set(subscribers.filter((row) => row.subscribed).map((row) => row.email)),
+          saidNo: new Set(subscribers.filter((row) => !row.subscribed).map((row) => row.email)),
           types,
         }),
       () => active && setLoad({ status: "error" }),
@@ -79,6 +80,8 @@ export function ClientsPage() {
   }, [attempt, isOwner]);
 
   const isSubscribed = (client: ClientSummary) => load.status === "ready" && load.subscribed.has(client.email);
+  /** Unsubscribed: can't be chosen for a campaign. */
+  const saidNo = (client: ClientSummary) => load.status === "ready" && load.saidNo.has(client.email);
   const isLoyal = (client: ClientSummary) => load.status === "ready" && loyaltyOf(client.sessions, load.types.loyalty.get(client.email)).loyal;
   const tagsOf = (client: ClientSummary) => (load.status === "ready" ? load.types.tags.filter((tag) => load.types.members.get(client.email)?.includes(tag.id)) : []);
   const ofType = (client: ClientSummary) => !type || (type === "loyal" ? isLoyal(client) : tagsOf(client).some((tag) => tag.id === type));
@@ -90,7 +93,7 @@ export function ClientsPage() {
           .filter(ofType)
           .sort(SORTS[sort])
       : [];
-  const choosable = clients.filter(isSubscribed);
+  const choosable = clients.filter((client) => !saidNo(client));
 
   const pick = (email: string, on: boolean) => {
     const next = new Set(chosen);
@@ -169,7 +172,7 @@ export function ClientsPage() {
 
       {isOwner && load.status === "ready" ? <TagsManager types={load.types} onChange={(types) => setLoad({ ...load, types })} /> : null}
 
-      {isOwner && load.status === "ready" && load.subscribed.size > 0 ? (
+      {isOwner && load.status === "ready" && load.clients.length > 0 ? (
         <div className="flex flex-wrap items-center gap-2 rounded-3xl border border-border bg-surface p-3 pl-4">
           {choosing ? (
             <>
@@ -220,13 +223,13 @@ export function ClientsPage() {
             {clients.map((client) => (
               <li key={client.email} className="flex items-center">
                 {choosing ? (
-                  <label className="grid shrink-0 place-items-center self-stretch pl-4 sm:pl-5" title={isSubscribed(client) ? undefined : m.notSubscribed}>
+                  <label className="grid shrink-0 place-items-center self-stretch pl-4 sm:pl-5" title={saidNo(client) ? m.notSubscribed : undefined}>
                     <input
                       type="checkbox"
                       checked={chosen.has(client.email)}
-                      disabled={!isSubscribed(client)}
+                      disabled={saidNo(client)}
                       onChange={(event) => pick(client.email, event.target.checked)}
-                      aria-label={isSubscribed(client) ? fillTemplate(m.pick, { name: client.name }) : `${client.name}: ${m.notSubscribed}`}
+                      aria-label={saidNo(client) ? `${client.name}: ${m.notSubscribed}` : fillTemplate(m.pick, { name: client.name })}
                       className="size-5 accent-primary disabled:opacity-30"
                     />
                   </label>

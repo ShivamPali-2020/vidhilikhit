@@ -213,7 +213,8 @@ type EmailSubscriberRow = {
   email: string;
   name: string;
   locale: "en" | "hi" | "mr";
-  subscribed: boolean;
+  /** null: never asked; on the list only because a campaign an owner picked them for emailed them. */
+  subscribed: boolean | null;
   changed_by: "booking" | "account" | "team" | "link";
   changed_at: string;
   created_at: string;

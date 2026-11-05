@@ -6,6 +6,8 @@ import { createTestDatabase, type TestDatabase } from "./harness";
  * words are gone, the rest of the content store stays.
  * `20261105100000_email_marketing.sql`: subscribers (only those who said
  * yes), campaigns owners write, and their recipients, all private to owners.
+ * `20261106090000_hand_picked_audiences.sql`: a client emailed only because an
+ * owner chose them stays "never asked" (null) until they say yes or no.
  */
 describe("a lighter dashboard", () => {
   let t: TestDatabase;
@@ -82,6 +84,17 @@ describe("email marketing", () => {
 
     await t.asAnon();
     await expect(t.db.query("select public.my_marketing()")).rejects.toThrow(/permission denied/);
+  });
+
+  it("keeps a hand-picked client who was never asked as not asked, until they say yes or no", async () => {
+    const kiran = await t.createUser("kiran@example.com");
+    await t.asOwner();
+    // What the backend adds before a hand-picked campaign emails them.
+    await t.db.query("insert into public.email_subscribers (email, name, locale, subscribed, changed_by) values ('kiran@example.com', 'Kiran', 'mr', null, 'team')");
+    await t.asUser(kiran);
+    expect((await t.db.query("select public.my_marketing() as on")).rows).toEqual([{ on: null }]);
+    await t.db.query("select public.set_my_marketing(true)");
+    expect((await t.db.query("select public.my_marketing() as on")).rows).toEqual([{ on: true }]);
   });
 
   it("lets owners write and remove drafts, but not send or count them", async () => {

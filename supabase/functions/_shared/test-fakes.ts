@@ -269,7 +269,14 @@ export const createWorld = (now: () => number) => {
       const created: Row[] = [];
       for (const item of Array.isArray(body) ? (body as Row[]) : [body as Row]) {
         if (prefer?.includes("ignore-duplicates") && rows.some((row) => same(row, item))) continue;
-        const row = { id: nextId(), created_at: new Date(now()).toISOString(), refunded_paise: 0, ...(table === "email_campaign_sends" ? { status: "queued" } : {}), ...item };
+        const row = {
+          id: nextId(),
+          created_at: new Date(now()).toISOString(),
+          refunded_paise: 0,
+          ...(table === "email_campaign_sends" ? { status: "queued" } : {}),
+          ...(table === "email_subscribers" ? { token: crypto.randomUUID() } : {}),
+          ...item,
+        };
         rows.push(row);
         created.push(row);
       }

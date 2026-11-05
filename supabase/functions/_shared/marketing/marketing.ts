@@ -45,7 +45,8 @@ export type CampaignRow = {
   attachments?: { name: string; path: string; size: number; type: string }[];
 };
 
-type SubscriberRow = { email: string; name: string; locale: string; subscribed: boolean; token: string };
+/** `subscribed`: yes, no, or null (never asked; on the list only so a hand-picked campaign's email can be unsubscribed from). */
+type SubscriberRow = { email: string; name: string; locale: string; subscribed: boolean | null; token: string };
 type SendRow = { campaign_id: string; email: string; status: "queued" | "sending" | "sent" | "failed" | "skipped" };
 
 /** Why a campaign action was refused; the routes turn it into an answer. */
@@ -69,8 +70,10 @@ const chunks = <T>(values: readonly T[]): T[][] => Array.from({ length: Math.cei
  * Email marketing (docs/dashboard/SKILL.md → Campaigns): who said yes
  * (`email_subscribers`), campaigns sent now or at a set time, in batches by
  * the 5-minute sweep within a daily limit, each email with an unsubscribe
- * link (and the one-click `List-Unsubscribe` header). A subscriber's yes is
- * checked again just before their email goes, so an unsubscribed client is
+ * link (and the one-click `List-Unsubscribe` header). "Everyone subscribed"
+ * and the Loyal clients get it only when they said yes; clients an owner
+ * picked by hand (chosen, or a tag) get it unless they said no. That's
+ * checked again just before each email goes, so an unsubscribed client is
  * never emailed. Booking emails never come through here.
  */
 export const createMarketing = (env: BackendEnv, fetcher: Fetch, db: Db, now: () => number = Date.now) => {
@@ -96,6 +99,9 @@ export const createMarketing = (env: BackendEnv, fetcher: Fetch, db: Db, now: ()
     ];
   };
 
+  /** Clients an owner picked by hand: they get it unless they said no (the others only when they said yes). */
+  const handPicked = (campaign: CampaignRow) => campaign.audience === "chosen" || campaign.audience === "tag";
+
   /** Everyone a campaign is meant for, before checking who is subscribed (null: everyone subscribed). */
   const candidatesOf = async (campaign: CampaignRow): Promise<string[] | null> => {
     if (campaign.audience === "all") return null;
@@ -107,16 +113,45 @@ export const createMarketing = (env: BackendEnv, fetcher: Fetch, db: Db, now: ()
     return campaign.chosen;
   };
 
-  /** The subscribed emails a campaign goes to, worked out now (so it follows who is Loyal or tagged when it sends). */
+  /**
+   * The emails a campaign goes to, worked out now (so it follows who is Loyal
+   * or tagged when it sends): those who said yes, or for clients picked by
+   * hand, everyone but those who said no.
+   */
   const audienceOf = async (campaign: CampaignRow): Promise<string[]> => {
     const candidates = await candidatesOf(campaign);
     if (candidates === null) return (await db.select<{ email: string }>("email_subscribers?select=email&subscribed=eq.true")).map((row) => row.email);
-    const chosen = [...new Set(candidates.map((email) => email.trim().toLowerCase()))];
-    const found: string[] = [];
+    const chosen = [...new Set(candidates.map((email) => email.trim().toLowerCase()).filter((email) => email.includes("@")))];
+    const answer = handPicked(campaign) ? "false" : "true";
+    const found = new Set<string>();
     for (const part of chunks(chosen)) {
-      found.push(...(await db.select<{ email: string }>(`email_subscribers?select=email&subscribed=eq.true&email=in.(${list(part)})`)).map((row) => row.email));
+      for (const row of await db.select<{ email: string }>(`email_subscribers?select=email&subscribed=eq.${answer}&email=in.(${list(part)})`)) found.add(row.email);
     }
-    return found;
+    return handPicked(campaign) ? chosen.filter((email) => !found.has(email)) : chosen.filter((email) => found.has(email));
+  };
+
+  /**
+   * Hand-picked clients who never said yes or no get a row (subscribed null)
+   * before they're emailed: it holds their unsubscribe link, and their name
+   * and language from their latest booking.
+   */
+  const listUnasked = async (emails: readonly string[]) => {
+    for (const part of chunks(emails)) {
+      const listed = new Set((await db.select<{ email: string }>(`email_subscribers?select=email&email=in.(${list(part)})`)).map((row) => row.email));
+      const missing = part.filter((email) => !listed.has(email));
+      if (missing.length === 0) continue;
+      const bookings = await db.select<{ contact_email: string; contact_name: string; locale: string }>(
+        `bookings?select=contact_email,contact_name,locale&contact_email=in.(${list(missing)})&order=created_at.desc`,
+      );
+      await db.insertMany(
+        "email_subscribers",
+        missing.map((email) => {
+          const latest = bookings.find((row) => row.contact_email.toLowerCase() === email);
+          return { email, name: (latest?.contact_name ?? "").trim().slice(0, 80), locale: bookingLocale(latest?.locale), subscribed: null, changed_by: "team" };
+        }),
+        "email",
+      );
+    }
   };
 
   const fileNames = (campaign: CampaignRow) => (campaign.attachments ?? []).map((file) => file.name);
@@ -195,6 +230,7 @@ export const createMarketing = (env: BackendEnv, fetcher: Fetch, db: Db, now: ()
     const [started] = await db.update<CampaignRow>(`email_campaigns?id=eq.${q(campaign.id)}&status=eq.scheduled`, { status: "sending", started_at: iso(now()) });
     if (!started) return;
     const emails = await audienceOf(started);
+    if (handPicked(started)) await listUnasked(emails);
     await db.insertMany(
       "email_campaign_sends",
       emails.map((email) => ({ campaign_id: started.id, email })),
@@ -210,7 +246,8 @@ export const createMarketing = (env: BackendEnv, fetcher: Fetch, db: Db, now: ()
     const [claimed] = await db.update<SendRow>(`${where}&status=eq.queued`, { status: "sending", claimed_at: iso(now()) });
     if (!claimed) return false;
     const [subscriber] = await db.select<SubscriberRow>(`email_subscribers?select=*&email=eq.${q(row.email)}`);
-    if (!subscriber?.subscribed) {
+    // Said no since (or, unless picked by hand, never said yes): not sent.
+    if (!subscriber || subscriber.subscribed === false || (subscriber.subscribed !== true && !handPicked(campaign))) {
       await db.update(where, { status: "skipped" });
       return false;
     }
@@ -228,6 +265,7 @@ export const createMarketing = (env: BackendEnv, fetcher: Fetch, db: Db, now: ()
       locale,
       unsubscribeUrl: unsubscribePage(locale, subscriber.token, campaign.id),
       siteUrl: env.siteUrl,
+      chosen: subscriber.subscribed !== true,
     });
     const result = await sendEmailWithReason(env, fetcher, subscriber.email, email, `campaign-${campaign.id}-${subscriber.email}`, {
       from: env.marketingFrom,
@@ -335,7 +373,7 @@ export const createMarketing = (env: BackendEnv, fetcher: Fetch, db: Db, now: ()
       if (!campaign.subject.trim() || !campaign.body.trim()) throw new CampaignProblem(400, "empty", "Write a subject and the email first.");
       const when = at ? Date.parse(at) : now();
       if (Number.isNaN(when) || when > now() + MAX_AHEAD) throw new CampaignProblem(400, "bad_time", "Choose a time within the next 60 days.");
-      if ((await audienceOf(campaign)).length === 0) throw new CampaignProblem(409, "no_recipients", "Nobody in this campaign is subscribed.");
+      if ((await audienceOf(campaign)).length === 0) throw new CampaignProblem(409, "no_recipients", "Nobody in this campaign can get it.");
       if ((campaign.attachments ?? []).length > 0) {
         const stored = new Set((await db.storage.list(FILES_BUCKET, campaign.id)).map((item) => item.name));
         const missing = (campaign.attachments ?? []).find((file) => !stored.has(file.path));
@@ -387,7 +425,7 @@ export const createMarketing = (env: BackendEnv, fetcher: Fetch, db: Db, now: ()
     unsubscribe: async (token: string, campaignId?: string): Promise<boolean> => {
       const [before] = await db.select<SubscriberRow>(`email_subscribers?select=email,subscribed&token=eq.${q(token)}`);
       if (!before) throw new CampaignProblem(404, "not_found", "This link isn't valid any more.");
-      if (!before.subscribed) return false;
+      if (before.subscribed === false) return false;
       await db.update(`email_subscribers?token=eq.${q(token)}`, { subscribed: false, changed_by: "link", changed_at: iso(now()) });
       const campaign = campaignId ? await campaignById(campaignId) : null;
       if (campaign) await db.update(`email_campaigns?id=eq.${q(campaign.id)}`, { unsubscribed: campaign.unsubscribed + 1 });

@@ -214,7 +214,7 @@ export type Campaign = {
   kind: CampaignKind;
   subject: string;
   body: string;
-  /** Everyone subscribed, the chosen emails, the Loyal clients or a tag's (still only those subscribed when it sends). */
+  /** Everyone subscribed or the Loyal clients who are; a tag's clients or the chosen emails, subscribed or not (never anyone who unsubscribed). */
   audience: "all" | "chosen" | "loyal" | "tag";
   chosen: string[];
   /** The tag (audience `tag`); null once the tag is removed. */

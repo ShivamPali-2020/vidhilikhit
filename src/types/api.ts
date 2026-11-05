@@ -393,7 +393,7 @@ export type CampaignActionResponse = {
   ok: true;
   status: "draft" | "scheduled" | "sending" | "sent" | "cancelled";
   sendAt: string | null;
-  /** How many it goes to (subscribed clients in its audience). */
+  /** How many it goes to (its audience, less anyone who unsubscribed or, for everyone and Loyal, never said yes). */
   recipients: number;
 };
 
