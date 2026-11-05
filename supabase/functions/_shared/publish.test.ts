@@ -104,11 +104,14 @@ describe("published consultations", () => {
     world.tables.site_content!.push({ key: "services:en", draft: {}, published: { items: { "prasna-analysis": { name: "Prashna Kundli" } } } });
     const app = appWith();
     const created = (await (await order(app, "prasna-analysis")).json()) as CreateOrderResponse;
-    const signature = await hmacHex("razorpay-secret", `${created.orderId}|pay_TESTPAY01`);
+    const signature = await hmacHex("razorpay-secret", `${created.checkout.orderId}|pay_TESTPAY01`);
     await app.request("/api/bookings/verify", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ bookingId: created.bookingId, orderId: created.orderId, paymentId: "pay_TESTPAY01", signature }),
+      body: JSON.stringify({
+        bookingId: created.bookingId,
+        result: { razorpay_order_id: created.checkout.orderId, razorpay_payment_id: "pay_TESTPAY01", razorpay_signature: signature },
+      }),
     });
     expect(world.emails[0]?.html).toContain("Prashna Kundli");
   });

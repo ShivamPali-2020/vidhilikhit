@@ -1,59 +1,21 @@
-import { themeConfig } from "@/config/theme.config";
+import type { CheckoutSession, PaymentProviderId } from "@/types";
 
 /**
- * Razorpay Checkout (their payment window). Its script loads only when the
- * client presses Pay; the window then takes UPI, cards, net banking and
- * wallets, and hands back a signed result the backend checks.
+ * The payment window, whichever gateway the backend chose: the order says
+ * which (`CheckoutSession.provider`), and its adapter loads that gateway's
+ * script on demand. A new gateway is one more adapter in `OPENERS`, matching
+ * its backend provider (`supabase/functions/_shared/payments/`).
  */
-
-type RazorpaySuccess = { razorpay_payment_id: string; razorpay_order_id: string; razorpay_signature: string };
-
-type RazorpayFailure = { error?: { description?: string } };
-
-type RazorpayWindow = { open: () => void; on: (event: "payment.failed", handler: (response: RazorpayFailure) => void) => void };
-
-type RazorpayConstructor = new (options: Record<string, unknown>) => RazorpayWindow;
-
-declare global {
-  interface Window {
-    Razorpay?: RazorpayConstructor;
-  }
-}
-
-const SCRIPT = "https://checkout.razorpay.com/v1/checkout.js";
-
-let loading: Promise<void> | null = null;
-
-/** Loads Checkout's script once. */
-const loadCheckout = (): Promise<void> => {
-  if (window.Razorpay) return Promise.resolve();
-  loading ??= new Promise<void>((resolve, reject) => {
-    const script = document.createElement("script");
-    script.src = SCRIPT;
-    script.async = true;
-    script.onload = () => resolve();
-    script.onerror = () => {
-      loading = null;
-      reject(new Error("checkout_unavailable"));
-    };
-    document.head.append(script);
-  });
-  return loading;
-};
 
 /**
- * How the payment window ended: paid (with what the backend verifies), or
- * closed by the client; `failure` is Razorpay's reason when an attempt
- * failed before they closed it (with retries on, the window stays open after
- * a failure, so a later success still ends as `paid`).
+ * How the payment window ended: paid (with the gateway's result, which the
+ * backend checks), or closed by the client; `failure` is the gateway's
+ * reason when an attempt failed before they closed it.
  */
-export type CheckoutOutcome =
-  | { kind: "paid"; paymentId: string; orderId: string; signature: string }
-  | { kind: "dismissed"; failure: string | null };
+export type CheckoutOutcome = { kind: "paid"; result: Record<string, string> } | { kind: "dismissed"; failure: string | null };
 
-type CheckoutOptions = {
-  keyId: string;
-  orderId: string;
+export type CheckoutOptions = {
+  session: CheckoutSession;
   amountPaise: number;
   name: string;
   description: string;
@@ -62,32 +24,13 @@ type CheckoutOptions = {
   timeoutSeconds: number;
 };
 
-/** Opens Razorpay's window for an order and waits until the client pays or closes it. Throws if it can't load. */
+const OPENERS: Record<PaymentProviderId, () => Promise<(options: CheckoutOptions) => Promise<CheckoutOutcome>>> = {
+  razorpay: async () => (await import("./razorpay")).openRazorpay,
+};
+
+/** Opens the gateway's window for an order and waits until the client pays or closes it. Throws if it can't load. */
 export const openCheckout = async (options: CheckoutOptions): Promise<CheckoutOutcome> => {
-  await loadCheckout();
-  const Razorpay = window.Razorpay;
-  if (!Razorpay) throw new Error("checkout_unavailable");
-  return new Promise<CheckoutOutcome>((resolve) => {
-    let failure: string | null = null;
-    const checkout = new Razorpay({
-      key: options.keyId,
-      order_id: options.orderId,
-      amount: options.amountPaise,
-      currency: "INR",
-      name: options.name,
-      description: options.description,
-      image: `${window.location.origin}/email/mandala-gold.png`,
-      prefill: options.prefill,
-      theme: { color: themeConfig.brand.indigo },
-      timeout: Math.max(60, Math.floor(options.timeoutSeconds)),
-      retry: { enabled: true },
-      handler: (result: RazorpaySuccess) =>
-        resolve({ kind: "paid", paymentId: result.razorpay_payment_id, orderId: result.razorpay_order_id, signature: result.razorpay_signature }),
-      modal: { ondismiss: () => resolve({ kind: "dismissed", failure }), confirm_close: true },
-    });
-    checkout.on("payment.failed", (response) => {
-      failure = response.error?.description?.trim() || "";
-    });
-    checkout.open();
-  });
+  const load = OPENERS[options.session.provider];
+  if (!load) throw new Error("checkout_unavailable");
+  return (await load())(options);
 };

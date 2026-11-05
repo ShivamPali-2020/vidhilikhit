@@ -16,7 +16,7 @@ Everything is on free plans (docs/PLAN.md §17).
 ## Website (Cloudflare)
 
 - `wrangler.jsonc`: assets-only Worker; `name` **must** stay `vidhilikhit` (matches the dashboard). `html_handling: auto-trailing-slash`, `not_found_handling: 404-page`.
-- `public/_headers`: security headers (framing only by the site itself, `SAMEORIGIN` + `frame-ancestors 'self'`, because the dashboard's page editor shows the real page in a frame; the `Permissions-Policy` blocks the microphone except on `/dashboard/*`, for voice typing), long caching for `/_next/static/*`, a day for `/brand/*`, `/images/*`, `/og/*`, a week for `/data/*` (the birth-place list; rename it `places-v2.json` if its format changes). `public/_redirects`: 301s from the old Wix URLs (checked with `npm run preview`).
+- `public/_headers`: security headers (framing only by the site itself, `SAMEORIGIN` + `frame-ancestors 'self'`, because the dashboard's page editor shows the real page in a frame; the `Permissions-Policy` blocks the microphone except on `/dashboard/*`, for voice typing), long caching for `/_next/static/*`, a day for `/brand/*`, `/images/*`, `/og/*`, a week for `/data/*` (the birth-place list; rename it `places-v2.json` if its format changes), a day for `/app/*` (app icons), and never for `/sw.js` (the app's service worker must always be the newest). `public/_redirects`: 301s from the old Wix URLs (checked with `npm run preview`).
 - Local check exactly as Cloudflare serves it: `npm run preview` → http://localhost:8787.
 - **Database first.** When a change adds a migration, apply it (`npx supabase db push`, `docs/supabase/SKILL.md`) before deploying the site or the function, and before trying it on `npm run dev`. The website reads the new columns straight away; on the old schema the account page can't load ("Couldn't load your account").
 
@@ -50,6 +50,7 @@ Without it, Publish still makes the content live for the backend (prices), and t
 | `NEXT_PUBLIC_SUPABASE_URL` / `_PUBLISHABLE_KEY` | Supabase project | same |
 | `NEXT_PUBLIC_API_URL` | `…supabase.co/functions/v1/api` | same |
 | `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` / `_BING_SITE_VERIFICATION` | empty | the `content` of the Search Console / Bing meta tag (optional) |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | test pair's public key | prod pair's public key (each environment its own; `node scripts/vapid-keys.mjs`, docs/app/SKILL.md). Empty: notifications off |
 
 Secrets (Supabase secret key, Razorpay key secret and webhook secret, Resend key, Google client secrets, `GOOGLE_TOKEN_KEY`, `CRON_SECRET`) live only in Supabase secrets — never in `.env*` files that ship, never in chat. To set several at once, put them in a file **outside the repo** and run `npx supabase secrets set --env-file <file> --project-ref jvafbdaadvygldiergic`, then delete the file. The full list is in `docs/backend/SKILL.md`.
 
@@ -70,6 +71,7 @@ Secrets (Supabase secret key, Razorpay key secret and webhook secret, Resend key
 - [ ] Razorpay live keys (Siddhesh's account, KYC done): swap `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET`, add the live webhook (same URL, events incl. **`payment.authorized`**, new `RAZORPAY_WEBHOOK_SECRET`), test a real cancellation, then set `booking: true` in `features.config.ts`.
 - [ ] Siddhesh connects his own Google Calendar in the dashboard (replacing the developer's), and becomes the owner in `admin_emails`.
 - [ ] Brevo: `vidhilikhit.in` authenticated, sender `no-reply@vidhilikhit.in`, Supabase SMTP and the backend's `BREVO_API_KEY` / `EMAIL_FROM` set (`docs/supabase/SKILL.md` step 3); Google OAuth app for sign-in published.
+- [ ] Marketing emails: optionally `MARKETING_FROM` (a verified Brevo sender) and `MARKETING_DAILY_LIMIT` (default 200, under Brevo's 300 a day); docs/backend/SKILL.md.
 - [ ] Function secrets: `SITE_URL` → the real domain. Redeploy the function.
 - [ ] Supabase Auth: add the real domain to Site URL and Redirect URLs, and to the Google OAuth client's JavaScript origins (`docs/supabase/SKILL.md`).
 - [ ] Both Google Cloud projects (sign-in and calendar) → Google Auth Platform → Branding: home page, privacy and terms links on the real domain, and add it to Authorized domains (today they point at the workers.dev preview, with `shivampali.workers.dev` and `jvafbdaadvygldiergic.supabase.co` authorized). Both apps stay published ("In production"); Testing mode only admits listed test users and expires the calendar connection after 7 days.

@@ -18,6 +18,8 @@ const publicEnvSchema = z.object({
   /** Search Console / Bing Webmaster ownership tokens (the `content` of their meta tag); optional. */
   googleSiteVerification: z.string().min(1).optional(),
   bingSiteVerification: z.string().min(1).optional(),
+  /** The app's notifications: the public half of the VAPID key pair (`scripts/vapid-keys.mjs`); optional, without it notifications are off. */
+  vapidPublicKey: z.string().regex(/^[A-Za-z0-9_-]{80,100}$/).optional(),
 });
 
 export type PublicEnv = z.infer<typeof publicEnvSchema>;
@@ -35,6 +37,7 @@ export const getPublicEnv = (): PublicEnv => {
     apiUrl: process.env.NEXT_PUBLIC_API_URL,
     googleSiteVerification: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION || undefined,
     bingSiteVerification: process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION || undefined,
+    vapidPublicKey: process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || undefined,
   });
   if (!result.success) {
     throw new Error(

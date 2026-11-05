@@ -32,7 +32,9 @@ type Load = { status: "waiting" } | { status: "loading" } | { status: "missing" 
 /** Kinds whose note is the booking's earlier time. */
 const TIME_NOTES = new Set(["confirmed_new_time", "rescheduled"]);
 /** Kinds whose note is only for the system (a Razorpay id). */
-const QUIET_NOTES = new Set(["payment_authorized", "refund_processed"]);
+const QUIET_NOTES = new Set(["payment_authorized", "payment_received", "refund_processed", "refund_failed"]);
+/** Kinds whose note is why a payment failed. */
+const REASON_NOTES = new Set(["payment_failed", "capture_failed"]);
 
 /** One line of history: what happened, with the earlier time or the note where they help. */
 const historyLine = (entry: BookingHistoryEntry, labels: DashboardContent["booking"]["history"]) => {
@@ -47,7 +49,10 @@ const paymentStatus = (booking: DashboardBooking, labels: DashboardContent["book
   const payment = booking.payment;
   if (booking.status === "held" && booking.madeByTeam) return labels.link;
   if (!payment) return labels.created;
-  if (payment.status === "refunded") return ["declined", "cancelled", "expired"].includes(booking.status) ? labels.released : labels.refunded;
+  const notGoingAhead = ["declined", "cancelled", "expired"].includes(booking.status);
+  if (payment.status === "refunded") return notGoingAhead ? labels.released : labels.refunded;
+  // Paid but never confirmed: the gateway gives it back by itself.
+  if (payment.status === "authorized" && notGoingAhead) return labels.releasing;
   if (payment.status === "captured" && payment.refundedPaise > 0) return fillTemplate(labels.partlyRefunded, { amount: formatPaise(payment.refundedPaise, "en") });
   return labels[payment.status];
 };
@@ -268,7 +273,9 @@ export function BookingDetail({ serviceNames }: { serviceNames: Record<string, s
                   <span className="text-fg">
                     {historyLine(entry, b.history)}
                     {entry.note && !TIME_NOTES.has(entry.kind) && !QUIET_NOTES.has(entry.kind) ? (
-                      <span className="block text-muted [overflow-wrap:anywhere]">{fillTemplate(b.history.note, { note: entry.note })}</span>
+                      <span className="block text-muted [overflow-wrap:anywhere]">
+                        {REASON_NOTES.has(entry.kind) ? fillTemplate(b.history.reason, { reason: entry.note }) : fillTemplate(b.history.note, { note: entry.note })}
+                      </span>
                     ) : null}
                   </span>
                 </li>
@@ -320,10 +327,10 @@ export function BookingDetail({ serviceNames }: { serviceNames: Record<string, s
                   <dd className="text-fg">{booking.payment.method}</dd>
                 </div>
               ) : null}
-              {booking.payment?.razorpayPaymentId ? (
+              {booking.payment?.providerPaymentId ? (
                 <div className="flex justify-between gap-3">
                   <dt className="text-muted">{b.payment.razorpay}</dt>
-                  <dd className="font-mono text-xs text-fg [overflow-wrap:anywhere]">{booking.payment.razorpayPaymentId}</dd>
+                  <dd className="font-mono text-xs text-fg [overflow-wrap:anywhere]">{booking.payment.providerPaymentId}</dd>
                 </div>
               ) : null}
             </dl>

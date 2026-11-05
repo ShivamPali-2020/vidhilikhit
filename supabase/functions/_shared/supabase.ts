@@ -50,6 +50,15 @@ export const createDb = (env: BackendEnv, fetcher: Fetch) => {
       if (!created) throw new Error(`insert into ${table} returned nothing`);
       return created;
     },
+    /** Inserts several rows at once (nothing returned); rows already there by `onConflict` are left as they are. */
+    insertMany: (table: string, rows: object[], onConflict?: string) =>
+      rows.length === 0
+        ? Promise.resolve(null)
+        : call<unknown>(onConflict ? `${table}?on_conflict=${onConflict}` : table, {
+            method: "POST",
+            body: rows,
+            prefer: onConflict ? "resolution=ignore-duplicates,return=minimal" : "return=minimal",
+          }),
     /** Inserts or replaces a row by its primary key. */
     upsert: (table: string, row: object) =>
       call<unknown>(table, { method: "POST", body: row, prefer: "resolution=merge-duplicates,return=minimal" }),

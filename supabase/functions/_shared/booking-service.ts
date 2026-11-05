@@ -45,7 +45,10 @@ import type { RenderedEmail } from "./emails/welcome-email.ts";
 import type { BackendEnv } from "./env.ts";
 import { createGoogle } from "./google.ts";
 import type { Fetch } from "./http.ts";
-import { createRazorpay, RazorpayError } from "./razorpay.ts";
+import { createPaymentProvider, PaymentError, providerById, type PaymentProvider, type ProviderRefund } from "./payments/index.ts";
+import type { ClientPushKind, StaffPushKind } from "./push/push-copy.ts";
+import { createMarketing } from "./marketing/marketing.ts";
+import { createPush } from "./push/push.ts";
 import { createDb, DbError, OVERLAP } from "./supabase.ts";
 
 const MINUTE = 60_000;
@@ -53,8 +56,8 @@ const MINUTE = 60_000;
 /** The owner can move a session up to this many days ahead, even when clients can book fewer. */
 const OWNER_DAYS_AHEAD = 60;
 
-/** The payment check asks Razorpay about bookings made this recently; older ones answer from the database. */
-const CHECK_RAZORPAY_FOR = 2 * 24 * 60 * MINUTE;
+/** The payment check asks the gateway about bookings made this recently; older ones answer from the database. */
+const CHECK_GATEWAY_FOR = 2 * 24 * 60 * MINUTE;
 
 /** A `bookings` row as the backend reads it. */
 export type BookingRow = {
@@ -87,17 +90,16 @@ export type BookingRow = {
 export type PaymentRow = {
   id: string;
   booking_id: string;
-  razorpay_order_id: string;
-  razorpay_payment_id: string | null;
+  /** The gateway the order was made with, and its ids there. */
+  provider: string;
+  provider_order_id: string;
+  provider_payment_id: string | null;
   amount_paise: number;
   refunded_paise: number;
   status: PaymentStatus;
-  /** Why the last attempt failed (Razorpay's words). */
+  /** Why the last attempt failed (the gateway's words). */
   failure_reason?: string | null;
 };
-
-/** A refund as Razorpay reports it (webhook or API). */
-export type RazorpayRefund = { id: string; payment_id: string; amount: number; status: string };
 
 /** Something the caller got wrong or can't do now; routes turn it into an error response. */
 export class BookingProblem extends Error {
@@ -152,9 +154,18 @@ const detailsComplete = (asks: ServiceConfig["asks"], details: BookingDetailsInp
  */
 export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () => number = Date.now) => {
   const db = createDb(env, fetcher);
-  const razorpay = createRazorpay(env, fetcher);
+  /** The gateway new orders use; each payment keeps the one it was made with (`gatewayOf`). */
+  const payments = createPaymentProvider(env, fetcher);
+  const gatewayById = (id: string): PaymentProvider | null => (id === payments.id ? payments : providerById(env, fetcher, id));
+  const gatewayOf = (payment: Pick<PaymentRow, "provider">): PaymentProvider => gatewayById(payment.provider) ?? payments;
   const google = createGoogle(env, fetcher, db);
   const content = createContent(db);
+  const push = createPush(env, fetcher, db, now);
+  const marketing = createMarketing(env, fetcher, db, now);
+
+  /** The app's notifications, next to the emails (`push/push.ts`; nothing without VAPID keys). */
+  const notifyClient = (booking: BookingRow, kind: ClientPushKind) => push.toClient(booking, kind, content.serviceNames);
+  const notifyStaff = (booking: BookingRow, kind: StaffPushKind) => push.toStaff(booking, kind, content.serviceNames);
 
   /**
    * The booking rules now: `booking.config.ts` with the hours and session
@@ -205,6 +216,26 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
     return moved[0] ?? null;
   };
 
+  /** A line in a booking's history for a step that doesn't change its status (a payment that failed, money received…). */
+  const noteOn = async (bookingId: string, kind: string, note: string | null = null) => {
+    const booking = await bookingById(bookingId);
+    if (booking) await db.insert("booking_events", { booking_id: booking.id, kind, from_status: booking.status, to_status: booking.status, note });
+  };
+
+  /**
+   * A held payment was charged: recorded once, by whichever sees it first
+   * (Siddhesh confirming, or the gateway's webhook), with "Payment received"
+   * in the booking's history.
+   */
+  const markReceived = async (payment: PaymentRow, patch: Record<string, string> = {}) => {
+    const changed = await db.update(`payments?id=eq.${payment.id}&status=eq.authorized`, { status: "captured", captured_at: iso(now()), ...patch });
+    if (changed.length > 0) await noteOn(payment.booking_id, "payment_received");
+  };
+
+  /** The held payment couldn't be charged: why, in the booking's history (never throws, so the real problem is what's reported). */
+  const noteChargeFailed = (payment: PaymentRow, error: unknown) =>
+    noteOn(payment.booking_id, "capture_failed", error instanceof Error ? error.message.slice(0, 300) : null).catch((noteError: unknown) => console.error("history not noted", noteError));
+
   /** Sends one email (Brevo or Resend); never throws, as a failed email mustn't undo a booking. */
   const send = async (to: string, email: RenderedEmail, key: string) => {
     await sendEmail(env, fetcher, to, email, key);
@@ -253,6 +284,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
         if (ok) {
           sent += 1;
           await db.insert("booking_events", { booking_id: booking.id, kind, from_status: booking.status, to_status: booking.status });
+          if (kind === "reminder_sent") await notifyClient(booking, "reminder");
         } else {
           await db.update(`bookings?id=eq.${q(booking.id)}`, release);
         }
@@ -386,33 +418,60 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
   };
 
   /** Records a refund (new or updated); once processed, updates the payment's total and settles the booking. */
-  const settleRefund = async (refund: RazorpayRefund, reason = "") => {
-    const payment = (await db.select<PaymentRow>(`payments?select=*&razorpay_payment_id=eq.${q(refund.payment_id)}`))[0];
+  const settleRefund = async (provider: string, refund: ProviderRefund, reason = "") => {
+    const payment = (await db.select<PaymentRow>(`payments?select=*&provider=eq.${q(provider)}&provider_payment_id=eq.${q(refund.paymentId)}`))[0];
     if (!payment) return;
-    const status = refund.status === "processed" ? "processed" : refund.status === "failed" ? "failed" : "pending";
-    const existing = await db.update<{ id: string }>(`refunds?razorpay_refund_id=eq.${q(refund.id)}`, { status });
+    const { status } = refund;
+    const [before] = await db.select<{ status: string }>(`refunds?select=status&provider_refund_id=eq.${q(refund.id)}`);
+    const existing = await db.update<{ id: string }>(`refunds?provider_refund_id=eq.${q(refund.id)}`, { status });
+    // A refund that fails after it started (the gateway says so later): noted once in the booking's history.
+    if (status === "failed" && before?.status !== "failed") await noteOn(payment.booking_id, "refund_failed", refund.id);
     if (existing.length === 0) {
       await db.insert("refunds", {
         payment_id: payment.id,
-        razorpay_refund_id: refund.id,
-        amount_paise: refund.amount,
+        provider_refund_id: refund.id,
+        amount_paise: refund.amountPaise,
         status,
-        // A refund we didn't ask for is Razorpay releasing a held payment.
+        // A refund we didn't ask for is the gateway releasing a held payment.
         reason: reason || (payment.status === "authorized" ? "released" : ""),
       });
     }
     if (status !== "processed") return;
     const processed = await db.select<{ amount_paise: number }>(`refunds?select=amount_paise&payment_id=eq.${payment.id}&status=eq.processed`);
     const total = Math.min(payment.amount_paise, processed.reduce((sum, row) => sum + row.amount_paise, 0));
-    await db.update(`payments?id=eq.${payment.id}`, { refunded_paise: total, ...(total >= payment.amount_paise ? { status: "refunded" } : {}) });
+    // A held payment given back (the request didn't go ahead): "Money returned to the client", once.
+    const released = payment.status === "authorized";
+    const changed = await db.update(`payments?id=eq.${payment.id}${released ? "&status=eq.authorized" : ""}`, {
+      refunded_paise: total,
+      ...(total >= payment.amount_paise ? { status: "refunded" } : {}),
+    });
+    if (released && changed.length > 0) await noteOn(payment.booking_id, "payment_released");
     await move({ id: payment.booking_id }, ["refund_pending"], "refunded", "refund_processed", { note: refund.id });
   };
 
   /** Refunds part or all of a charged payment and records it. */
   const refund = async (booking: BookingRow, payment: PaymentRow, amountPaise: number, reason: string) => {
-    if (!payment.razorpay_payment_id) throw new BookingProblem(409, "no_payment", "This booking has no charged payment.");
-    const result = await razorpay.refund(payment.razorpay_payment_id, amountPaise, { booking_id: booking.id, reason });
-    await settleRefund({ id: result.id, payment_id: payment.razorpay_payment_id, amount: result.amount, status: result.status }, reason);
+    if (!payment.provider_payment_id) throw new BookingProblem(409, "no_payment", "This booking has no charged payment.");
+    const result = await gatewayOf(payment).refund(payment.provider_payment_id, amountPaise, { booking_id: booking.id, reason });
+    // Recorded against the payment we refunded, whatever the gateway's reply says.
+    await settleRefund(payment.provider, { ...result, paymentId: payment.provider_payment_id }, reason);
+  };
+
+  /**
+   * A request that won't go ahead (declined, cancelled, not confirmed in
+   * time): a held payment simply lapses, and the gateway gives it back by
+   * itself. One already charged (a gateway that can't hold) is refunded in
+   * full. Returns what was refunded, or undefined when it was released. A
+   * refund that can't start is logged; the payment then shows as charged on
+   * a declined booking in the dashboard, to settle by hand.
+   */
+  const giveBack = async (booking: BookingRow, reason: string): Promise<number | undefined> => {
+    const payment = await paymentOf(booking.id);
+    if (payment?.status !== "captured") return undefined;
+    const amount = payment.amount_paise - payment.refunded_paise;
+    if (amount <= 0) return undefined;
+    await refund(booking, payment, amount, reason).catch((error: unknown) => console.error("refund failed", error));
+    return amount;
   };
 
   const removeCalendarEvent = async (booking: BookingRow) => {
@@ -460,14 +519,17 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
     if (await confirmedIn(booking.id, start, Date.parse(booking.busy_until))) return null;
     const payment = await paymentOf(booking.id);
     if (!payment) return null;
-    try {
-      await razorpay.capture(paymentId, payment.amount_paise);
-    } catch (error) {
-      console.error("capture failed", error);
-      return null;
+    if (payment.status !== "captured") {
+      try {
+        await gatewayOf(payment).capture(paymentId, payment.amount_paise);
+      } catch (error) {
+        console.error("capture failed", error);
+        await noteChargeFailed(payment, error);
+        return null;
+      }
+      await markReceived(payment);
     }
-    const charged: PaymentRow = { ...payment, razorpay_payment_id: paymentId, status: "captured" };
-    await db.update(`payments?id=eq.${payment.id}`, { status: "captured", captured_at: iso(now()) });
+    const charged: PaymentRow = { ...payment, provider_payment_id: paymentId, status: "captured" };
 
     const { patch } = await calendarFor(booking, start, end);
     let moved: BookingRow | null;
@@ -488,25 +550,37 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
     const ctx = await context(moved);
     await send(moved.contact_email, bookingConfirmedEmail(ctx), `confirmed-${moved.id}`);
     await emailOwners((locale) => ownerPaidEmail({ ...ctx, locale }), `owner-paid-${moved.id}`);
+    await notifyClient(moved, "confirmed");
+    await notifyStaff(moved, "paid");
     return toPublic(moved, await paymentOf(moved.id));
   };
 
+  const paymentByOrder = async (provider: string, orderId: string) =>
+    (await db.select<PaymentRow>(`payments?select=*&provider=eq.${q(provider)}&provider_order_id=eq.${q(orderId)}`))[0] ?? null;
+
   /**
-   * The client paid and Razorpay holds the money (from Checkout's handler or
-   * the `payment.authorized` webhook, whichever comes first; the second
-   * changes nothing). The request waits for Siddhesh, even if he has since
-   * confirmed someone else at that time (he can confirm it at another time);
-   * both sides get an email.
+   * The client paid: the gateway holds the money, or (`captured`, a gateway
+   * that can't hold) has charged it. From the payment window's result or the
+   * webhook, whichever comes first; the second changes nothing. The request
+   * waits for Siddhesh, even if he has since confirmed someone else at that
+   * time (he can confirm it at another time); both sides get an email.
    */
-  const recordAuthorization = async (orderId: string, paymentId: string, method: string | null): Promise<PublicBooking | null> => {
-    const payment = (await db.select<PaymentRow>(`payments?select=*&razorpay_order_id=eq.${q(orderId)}`))[0];
+  const recordAuthorization = async (
+    provider: string,
+    orderId: string,
+    paymentId: string,
+    method: string | null,
+    captured = false,
+  ): Promise<PublicBooking | null> => {
+    const payment = await paymentByOrder(provider, orderId);
     if (!payment) return null;
-    // Checkout's handler and the webhook both arrive: only the one that records the payment acts on it.
+    // The payment window and the webhook both arrive: only the one that records the payment acts on it.
     const recorded = await db.update(`payments?id=eq.${payment.id}&status=in.(created,failed)`, {
-      status: "authorized",
-      razorpay_payment_id: paymentId,
+      status: captured ? "captured" : "authorized",
+      provider_payment_id: paymentId,
       method,
       authorized_at: iso(now()),
+      ...(captured ? { captured_at: iso(now()) } : {}),
     });
 
     const booking = await bookingById(payment.booking_id);
@@ -517,7 +591,8 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       if (confirmed) return confirmed;
     }
     if (booking.status === "held" || booking.status === "expired") {
-      const moved = await move(booking, ["held", "expired"], "awaiting_approval", "payment_authorized", {
+      // Held until confirmed ("payment successful"), or charged at once by a gateway that can't hold ("payment received").
+      const moved = await move(booking, ["held", "expired"], "awaiting_approval", captured ? "payment_received" : "payment_authorized", {
         note: paymentId,
         patch: { confirm_by: confirmDeadline(booking.starts_at, now(), bookingConfig) },
       });
@@ -526,6 +601,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
         const ctx = await context(moved);
         await send(moved.contact_email, bookingReceivedEmail(ctx), `received-${moved.id}`);
         await emailOwners((locale) => ownerNewBookingEmail({ ...ctx, locale, taken }), `owner-new-${moved.id}`);
+        await notifyStaff(moved, "request");
         return toPublic(moved, await paymentOf(moved.id));
       }
     }
@@ -533,16 +609,23 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
   };
 
   /**
-   * Notes a failed payment attempt and Razorpay's reason (the client can try
-   * again while the time is held; a later success still counts).
+   * Notes a failed payment attempt and the gateway's reason, with "Payment
+   * failed" in the booking's history once per attempt (the webhook and the
+   * client's payment check may both report it). The client can try again
+   * while the time is held; a later success still counts.
    */
-  const recordFailure = async (orderId: string, paymentId: string, reason: string | null) => {
-    await db.update(`payments?razorpay_order_id=eq.${q(orderId)}&status=in.(created,failed)`, {
+  const recordFailure = async (provider: string, orderId: string, paymentId: string, reason: string | null) => {
+    const payment = await paymentByOrder(provider, orderId);
+    if (!payment || (payment.status !== "created" && payment.status !== "failed")) return;
+    if (payment.status === "failed" && payment.provider_payment_id === paymentId) return;
+    const why = reason?.trim().slice(0, 300) || null;
+    const noted = await db.update(`payments?id=eq.${payment.id}&status=in.(created,failed)`, {
       status: "failed",
-      razorpay_payment_id: paymentId,
-      failure_reason: reason?.trim().slice(0, 300) || null,
+      provider_payment_id: paymentId,
+      failure_reason: why,
       failed_at: iso(now()),
     });
+    if (noted.length > 0) await noteOn(payment.booking_id, "payment_failed", why);
   };
 
   /** How a booking's payment stands, for the client's payment check. */
@@ -553,8 +636,18 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
   };
 
   return {
-    /** Whether payments can be taken (secret key and Razorpay keys set). */
-    ready: Boolean(env.supabaseUrl && env.supabaseSecretKey && env.razorpayKeyId && env.razorpayKeySecret),
+    /** Whether payments can be taken (secret key and the gateway's keys set). */
+    ready: Boolean(env.supabaseUrl && env.supabaseSecretKey && payments.configured),
+
+    /** The app's notifications (the subscribe routes). */
+    push,
+    marketing,
+
+    /** A gateway by id (the webhook route), or null when the backend doesn't know it. */
+    gatewayById,
+
+    /** The gateway a payment was made with (checking the payment window's result). */
+    gatewayOf,
 
     google,
 
@@ -566,7 +659,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       return openSlots({ rules, durationMinutes: service.durationMinutes, now: now(), busy: await busyTimes(rules) });
     },
 
-    /** Records the request and creates the Razorpay order the client pays against (the time stays open to others). */
+    /** Records the request and creates the gateway's order the client pays against (the time stays open to others). */
     createOrder: async (input: CreateOrderRequest, userId: string | null): Promise<CreateOrderResponse> => {
       const service = await serviceOf(input.service);
       if (!service) throw new BookingProblem(404, "unknown_service", "No such consultation.");
@@ -595,31 +688,30 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
         details: input.details,
         amount_paise: amountPaise,
       });
+      if (input.marketing) await marketing.subscribeFromBooking(booking.contact_email, booking.contact_name, booking.locale);
 
       let orderId: string;
       try {
-        const order = await razorpay.createOrder({
+        ({ orderId } = await payments.createOrder({
           amountPaise,
           receipt: booking.reference,
           notes: { booking_id: booking.id, reference: booking.reference, service: service.slug },
           holdForMinutes: rules.captureWindowMinutes,
-        });
-        orderId = order.id;
+        }));
       } catch (error) {
-        console.error("Razorpay order failed", error);
+        console.error(`${payments.id} order failed`, error);
         await move(booking, ["held"], "expired", "order_failed", { note: error instanceof Error ? error.message.slice(0, 400) : undefined });
         throw new BookingProblem(502, "payment_unavailable", "Payments are unavailable right now. Please try again.");
       }
-      await db.insert("payments", { booking_id: booking.id, razorpay_order_id: orderId, amount_paise: amountPaise, status: "created" });
+      await db.insert("payments", { booking_id: booking.id, provider: payments.id, provider_order_id: orderId, amount_paise: amountPaise, status: "created" });
 
       return {
         ok: true,
         bookingId: booking.id,
         reference: booking.reference,
-        orderId,
+        checkout: payments.checkout(orderId),
         amountPaise,
         currency: "INR",
-        keyId: env.razorpayKeyId,
         holdExpiresAt: booking.hold_expires_at ?? iso(now()),
       };
     },
@@ -630,7 +722,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
 
     /**
      * The client's "checking your payment" screen: while a recent booking
-     * still waits for its payment, asks Razorpay how the attempts went and
+     * still waits for its payment, asks the gateway how the attempts went and
      * records what it says (a payment that went through moves the booking on
      * as the webhook would; a failure keeps its reason), so the answer
      * doesn't depend on the webhook arriving. Then says paid, failed or
@@ -644,20 +736,20 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
         payment !== null &&
         (payment.status === "created" || payment.status === "failed") &&
         (booking.status === "held" || booking.status === "expired") &&
-        now() - Date.parse(booking.created_at) < CHECK_RAZORPAY_FOR;
+        now() - Date.parse(booking.created_at) < CHECK_GATEWAY_FOR;
       if (payment && waiting) {
-        let attempts: Awaited<ReturnType<typeof razorpay.orderPayments>> = [];
+        let attempts: Awaited<ReturnType<PaymentProvider["attempts"]>> = [];
         try {
-          attempts = await razorpay.orderPayments(payment.razorpay_order_id);
+          attempts = await gatewayOf(payment).attempts(payment.provider_order_id);
         } catch (error) {
-          console.error("Razorpay payments not readable", error);
+          console.error(`${payment.provider} payments not readable`, error);
         }
         const through = attempts.find((attempt) => attempt.status === "authorized" || attempt.status === "captured");
-        const latestFailed = attempts.filter((attempt) => attempt.status === "failed").sort((a, b) => b.created_at - a.created_at)[0];
+        const latestFailed = attempts.filter((attempt) => attempt.status === "failed").sort((a, b) => b.createdAt - a.createdAt)[0];
         if (through) {
-          await recordAuthorization(payment.razorpay_order_id, through.id, through.method ?? null);
+          await recordAuthorization(payment.provider, payment.provider_order_id, through.id, through.method, through.status === "captured");
         } else if (latestFailed && !attempts.some((attempt) => attempt.status === "created")) {
-          await recordFailure(payment.razorpay_order_id, latestFailed.id, latestFailed.error_description ?? null);
+          await recordFailure(payment.provider, payment.provider_order_id, latestFailed.id, latestFailed.failureReason);
         }
         booking = (await bookingById(bookingId)) ?? booking;
         payment = await paymentOf(booking.id);
@@ -665,13 +757,20 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       return { state: paymentState(booking, payment), booking: toPublic(booking, payment) };
     },
 
-    /** Notes a capture Razorpay reports (normally the one `confirm` just made). */
-    recordCapture: async (orderId: string, paymentId: string) => {
-      await db.update(`payments?razorpay_order_id=eq.${q(orderId)}&status=in.(created,failed,authorized)`, {
-        status: "captured",
-        razorpay_payment_id: paymentId,
-        captured_at: iso(now()),
-      });
+    /**
+     * Notes a capture the gateway reports: normally the one `confirm` just
+     * made. On an order nobody had paid yet it means the client paid and the
+     * money was charged at once (a gateway that can't hold): that's a payment
+     * like any other, and the request goes to Siddhesh.
+     */
+    recordCapture: async (provider: string, orderId: string, paymentId: string, method: string | null) => {
+      const payment = await paymentByOrder(provider, orderId);
+      if (!payment) return;
+      if (payment.status === "created" || payment.status === "failed") {
+        await recordAuthorization(provider, orderId, paymentId, method, true);
+        return;
+      }
+      await markReceived(payment, { provider_payment_id: paymentId });
     },
 
     settleRefund,
@@ -704,6 +803,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       await db.insert("booking_events", { booking_id: booking.id, kind: "details_changed", from_status: updated.status, to_status: updated.status });
       const ctx = await context(updated);
       await emailOwners((locale) => ownerDetailsChangedEmail({ ...ctx, locale }), `details-${updated.id}-${now()}`);
+      await notifyStaff(updated, "details");
       return toPublic(updated, await paymentOf(updated.id));
     },
 
@@ -720,9 +820,13 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       if (!terms) throw new BookingProblem(409, "cannot_cancel", "This booking can't be cancelled now.");
       const payment = await paymentOf(booking.id);
 
+      let told = terms;
       if (terms.kind === "release") {
         const moved = await move(booking, ["awaiting_approval"], "cancelled", "cancelled_by_client");
         if (!moved) throw new BookingProblem(409, "cannot_cancel", "This booking just changed. Please reload.");
+        // Already charged (a gateway that can't hold): refunded in full instead.
+        const refunded = await giveBack(booking, "client_cancelled");
+        if (refunded !== undefined) told = { kind: "refund", percent: 100, amountPaise: refunded };
       } else if (terms.amountPaise === 0) {
         // Less than 24 hours before: cancelled without a refund, under the policy.
         const moved = await move(booking, ["confirmed"], "cancelled", "cancelled_by_client", { note: "no refund (late)" });
@@ -743,8 +847,9 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       }
 
       const ctx = await context(booking);
-      await send(booking.contact_email, bookingCancelledEmail({ ...ctx, terms }), `cancelled-${booking.id}`);
+      await send(booking.contact_email, bookingCancelledEmail({ ...ctx, terms: told }), `cancelled-${booking.id}`);
       await emailOwners((locale) => ownerCancelledEmail({ ...ctx, locale, returnedPaise: terms.amountPaise }), `owner-cancelled-${booking.id}`);
+      await notifyStaff(booking, "cancelled");
       return { booking: await publicById(booking.id), terms };
     },
 
@@ -818,17 +923,17 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
 
       if (link) {
         try {
-          const order = await razorpay.createOrder({
+          const { orderId } = await payments.createOrder({
             amountPaise,
             receipt: booking.reference,
             notes: { booking_id: booking.id, reference: booking.reference, service: service.slug },
             holdForMinutes: rules.captureWindowMinutes,
           });
-          await db.insert("payments", { booking_id: booking.id, razorpay_order_id: order.id, amount_paise: amountPaise, status: "created" });
+          await db.insert("payments", { booking_id: booking.id, provider: payments.id, provider_order_id: orderId, amount_paise: amountPaise, status: "created" });
         } catch (error) {
-          console.error("Razorpay order failed", error);
+          console.error(`${payments.id} order failed`, error);
           await move(booking, ["held"], "cancelled", "order_failed", { note: error instanceof Error ? error.message.slice(0, 400) : undefined });
-          throw new BookingProblem(502, "payment_unavailable", "Razorpay couldn't make the payment link. Please try again.");
+          throw new BookingProblem(502, "payment_unavailable", "The payment link couldn't be made. Please try again.");
         }
         if (input.notify) await send(booking.contact_email, paymentLinkEmail(await context(booking)), `paylink-${booking.id}`);
         return { booking: toPublic(booking, await paymentOf(booking.id)) };
@@ -837,11 +942,14 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       const { calendar, patch } = await calendarFor(booking, start, end);
       const [updated] = Object.keys(patch).length > 0 ? await db.update<BookingRow>(`bookings?id=eq.${q(booking.id)}`, patch) : [];
       const confirmed = updated ?? booking;
-      if (input.notify) await send(confirmed.contact_email, bookingConfirmedEmail(await context(confirmed)), `confirmed-${confirmed.id}`);
+      if (input.notify) {
+        await send(confirmed.contact_email, bookingConfirmedEmail(await context(confirmed)), `confirmed-${confirmed.id}`);
+        await notifyClient(confirmed, "confirmed");
+      }
       return { booking: toPublic(confirmed, null), calendar };
     },
 
-    /** What Razorpay Checkout needs to pay a payment link (the status page's Pay button). */
+    /** The payment window for paying a payment link (the status page's Pay button). */
     checkout: async (bookingId: string): Promise<Omit<BookingCheckoutResponse, "ok">> => {
       const booking = await bookingById(bookingId);
       if (!booking) throw new BookingProblem(404, "not_found", "No such booking.");
@@ -850,10 +958,9 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
         throw new BookingProblem(409, "not_payable", "This booking can't be paid now.");
       }
       return {
-        orderId: payment.razorpay_order_id,
+        checkout: gatewayOf(payment).checkout(payment.provider_order_id),
         amountPaise: payment.amount_paise,
         currency: "INR",
-        keyId: env.razorpayKeyId,
         holdExpiresAt: booking.hold_expires_at ?? iso(now()),
         contact: { name: booking.contact_name, email: booking.contact_email, phone: booking.contact_phone },
       };
@@ -871,7 +978,8 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
 
     /**
      * Siddhesh confirms a request, at the asked time or at `startsAt` (agreed
-     * with the client): the held payment is charged, the session goes into
+     * with the client): the held payment is charged (already charged with a
+     * gateway that can't hold), the session goes into
      * his Google Calendar with a Meet link (Google invites the client), and
      * the client gets the confirmation email. A time already confirmed for
      * someone else is refused before anything is charged.
@@ -884,7 +992,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       if (!booking) throw new BookingProblem(404, "not_found", "No such booking.");
       if (booking.status !== "awaiting_approval") throw new BookingProblem(409, "not_awaiting", "This booking isn't waiting for confirmation.");
       const payment = await paymentOf(booking.id);
-      if (!payment?.razorpay_payment_id || payment.status !== "authorized") {
+      if (!payment?.provider_payment_id || (payment.status !== "authorized" && payment.status !== "captured")) {
         throw new BookingProblem(409, "no_payment", "This booking has no held payment to charge.");
       }
 
@@ -898,14 +1006,17 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
         throw new BookingProblem(409, "time_taken", "Another session is already confirmed at this time. Confirm this one at another time, or decline it.");
       }
 
-      try {
-        await razorpay.capture(payment.razorpay_payment_id, payment.amount_paise);
-      } catch (error) {
-        console.error("capture failed", error);
-        const message = error instanceof RazorpayError ? error.message : "Razorpay couldn't charge the payment.";
-        throw new BookingProblem(502, "capture_failed", message);
+      if (payment.status === "authorized") {
+        try {
+          await gatewayOf(payment).capture(payment.provider_payment_id, payment.amount_paise);
+        } catch (error) {
+          console.error("capture failed", error);
+          await noteChargeFailed(payment, error);
+          const message = error instanceof PaymentError ? error.message : "The payment couldn't be charged.";
+          throw new BookingProblem(502, "capture_failed", message);
+        }
+        await markReceived(payment);
       }
-      await db.update(`payments?id=eq.${payment.id}`, { status: "captured", captured_at: iso(now()) });
 
       let calendar: "added" | "not_connected" | "failed" = "not_connected";
       let patch: Record<string, string | null> = moving ? { starts_at: iso(start), ends_at: iso(end) } : {};
@@ -936,6 +1047,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       }
       if (!moved) throw new BookingProblem(409, "not_awaiting", "This booking just changed. Please reload.");
       await send(moved.contact_email, bookingConfirmedEmail({ ...(await context(moved)), previous: moving ? booking.starts_at : undefined }), `confirmed-${moved.id}`);
+      await notifyClient(moved, "confirmed");
       return { booking: toPublic(moved, await paymentOf(moved.id)), calendar };
     },
 
@@ -981,6 +1093,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       if (!updated) throw new BookingProblem(409, "not_confirmed", "This booking just changed. Please reload.");
       await db.insert("booking_events", { booking_id: booking.id, kind: "meet_added", from_status: "confirmed", to_status: "confirmed" });
       await send(updated.contact_email, meetLinkEmail(await context(updated)), `meet-${updated.id}`);
+      await notifyClient(updated, "meet");
       return { booking: toPublic(updated, await paymentOf(updated.id)), calendar: pasted ? "pasted" : "added" };
     },
 
@@ -1028,6 +1141,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
         }
       }
       await send(moved.contact_email, bookingMovedEmail({ ...(await context(moved)), previous: booking.starts_at }), `moved-${moved.id}-${start}`);
+      await notifyClient(moved, "moved");
       return { booking: toPublic(moved, await paymentOf(moved.id)), calendar };
     },
 
@@ -1055,7 +1169,8 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       } else if (booking.status === "awaiting_approval") {
         const moved = await move(booking, ["awaiting_approval"], "declined", "declined", { note: trimmed || undefined });
         if (!moved) throw new BookingProblem(409, "not_awaiting", "This booking just changed. Please reload.");
-        await send(booking.contact_email, bookingDeclinedEmail({ ...(await context(booking)), note: trimmed }), `declined-${booking.id}`);
+        const refundPaise = await giveBack(booking, "declined");
+        await send(booking.contact_email, bookingDeclinedEmail({ ...(await context(booking)), note: trimmed, refundPaise }), `declined-${booking.id}`);
       } else if (booking.status === "confirmed") {
         const payment = await paymentOf(booking.id);
         const moved = await move(booking, ["confirmed"], "refund_pending", "declined", { note: trimmed || undefined });
@@ -1077,6 +1192,8 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       } else {
         throw new BookingProblem(409, "not_awaiting", "This booking can't be declined now.");
       }
+      // An unpaid payment link is let go quietly (Siddhesh tells the client); everyone else hears.
+      if (!(booking.status === "held" && booking.made_by)) await notifyClient(booking, "declined");
       return publicById(booking.id);
     },
 
@@ -1091,7 +1208,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       const booking = await bookingById(bookingId);
       if (!booking) throw new BookingProblem(404, "not_found", "No such booking.");
       const payment = await paymentOf(booking.id);
-      if (booking.paid_by !== "online" || !payment?.razorpay_payment_id || payment.status !== "captured") {
+      if (booking.paid_by !== "online" || !payment?.provider_payment_id || payment.status !== "captured") {
         throw new BookingProblem(409, "not_refundable", "This booking has no charged online payment to refund.");
       }
       const earlier = await db.select<{ amount_paise: number }>(`refunds?select=amount_paise&payment_id=eq.${payment.id}&status=in.(pending,processed)`);
@@ -1117,16 +1234,22 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
           }
         }
         await removeCalendarEvent(booking);
-        if (input.notify) await send(booking.contact_email, bookingDeclinedEmail({ ...(await context(booking)), note, refundPaise: amount }), `declined-${booking.id}`);
+        if (input.notify) {
+          await send(booking.contact_email, bookingDeclinedEmail({ ...(await context(booking)), note, refundPaise: amount }), `declined-${booking.id}`);
+          await notifyClient(booking, "declined");
+        }
       } else {
         try {
           await refund(booking, payment, amount, "owner_refund");
         } catch (error) {
           console.error("refund failed", error);
-          throw new BookingProblem(502, "refund_failed", error instanceof RazorpayError ? error.message : "The refund couldn't be started. Please try again.");
+          throw new BookingProblem(502, "refund_failed", error instanceof PaymentError ? error.message : "The refund couldn't be started. Please try again.");
         }
         await db.insert("booking_events", { booking_id: booking.id, kind: "refunded_by_owner", from_status: booking.status, to_status: booking.status, note: note || null });
-        if (input.notify) await send(booking.contact_email, refundIssuedEmail({ ...(await context(booking)), note, refundPaise: amount }), `refund-${booking.id}-${now()}`);
+        if (input.notify) {
+          await send(booking.contact_email, refundIssuedEmail({ ...(await context(booking)), note, refundPaise: amount }), `refund-${booking.id}-${now()}`);
+          await notifyClient(booking, "refund");
+        }
       }
       return publicById(booking.id);
     },
@@ -1135,7 +1258,8 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
      * An owner corrects a client's contact details on every booking of theirs
      * (name, WhatsApp number, the language of their emails). A new email moves
      * the bookings to it — into that email's account if it has one, else they
-     * wait for it to sign in — and the team's notes with them. Each booking's
+     * wait for it to sign in — and the team's notes, their marketing
+     * subscription, tags and Loyal with them. Each booking's
      * history notes it; nobody is emailed.
      */
     updateClient: async (input: UpdateClientRequest): Promise<{ email: string; bookings: number }> => {
@@ -1150,7 +1274,10 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
         patch.user_id = account?.id ?? null;
       }
       const updated = await db.update<BookingRow>(`bookings?contact_email=eq.${q(from)}`, patch);
-      if (to !== from) await db.update(`team_notes?client_email=eq.${q(from)}`, { client_email: to });
+      if (to !== from) {
+        await db.update(`team_notes?client_email=eq.${q(from)}`, { client_email: to });
+        await marketing.moveClient(from, to);
+      }
       for (const booking of updated) {
         await db.insert("booking_events", { booking_id: booking.id, kind: "contact_updated", from_status: booking.status, to_status: booking.status });
       }
@@ -1171,13 +1298,15 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       const sent = await sendEmail(env, fetcher, booking.contact_email, sessionNotesEmail({ ...(await context(booking)), files }), `notes-${booking.id}-${now()}`);
       if (!sent) throw new BookingProblem(502, "email_failed", "The email couldn't be sent. Please try again.");
       await db.rpc("mark_session_notes_shared", { p_booking: bookingId });
+      await notifyClient(booking, "notes");
       return { sharedAt: iso(now()) };
     },
 
     /**
      * The scheduled sweep: frees lapsed holds, declines bookings not confirmed
      * in time (their payments are released), completes finished sessions,
-     * then emails reminders and review requests.
+     * then emails reminders and review requests, and the next batch of any
+     * campaign going out.
      */
     sweep: async (): Promise<SweepResponse> => {
       const expired = await db.rpc<number>("expire_stale_holds");
@@ -1187,12 +1316,15 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
         const moved = await move(booking, ["awaiting_approval"], "declined", "auto_declined");
         if (!moved) continue;
         declined += 1;
-        await send(booking.contact_email, bookingDeclinedEmail({ ...(await context(booking)), late: true }), `declined-${booking.id}`);
+        const refundPaise = await giveBack(booking, "declined");
+        await send(booking.contact_email, bookingDeclinedEmail({ ...(await context(booking)), late: true, refundPaise }), `declined-${booking.id}`);
+        await notifyClient(booking, "declined");
       }
       const completed = await db.rpc<number>("complete_past_bookings");
       const reminded = await sendReminders();
       const reviewsAsked = await askForReviews();
-      return { ok: true, expired, declined, completed, reminded, reviewsAsked };
+      const campaignEmails = await marketing.sendDue();
+      return { ok: true, expired, declined, completed, reminded, reviewsAsked, campaignEmails };
     },
   };
 };

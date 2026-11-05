@@ -88,6 +88,8 @@ export const bookingSchema = z.object({
     signedIn: text,
     guest: text,
     signIn: text,
+    /** The unticked box: "Send me offers and festival greetings by email". */
+    marketing: text,
   }),
   pay: z.object({
     title: text,

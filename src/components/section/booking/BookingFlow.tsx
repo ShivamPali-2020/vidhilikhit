@@ -123,6 +123,7 @@ export function BookingFlow({ service, content, formLabels, phoneLabels, duratio
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState<PhoneDraft>(emptyPhone);
+  const [marketing, setMarketing] = useState(false);
   const [errorsFor, setErrorsFor] = useState<number | null>(null);
   const [payment, setPayment] = useState<Payment>({ status: "idle" });
   const [now, setNow] = useState(0);
@@ -294,8 +295,7 @@ export function BookingFlow({ service, content, formLabels, phoneLabels, duratio
     let outcome;
     try {
       outcome = await openCheckout({
-        keyId: order.keyId,
-        orderId: order.orderId,
+        session: order.checkout,
         amountPaise: order.amountPaise,
         name: siteConfig.name,
         description: fillTemplate(c.pay.checkoutDescription, {
@@ -326,10 +326,8 @@ export function BookingFlow({ service, content, formLabels, phoneLabels, duratio
       return;
     }
     setPayment({ status: "verifying", order });
-    // If this call fails, the check asks Razorpay itself (and the webhook records it too).
-    await api
-      .verifyPayment({ bookingId: order.bookingId, orderId: outcome.orderId, paymentId: outcome.paymentId, signature: outcome.signature })
-      .catch(() => undefined);
+    // If this call fails, the check asks the gateway itself (and the webhook records it too).
+    await api.verifyPayment({ bookingId: order.bookingId, result: outcome.result }).catch(() => undefined);
     setPayment({ status: "checking", order });
   };
 
@@ -338,7 +336,7 @@ export function BookingFlow({ service, content, formLabels, phoneLabels, duratio
     window.setTimeout(() => router.push(`${localizedHref(locale, "/book/status/")}?id=${bookingId}`), 1200);
   };
 
-  /** Failed: Razorpay's window again while the time is held, else choose a time again. */
+  /** Failed: the payment window again while the time is held, else choose a time again. */
   const retry = (order: CreateOrderResponse) => {
     if (secondsUntil(order.holdExpiresAt) > 5) {
       void openWindow(order);
@@ -363,7 +361,7 @@ export function BookingFlow({ service, content, formLabels, phoneLabels, duratio
     try {
       const contact = { name: name.trim(), email: email.trim(), phone: savedPhone };
       const order = await api.createOrder(
-        { service: service.slug, startsAt: slot, locale, contact, details: details() },
+        { service: service.slug, startsAt: slot, locale, contact, details: details(), ...(marketing ? { marketing: true } : {}) },
         signedIn?.access_token,
       );
       if (!signedIn) saveContact(contact);
@@ -605,6 +603,11 @@ export function BookingFlow({ service, content, formLabels, phoneLabels, duratio
             />
             {show && savedPhone === "" ? <p className={errorClass}>{c.contact.phoneRequired}</p> : <p className={hintClass}>{c.contact.phoneHint}</p>}
           </div>
+          {/* Never ticked for them: marketing emails need a clear yes (docs/dashboard/SKILL.md → Campaigns). */}
+          <label className={cn("flex cursor-pointer items-start gap-3 rounded-2xl border p-4 transition-colors", marketing ? "border-accent-ink/40 bg-accent/[0.06]" : "border-border")}>
+            <input type="checkbox" checked={marketing} onChange={(event) => setMarketing(event.target.checked)} className="mt-1 size-4 shrink-0 accent-primary" />
+            <span className="text-sm text-fg">{c.contact.marketing}</span>
+          </label>
         </div>
       );
     }

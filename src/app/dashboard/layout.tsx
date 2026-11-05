@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
 import { getDashboardContent } from "@/components/dashboard/dashboard.schema";
 import { Providers } from "@/components/common/providers/Providers";
+import { siteConfig } from "@/config/site.config";
 import { fontVariables } from "@/lib/fonts";
 import { cn } from "@/lib/utils/cn";
 import "../globals.css";
@@ -14,6 +15,8 @@ export const metadata: Metadata = {
   description: content.meta.description,
   // Private: never indexed, and nothing to follow.
   robots: { index: false, follow: false },
+  // The same installable app as the website (src/app/manifest.ts).
+  appleWebApp: { capable: true, title: siteConfig.name, statusBarStyle: "default" },
 };
 
 /**

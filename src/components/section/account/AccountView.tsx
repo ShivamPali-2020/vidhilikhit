@@ -25,6 +25,8 @@ export type AccountViewProps = {
   languages: { value: Locale; label: string }[];
   /** Rashi names in this language, Mesh first (the "For you" card). */
   rashiNames: string[];
+  /** "Get the app" and the notifications switch. */
+  appLabels: UiDictionary["app"];
 };
 
 /** Address parameters Supabase adds on the way back from Google. */

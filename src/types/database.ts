@@ -80,15 +80,17 @@ type BookingRow = {
 type PaymentRow = {
   id: string;
   booking_id: string;
-  razorpay_order_id: string;
-  razorpay_payment_id: string | null;
+  /** The gateway the order was made with (`PaymentProviderId`), and its ids there. */
+  provider: string;
+  provider_order_id: string;
+  provider_payment_id: string | null;
   amount_paise: number;
   refunded_paise: number;
   status: PaymentStatus;
   method: string | null;
   authorized_at: string | null;
   captured_at: string | null;
-  /** Why the last attempt failed (Razorpay's description), and when. */
+  /** Why the last attempt failed (the gateway's description), and when. */
   failure_reason: string | null;
   failed_at: string | null;
   created_at: string;
@@ -98,7 +100,7 @@ type PaymentRow = {
 type RefundRow = {
   id: string;
   payment_id: string;
-  razorpay_refund_id: string | null;
+  provider_refund_id: string | null;
   amount_paise: number;
   status: "pending" | "processed" | "failed";
   reason: string;
@@ -202,15 +204,35 @@ type ReviewRow = {
   updated_by: string | null;
 };
 
-/** Siddhesh's own Rashifal for a rashi and period (`public.rashifal_overrides`). */
-type RashifalOverrideRow = {
+/** Who agreed to marketing emails (`public.email_subscribers`; owners read it, without the link's token). */
+type EmailSubscriberRow = {
+  email: string;
+  name: string;
+  locale: "en" | "hi" | "mr";
+  subscribed: boolean;
+  changed_by: "booking" | "account" | "team" | "link";
+  changed_at: string;
+  created_at: string;
+};
+
+/** A marketing email (`public.email_campaigns`): owners write drafts; the backend sends and counts. */
+type EmailCampaignRow = {
   id: string;
-  period: "daily" | "weekly" | "monthly";
-  /** "2026-11-01", the week's Monday, or "2026-11". */
-  period_key: string;
-  rashi: number;
-  lang: "en" | "hi" | "mr";
-  text: string;
+  kind: "offer" | "greeting" | "newsletter" | "blog" | "update";
+  subject: string;
+  body: string;
+  audience: "all" | "chosen" | "loyal" | "tag";
+  chosen: string[];
+  tag_id: string | null;
+  status: "draft" | "scheduled" | "sending" | "sent" | "cancelled";
+  send_at: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+  recipients: number;
+  sent: number;
+  failed: number;
+  unsubscribed: number;
+  created_by: string | null;
   created_at: string;
   updated_at: string;
   updated_by: string | null;
@@ -311,6 +333,36 @@ export type Database = {
         Update: never;
         Relationships: [];
       };
+      email_subscribers: {
+        Row: EmailSubscriberRow;
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      email_campaigns: {
+        Row: EmailCampaignRow;
+        Insert: Partial<Pick<EmailCampaignRow, "kind" | "subject" | "body" | "audience" | "chosen" | "tag_id">>;
+        Update: Partial<Pick<EmailCampaignRow, "kind" | "subject" | "body" | "audience" | "chosen" | "tag_id">>;
+        Relationships: [];
+      };
+      client_loyalty: {
+        Row: { email: string; loyal: boolean; set_at: string; set_by: string | null };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      client_tags: {
+        Row: { id: string; name: string; created_at: string };
+        Insert: { name: string };
+        Update: { name?: string };
+        Relationships: [];
+      };
+      client_tag_members: {
+        Row: { tag_id: string; email: string; added_at: string };
+        Insert: { tag_id: string; email: string };
+        Update: never;
+        Relationships: [];
+      };
       team_notes: {
         Row: TeamNoteRow;
         Insert: Pick<TeamNoteRow, "client_email" | "body"> & Partial<Pick<TeamNoteRow, "booking_id">>;
@@ -327,12 +379,6 @@ export type Database = {
         Row: ReviewRow;
         Insert: Pick<ReviewRow, "name" | "text"> & Partial<Pick<ReviewRow, "lang" | "service_slug" | "place" | "highlight" | "status" | "source" | "position">>;
         Update: Partial<Pick<ReviewRow, "name" | "text" | "lang" | "service_slug" | "place" | "highlight" | "status" | "position">>;
-        Relationships: [];
-      };
-      rashifal_overrides: {
-        Row: RashifalOverrideRow;
-        Insert: Pick<RashifalOverrideRow, "period" | "period_key" | "rashi" | "lang" | "text">;
-        Update: Partial<Pick<RashifalOverrideRow, "text">>;
         Relationships: [];
       };
       time_off: {
@@ -375,6 +421,10 @@ export type Database = {
       };
       published_content: { Args: Record<string, never>; Returns: { key: string; content: Json; published_at: string | null }[] };
       my_verified_email: { Args: Record<string, never>; Returns: string | null };
+      my_marketing: { Args: Record<string, never>; Returns: boolean | null };
+      set_my_marketing: { Args: { p_subscribed: boolean }; Returns: boolean };
+      set_subscription: { Args: { p_email: string; p_subscribed: boolean }; Returns: boolean };
+      set_loyalty: { Args: { p_email: string; p_loyal: boolean | null }; Returns: boolean | null };
     };
     Enums: { booking_status: BookingStatus; payment_status: PaymentStatus };
     CompositeTypes: { [_ in never]: never };

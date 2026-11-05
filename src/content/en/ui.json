@@ -36,6 +36,44 @@
     "account": "Account",
     "bookNow": "Book Now"
   },
+  "app": {
+    "get": "Get the app",
+    "title": "Install the Vidhilikhit app",
+    "text": "It opens like any other app, right from your home screen. Nothing to download from a store, and it's always up to date.",
+    "iosSteps": ["Tap the Share button (the square with an arrow) at the bottom or top of your browser.", "Scroll and tap “Add to Home Screen”.", "Tap “Add”. The app appears on your home screen."],
+    "otherSteps": ["Open your browser's menu (⋮ or ⋯).", "Tap “Install app” or “Add to Home screen”.", "The app appears on your home screen or desktop."],
+    "close": "Close",
+    "notifications": {
+      "title": "Notifications on this device",
+      "text": "Get a notification when your booking is confirmed, moved or about to start.",
+      "on": "Turn on",
+      "off": "Turn off",
+      "isOn": "On for this device.",
+      "working": "One moment…",
+      "denied": "Notifications are blocked for this site. Allow them in your browser's settings, then try again.",
+      "needsInstall": "On iPhone, install the app first, then turn notifications on from the app.",
+      "unsupported": "This browser can't show notifications from the site.",
+      "failed": "Couldn't change notifications. Please try again."
+    }
+  },
+  "unsubscribe": {
+    "title": "Unsubscribe",
+    "description": "Stop offers and festival greetings from Vidhilikhit.",
+    "working": "Unsubscribing you…",
+    "done": "You're unsubscribed",
+    "doneText": "You won't get offers or festival greetings from Vidhilikhit any more. Emails about your bookings still come.",
+    "again": "Subscribe again",
+    "againWorking": "Subscribing…",
+    "againDone": "You're subscribed again",
+    "againText": "Thank you! Offers and festival greetings will come to you again.",
+    "invalid": "This link doesn't work",
+    "invalidText": "It may not have been copied whole. You can also stop these emails on your account page.",
+    "error": "Something went wrong. Please try again.",
+    "retry": "Try again",
+    "test": "This link is from a test email: nothing was changed.",
+    "home": "Go to the home page",
+    "account": "My account"
+  },
   "menu": {
     "title": "Menu",
     "talk": "Talk to Siddhesh",

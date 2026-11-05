@@ -63,7 +63,8 @@
         "phoneRequired": "Please enter your phone number.",
         "signedIn": "Signed in as {email}. This booking will appear in your account.",
         "guest": "Have an account? Sign in so this booking appears there.",
-        "signIn": "Sign in"
+        "signIn": "Sign in",
+        "marketing": "Send me offers, festival greetings and news by email. You can stop any time."
       },
       "pay": {
         "title": "Check and pay",
@@ -168,7 +169,7 @@
         },
         "timeline": { "paid": "Booked and paid", "confirm": "Siddhesh confirms", "session": "Your session" },
         "payment": {
-          "held": "Held, not charged: {amount}",
+          "held": "Paid {amount} · on hold until Siddhesh confirms",
           "charged": "Paid: {amount}",
           "refunded": "Refunded: {amount}",
           "released": "Released: {amount}",

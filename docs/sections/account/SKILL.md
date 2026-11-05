@@ -57,6 +57,9 @@ Also in `ui.json` → `tools.actions`: `saveToAccount`, `savingToAccount`, `save
      - **Cancel booking**, which first says what goes back under the policy (with "Ask to move it" on WhatsApp when it's under 24 h);
      - **From Siddhesh** (gold box) once he has shared notes from the session: his note (formatted as he wrote it: headings, lists, bold; `NoteView`) and the files, each opened through a five-minute private link (`session_notes` and Storage `session-files/<booking id>/`, read under row-level security; `loadNotes` in `account-data.ts`).
 
+  4. **Offers and festival greetings** (right column, under the profile; `MarketingToggle.tsx`): the client's own yes or no to marketing emails (`my_marketing()` / `set_my_marketing()`, proven email only; off until they say yes). Words: `account.json` → `account.marketing`.
+  5. **The app** (right column, under that): notifications on this device (`PushToggle`) and **Get the app** (`InstallApp`); docs/app/SKILL.md. Words: `ui.json` → `app`.
+
      Owner and admins also get an **Open dashboard** button in the welcome band: bookings are managed in `/dashboard/` (`docs/dashboard/SKILL.md`).
   4. Saved kundlis: Open goes to `/kundli/#…`; Remove.
   5. Profile: name, gender (optional: male / female toggles; Kundli Milan puts their details on that side), WhatsApp number with its country code (`PhoneField`, see `docs/design-system/SKILL.md`; saved as "+919876543210", and a number saved earlier without a code opens on India), language for emails, and own birth details. Saving also fills this device's tool forms.

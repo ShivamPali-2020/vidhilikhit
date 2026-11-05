@@ -9,6 +9,7 @@ import { getAstroNames } from "@/lib/content/get-astro-content";
 import { visibleNavItems } from "@/lib/navigation";
 import { at } from "@/lib/utils/at";
 import type { BadgeIcon, FooterBadge, Locale, UiDictionary } from "@/types";
+import { InstallApp } from "../app/InstallApp";
 import { Container } from "../Container";
 import { LocalizedLink } from "../LocalizedLink";
 import { Logo } from "../logo/Logo";
@@ -31,7 +32,7 @@ type FooterLink = { label: string; href: string };
 /**
  * Site footer: brand, contact details (the `#contact` anchor), link columns
  * from `navigation.config.ts` (empty columns are skipped, so tool links appear
- * as the tools go live), trust badges, copyright and the "Made with love by"
+ * as the tools go live), "Get the app", trust badges, copyright and the "Made with love by"
  * credit (`siteConfig.credit`). (The GeoNames credit
  * for birth places is under the place field, where its data is used.)
  */
@@ -87,6 +88,7 @@ export async function Footer({ locale, dict }: FooterProps) {
         <div className="max-w-sm">
           <Logo variant="full" className="h-28 w-auto" />
           <p className="mt-6 font-display text-2xl text-fg">{dict.brand.tagline}</p>
+          <InstallApp labels={dict.app} className="mt-6" />
           {siteConfig.social.length > 0 ? (
             <div className="mt-6">
               <p className="text-xs uppercase tracking-wider text-muted">{dict.footer.follow}</p>

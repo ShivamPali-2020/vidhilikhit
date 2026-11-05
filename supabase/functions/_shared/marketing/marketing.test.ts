@@ -1,0 +1,298 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import type { CampaignActionResponse, CreateOrderRequest, SubscriptionResponse, SweepResponse } from "../../../../src/types/api.ts";
+import { createApp } from "../app.ts";
+import { readEnv } from "../env.ts";
+import { createWorld, SUPABASE } from "../test-fakes.ts";
+import { campaignBody, campaignEmail } from "./marketing-email.ts";
+
+const envWith = (extra: Record<string, string> = {}) =>
+  readEnv(
+    {
+      SUPABASE_URL: SUPABASE,
+      SUPABASE_PUBLISHABLE_KEYS: JSON.stringify({ default: "sb_publishable_test" }),
+      SUPABASE_SECRET_KEYS: JSON.stringify({ default: "sb_secret_test" }),
+      RAZORPAY_KEY_ID: "rzp_test_key",
+      RAZORPAY_KEY_SECRET: "razorpay-secret",
+      CRON_SECRET: "cron-secret",
+      RESEND_API_KEY: "re_test",
+      EMAIL_FROM: "Vidhilikhit <no-reply@vidhilikhit.example>",
+      MARKETING_FROM: "Siddhesh · Vidhilikhit <no-reply@vidhilikhit.example>",
+      SITE_URL: "https://vidhilikhit.example",
+      ...extra,
+    },
+    "node",
+  );
+
+/** Monday 2 November 2026, 8 am IST. */
+let clock = Date.parse("2026-11-02T08:00:00+05:30");
+let world: ReturnType<typeof createWorld>;
+let app: ReturnType<typeof createApp>;
+
+const post = (path: string, body: unknown, token?: string, headers: Record<string, string> = {}) =>
+  app.request(`/api${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers },
+    body: typeof body === "string" ? body : JSON.stringify(body),
+  });
+const sweep = async () => (await (await post("/cron/sweep", {}, undefined, { "x-cron-secret": "cron-secret" })).json()) as SweepResponse;
+
+const subscriber = (email: string, subscribed = true, locale = "en", name = "") => ({
+  email,
+  name,
+  locale,
+  subscribed,
+  changed_by: "team",
+  token: crypto.randomUUID(),
+});
+
+const draft = (overrides: Record<string, unknown> = {}) => {
+  const row = {
+    id: crypto.randomUUID(),
+    kind: "greeting",
+    subject: "Happy Diwali, {name}",
+    body: "### Shubh Deepavali\n\nWishing you **light** and peace. Read more at https://vidhilikhit.example/blog/diwali.",
+    audience: "all",
+    chosen: [],
+    tag_id: null,
+    status: "draft",
+    send_at: null,
+    started_at: null,
+    finished_at: null,
+    recipients: 0,
+    sent: 0,
+    failed: 0,
+    unsubscribed: 0,
+    ...overrides,
+  };
+  world.tables.email_campaigns!.push(row);
+  return row;
+};
+
+const campaign = (id: string) => world.tables.email_campaigns!.find((row) => row.id === id)!;
+const marketingEmails = () => world.emails.filter((email) => email.key.startsWith("campaign-"));
+
+beforeEach(() => {
+  clock = Date.parse("2026-11-02T08:00:00+05:30");
+  world = createWorld(() => clock);
+  app = createApp(envWith(), world.fetcher, () => clock);
+});
+
+describe("subscribing", () => {
+  const order = (marketing?: boolean): CreateOrderRequest => ({
+    service: "career-consultation",
+    startsAt: "2026-11-03T04:30:00.000Z",
+    locale: "hi",
+    contact: { name: "Asha Patil", email: "Asha@Example.com", phone: "+919876543210" },
+    details: { birth: { name: "Asha", date: "1994-08-15", time: "06:45", place: { name: "Pusad", latitude: 19.91, longitude: 77.57, timeZone: "Asia/Kolkata" } } },
+    ...(marketing === undefined ? {} : { marketing }),
+  });
+
+  it("happens only when the client ticks the box while booking", async () => {
+    await post("/bookings/order", order());
+    await post("/bookings/order", order(false));
+    expect(world.tables.email_subscribers).toEqual([]);
+    await post("/bookings/order", order(true));
+    expect(world.tables.email_subscribers).toEqual([
+      expect.objectContaining({ email: "asha@example.com", name: "Asha Patil", locale: "hi", subscribed: true, changed_by: "booking" }),
+    ]);
+  });
+
+  it("moves with a client's corrected email, with their tags and Loyal", async () => {
+    await post("/bookings/order", order(true));
+    world.tables.client_loyalty!.push({ email: "asha@example.com", loyal: true });
+    world.tables.client_tag_members!.push({ tag_id: "tag-vip", email: "asha@example.com" });
+    expect((await post("/admin/clients", { email: "asha@example.com", name: "Asha Patil", phone: "", locale: "hi", newEmail: "asha.patil@example.com" }, "owner-token")).status).toBe(200);
+    expect(world.tables.email_subscribers!.map((row) => row.email)).toEqual(["asha.patil@example.com"]);
+    expect(world.tables.client_loyalty!.map((row) => row.email)).toEqual(["asha.patil@example.com"]);
+    expect(world.tables.client_tag_members!.map((row) => [row.tag_id, row.email])).toEqual([["tag-vip", "asha.patil@example.com"]]);
+  });
+});
+
+describe("campaigns", () => {
+  beforeEach(() => {
+    world.tables.email_subscribers!.push(
+      subscriber("asha@example.com", true, "hi", "Asha Patil"),
+      subscriber("ravi@example.com", true, "en", "Ravi Deshmukh"),
+      subscriber("meera@example.com", false, "mr", "Meera"),
+    );
+  });
+
+  it("go now to every subscribed client in their language, with their name and an unsubscribe link", async () => {
+    const { id } = draft();
+    const response = await post(`/admin/campaigns/${id}/send`, {}, "owner-token");
+    expect(await response.json()).toEqual({ ok: true, status: "sent", sendAt: expect.any(String), recipients: 2 } satisfies CampaignActionResponse);
+    const sent = marketingEmails();
+    expect(sent.map((email) => email.to).sort()).toEqual(["asha@example.com", "ravi@example.com"]);
+    const asha = sent.find((email) => email.to === "asha@example.com")!;
+    expect(asha.subject).toBe("Happy Diwali, Asha");
+    expect(asha.from).toBe("Siddhesh · Vidhilikhit <no-reply@vidhilikhit.example>");
+    expect(asha.html).toContain("<strong>light</strong>");
+    expect(asha.html).toContain('href="https://vidhilikhit.example/blog/diwali"');
+    expect(asha.html).toContain("ईमेल पाना बंद करें");
+    const token = world.tables.email_subscribers!.find((row) => row.email === "asha@example.com")!.token;
+    expect(asha.html).toContain(`https://vidhilikhit.example/hi/unsubscribe/?t=${token}&amp;c=${id}`);
+    expect(asha.headers).toEqual({
+      "List-Unsubscribe": `<${SUPABASE}/functions/v1/api/marketing/unsubscribe?t=${token}&c=${id}>`,
+      "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+    });
+    expect(campaign(id)).toMatchObject({ status: "sent", recipients: 2, sent: 2, failed: 0 });
+
+    // Sent once: the sweep and a second click send nothing more.
+    await sweep();
+    expect((await post(`/admin/campaigns/${id}/send`, {}, "owner-token")).status).toBe(409);
+    expect(marketingEmails()).toHaveLength(2);
+  });
+
+  it("go only to the chosen clients who are still subscribed", async () => {
+    const { id } = draft({ audience: "chosen", chosen: ["Ravi@example.com", "meera@example.com", "someone@example.com"] });
+    await post(`/admin/campaigns/${id}/send`, {}, "owner-token");
+    expect(marketingEmails().map((email) => email.to)).toEqual(["ravi@example.com"]);
+
+    const nobody = draft({ audience: "chosen", chosen: ["meera@example.com"] });
+    const refused = await post(`/admin/campaigns/${nobody.id}/send`, {}, "owner-token");
+    expect(refused.status).toBe(409);
+    expect(nobody.status).toBe("draft");
+  });
+
+  it("go to the Loyal clients as they are when it sends: 10 sessions held, or an owner's choice", async () => {
+    const held = (email: string, count: number, status = "completed") =>
+      Array.from({ length: count }, (_, index) => ({ id: `${email}-${status}-${index}`, contact_email: email, status, ends_at: "2026-10-01T05:00:00.000Z" }));
+    world.tables.bookings!.push(...held("asha@example.com", 9), ...held("asha@example.com", 1, "confirmed"), ...held("ravi@example.com", 9), ...held("ravi@example.com", 4, "cancelled"));
+    world.tables.client_loyalty!.push({ email: "meera@example.com", loyal: true });
+    const { id } = draft({ audience: "loyal" });
+    expect(await (await post(`/admin/campaigns/${id}/send`, {}, "owner-token")).json()).toMatchObject({ recipients: 1 });
+    // Ravi has 9 sessions; Meera is Loyal by choice but unsubscribed.
+    expect(marketingEmails().map((email) => email.to)).toEqual(["asha@example.com"]);
+
+    world.tables.client_loyalty!.push({ email: "asha@example.com", loyal: false });
+    const again = draft({ audience: "loyal" });
+    expect((await post(`/admin/campaigns/${again.id}/send`, {}, "owner-token")).status).toBe(409);
+  });
+
+  it("go to a tag's subscribed clients, and to nobody once the tag is gone", async () => {
+    world.tables.client_tags!.push({ id: "tag-vip", name: "VIP" });
+    world.tables.client_tag_members!.push({ tag_id: "tag-vip", email: "ravi@example.com" }, { tag_id: "tag-vip", email: "meera@example.com" });
+    const { id } = draft({ audience: "tag", tag_id: "tag-vip" });
+    await post(`/admin/campaigns/${id}/send`, {}, "owner-token");
+    expect(marketingEmails().map((email) => email.to)).toEqual(["ravi@example.com"]);
+
+    const orphan = draft({ audience: "tag", tag_id: null });
+    expect((await post(`/admin/campaigns/${orphan.id}/send`, {}, "owner-token")).status).toBe(409);
+  });
+
+  it("wait for their time, can be unscheduled, and never reach someone who unsubscribed meanwhile", async () => {
+    const { id } = draft();
+    const at = new Date(clock + 2 * 3_600_000).toISOString();
+    expect(await (await post(`/admin/campaigns/${id}/send`, { at }, "owner-token")).json()).toMatchObject({ status: "scheduled", sendAt: at, recipients: 0 });
+    await sweep();
+    expect(marketingEmails()).toHaveLength(0);
+
+    expect(await (await post(`/admin/campaigns/${id}/cancel`, {}, "owner-token")).json()).toMatchObject({ status: "draft", sendAt: null });
+    await post(`/admin/campaigns/${id}/send`, { at }, "owner-token");
+
+    const ravi = world.tables.email_subscribers!.find((row) => row.email === "ravi@example.com")!;
+    await post("/marketing/unsubscribe", { token: ravi.token });
+    clock += 2 * 3_600_000;
+    expect((await sweep()).campaignEmails).toBe(1);
+    expect(marketingEmails().map((email) => email.to)).toEqual(["asha@example.com"]);
+    expect(campaign(id)).toMatchObject({ status: "sent", recipients: 1, sent: 1 });
+  });
+
+  it("stop at the daily limit and carry on the next day", async () => {
+    app = createApp(envWith({ MARKETING_DAILY_LIMIT: "1" }), world.fetcher, () => clock);
+    const { id } = draft();
+    expect(await (await post(`/admin/campaigns/${id}/send`, {}, "owner-token")).json()).toMatchObject({ status: "sending", recipients: 2 });
+    await sweep();
+    expect(marketingEmails()).toHaveLength(1);
+    expect(campaign(id)).toMatchObject({ status: "sending", sent: 1 });
+
+    clock = Date.parse("2026-11-03T00:10:00+05:30");
+    expect((await sweep()).campaignEmails).toBe(1);
+    expect(campaign(id)).toMatchObject({ status: "sent", sent: 2 });
+  });
+
+  it("can be stopped while going out", async () => {
+    app = createApp(envWith({ MARKETING_DAILY_LIMIT: "1" }), world.fetcher, () => clock);
+    const { id } = draft();
+    await post(`/admin/campaigns/${id}/send`, {}, "owner-token");
+    expect(await (await post(`/admin/campaigns/${id}/cancel`, {}, "owner-token")).json()).toMatchObject({ status: "cancelled" });
+    clock += 86_400_000;
+    await sweep();
+    expect(marketingEmails()).toHaveLength(1);
+  });
+
+  it("send a test to the owner only, and are owners' alone", async () => {
+    const { id } = draft();
+    expect(await (await post(`/admin/campaigns/${id}/test`, {}, "owner-token")).json()).toEqual({ ok: true, to: "owner@example.com" });
+    expect(marketingEmails()).toEqual([expect.objectContaining({ to: "owner@example.com", subject: "[Test] Happy Diwali, friend" })]);
+    expect(campaign(id).status).toBe("draft");
+
+    for (const action of ["send", "cancel", "test"]) {
+      expect((await post(`/admin/campaigns/${id}/${action}`, {}, "team-token")).status).toBe(403);
+      expect((await post(`/admin/campaigns/${id}/${action}`, {}, "client-token")).status).toBe(403);
+    }
+  });
+
+  it("don't go out without an email service", async () => {
+    app = createApp(envWith({ RESEND_API_KEY: "" }), world.fetcher, () => clock);
+    const { id } = draft();
+    expect((await post(`/admin/campaigns/${id}/send`, {}, "owner-token")).status).toBe(503);
+  });
+});
+
+describe("the unsubscribe link", () => {
+  it("unsubscribes at once, counts it on the campaign, and can be undone", async () => {
+    world.tables.email_subscribers!.push(subscriber("asha@example.com", true, "mr"));
+    const { id } = draft();
+    const token = String(world.tables.email_subscribers![0]!.token);
+
+    expect(await (await post("/marketing/unsubscribe", { token, campaign: id })).json()).toEqual({ ok: true, subscribed: false } satisfies SubscriptionResponse);
+    expect(world.tables.email_subscribers![0]).toMatchObject({ subscribed: false, changed_by: "link" });
+    expect(campaign(id).unsubscribed).toBe(1);
+    await post("/marketing/unsubscribe", { token, campaign: id });
+    expect(campaign(id).unsubscribed).toBe(1);
+
+    expect(await (await post("/marketing/resubscribe", { token })).json()).toEqual({ ok: true, subscribed: true });
+    expect(world.tables.email_subscribers![0]).toMatchObject({ subscribed: true });
+  });
+
+  it("works from a mail app's one-click button, and a plain visit only opens the page", async () => {
+    world.tables.email_subscribers!.push(subscriber("asha@example.com", true, "hi"));
+    const token = String(world.tables.email_subscribers![0]!.token);
+
+    const visit = await app.request(`/api/marketing/unsubscribe?t=${token}`);
+    expect(visit.status).toBe(303);
+    expect(visit.headers.get("location")).toBe(`https://vidhilikhit.example/hi/unsubscribe/?t=${token}`);
+    expect(world.tables.email_subscribers![0]!.subscribed).toBe(true);
+
+    const oneClick = await app.request(`/api/marketing/unsubscribe?t=${token}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: "List-Unsubscribe=One-Click",
+    });
+    expect(oneClick.status).toBe(200);
+    expect(world.tables.email_subscribers![0]!.subscribed).toBe(false);
+  });
+
+  it("refuses a made-up or broken link", async () => {
+    expect((await post("/marketing/unsubscribe", { token: crypto.randomUUID() })).status).toBe(404);
+    expect((await post("/marketing/unsubscribe", { token: "nope" })).status).toBe(400);
+  });
+});
+
+describe("the campaign email", () => {
+  it("keeps headings, lists and line breaks, and escapes what the owner typed", () => {
+    const { html, text } = campaignBody("### Offer\nLine one\nLine two\n\n- **20%** off\n- <script>x</script>\n\n3. Third");
+    expect(html).toContain(">Offer</h2>");
+    expect(html).toContain("Line one<br>Line two");
+    expect(html).toContain("<li");
+    expect(html).toContain("&lt;script&gt;");
+    expect(html).toContain('<ol start="3"');
+    expect(text).toBe("OFFER\n\nLine one\nLine two\n\n• 20% off\n• <script>x</script>\n\n3. Third");
+  });
+
+  it("greets someone without a name as a friend, in their language", () => {
+    const email = campaignEmail({ subject: "नमस्ते {name}", body: "Hi", name: "", locale: "hi", unsubscribeUrl: "https://x.example/u", siteUrl: "" });
+    expect(email.subject).toBe("नमस्ते मित्र");
+  });
+});

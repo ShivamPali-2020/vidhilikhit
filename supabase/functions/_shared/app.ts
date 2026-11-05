@@ -7,8 +7,11 @@ import { bookingRoutes } from "./bookings.ts";
 import type { BackendEnv } from "./env.ts";
 import { failure, type Fetch } from "./http.ts";
 import { cronRoutes, webhookRoutes } from "./jobs.ts";
+import { CampaignProblem } from "./marketing/marketing.ts";
+import { marketingRoutes } from "./marketing/routes.ts";
 import { googleCallbackRoutes, ownerRoutes } from "./owner.ts";
 import { publishRoutes } from "./publish.ts";
+import { pushRoutes } from "./push/routes.ts";
 
 /**
  * Every route lives under `/api` — the Edge Function's name, which Supabase puts
@@ -19,8 +22,9 @@ export const API_BASE_PATH = "/api";
 
 /**
  * The backend app: account, bookings and payments, the owner's actions,
- * publishing the dashboard's content, Google Calendar, Razorpay's webhook and
- * the scheduled sweep (docs/backend/SKILL.md).
+ * publishing the dashboard's content, Google Calendar, the payment gateway's
+ * webhook, the app's notifications, marketing emails' unsubscribe link and the
+ * scheduled sweep (docs/backend/SKILL.md).
  * `now` is injectable so tests can fix the clock.
  */
 export const createApp = (env: BackendEnv, fetcher: Fetch = fetch, now: () => number = Date.now) => {
@@ -53,7 +57,9 @@ export const createApp = (env: BackendEnv, fetcher: Fetch = fetch, now: () => nu
   app.route("/admin", ownerRoutes(env, fetcher, bookings));
   app.route("/content", publishRoutes(env, fetcher));
   app.route("/google", googleCallbackRoutes(env, bookings));
-  app.route("/webhooks", webhookRoutes(env, bookings));
+  app.route("/push", pushRoutes(env, fetcher, bookings.push));
+  app.route("/marketing", marketingRoutes(bookings.marketing));
+  app.route("/webhooks", webhookRoutes(bookings));
   app.route("/cron", cronRoutes(env, bookings));
 
   app.notFound((c) => {
@@ -65,7 +71,7 @@ export const createApp = (env: BackendEnv, fetcher: Fetch = fetch, now: () => nu
   });
 
   app.onError((error, c) => {
-    if (error instanceof BookingProblem) return c.json(failure(error.code, error.message), error.status);
+    if (error instanceof BookingProblem || error instanceof CampaignProblem) return c.json(failure(error.code, error.message), error.status);
     // Full details go to the function logs; the caller gets a generic message.
     console.error(error);
     const body: ApiErrorBody = {

@@ -39,8 +39,8 @@ describe("site content", () => {
     await t.db.query(`update public.site_content set draft = '{"contact":{"whatsapp":"919811111111"}}' where key = 'site'`);
     expect((await t.db.query("select updated_by from public.site_content where key = 'site'")).rows[0]).toEqual({ updated_by: owner });
     await t.asUser(admin);
-    await t.db.query(`insert into public.site_content (key, draft) values ('page:home:en', '{}')`);
-    expect((await t.db.query("select updated_by, has_changes from public.site_content where key = 'page:home:en'")).rows[0]).toEqual({ updated_by: admin, has_changes: false });
+    await t.db.query(`insert into public.site_content (key, draft) values ('layout:home', '{}')`);
+    expect((await t.db.query("select updated_by, has_changes from public.site_content where key = 'layout:home'")).rows[0]).toEqual({ updated_by: admin, has_changes: false });
   });
 
   it("refuses an upsert, which also writes the key (so the dashboard updates the draft, or inserts a new document)", async () => {
@@ -54,7 +54,7 @@ describe("site content", () => {
   it("keeps drafts from clients and visitors, and nothing is public before it's published", async () => {
     await t.asUser(client);
     expect(await count("select 1 from public.site_content")).toBe(0);
-    await expect(t.db.query(`insert into public.site_content (key, draft) values ('page:home:en', '{}')`)).rejects.toThrow(/row-level security/);
+    await expect(t.db.query(`insert into public.site_content (key, draft) values ('layout:home', '{}')`)).rejects.toThrow(/row-level security/);
     await t.db.query(`update public.site_content set draft = '{"hacked":true}'`);
     await t.asAnon();
     await expect(t.db.query("select 1 from public.site_content")).rejects.toThrow(/permission denied/);
@@ -103,14 +103,14 @@ describe("site content", () => {
   it.each([
     ["a key with capitals", "insert into public.site_content (key) values ('Page:Home')"],
     ["a key with spaces", "insert into public.site_content (key) values ('page home')"],
-    ["a list instead of an object", `insert into public.site_content (key, draft) values ('page:about:en', '[]')`],
+    ["a list instead of an object", `insert into public.site_content (key, draft) values ('layout:about', '[]')`],
   ])("refuses %s", async (_, sql) => {
     await t.asUser(owner);
     await expect(t.db.query(sql)).rejects.toThrow(/check constraint/);
   });
 
-  it("accepts page keys with a language", async () => {
+  it("accepts a page's layout key", async () => {
     await t.asUser(owner);
-    await t.db.query(`insert into public.site_content (key, draft) values ('page:kundli-matching:mr', '{"meta":{"title":"x"}}')`);
+    await t.db.query(`insert into public.site_content (key, draft) values ('layout:kundli-matching', '{"hidden":["faq"]}')`);
   });
 });

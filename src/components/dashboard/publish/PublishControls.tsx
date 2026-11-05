@@ -25,7 +25,7 @@ const siteHome = `/${i18nConfig.defaultLocale}/`;
 export const documentLabel = (key: string, content: DashboardContent): string => {
   const p = content.publish.docs;
   const languages = content.booking.languages;
-  const [kind, first, second] = key.split(":");
+  const [kind, first] = key.split(":");
   const language = (code: string | undefined) => languages[code as keyof typeof languages] ?? code ?? "";
   if (key === "site") return p.site;
   if (key === "services") return p.services;
@@ -36,9 +36,7 @@ export const documentLabel = (key: string, content: DashboardContent): string =>
     const pageKey = name.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
     return content.pages.names[pageKey as keyof typeof content.pages.names] ?? name;
   };
-  if (kind === "page" && first) return fillTemplate(p.page, { page: page(first), language: language(second) });
   if (kind === "layout" && first) return fillTemplate(p.layout, { page: page(first) });
-  if (kind === "rashifal" && first) return fillTemplate(p.rashifal, { language: language(first) });
   return fillTemplate(p.other, { key });
 };
 

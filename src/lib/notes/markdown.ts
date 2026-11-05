@@ -1,4 +1,4 @@
-import type { NoteBlock, NoteInline, NoteLine } from "@/types";
+import type { NoteBlock, NoteInline, NoteLine } from "../../types/notes.ts";
 
 /**
  * Notes as text with a few Markdown marks (`src/types/notes.ts`). Reading is

@@ -179,7 +179,7 @@ export function BookingStatusView({ content, serviceNames, locale }: BookingStat
           : s.texts.cancelled;
 
   /**
-   * A payment link: Razorpay's window for the booking's order. Paid, or an
+   * A payment link: the payment window for the booking's order. Paid, or an
    * attempt failed: the payment check says how it ended. A problem opening
    * the window says so (nothing was paid).
    */
@@ -191,8 +191,7 @@ export function BookingStatusView({ content, serviceNames, locale }: BookingStat
     try {
       const checkout = await api.bookingCheckout(booking.id);
       outcome = await openCheckout({
-        keyId: checkout.keyId,
-        orderId: checkout.orderId,
+        session: checkout.checkout,
         amountPaise: checkout.amountPaise,
         name: siteConfig.name,
         description: fillTemplate(s.payLink.checkout, { service, date: formatFullDateTime(booking.startsAt, locale, IST) }),
@@ -205,8 +204,8 @@ export function BookingStatusView({ content, serviceNames, locale }: BookingStat
       return;
     }
     if (outcome.kind === "paid") {
-      // If this call fails, the check asks Razorpay itself.
-      await api.verifyPayment({ bookingId: booking.id, orderId: outcome.orderId, paymentId: outcome.paymentId, signature: outcome.signature }).catch(() => undefined);
+      // If this call fails, the check asks the gateway itself.
+      await api.verifyPayment({ bookingId: booking.id, result: outcome.result }).catch(() => undefined);
       setChecking(true);
     } else if (outcome.failure !== null) {
       setChecking(true);

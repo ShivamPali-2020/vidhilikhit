@@ -1,0 +1,50 @@
+import type { BookingLocale } from "../emails/booking-emails.ts";
+
+/**
+ * Words of the app's notifications (`push.ts`), short enough for a lock
+ * screen. A client's are in the language of the device they turned
+ * notifications on from; the team's (the dashboard) are in English.
+ * `{service}` and `{when}` are filled in; the email still carries the details.
+ */
+
+export type ClientPushKind = "confirmed" | "meet" | "moved" | "declined" | "refund" | "reminder" | "notes";
+export type StaffPushKind = "request" | "cancelled" | "details" | "paid";
+
+type Words = { title: string; body: string };
+
+export const clientPushCopy: Record<BookingLocale, Record<ClientPushKind, Words>> = {
+  en: {
+    confirmed: { title: "Your session is confirmed", body: "{service} · {when}. Your Google Meet link is in your booking." },
+    meet: { title: "Your meeting link is ready", body: "{service} · {when}" },
+    moved: { title: "Your session has a new time", body: "{service} · {when}" },
+    declined: { title: "About your booking", body: "{service} · {when} can't go ahead. Your email has the details." },
+    refund: { title: "Your refund is on its way", body: "{service}. It reaches your account in 5–7 working days." },
+    reminder: { title: "Your session is coming up", body: "{service} · {when}" },
+    notes: { title: "Notes from your session", body: "Siddhesh shared notes about {service}." },
+  },
+  hi: {
+    confirmed: { title: "आपका सत्र पक्का हो गया", body: "{service} · {when}। Google Meet लिंक आपकी बुकिंग में है।" },
+    meet: { title: "आपकी मीटिंग का लिंक तैयार है", body: "{service} · {when}" },
+    moved: { title: "आपके सत्र का नया समय", body: "{service} · {when}" },
+    declined: { title: "आपकी बुकिंग के बारे में", body: "{service} · {when} नहीं हो पाएगा। पूरी जानकारी आपके ईमेल में है।" },
+    refund: { title: "रिफ़ंड भेजा गया", body: "{service}। यह 5–7 कार्य-दिवसों में आपके खाते में आ जाएगा।" },
+    reminder: { title: "आपका सत्र जल्द है", body: "{service} · {when}" },
+    notes: { title: "आपके सत्र के नोट्स", body: "सिद्धेश ने {service} के नोट्स साझा किए हैं।" },
+  },
+  mr: {
+    confirmed: { title: "तुमचे सत्र निश्चित झाले", body: "{service} · {when}. Google Meet लिंक तुमच्या बुकिंगमध्ये आहे." },
+    meet: { title: "तुमच्या मीटिंगची लिंक तयार आहे", body: "{service} · {when}" },
+    moved: { title: "तुमच्या सत्राची नवी वेळ", body: "{service} · {when}" },
+    declined: { title: "तुमच्या बुकिंगबद्दल", body: "{service} · {when} होऊ शकणार नाही. संपूर्ण माहिती तुमच्या ईमेलमध्ये आहे." },
+    refund: { title: "रिफंड पाठवला", body: "{service}. तो 5–7 कामकाजाच्या दिवसांत तुमच्या खात्यात येईल." },
+    reminder: { title: "तुमचे सत्र लवकरच आहे", body: "{service} · {when}" },
+    notes: { title: "तुमच्या सत्राच्या नोंदी", body: "सिद्धेश यांनी {service} च्या नोंदी शेअर केल्या आहेत." },
+  },
+};
+
+export const staffPushCopy: Record<StaffPushKind, Words> = {
+  request: { title: "New request: {name}", body: "{service} · {when}. Confirm it in the dashboard." },
+  cancelled: { title: "{name} cancelled", body: "{service} · {when}" },
+  details: { title: "{name} changed their details", body: "{service} · {when}" },
+  paid: { title: "{name} paid the payment link", body: "{service} · {when} is confirmed." },
+};

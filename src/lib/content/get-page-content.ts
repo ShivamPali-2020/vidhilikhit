@@ -1,22 +1,18 @@
 import { z } from "zod";
 import type { Locale, PageContent, PageKey } from "@/types";
 import { pageContentSchema } from "./page-schema";
-import { mergePatch } from "./patch";
-import { loadPageSeed, pageKey } from "./page-seeds";
-import { publishedChanges } from "./published";
+import { loadPageSeed } from "./page-seeds";
 
 /**
- * Loads and validates one page's content: the seed file with the dashboard's
- * published changes laid over it. Throws (failing the build) when the result
- * is malformed, so broken content never reaches the live site.
+ * Loads and validates one page's content from its file in `src/content/`
+ * (page words live in the code; the dashboard only shows, hides and orders
+ * sections). Throws (failing the build) when the file is malformed, so broken
+ * content never reaches the live site.
  */
 export const getPageContent = async (page: PageKey, locale: Locale): Promise<PageContent> => {
-  const raw = mergePatch(await loadPageSeed(page, locale), publishedChanges(pageKey(page, locale)));
-  const result = pageContentSchema.safeParse(raw);
+  const result = pageContentSchema.safeParse(await loadPageSeed(page, locale));
   if (!result.success) {
-    throw new Error(
-      `Invalid content for ${page} (${locale}): src/content/${locale}/ with the dashboard's published changes (${pageKey(page, locale)}):\n${z.prettifyError(result.error)}`,
-    );
+    throw new Error(`Invalid content for ${page} (${locale}) in src/content/${locale}/:\n${z.prettifyError(result.error)}`);
   }
   return result.data;
 };

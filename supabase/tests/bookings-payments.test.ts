@@ -154,7 +154,7 @@ describe("bookings and payments", () => {
     const addPayment = async (bookingId: string, order: string) => {
       await t.asOwner();
       const { rows } = await t.db.query<{ id: string }>(
-        "insert into public.payments (booking_id, razorpay_order_id, amount_paise, status) values ($1, $2, 329900, 'captured') returning id",
+        "insert into public.payments (booking_id, provider_order_id, amount_paise, status) values ($1, $2, 329900, 'captured') returning id",
         [bookingId, order],
       );
       const id = rows[0]?.id ?? "";
@@ -173,7 +173,7 @@ describe("bookings and payments", () => {
       await addPayment(booking, "order_meera");
 
       await t.asUser(meera);
-      expect((await t.db.query("select razorpay_order_id from public.payments")).rows).toEqual([{ razorpay_order_id: "order_meera" }]);
+      expect((await t.db.query("select provider_order_id from public.payments")).rows).toEqual([{ provider_order_id: "order_meera" }]);
       expect((await t.db.query("select amount_paise from public.refunds")).rows).toEqual([{ amount_paise: 164950 }]);
 
       await t.asUser(arjun);
@@ -181,7 +181,7 @@ describe("bookings and payments", () => {
       expect((await t.db.query("select 1 from public.refunds")).rows).toEqual([]);
 
       await t.asUser(owner);
-      expect((await t.db.query("select 1 from public.payments where razorpay_order_id = 'order_meera'")).rows).toHaveLength(1);
+      expect((await t.db.query("select 1 from public.payments where provider_order_id = 'order_meera'")).rows).toHaveLength(1);
     });
 
     it("can't be written from the website, even by the client", async () => {
@@ -201,7 +201,7 @@ describe("bookings and payments", () => {
       const { id: booking } = await book("2030-04-03T04:30:00Z", 25, { status: "confirmed" });
       await t.asOwner();
       await expect(
-        t.db.query("insert into public.payments (booking_id, razorpay_order_id, amount_paise, refunded_paise) values ($1, 'order_x', 1000, 2000)", [booking]),
+        t.db.query("insert into public.payments (booking_id, provider_order_id, amount_paise, refunded_paise) values ($1, 'order_x', 1000, 2000)", [booking]),
       ).rejects.toThrow(/check constraint/);
     });
   });

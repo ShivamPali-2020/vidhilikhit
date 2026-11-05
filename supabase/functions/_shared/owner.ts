@@ -3,6 +3,7 @@ import { z } from "zod";
 import { meetLink } from "../../../src/lib/booking-rules/meet.ts";
 import type {
   AddMeetRequest,
+  CampaignActionResponse,
   ConfirmRequest,
   CreateOwnerBookingRequest,
   CreateOwnerBookingResponse,
@@ -12,8 +13,10 @@ import type {
   OwnerTimesResponse,
   RefundRequest,
   RescheduleRequest,
+  SendCampaignRequest,
   ShareNotesRequest,
   ShareNotesResponse,
+  TestCampaignResponse,
   UpdateClientRequest,
   UpdateClientResponse,
 } from "../../../src/types/api.ts";
@@ -31,6 +34,7 @@ const confirmBody = z.object({ startsAt: z.iso.datetime().optional() }) satisfie
 const rescheduleBody = z.object({ startsAt: z.iso.datetime() }) satisfies z.ZodType<RescheduleRequest>;
 const shareNotesBody = z.object({ files: z.number().int().min(0).max(100) }) satisfies z.ZodType<ShareNotesRequest>;
 const addMeetBody = z.object({ url: z.string().max(300).optional() }) satisfies z.ZodType<AddMeetRequest>;
+const sendCampaignBody = z.object({ at: z.iso.datetime().optional() }) satisfies z.ZodType<SendCampaignRequest>;
 const refundBody = z.object({
   amountPaise: z.number().int().min(0).max(10_000_000),
   cancel: z.boolean(),
@@ -92,9 +96,10 @@ const allowedReturn = (env: BackendEnv, returnTo: string): string | null => {
  * - `POST /admin/bookings/:id/meet` (optionally `{ url }`): a meeting link for a confirmed session without one
  * - `POST /admin/bookings/:id/notes/share` (`{ files }`): emails the client that their session notes are ready
  * - `GET /admin/google`, `POST /admin/google/connect`, `POST /admin/google/disconnect` (connecting: owners only)
+ * - `POST /admin/campaigns/:id/send` (owners; optionally `{ at }`), `/cancel` (unschedule or stop), `/test` (to the owner)
  */
 export const ownerRoutes = (env: BackendEnv, fetcher: Fetch, service: BookingService) => {
-  const app = new Hono<{ Variables: { userId: string; owner: boolean } }>();
+  const app = new Hono<{ Variables: { userId: string; email: string; owner: boolean } }>();
 
   app.use("*", async (c, next) => {
     const token = bearerToken(c.req.header("Authorization"));
@@ -105,6 +110,7 @@ export const ownerRoutes = (env: BackendEnv, fetcher: Fetch, service: BookingSer
     if (role === "client") return c.json(failure("forbidden", "Only Siddhesh and his team can do this."), 403);
     if (!service.ready) return c.json(failure("not_configured", "Online booking isn't set up yet."), 503);
     c.set("userId", visitor.id);
+    c.set("email", visitor.email);
     c.set("owner", role === "owner");
     await next();
   });
@@ -169,6 +175,30 @@ export const ownerRoutes = (env: BackendEnv, fetcher: Fetch, service: BookingSer
     const body = clientBody.safeParse(await c.req.json().catch(() => null));
     if (!body.success) return c.json(failure("bad_request", "Check the client's details."), 400);
     return c.json({ ok: true, ...(await service.updateClient(body.data)) } satisfies UpdateClientResponse);
+  });
+
+  app.post("/campaigns/:id/send", async (c) => {
+    if (!c.get("owner")) return c.json(ownersOnly(), 403);
+    const id = c.req.param("id");
+    if (!UUID.test(id)) return c.json(failure("not_found", "No such campaign."), 404);
+    const body = sendCampaignBody.safeParse(await c.req.json().catch(() => ({})));
+    if (!body.success) return c.json(failure("bad_request", "That time isn't valid."), 400);
+    return c.json({ ok: true, ...(await service.marketing.schedule(id, body.data.at)) } satisfies CampaignActionResponse);
+  });
+
+  app.post("/campaigns/:id/cancel", async (c) => {
+    if (!c.get("owner")) return c.json(ownersOnly(), 403);
+    const id = c.req.param("id");
+    if (!UUID.test(id)) return c.json(failure("not_found", "No such campaign."), 404);
+    return c.json({ ok: true, ...(await service.marketing.cancel(id)) } satisfies CampaignActionResponse);
+  });
+
+  app.post("/campaigns/:id/test", async (c) => {
+    if (!c.get("owner")) return c.json(ownersOnly(), 403);
+    const id = c.req.param("id");
+    if (!UUID.test(id)) return c.json(failure("not_found", "No such campaign."), 404);
+    await service.marketing.test(id, c.get("email"), "");
+    return c.json({ ok: true, to: c.get("email") } satisfies TestCampaignResponse);
   });
 
   app.post("/bookings/:id/meet", async (c) => {

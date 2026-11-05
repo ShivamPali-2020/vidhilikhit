@@ -8,5 +8,5 @@ import published from "@/generated/published.json";
  */
 const documents = published as Record<string, unknown>;
 
-/** The published changes for one document key (`services`, `services:hi`, `page:home:en`…), or undefined. */
+/** The published changes for one document key (`site`, `services`, `services:hi`, `layout:home`…), or undefined. */
 export const publishedChanges = (key: string): unknown => documents[key];

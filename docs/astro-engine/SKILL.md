@@ -56,9 +56,7 @@ Meters run 2–5 (never a frightening 1). Lucky colour and number come from the 
 
 Pages bake the build day's readings; `useLiveRashifal` recalculates in the browser when the visitor's IST date is past the baked period. A daily rebuild (planned with the Supabase cron, Phase 3/4) keeps the HTML itself current for search engines.
 
-**Siddhesh's own readings** (`public.rashifal_overrides`, written on the dashboard's Rashifal page): for a rashi, language and period (`daily` for a day, so both the "today" and "tomorrow" tabs; `weekly` keyed by the Monday; `monthly` by "2026-11"), his text replaces the generated paragraphs (split on empty lines); the meters and lucky colour and number stay (`applyOverrides` in `src/lib/astro/rashifal-overrides.ts`, shared by the build, the browser and the dashboard). The build applies the ones it pulled (`published.rashifal_overrides`); `useLiveRashifal` also fetches the current period's from Supabase's REST API with the public key on every visit (`fetchOverrides`, no client library), so a saved reading shows at once without a rebuild. Anyone may read them; only admins write.
-
-**Editing the sentences:** the dashboard saves changes to `rashifal.json` as `rashifal:<lang>` drafts; after Publish the build writes them to `src/generated/rashifal.json` and `loadRashifalTemplates` lays them over the seed (`loadSeedRashifalTemplates` is the seed alone, for the editor). Placeholders must stay as in the seed; the editor checks.
+**Changing the words:** the readings are calculated only (the dashboard's Rashifal page and his own readings were removed on 2026-11-05). To change a sentence, edit `src/content/<lang>/rashifal.json`; placeholders must stay as in the English file (the content tests check).
 
 ## Birth places
 

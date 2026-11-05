@@ -23,6 +23,16 @@ export type BackendEnv = {
   resendApiKey: string;
   /** Sender of every email (`EMAIL_FROM`), e.g. `Vidhilikhit <no-reply@vidhilikhit.in>`; with Brevo it must be a sender verified there. */
   emailFrom: string;
+  /**
+   * Sender of marketing emails (`MARKETING_FROM`, optional; default `EMAIL_FROM`), e.g.
+   * `Siddhesh · Vidhilikhit <no-reply@vidhilikhit.in>`, so clients tell them apart from booking emails.
+   */
+  marketingFrom: string;
+  /**
+   * Marketing emails sent per day at most (`MARKETING_DAILY_LIMIT`, default 200), so Brevo's
+   * free 300 a day always leaves room for booking emails; bigger lists carry on the next day.
+   */
+  marketingDailyLimit: number;
   /** The website, for links and images in emails (`SITE_URL`), without a trailing slash. */
   siteUrl: string;
   /**
@@ -31,6 +41,8 @@ export type BackendEnv = {
    * `SUPABASE_SECRET_KEYS`; it never leaves the backend.
    */
   supabaseSecretKey: string;
+  /** The payment gateway new orders use (`PAYMENT_PROVIDER`, default `razorpay`; see `payments/index.ts`). */
+  paymentProvider: string;
   /** Razorpay API keys (`RAZORPAY_KEY_ID` is public; `RAZORPAY_KEY_SECRET` is not). Test keys until launch. */
   razorpayKeyId: string;
   razorpayKeySecret: string;
@@ -43,6 +55,14 @@ export type BackendEnv = {
   googleTokenKey: string;
   /** Scheduled jobs prove themselves with it (`CRON_SECRET`; the same value is in the database vault). */
   cronSecret: string;
+  /**
+   * The app's notifications (`push/push.ts`): the site's VAPID key pair
+   * (`VAPID_PUBLIC_KEY`, also the website's `NEXT_PUBLIC_VAPID_PUBLIC_KEY`;
+   * `VAPID_PRIVATE_KEY`, secret), made by `scripts/vapid-keys.mjs`. Without
+   * them no notification is sent.
+   */
+  vapidPublicKey: string;
+  vapidPrivateKey: string;
   /**
    * Cloudflare's deploy hook for the website (`DEPLOY_HOOK_URL`, Workers &
    * Pages → vidhilikhit → Settings → Builds → Deploy Hooks): publishing in the
@@ -86,6 +106,12 @@ const secretKey = (source: Record<string, string | undefined>): string => {
   return source.SUPABASE_SERVICE_ROLE_KEY ?? "";
 };
 
+/** A whole number from 0 to 10,000 (0 stops marketing emails); 200 when unset or not a number. */
+const dailyLimit = (value: string | undefined): number => {
+  const count = Number(value);
+  return value?.trim() && Number.isInteger(count) && count >= 0 ? Math.min(count, 10_000) : 200;
+};
+
 /** Builds the settings from raw environment variables. */
 export const readEnv = (source: Record<string, string | undefined>, runtime: string): BackendEnv => ({
   runtime,
@@ -98,8 +124,11 @@ export const readEnv = (source: Record<string, string | undefined>, runtime: str
   brevoApiKey: source.BREVO_API_KEY ?? "",
   resendApiKey: source.RESEND_API_KEY ?? "",
   emailFrom: source.EMAIL_FROM || DEFAULT_EMAIL_FROM,
+  marketingFrom: source.MARKETING_FROM || source.EMAIL_FROM || DEFAULT_EMAIL_FROM,
+  marketingDailyLimit: dailyLimit(source.MARKETING_DAILY_LIMIT),
   siteUrl: (source.SITE_URL ?? "").replace(/\/$/, ""),
   supabaseSecretKey: secretKey(source),
+  paymentProvider: (source.PAYMENT_PROVIDER ?? "").trim().toLowerCase() || "razorpay",
   razorpayKeyId: source.RAZORPAY_KEY_ID ?? "",
   razorpayKeySecret: source.RAZORPAY_KEY_SECRET ?? "",
   razorpayWebhookSecret: source.RAZORPAY_WEBHOOK_SECRET ?? "",
@@ -107,5 +136,7 @@ export const readEnv = (source: Record<string, string | undefined>, runtime: str
   googleClientSecret: source.GOOGLE_CLIENT_SECRET ?? "",
   googleTokenKey: source.GOOGLE_TOKEN_KEY ?? "",
   cronSecret: source.CRON_SECRET ?? "",
+  vapidPublicKey: (source.VAPID_PUBLIC_KEY ?? "").trim(),
+  vapidPrivateKey: (source.VAPID_PRIVATE_KEY ?? "").trim(),
   deployHookUrl: source.DEPLOY_HOOK_URL ?? "",
 });

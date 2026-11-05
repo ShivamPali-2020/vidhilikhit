@@ -1,5 +1,10 @@
 import { getPublicEnv } from "@/config/env";
 import type {
+  CampaignActionResponse,
+  SendCampaignRequest,
+  SubscriptionRequest,
+  SubscriptionResponse,
+  TestCampaignResponse,
   ApiErrorBody,
   AvailabilityResponse,
   BookingCheckoutResponse,
@@ -17,6 +22,8 @@ import type {
   PaymentCheckResponse,
   PublishResponse,
   PublishStatusResponse,
+  PushSubscribeRequest,
+  PushUnsubscribeRequest,
   RefundRequest,
   ShareNotesResponse,
   UpdateClientRequest,
@@ -127,4 +134,21 @@ export const api = {
   publishStatus: (token: string) => request<PublishStatusResponse>("/content/publish", { headers: auth(token) }),
   /** Admins: makes every saved draft live and rebuilds the site. */
   publish: (token: string) => post<PublishResponse>("/content/publish", {}, token),
+
+  /** Signed in: this device gets the app's notifications. */
+  pushSubscribe: (body: PushSubscribeRequest, token: string) => post<{ ok: true }>("/push/subscribe", body, token),
+  /** Signed in: this device stops getting them. */
+  pushUnsubscribe: (body: PushUnsubscribeRequest, token: string) => post<{ ok: true }>("/push/unsubscribe", body, token),
+
+  /** The unsubscribe page: no more marketing emails for the link's email. */
+  unsubscribe: (body: SubscriptionRequest) => post<SubscriptionResponse>("/marketing/unsubscribe", body),
+  /** The unsubscribe page's "Subscribe again". */
+  resubscribe: (body: SubscriptionRequest) => post<SubscriptionResponse>("/marketing/resubscribe", body),
+
+  /** Owners: sends a campaign now, or schedules it (`at`). */
+  sendCampaign: (id: string, body: SendCampaignRequest, token: string) => post<CampaignActionResponse>(`/admin/campaigns/${id}/send`, body, token),
+  /** Owners: unschedules a campaign, or stops one going out. */
+  cancelCampaign: (id: string, token: string) => post<CampaignActionResponse>(`/admin/campaigns/${id}/cancel`, {}, token),
+  /** Owners: the campaign to their own inbox, as a test. */
+  testCampaign: (id: string, token: string) => post<TestCampaignResponse>(`/admin/campaigns/${id}/test`, {}, token),
 };

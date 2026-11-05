@@ -20,10 +20,12 @@ supabase/functions/
   _shared/owner.ts  /admin/* (new booking, confirm, reschedule, times, decline, refund, client details, Google connect) and GET /google/callback
   _shared/publish.ts  /content/publish: the dashboard's drafts go live, then Cloudflare's deploy hook rebuilds the site
   _shared/content.ts  what's live in the content store: consultations (published prices, hidden ones) and their names
-  _shared/jobs.ts   POST /webhooks/razorpay and POST /cron/sweep
+  _shared/jobs.ts   POST /webhooks/<gateway> (Razorpay: /webhooks/razorpay) and POST /cron/sweep
   _shared/booking-service.ts  what a booking goes through (shared by the routes above)
   _shared/supabase.ts  REST access with the secret key; who a token belongs to; is_admin(), my_role() (roleOf)
-  _shared/razorpay.ts  orders (manual capture), capture, refunds, signature checks
+  _shared/payments/  the payment gateway as a plug-in: provider.ts (the contract), razorpay.ts (orders with manual capture, capture, refunds, Checkout's signature, the webhook), index.ts (which gateway: PAYMENT_PROVIDER) — docs/booking-payments/SKILL.md → Payment providers
+  _shared/push/     the app's notifications: push.ts (who gets what), webpush.ts (encryption + VAPID, Web Crypto only), push-copy.ts (words), routes.ts (/push/subscribe, /push/unsubscribe) — docs/app/SKILL.md
+  _shared/marketing/ email marketing: marketing.ts (subscribing from a booking, who a campaign goes to: everyone subscribed, chosen, Loyal or a tag, worked out when it sends; scheduling, batches within the daily limit, unsubscribe), marketing-email.ts (the email, from the notes editor's text), marketing-copy.ts (words around it, en/hi/mr), routes.ts (/marketing/unsubscribe, /marketing/resubscribe) — docs/dashboard/SKILL.md → Campaigns
   _shared/google.ts  OAuth connect (state signed), busy times, events with Meet links
   _shared/crypto.ts  HMAC, constant-time compare, AES-GCM (Web Crypto only)
   _shared/http.ts   Fetch type, error body, bearer token, UUID check
@@ -75,8 +77,12 @@ Secrets in use:
 - `RESEND_API_KEY`: Resend key with sending access, used only while there is no Brevo key (its test sender reaches only the account's own email). With neither key, emails are off: the welcome route answers 503, and bookings work without emails.
 - `SITE_URL`: the website, for links and images in emails.
 - `EMAIL_FROM`: the sender, `Vidhilikhit <no-reply@vidhilikhit.in>` with Brevo (it must be a verified sender there); without it, Resend's test sender.
+- `MARKETING_FROM` (optional): the sender of marketing emails, e.g. `Siddhesh · Vidhilikhit <no-reply@vidhilikhit.in>` (a verified Brevo sender); without it, `EMAIL_FROM`.
+- `MARKETING_DAILY_LIMIT` (optional, default 200): marketing emails per India day at most, so Brevo's free 300 a day leaves room for booking emails; `0` stops them.
 - `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`: test keys until launch (booking routes answer 503 without them).
 - `RAZORPAY_WEBHOOK_SECRET`: checks the webhook's signature.
+- `PAYMENT_PROVIDER`: the gateway new orders use (`razorpay`, the default and only one so far). An id the backend doesn't know turns payments off. Each payment keeps the gateway it was made with.
+- `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`: the app's notification keys, made by `node scripts/vapid-keys.mjs` (docs/app/SKILL.md). Without them no notification is sent.
 - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`: the calendar's OAuth client (its own Google Cloud project, "Vidhilikhit Calendar"; redirect URI `…/functions/v1/api/google/callback`).
 - `GOOGLE_TOKEN_KEY`: 32 random bytes, base64. It encrypts the saved refresh token (AES-GCM) and signs the connect `state`. Changing it means connecting Google again.
 - `CRON_SECRET`: the sweep's header. The same value is in the database vault as `cron_secret`.
@@ -92,8 +98,8 @@ Never commit secrets; never put them in `NEXT_PUBLIC_*`.
 | `GET /api/health` | anyone | Is the backend up |
 | `POST /api/account/welcome` | signed-in visitor (`Authorization: Bearer <access token>`) | Sends the welcome email once per account (`docs/supabase/SKILL.md` → Welcome email). Acts with the visitor's own session; tests stand in for Supabase and Resend through the `fetch` passed to `createApp` |
 | `GET /api/bookings/availability?service=<slug>` | anyone | Open times to the end of the booking window (rules: `booking.config.ts` with the dashboard's saved `availability` laid over it − confirmed sessions with their gap − `time_off` − Google busy times) |
-| `POST /api/bookings/order` | anyone (signed in: the booking joins the account) | Validates (zod), re-checks the time, holds it 10 min, creates the Razorpay order (manual capture, the published price) |
-| `POST /api/bookings/verify` | anyone | Checkout's result; signature checked; booking → awaiting approval, emails client + owners |
+| `POST /api/bookings/order` | anyone (signed in: the booking joins the account) | Validates (zod), re-checks the time, holds it 10 min, creates the gateway's order (Razorpay: manual capture; the published price) With `marketing: true` (the tick box) the email is subscribed to marketing emails. |
+| `POST /api/bookings/verify` | anyone | `{ bookingId, result }`: the payment window's result as the gateway gave it (Razorpay: order id, payment id, signature), checked by that gateway (`verifyResult`); booking → awaiting approval, emails client + owners |
 | `GET /api/bookings/:id` | anyone with the id | The status page's view (no contact details); `payment.failureReason` is Razorpay's reason for the last failed attempt |
 | `GET /api/bookings/:id/payment` | anyone with the id | The client's "Checking your payment" screen (asked every 4 s for up to 3 min): while a booking made in the last 2 days still waits for its payment, asks Razorpay (`GET /orders/:id/payments`) and records what it says — a payment that went through moves the booking on as the webhook would, a failure keeps its reason — so the answer doesn't depend on the webhook. `{ state: "paid" \| "failed" \| "pending", booking }`; Razorpay unreachable: `pending` |
 | `POST /api/bookings/:id/cancel` | the booking's own account | Releases a held payment or refunds a charged one under the policy |
@@ -113,8 +119,14 @@ Never commit secrets; never put them in `NEXT_PUBLIC_*`.
 | `GET /api/content/publish` | owners and the team | Whether a deploy hook is set |
 | `POST /api/content/publish` | owners and the team | Every saved draft goes live (`publish_content()`, logged in `content_publishes`), then the deploy hook rebuilds the site: `{ publishedAt, keys, build: "started" \| "not_configured" \| "failed" }` |
 | `GET /api/google/callback` | Google (signed `state`) | Saves the connection (encrypted) and returns to the account page with `?google=…` |
-| `POST /api/webhooks/razorpay` | Razorpay (signature) | Payment authorised / captured / failed (with Razorpay's `error_description`, kept as `failure_reason`), refunds settling |
-| `POST /api/cron/sweep` | `pg_cron` (`x-cron-secret`) | Unpaid orders, overdue confirmations, finished sessions, reminder and review request emails; keeps the project awake |
+| `POST /api/webhooks/<gateway>` (`/razorpay`) | the gateway (its signature, `parseWebhook`) | Payment authorised / captured / failed (with Razorpay's `error_description`, kept as `failure_reason`), refunds settling |
+| `POST /api/push/subscribe`, `POST /api/push/unsubscribe` | signed-in visitor | This device's notifications on or off (`PushSubscribeRequest`, `PushUnsubscribeRequest`; `503 not_configured` without VAPID keys); docs/app/SKILL.md |
+| `POST /api/admin/campaigns/:id/send` | owners only | Optionally `{ at }` (within 60 days): checks the draft (`empty`, `no_recipients`, `bad_time`, `not_draft`, `not_configured`), schedules it, and when it's due now starts sending at once (`CampaignActionResponse`) |
+| `POST /api/admin/campaigns/:id/cancel` | owners only | A scheduled campaign back to a draft, or one going out stopped (the rest skipped) |
+| `POST /api/admin/campaigns/:id/test` | owners only | The campaign to the owner's own email, marked "[Test]" (`TestCampaignResponse`) |
+| `POST /api/marketing/unsubscribe` | anyone with the link's token | `{ token, campaign? }` (the unsubscribe page) or `?t=…&c=…` (a mail app's one-click button): no more marketing emails, counted on the campaign (`404 not_found` for an unknown token). `GET` with `?t=` only redirects to the website's unsubscribe page |
+| `POST /api/marketing/resubscribe` | anyone with the link's token | `{ token }`: "Subscribe again" |
+| `POST /api/cron/sweep` | `pg_cron` (`x-cron-secret`) | Unpaid orders, overdue confirmations, finished sessions, reminder and review request emails, the next batch of campaigns going out (`campaignEmails`); keeps the project awake |
 
 Booking errors are thrown as `BookingProblem(status, code, message)` and turned into `ApiErrorBody` centrally (`app.onError`). Details: `docs/booking-payments/SKILL.md`.
 

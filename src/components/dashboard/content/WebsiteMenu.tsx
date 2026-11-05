@@ -23,7 +23,7 @@ type WebsiteMenuProps = {
 /**
  * The top of the Pages list: every page that can be switched off (the free
  * tools and the marketing pages), each with its switch. A switch saves at once
- * into the shared `pages` draft (the same one the page editor's switch uses);
+ * into the shared `pages` draft (the same one a page's own switch uses);
  * after Publish the page leaves the menus, the footer, the Home page and Google.
  */
 export function WebsiteMenu({ pages, hidden, liveHidden, onChange }: WebsiteMenuProps) {
@@ -41,7 +41,7 @@ export function WebsiteMenu({ pages, hidden, liveHidden, onChange }: WebsiteMenu
     onChange(optimistic);
     setBusy(true);
     try {
-      // The document is shared with the page editor: change this page in its latest draft.
+      // The document is shared with each page's own switch: change this page in its latest draft.
       const [latest] = await loadDocuments(["pages"]);
       const next = new Set<string>(((latest?.draft ?? {}) as PagesDocument).hidden ?? []);
       if (on) next.delete(feature);

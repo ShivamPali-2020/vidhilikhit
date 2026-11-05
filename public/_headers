@@ -31,3 +31,12 @@
 # Birth-place list for the free tools; versioned in its name (places-v1), so a week is safe.
 /data/*
   Cache-Control: public, max-age=604800
+
+# The app's service worker must always be the newest (it shows notifications); never cached.
+/sw.js
+  Cache-Control: no-cache
+  Service-Worker-Allowed: /
+
+# App icons and the manifest's pictures.
+/app/*
+  Cache-Control: public, max-age=86400

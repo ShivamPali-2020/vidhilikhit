@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { DashboardBooking, PaymentEntry } from "@/types";
-import { clientsFrom, netPaise, paymentsCsv } from "./clients";
+import type { DashboardBooking } from "@/types";
+import { clientsFrom, netPaise } from "./clients";
 
 const NOW = Date.parse("2026-11-10T12:00:00Z");
 const booking = (id: string, email: string, startsAt: string, status: DashboardBooking["status"], payment: DashboardBooking["payment"], extra: Partial<DashboardBooking> = {}): DashboardBooking => ({
@@ -30,7 +30,7 @@ const booking = (id: string, email: string, startsAt: string, status: DashboardB
   payment,
   ...extra,
 });
-const charged = { status: "captured" as const, refundedPaise: 0, razorpayPaymentId: "pay_1", method: "upi", failureReason: null, failedAt: null };
+const charged = { status: "captured" as const, refundedPaise: 0, providerPaymentId: "pay_1", method: "upi", failureReason: null, failedAt: null };
 
 describe("clients", () => {
   it("are grouped by email with their sessions, money and what's next", () => {
@@ -79,39 +79,5 @@ describe("clients", () => {
     expect(netPaise({ status: "captured", refundedPaise: 100_000 }, 329_900)).toBe(229_900);
     expect(netPaise({ status: "authorized", refundedPaise: 0 }, 329_900)).toBe(0);
     expect(netPaise(null, 329_900)).toBe(0);
-  });
-});
-
-describe("payments CSV", () => {
-  it("has one row per payment, rupees with two decimals, and safe cells", () => {
-    const payment: PaymentEntry = {
-      id: "p1",
-      bookingId: "1",
-      reference: "VL-ABC123",
-      clientName: 'Asha "Ash", Patil',
-      clientEmail: "asha@example.com",
-      serviceSlug: "career-consultation",
-      startsAt: "2026-11-01T05:00:00Z",
-      amountPaise: 329_900,
-      refundedPaise: 100_000,
-      status: "captured",
-      method: "upi",
-      razorpayPaymentId: "pay_1",
-      createdAt: "2026-10-30T05:00:00Z",
-      capturedAt: "2026-10-31T05:00:00Z",
-      failureReason: null,
-      failedAt: null,
-      clientPhone: "+919876543210",
-      refunds: [],
-    };
-    const csv = paymentsCsv(
-      [payment, { ...payment, id: "p2", clientName: "=HYPERLINK(1)", status: "authorized", capturedAt: null }],
-      { headers: ["Paid", "Reference", "Client", "Email", "Consultation", "Session", "Amount", "Refunded", "Net", "Status", "Method", "Razorpay"], statuses: { captured: "Charged", authorized: "Held" }, serviceName: () => "Career" },
-      (instant) => instant.slice(0, 10),
-    );
-    const lines = csv.split("\r\n");
-    expect(lines[1]).toBe('2026-10-31,VL-ABC123,"Asha ""Ash"", Patil",asha@example.com,Career,2026-11-01,3299.00,1000.00,2299.00,Charged,upi,pay_1');
-    expect(lines[2]).toContain("2026-10-30,VL-ABC123,'=HYPERLINK(1)");
-    expect(lines[2]).toContain(",0.00,Held,");
   });
 });

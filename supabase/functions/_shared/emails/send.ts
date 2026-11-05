@@ -17,6 +17,9 @@ export const parseSender = (from: string): { name?: string; email: string } => {
   return match ? { ...(match[1] ? { name: match[1] } : {}), email: match[2] ?? "" } : { email: from.trim() };
 };
 
+/** What a marketing email adds: its own sender, and headers such as `List-Unsubscribe`. */
+export type SendOptions = { from?: string; headers?: Record<string, string> };
+
 /**
  * Sends one email and says whether the service took it. It never throws: a
  * failed email mustn't undo a booking. `key` names the email (`received-<id>`):
@@ -24,7 +27,7 @@ export const parseSender = (from: string): { name?: string; email: string } => {
  * each email once (the booking moves and the welcome claim make sure of it),
  * and its first word becomes a tag to find emails in Brevo's logs.
  */
-export const sendEmail = async (env: BackendEnv, fetcher: Fetch, to: string, email: RenderedEmail, key: string): Promise<boolean> => {
+export const sendEmail = async (env: BackendEnv, fetcher: Fetch, to: string, email: RenderedEmail, key: string, options: SendOptions = {}): Promise<boolean> => {
   const provider = emailProvider(env);
   if (!provider || !to) return false;
   try {
@@ -34,18 +37,26 @@ export const sendEmail = async (env: BackendEnv, fetcher: Fetch, to: string, ema
             method: "POST",
             headers: { "api-key": env.brevoApiKey, "Content-Type": "application/json", Accept: "application/json" },
             body: JSON.stringify({
-              sender: parseSender(env.emailFrom),
+              sender: parseSender(options.from ?? env.emailFrom),
               to: [{ email: to }],
               subject: email.subject,
               htmlContent: email.html,
               textContent: email.text,
               tags: [key.split("-")[0] ?? "email"],
+              ...(options.headers ? { headers: options.headers } : {}),
             }),
           })
         : await fetcher("https://api.resend.com/emails", {
             method: "POST",
             headers: { Authorization: `Bearer ${env.resendApiKey}`, "Content-Type": "application/json", "Idempotency-Key": key },
-            body: JSON.stringify({ from: env.emailFrom, to: [to], subject: email.subject, html: email.html, text: email.text }),
+            body: JSON.stringify({
+              from: options.from ?? env.emailFrom,
+              to: [to],
+              subject: email.subject,
+              html: email.html,
+              text: email.text,
+              ...(options.headers ? { headers: options.headers } : {}),
+            }),
           });
     if (!response.ok) {
       console.error(`email ${key} failed (${provider}): ${response.status} ${await response.text()}`);

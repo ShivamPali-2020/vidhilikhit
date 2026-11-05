@@ -17,6 +17,7 @@ import { rememberLocale } from "@/lib/i18n/remember-locale";
 import { at } from "@/lib/utils/at";
 import { cn } from "@/lib/utils/cn";
 import type { Locale, NavItem, UiDictionary } from "@/types";
+import { InstallApp } from "../app/InstallApp";
 import { buttonClasses } from "../Button";
 import { LocalizedLink } from "../LocalizedLink";
 import { ThemeToggle } from "../ThemeToggle";
@@ -263,6 +264,7 @@ export function MenuSheet({ locale, dict, tools, extras, cta, rashiNames, trigge
                 </a>
               </div>
             </div>
+            <InstallApp labels={dict.app} look="row" className="mt-3 border border-border bg-surface" />
           </div>
 
           <div className="flex shrink-0 items-center justify-between gap-3 border-t border-border px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">

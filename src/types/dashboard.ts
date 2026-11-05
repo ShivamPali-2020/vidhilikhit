@@ -57,13 +57,14 @@ export type BookableService = {
   hidden: boolean;
 };
 
-/** A booking's Razorpay payment. */
+/** A booking's online payment. */
 export type DashboardPayment = {
   status: PaymentStatus;
   refundedPaise: number;
-  razorpayPaymentId: string | null;
+  /** The payment's id at its gateway (Razorpay's `pay_…`). */
+  providerPaymentId: string | null;
   method: string | null;
-  /** Why the last attempt failed (Razorpay's words), and when. */
+  /** Why the last attempt failed (the gateway's words), and when. */
   failureReason: string | null;
   failedAt: string | null;
 };
@@ -118,7 +119,7 @@ export type SavedAvailability = {
 
 /** One document of the content store (`public.site_content`): its saved changes and what's live. */
 export type ContentDocument = {
-  /** `site`, `services`, `services:<lang>`, `page:<page>:<lang>`. */
+  /** `site`, `services`, `services:<lang>`, `pages`, `layout:<page>`. */
   key: string;
   /** Saved changes from the seed (being edited). */
   draft: Record<string, unknown>;
@@ -179,29 +180,6 @@ export type ClientSummary = {
   services: string[];
 };
 
-/** One payment with its booking and refunds (the Payments page). */
-export type PaymentEntry = {
-  id: string;
-  bookingId: string;
-  reference: string;
-  clientName: string;
-  clientEmail: string;
-  serviceSlug: string;
-  startsAt: string;
-  amountPaise: number;
-  refundedPaise: number;
-  status: PaymentStatus;
-  method: string | null;
-  razorpayPaymentId: string | null;
-  createdAt: string;
-  capturedAt: string | null;
-  /** A failed attempt: Razorpay's reason and when (the client's phone, to follow up). */
-  failureReason: string | null;
-  failedAt: string | null;
-  clientPhone: string;
-  refunds: DashboardRefund[];
-};
-
 /** A private note from the team (`public.team_notes`). */
 export type TeamNote = {
   id: string;
@@ -221,14 +199,52 @@ export type SessionFile = {
   type: string;
 };
 
-/** A reading Siddhesh wrote for a rashi and period (shown instead of the calculated words). */
-export type WrittenReading = {
+
+/** Someone who said yes (or later no) to marketing emails (`public.email_subscribers`, owners only). */
+export type Subscriber = {
+  email: string;
+  name: string;
+  locale: Locale;
+  subscribed: boolean;
+  /** How it last changed: the booking tick box, their account page, the team, or the email's unsubscribe link. */
+  changedBy: "booking" | "account" | "team" | "link";
+  changedAt: string;
+};
+
+/** What a campaign is: offers, greetings, newsletters, blog posts or business updates (for the list). */
+export type CampaignKind = "offer" | "greeting" | "newsletter" | "blog" | "update";
+
+/** A marketing email (`public.email_campaigns`) with its counts. */
+export type Campaign = {
   id: string;
-  period: "daily" | "weekly" | "monthly";
-  /** "2026-11-01", the week's Monday, or "2026-11". */
-  periodKey: string;
-  rashi: number;
-  lang: Locale;
-  text: string;
+  kind: CampaignKind;
+  subject: string;
+  body: string;
+  /** Everyone subscribed, the chosen emails, the Loyal clients or a tag's (still only those subscribed when it sends). */
+  audience: "all" | "chosen" | "loyal" | "tag";
+  chosen: string[];
+  /** The tag (audience `tag`); null once the tag is removed. */
+  tagId: string | null;
+  status: "draft" | "scheduled" | "sending" | "sent" | "cancelled";
+  sendAt: string | null;
+  startedAt: string | null;
+  finishedAt: string | null;
+  recipients: number;
+  sent: number;
+  failed: number;
+  unsubscribed: number;
+  createdAt: string;
   updatedAt: string;
+};
+
+/** A tag owners put clients in (`public.client_tags`). */
+export type ClientTag = { id: string; name: string };
+
+/** Everyone's tags and owners' Loyal choices, by email (`client_tag_members`, `client_loyalty`). */
+export type ClientTypes = {
+  tags: ClientTag[];
+  /** Tag ids by email. */
+  members: Map<string, string[]>;
+  /** An owner's choice about Loyal, by email (otherwise the session count decides). */
+  loyalty: Map<string, boolean>;
 };

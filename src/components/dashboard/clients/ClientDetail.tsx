@@ -13,6 +13,8 @@ import { useDashboard } from "../DashboardShell";
 import { TeamNotes } from "../notes/TeamNotes";
 import { amountLabel, ContactLinks, dotted, IST, StatusPill } from "../parts";
 import { Panel } from "../ui/controls";
+import { ClientMarketing } from "./ClientMarketing";
+import { ClientTypes } from "./ClientTypes";
 import { EditClient } from "./EditClient";
 
 type Load =
@@ -28,7 +30,9 @@ const birthLine = (birth: BirthDetails) => [birth.name, formatLongDate(birth.dat
  * One client (`/dashboard/client/?email=…`): how to reach them, their totals
  * (owners), birth details, every booking (each opens), the team's private
  * notes, and the reviews they sent. Owners edit their contact details
- * (`EditClient`), saved on every booking of theirs.
+ * (`EditClient`), saved on every booking of theirs, their type (Loyal and
+ * tags, `ClientTypes`; the team sees it) and their marketing emails
+ * (`ClientMarketing`).
  */
 export function ClientDetail({ serviceNames }: { serviceNames: Record<string, string> }) {
   const { content, isOwner } = useDashboard();
@@ -200,6 +204,8 @@ export function ClientDetail({ serviceNames }: { serviceNames: Record<string, st
           ) : null}
         </div>
         <div className="space-y-5">
+          <ClientTypes key={`types-${summary.email}`} email={summary.email} name={summary.name} sessions={summary.sessions} />
+          {isOwner ? <ClientMarketing key={summary.email} email={summary.email} name={summary.name} /> : null}
           <TeamNotes clientEmail={summary.email} references={references} />
           <Panel title={c.reviews}>
             {reviews.length === 0 ? (

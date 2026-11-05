@@ -36,6 +36,7 @@ export async function AccountSection({ id, content, locale }: SectionProps<Accou
           serviceNames={serviceNames}
           languages={languages}
           rashiNames={names.rashis.map((rashi) => rashi.name)}
+          appLabels={dict.app}
         />
       </Container>
     </section>

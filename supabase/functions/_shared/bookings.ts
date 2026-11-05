@@ -8,11 +8,11 @@ import type {
   PaymentCheckResponse,
   CreateOrderRequest,
   UpdateBookingDetailsRequest,
+  VerifyPaymentRequest,
 } from "../../../src/types/api.ts";
 import type { BookingService } from "./booking-service.ts";
 import type { BackendEnv } from "./env.ts";
 import { bearerToken, failure, UUID, type Fetch } from "./http.ts";
-import { checkoutSignatureOk, ORDER_ID, PAYMENT_ID } from "./razorpay.ts";
 import { visitorFrom } from "./supabase.ts";
 
 const birth = z.object({
@@ -48,6 +48,7 @@ const orderBody = z.object({
     phone: z.string().regex(PHONE),
   }),
   details: detailsSchema,
+  marketing: z.boolean().optional(),
 }) satisfies z.ZodType<CreateOrderRequest>;
 
 const detailsBody = z.object({
@@ -57,20 +58,19 @@ const detailsBody = z.object({
 
 const verifyBody = z.object({
   bookingId: z.string().regex(UUID),
-  orderId: z.string().regex(ORDER_ID),
-  paymentId: z.string().regex(PAYMENT_ID),
-  signature: z.string().regex(/^[a-f0-9]{64}$/),
-});
+  // The payment window's result as the gateway gave it; that gateway checks it.
+  result: z.record(z.string().max(40), z.string().max(400)).refine((result) => Object.keys(result).length <= 12),
+}) satisfies z.ZodType<VerifyPaymentRequest>;
 
 /**
  * Public booking routes (the booking and status pages):
  * - `GET /bookings/availability?service=<slug>`: open times, today to the end of the booking window.
- * - `POST /bookings/order`: holds a time and makes the Razorpay order. A
+ * - `POST /bookings/order`: holds a time and makes the payment gateway's order. A
  *   signed-in visitor's booking goes straight into their account; a guest's
  *   joins it later by email.
- * - `POST /bookings/verify`: Checkout's success, checked by its signature.
+ * - `POST /bookings/verify`: the payment window's success, checked with its gateway.
  * - `GET /bookings/:id`: the status page (the id is a long random UUID).
- * - `GET /bookings/:id/payment`: how the payment stands, asking Razorpay too (the "checking your payment" screen).
+ * - `GET /bookings/:id/payment`: how the payment stands, asking the gateway too (the "checking your payment" screen).
  * - `GET /bookings/:id/checkout`: paying a payment link Siddhesh sent (its status page's Pay button).
  * - `POST /bookings/:id/cancel`: the client cancels their own booking.
  * - `POST /bookings/:id/details`: the client changes what they shared, or their WhatsApp number, before the session.
@@ -100,13 +100,13 @@ export const bookingRoutes = (env: BackendEnv, fetcher: Fetch, service: BookingS
   app.post("/verify", async (c) => {
     const parsed = verifyBody.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json(failure("bad_request", "Missing payment details."), 400);
-    const { bookingId, orderId, paymentId, signature } = parsed.data;
-    if (!(await checkoutSignatureOk(env.razorpayKeySecret, orderId, paymentId, signature))) {
-      return c.json(failure("bad_signature", "The payment couldn't be verified."), 400);
-    }
+    const { bookingId, result } = parsed.data;
     const payment = await service.paymentOf(bookingId);
-    if (!payment || payment.razorpay_order_id !== orderId) return c.json(failure("not_found", "No such booking."), 404);
-    const booking = await service.recordAuthorization(orderId, paymentId, null);
+    if (!payment) return c.json(failure("not_found", "No such booking."), 404);
+    const paid = await service.gatewayOf(payment).verifyResult(result);
+    if (!paid) return c.json(failure("bad_signature", "The payment couldn't be verified."), 400);
+    if (paid.orderId !== payment.provider_order_id) return c.json(failure("not_found", "No such booking."), 404);
+    const booking = await service.recordAuthorization(payment.provider, paid.orderId, paid.paymentId, null);
     if (!booking) return c.json(failure("not_found", "No such booking."), 404);
     return c.json({ ok: true, booking } satisfies BookingResponse);
   });

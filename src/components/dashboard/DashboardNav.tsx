@@ -7,11 +7,10 @@ import {
   ExternalLink,
   FileText,
   House,
-  IndianRupee,
   LayoutGrid,
   LogOut,
+  Megaphone,
   MessageSquareQuote,
-  MoonStar,
   Settings2,
   Sparkles,
   Users,
@@ -21,6 +20,7 @@ import {
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { InstallApp } from "@/components/common/app/InstallApp";
 import { Logo } from "@/components/common/logo/Logo";
 import { PublishCard } from "./publish/PublishControls";
 import { i18nConfig } from "@/config/i18n.config";
@@ -28,7 +28,7 @@ import { fillTemplate } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
 import type { DashboardContent } from "./dashboard.schema";
 
-type NavKey = "home" | "bookings" | "clients" | "payments" | "availability" | "services" | "pages" | "reviews" | "rashifal" | "team" | "settings";
+type NavKey = "home" | "bookings" | "clients" | "campaigns" | "availability" | "services" | "pages" | "reviews" | "team" | "settings";
 
 /** What the navigation counts: requests to confirm (on Bookings) and reviews waiting (on Reviews). */
 export type NavCounts = { bookings: number; reviews: number };
@@ -42,7 +42,7 @@ type NavItem = {
   matches: (path: string) => boolean;
   /** Which count shows on it. */
   badge?: keyof NavCounts;
-  /** Only owners see it (money, the team, the business settings). */
+  /** Only owners see it (the team, the business settings, marketing emails). */
   ownerOnly?: true;
 };
 
@@ -51,12 +51,11 @@ const NAV: readonly NavItem[] = [
   { key: "home", href: "/dashboard/", icon: House, group: "work", matches: (path) => path === "/dashboard" || path === "/dashboard/" },
   { key: "bookings", href: "/dashboard/bookings/", icon: CalendarDays, group: "work", badge: "bookings", matches: (path) => path.startsWith("/dashboard/booking") },
   { key: "clients", href: "/dashboard/clients/", icon: Contact, group: "work", matches: (path) => path.startsWith("/dashboard/client") },
+  { key: "campaigns", href: "/dashboard/campaigns/", icon: Megaphone, group: "work", ownerOnly: true, matches: (path) => path.startsWith("/dashboard/campaign") },
   { key: "availability", href: "/dashboard/availability/", icon: Clock3, group: "setup", matches: (path) => path.startsWith("/dashboard/availability") },
-  { key: "payments", href: "/dashboard/payments/", icon: IndianRupee, group: "work", ownerOnly: true, matches: (path) => path.startsWith("/dashboard/payments") },
   { key: "services", href: "/dashboard/services/", icon: Sparkles, group: "website", matches: (path) => path.startsWith("/dashboard/service") },
   { key: "pages", href: "/dashboard/pages/", icon: FileText, group: "website", matches: (path) => path.startsWith("/dashboard/page") },
   { key: "reviews", href: "/dashboard/reviews/", icon: MessageSquareQuote, group: "website", badge: "reviews", matches: (path) => path.startsWith("/dashboard/reviews") },
-  { key: "rashifal", href: "/dashboard/rashifal/", icon: MoonStar, group: "website", matches: (path) => path.startsWith("/dashboard/rashifal") },
   { key: "team", href: "/dashboard/team/", icon: Users, group: "setup", ownerOnly: true, matches: (path) => path.startsWith("/dashboard/team") },
   { key: "settings", href: "/dashboard/settings/", icon: Settings2, group: "setup", ownerOnly: true, matches: (path) => path.startsWith("/dashboard/settings") },
 ];
@@ -139,6 +138,7 @@ export function DashboardSidebar({ content, counts, person, signingOut, onSignOu
       </nav>
       <PublishCard />
       <div className="space-y-1 border-t border-border p-3">
+        <InstallApp labels={content.app} look="row" />
         <a href={siteHome} className={itemClass(false)}>
           <ExternalLink className="size-[1.15rem] shrink-0 text-accent-ink" aria-hidden />
           {content.nav.site}
@@ -315,6 +315,7 @@ export function DashboardTabBar({ content, counts, person, signingOut, onSignOut
               </a>
             </li>
           </ul>
+          <InstallApp labels={content.app} look="row" className="mt-3 border border-border bg-surface" />
           <button
             type="button"
             onClick={onSignOut}

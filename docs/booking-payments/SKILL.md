@@ -10,6 +10,7 @@ Built in Phase 4. Design notes: `docs/PLAN.md` §8. The backend side is in `docs
 ## The journey
 
 1. **Book** (`/book/<slug>/`, `BookingFlow`): time → details → contact → pay, one step open at a time (finished steps fold into a line with "Change").
+   - **Contact** ends with an unticked box, "Send me offers, festival greetings and news by email" (`book.json` → `contact.marketing`); ticked, the order carries `marketing: true` and the backend subscribes the email to marketing emails (docs/dashboard/SKILL.md → Campaigns). Never ticked for them.
    - **Time:** today + 30 days. A strip of days (closed or full days dimmed), then that day's times grouped into morning, afternoon and evening. Times are IST; visitors abroad also see their own time for the one they pick.
    - **Details**, by the consultation's `asks` (`services.config.ts`):
      - `birth`: birth details;
@@ -19,7 +20,7 @@ Built in Phase 4. Design notes: `docs/PLAN.md` §8. The backend side is in `docs
      - Every consultation also offers an optional note.
      - Saved birth details on the device fill it, and Kundli Milan's pair for Match Making.
    - **Contact:** name, email, WhatsApp number (`PhoneField`, international form). A signed-in visitor's profile fills it, and so does a guest's last booking (`vl-booking-contact` on the device).
-   - **Pay:** `POST /bookings/order` records the request (`held`) and makes a Razorpay order; Razorpay Checkout opens (`src/lib/payments/checkout.ts`, script loaded on demand). The visitor has **10 minutes** to pay ("Finish paying within 08:42"); if the window is closed, "Pay now" reuses the same order. After that, the visitor chooses a time again.
+   - **Pay:** `POST /bookings/order` records the request (`held`) and makes the gateway's order (Razorpay; see Payment providers); its payment window opens (`src/lib/payments/checkout.ts`, script loaded on demand). The visitor has **10 minutes** to pay ("Finish paying within 08:42"); if the window is closed, "Pay now" reuses the same order. After that, the visitor chooses a time again.
    - **Requests don't take a time.** Several clients may request the same time; only a **confirmed** session removes it from the open times. Siddhesh picks which request to confirm and confirms the others at another time or declines them.
    - **When Razorpay's window closes** (paid, an attempt failed, or a UPI payment still on its way), **Checking your payment** (`PaymentCheck.tsx`) takes the pay step's place: it asks `GET /bookings/:id/payment` every 4 s for up to **3 minutes**, with a ring counting down. The backend asks Razorpay itself (`GET /orders/:id/payments`), so the answer doesn't wait for the webhook. It ends as:
      - **Payment successful** → a moment later, the status page;
@@ -30,6 +31,16 @@ Built in Phase 4. Design notes: `docs/PLAN.md` §8. The backend side is in `docs
    - Checkout's handler calls `POST /bookings/verify` (signature checked).
    - The `payment.authorized` webhook does the same if the visitor closed the tab. Whichever comes first wins; the second changes nothing.
    - The booking becomes `awaiting_approval` with a `confirm_by` deadline. The client gets "Booking received" and the team gets "New request" (everyone with booking emails on in the dashboard's Team page; by default the owners).
+   - **Every payment step is in the booking's history** (`booking_events`), each once, however many times the webhook or the payment check reports it:
+
+     | Kind | When | Dashboard says |
+     |---|---|---|
+     | `payment_failed` | an attempt failed (note: Razorpay's reason) | Payment failed · Reason: … |
+     | `payment_authorized` | the client paid; the money is held | Payment successful · you receive it when you confirm |
+     | `payment_received` | the held money was charged (on confirm, a paid link, the `payment.captured` webhook, or a gateway that can't hold) | Payment received |
+     | `capture_failed` | confirming couldn't charge it (note: why); the booking stays a request | Couldn't receive the payment, so the session wasn't confirmed |
+     | `payment_released` | the gateway gave back a held payment that was never confirmed | Not confirmed, so the payment went back to the client |
+     | `refund_failed` | a refund failed, at once or later by webhook | Refund failed |
 3. **Status page** (`/book/status/?id=…`): reads the booking by its long random id and refreshes every 6 s while waiting for Siddhesh. While the client's own payment is on its way (`held`), and after paying a payment link or a failed attempt there, **Checking your payment** takes the status card's place (above). A failed payment's line says why ("The payment didn't go through: …"). It shows:
    - the status card;
    - the details and payment line;
@@ -87,14 +98,14 @@ Open times = working hours − confirmed sessions (with their gap) − time off 
 **Bookings the team makes** (`createByOwner`, `POST /admin/bookings`, the dashboard's New booking page): for a client who called or wrote, any consultation (hidden ones too), any future time that doesn't overlap a confirmed session (outside the hours too), as much of the details as Siddhesh has (the client adds the rest from their account), and the client's account when the email has one. `made_by` records the admin; `paid_by` how it's paid:
 - **Already paid** (`outside`: UPI or cash to Siddhesh) or **Free** (`free`, amount 0): inserted `confirmed` at once, with the calendar event and Meet and the client's confirmation email (when "Email the client" is on; a free one says "Free" instead of ₹0). Nothing is refundable on the site: the client can't cancel it from their account (WhatsApp Siddhesh), and Siddhesh's **Cancel session** moves it to `cancelled` (`cancelled_by_owner`), removes the calendar event and emails the client his note ("Siddhesh will settle anything you paid him directly").
 - **Payment link** (`online`): inserted `held` with `hold_expires_at` = the pay-by time (at least 10 minutes away, before the session), a Razorpay order, and `paymentLinkEmail` (Pay and confirm → the status page). The status page shows **Pay ₹…** (`GET /bookings/:id/checkout`, then Checkout and `/verify`). Paying confirms it by itself (`confirmPaidLink`): charged at once, calendar event with Meet, the client's confirmation, and `ownerPaidEmail` to the team; only the call that records the payment acts (Checkout's handler and the webhook both arrive). If another session took the time meanwhile, it waits as an ordinary request instead. Unpaid by the deadline: the sweep's `expire_stale_holds()` lets the time go (`expired`, "Not paid"). Before that, Siddhesh's **Cancel booking** moves it to `cancelled` (no email; he tells the client).
-- Money paid directly counts in the client's total on the Clients page, not on the Payments page (which lists Razorpay payments).
+- Money paid directly counts in the client's total on the Clients page.
 
 Every change goes through `move_booking()` (one step, recorded in `booking_events`, refuses if the booking already moved; it can also change the time). Two **confirmed** sessions can't overlap: an exclusion constraint on `[starts_at, busy_until)` where `status = 'confirmed'`. Requests may overlap freely.
 
 ## The dashboard and the client's list
 
 - **Refunds by an owner** (`POST /admin/bookings/:id/refund`, the booking page's **Refund** and **Cancel session**, `RefundPanel.tsx`): on any booking whose online payment was charged, any amount up to what's left after earlier refunds (pending ones count): **Full**, **Part** (₹, at least ₹1) or, when cancelling, **Nothing**; a note for the client; **Email the client** (on by default). Cancelling a session still to come also removes its calendar event and frees the time; the client's email says all, part or none comes back. Without cancelling (a finished session, goodwill), the booking stays as it is and the client gets "Your refund is on its way" (`refundIssuedEmail`). Normal speed, settled by the `refund.*` webhooks as before. Team members can't refund or cancel a confirmed session.
-- **Failed payments in the dashboard**: Payments → **Didn't go through** lists every failed attempt with Razorpay's reason and WhatsApp to the client (not in All or the totals); a payment link's booking page shows "Last try didn't go through: …". Unpaid bookings still stay out of Requests and the bookings lists (only confirmed money makes a request).
+- **Failed payments in the dashboard**: each failed attempt is in the booking's history with Razorpay's reason ("Payment failed · Reason: …"), and a booking still waiting for payment shows "The client's last payment failed: …" on its page. Unpaid bookings still stay out of Requests and the bookings lists (only confirmed money makes a request).
 - **Dashboard** (owners and the team, `/dashboard/`, `docs/dashboard/SKILL.md`):
   - **Requests to confirm**: soonest deadline first, each showing whether its time is already confirmed for someone else and how many other requests want it, with the client's details, Call / WhatsApp / email, and Confirm, Confirm at another time or Decline (with a note);
   - **Coming up**: today's and tomorrow's sessions with Join Meet; each booking's page offers Move to another time and Cancel and refund;
@@ -104,6 +115,26 @@ Every change goes through `move_booking()` (one step, recorded in `booking_event
 - **My bookings** (account page, `AccountBookings.tsx`):
   - shows only the person's own bookings, with the payment line (held / paid / refunded / released) and a Details link to the status page;
   - "Cancel booking" first shows exactly what goes back (`cancellationTerms`, the same function the backend uses). Under 24 hours nothing goes back, so the panel leads with "Ask to move it" on WhatsApp (the policy's free reschedule, which Siddhesh does in the dashboard) and offers "Cancel without refund" second.
+
+## Payment providers
+
+The booking code never talks to a gateway directly: it goes through one contract, so another gateway can replace or sit beside Razorpay.
+
+| Side | Where | What |
+|---|---|---|
+| Backend | `supabase/functions/_shared/payments/provider.ts` | `PaymentProvider`: `createOrder`, `capture`, `refund`, `attempts` (the payment check), `checkout` (what the browser needs), `verifyResult` (the payment window's result), `parseWebhook` (into `authorized` / `captured` / `failed` / `refund` events), and `canHold` |
+| Backend | `payments/razorpay.ts`, listed in `payments/index.ts` | The Razorpay implementation |
+| Website | `src/lib/payments/checkout.ts` + `razorpay.ts` | `openCheckout({ session, … })` loads the gateway's window for `CheckoutSession.provider`; the result goes back untouched to `POST /bookings/verify` as `{ bookingId, result }` |
+| Database | `payments.provider`, `provider_order_id`, `provider_payment_id`; `refunds.provider_refund_id` | Every payment keeps the gateway it was made with (`20261102090000_payment_providers.sql`), so switching never strands an order that is still waiting or being refunded |
+
+- **Which gateway:** the backend secret `PAYMENT_PROVIDER` (default `razorpay`). The webhook is `/webhooks/<gateway>`.
+- **Gateways that can't hold money** (`canHold: false`, common for UPI outside Razorpay): orders are charged when paid. A payment already charged at the request stage counts as paid like a held one; confirming doesn't charge again; a request that doesn't go ahead (declined, cancelled by the client, not confirmed in time) is refunded in full instead of released (`giveBack` in `booking-service.ts`), and the emails say so. The same path handles a `captured` webhook on an unpaid Razorpay order.
+- **Adding a gateway:**
+  1. Its id in `PaymentProviderId` (`src/types/api.ts`).
+  2. A backend file meeting `PaymentProvider`, added to `PROVIDERS` in `payments/index.ts`, with its keys in `env.ts`.
+  3. A website adapter added to `OPENERS` in `src/lib/payments/checkout.ts`.
+  4. Tests beside the Razorpay ones, then set `PAYMENT_PROVIDER` and point the gateway's webhook at `/webhooks/<id>`.
+  5. A few words name Razorpay (`book.json` → `pay.secure`, failure lines; `dashboard.json` → payments): change them with the gateway.
 
 ## Razorpay
 
@@ -125,6 +156,8 @@ Sent by the backend through Brevo, or Resend while there's no Brevo key (`supaba
 - to the team members with booking emails on (Team page; by default the owners): new request (warning when its time is already confirmed for someone else), client cancelled (in their profile's language). Their buttons open the booking in the dashboard.
 
 They need the backend secret `BREVO_API_KEY` (or, for testing, `RESEND_API_KEY`) and `EMAIL_FROM`. Without a key, bookings still work but no email is sent and nothing reports it, so check `npx supabase secrets list` first when an email doesn't arrive; failed sends are in the function logs (`email <key> failed (brevo): …`).
+
+The app's notifications go out at the same moments, to devices that turned them on (docs/app/SKILL.md).
 
 Until a sending domain is verified, Resend delivers only to the Resend account's own address. The owner's emails therefore work, but the client's need the domain step (`docs/supabase/SKILL.md`). The Google Calendar invitation with the Meet link is sent by Google itself, so it reaches clients regardless.
 

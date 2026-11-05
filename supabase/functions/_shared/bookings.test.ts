@@ -76,8 +76,8 @@ const post = (path: string, body: unknown, token?: string, headers: Record<strin
 /** Books (Tuesday 10:00 unless told otherwise) and pays (Checkout's handler), returning the booking id. */
 const bookAndPay = async (token?: string, overrides: Partial<CreateOrderRequest> = {}, paymentId = "pay_TESTPAY01") => {
   const created = (await (await post("/bookings/order", order(overrides), token)).json()) as CreateOrderResponse;
-  const signature = await hmacHex("razorpay-secret", `${created.orderId}|${paymentId}`);
-  await post("/bookings/verify", { bookingId: created.bookingId, orderId: created.orderId, paymentId, signature });
+  const signature = await hmacHex("razorpay-secret", `${created.checkout.orderId}|${paymentId}`);
+  await post("/bookings/verify", { bookingId: created.bookingId, result: { razorpay_order_id: created.checkout.orderId, razorpay_payment_id: paymentId, razorpay_signature: signature } });
   return created.bookingId;
 };
 
@@ -96,6 +96,7 @@ const errorCode = async (response: Response) => ((await response.json()) as { er
 
 const bookingRow = (id: string) => world.tables.bookings!.find((row) => row.id === id)!;
 const paymentRow = (id: string) => world.tables.payments!.find((row) => row.booking_id === id)!;
+const historyOf = (id: string) => world.tables.booking_events!.filter((row) => row.booking_id === id).map((row) => [row.kind, row.note ?? null]);
 
 describe("availability", () => {
   it("offers open times minus confirmed sessions and Google Calendar busy time; requests take nothing", async () => {
@@ -182,7 +183,7 @@ describe("POST /bookings/order", () => {
     const response = await post("/bookings/order", { ...order(), amountPaise: 100 });
     expect(response.status).toBe(200);
     const body = (await response.json()) as CreateOrderResponse;
-    expect(body).toMatchObject({ amountPaise: 329_900, currency: "INR", keyId: "rzp_test_key" });
+    expect(body).toMatchObject({ amountPaise: 329_900, currency: "INR", checkout: { provider: "razorpay", publicKey: "rzp_test_key" } });
     const booking = bookingRow(body.bookingId);
     expect(booking).toMatchObject({ status: "held", contact_email: "asha@example.com", user_id: null, amount_paise: 329_900, gap_minutes: 10 });
     expect(world.razorpay[0]?.body).toMatchObject({
@@ -190,7 +191,7 @@ describe("POST /bookings/order", () => {
       receipt: booking.reference,
       payment: { capture: "manual", capture_options: { manual_expiry_period: 1440, refund_speed: "normal" } },
     });
-    expect(paymentRow(body.bookingId)).toMatchObject({ razorpay_order_id: body.orderId, status: "created" });
+    expect(paymentRow(body.bookingId)).toMatchObject({ provider_order_id: body.checkout.orderId, status: "created" });
   });
 
   it("puts a signed-in visitor's booking in their account", async () => {
@@ -226,7 +227,10 @@ describe("POST /bookings/order", () => {
 describe("paying", () => {
   it("rejects a forged Checkout signature", async () => {
     const created = (await (await post("/bookings/order", order())).json()) as CreateOrderResponse;
-    const response = await post("/bookings/verify", { bookingId: created.bookingId, orderId: created.orderId, paymentId: "pay_TESTPAY01", signature: "0".repeat(64) });
+    const response = await post("/bookings/verify", {
+      bookingId: created.bookingId,
+      result: { razorpay_order_id: created.checkout.orderId, razorpay_payment_id: "pay_TESTPAY01", razorpay_signature: "0".repeat(64) },
+    });
     expect(response.status).toBe(400);
     expect(bookingRow(created.bookingId).status).toBe("held");
   });
@@ -235,12 +239,12 @@ describe("paying", () => {
     const id = await bookAndPay();
     // 24 hours after paying, less 30 minutes (earlier than 2 hours before the session).
     expect(bookingRow(id)).toMatchObject({ status: "awaiting_approval", confirm_by: "2026-11-03T02:00:00.000Z" });
-    expect(paymentRow(id)).toMatchObject({ status: "authorized", razorpay_payment_id: "pay_TESTPAY01" });
+    expect(paymentRow(id)).toMatchObject({ status: "authorized", provider_payment_id: "pay_TESTPAY01" });
     expect(world.emails.map((email) => email.to)).toEqual(["asha@example.com", "owner@example.com"]);
     expect(world.emails[1]?.html).toContain("+919876543210");
 
     // The webhook arrives afterwards: nothing changes, no second email.
-    const event = JSON.stringify({ event: "payment.authorized", payload: { payment: { entity: { id: "pay_TESTPAY01", order_id: paymentRow(id).razorpay_order_id, method: "upi" } } } });
+    const event = JSON.stringify({ event: "payment.authorized", payload: { payment: { entity: { id: "pay_TESTPAY01", order_id: paymentRow(id).provider_order_id, method: "upi" } } } });
     const response = await post("/webhooks/razorpay", event, undefined, { "X-Razorpay-Signature": await hmacHex("webhook-secret", event) });
     expect(response.status).toBe(200);
     expect(world.emails).toHaveLength(2);
@@ -258,7 +262,7 @@ describe("paying", () => {
 
   it("records a payment from the webhook alone (the client closed the tab)", async () => {
     const created = (await (await post("/bookings/order", order())).json()) as CreateOrderResponse;
-    const event = JSON.stringify({ event: "payment.authorized", payload: { payment: { entity: { id: "pay_TESTPAY02", order_id: created.orderId, method: "card" } } } });
+    const event = JSON.stringify({ event: "payment.authorized", payload: { payment: { entity: { id: "pay_TESTPAY02", order_id: created.checkout.orderId, method: "card" } } } });
     await post("/webhooks/razorpay", event, undefined, { "X-Razorpay-Signature": await hmacHex("webhook-secret", event) });
     expect(bookingRow(created.bookingId).status).toBe("awaiting_approval");
     expect(paymentRow(created.bookingId).method).toBe("card");
@@ -299,6 +303,25 @@ describe("the owner", () => {
     expect(event.body).toMatchObject({ attendees: [{ email: "asha@example.com" }], start: { dateTime: TUESDAY_10 } });
     expect(world.emails.at(-1)).toMatchObject({ to: "asha@example.com", key: `confirmed-${id}` });
     expect(world.emails.at(-1)?.html).toContain("https://meet.google.com/abc-defg-hij");
+  });
+
+  it("notes the payment received once in the history, even when Razorpay's webhook says so too", async () => {
+    const id = await bookAndPay();
+    await post(`/admin/bookings/${id}/confirm`, {}, "owner-token");
+    const event = JSON.stringify({ event: "payment.captured", payload: { payment: { entity: { id: "pay_TESTPAY01", order_id: paymentRow(id).provider_order_id, method: "upi" } } } });
+    await post("/webhooks/razorpay", event, undefined, { "X-Razorpay-Signature": await hmacHex("webhook-secret", event) });
+    expect(historyOf(id).map(([kind]) => kind)).toEqual(["payment_authorized", "payment_received", "confirmed"]);
+  });
+
+  it("when the held payment can't be charged, nothing is confirmed and the history says why", async () => {
+    const id = await bookAndPay();
+    world.settings.razorpayDown = true;
+    const response = await post(`/admin/bookings/${id}/confirm`, {}, "owner-token");
+    expect(response.status).toBe(502);
+    expect(await errorCode(response)).toBe("capture_failed");
+    expect(bookingRow(id).status).toBe("awaiting_approval");
+    expect(paymentRow(id).status).toBe("authorized");
+    expect(historyOf(id).at(-1)?.[0]).toBe("capture_failed");
   });
 
   it("confirms without a Meet link while Google isn't connected", async () => {
@@ -354,6 +377,16 @@ describe("the owner", () => {
     expect(world.emails.at(-1)?.html).toContain("I&#39;m travelling that day.");
   });
 
+  it("notes once when Razorpay gives back a payment that was never confirmed", async () => {
+    const id = await bookAndPay();
+    await post(`/admin/bookings/${id}/decline`, {}, "owner-token");
+    const event = JSON.stringify({ event: "refund.processed", payload: { refund: { entity: { id: "rfnd_TESTREL01", payment_id: "pay_TESTPAY01", amount: 329_900, status: "processed" } } } });
+    for (let i = 0; i < 2; i += 1) await post("/webhooks/razorpay", event, undefined, { "X-Razorpay-Signature": await hmacHex("webhook-secret", event) });
+    expect(paymentRow(id)).toMatchObject({ status: "refunded", refunded_paise: 329_900 });
+    expect(world.tables.refunds).toMatchObject([{ reason: "released", status: "processed" }]);
+    expect(historyOf(id).map(([kind]) => kind)).toEqual(["payment_authorized", "declined", "payment_released"]);
+  });
+
   it("can't confirm twice", async () => {
     const id = await bookAndPay();
     await post(`/admin/bookings/${id}/confirm`, {}, "owner-token");
@@ -376,8 +409,8 @@ describe("the owner", () => {
     const created = (await (await post("/bookings/order", order(ravi))).json()) as CreateOrderResponse;
     const asha = await bookAndPay(undefined, {}, "pay_TESTPAY05");
     await post(`/admin/bookings/${asha}/confirm`, {}, "owner-token");
-    const signature = await hmacHex("razorpay-secret", `${created.orderId}|pay_TESTPAY06`);
-    await post("/bookings/verify", { bookingId: created.bookingId, orderId: created.orderId, paymentId: "pay_TESTPAY06", signature });
+    const signature = await hmacHex("razorpay-secret", `${created.checkout.orderId}|pay_TESTPAY06`);
+    await post("/bookings/verify", { bookingId: created.bookingId, result: { razorpay_order_id: created.checkout.orderId, razorpay_payment_id: "pay_TESTPAY06", razorpay_signature: signature } });
     expect(bookingRow(created.bookingId).status).toBe("awaiting_approval");
     expect(world.emails.at(-1)?.html).toContain("already confirmed for another session");
   });
@@ -451,7 +484,7 @@ describe("the owner", () => {
     expect(body.booking.status).toBe("refund_pending");
 
     const refund = world.tables.refunds![0]!;
-    const event = JSON.stringify({ event: "refund.processed", payload: { refund: { entity: { id: refund.razorpay_refund_id, payment_id: "pay_TESTPAY01", amount: 329_900, status: "processed" } } } });
+    const event = JSON.stringify({ event: "refund.processed", payload: { refund: { entity: { id: refund.provider_refund_id, payment_id: "pay_TESTPAY01", amount: 329_900, status: "processed" } } } });
     await post("/webhooks/razorpay", event, undefined, { "X-Razorpay-Signature": await hmacHex("webhook-secret", event) });
     expect(bookingRow(id).status).toBe("refunded");
     expect(paymentRow(id)).toMatchObject({ status: "refunded", refunded_paise: 329_900 });
@@ -469,13 +502,13 @@ describe("how a payment ended (the client's payment check)", () => {
   it("finds a payment Razorpay holds even when neither Checkout's handler nor the webhook arrived", async () => {
     const created = await ordered();
     expect(await check(created.bookingId)).toMatchObject({ state: "pending", booking: { status: "held" } });
-    world.settings.orderPayments[created.orderId] = [
+    world.settings.orderPayments[created.checkout.orderId] = [
       { id: "pay_TESTFAIL1", status: "failed", error_description: "Payment was declined by the bank.", created_at: 1 },
       { id: "pay_TESTGOOD1", status: "authorized", method: "upi", created_at: 2 },
     ];
     const body = await check(created.bookingId);
     expect(body).toMatchObject({ state: "paid", booking: { status: "awaiting_approval", payment: { status: "authorized" } } });
-    expect(paymentRow(created.bookingId)).toMatchObject({ razorpay_payment_id: "pay_TESTGOOD1", method: "upi" });
+    expect(paymentRow(created.bookingId)).toMatchObject({ provider_payment_id: "pay_TESTGOOD1", method: "upi" });
     expect(world.emails.map((email) => email.to)).toEqual(["asha@example.com", "owner@example.com"]);
     // Asked again (or the webhook arrives late): nothing happens twice.
     await check(created.bookingId);
@@ -484,28 +517,46 @@ describe("how a payment ended (the client's payment check)", () => {
 
   it("says failed, with Razorpay's reason, once no attempt is still going", async () => {
     const created = await ordered();
-    world.settings.orderPayments[created.orderId] = [
+    world.settings.orderPayments[created.checkout.orderId] = [
       { id: "pay_TESTFAIL1", status: "failed", error_description: "Payment was declined by the bank.", created_at: 1 },
       { id: "pay_TESTWAIT1", status: "created", created_at: 2 },
     ];
     expect((await check(created.bookingId)).state).toBe("pending");
-    world.settings.orderPayments[created.orderId] = [
+    world.settings.orderPayments[created.checkout.orderId] = [
       { id: "pay_TESTFAIL1", status: "failed", error_description: "Payment was declined by the bank.", created_at: 1 },
       { id: "pay_TESTFAIL2", status: "failed", error_description: "The UPI request expired.", created_at: 2 },
     ];
     const body = await check(created.bookingId);
     expect(body).toMatchObject({ state: "failed", booking: { status: "held", payment: { status: "failed", failureReason: "The UPI request expired." } } });
-    expect(paymentRow(created.bookingId)).toMatchObject({ razorpay_payment_id: "pay_TESTFAIL2", failed_at: new Date(clock).toISOString() });
+    expect(paymentRow(created.bookingId)).toMatchObject({ provider_payment_id: "pay_TESTFAIL2", failed_at: new Date(clock).toISOString() });
     expect(world.emails).toHaveLength(0);
   });
 
   it("records the webhook's failure reason, and a later success still counts", async () => {
     const created = await ordered();
-    await webhook({ event: "payment.failed", payload: { payment: { entity: { id: "pay_TESTFAIL1", order_id: created.orderId, error_description: "Card declined." } } } });
+    await webhook({ event: "payment.failed", payload: { payment: { entity: { id: "pay_TESTFAIL1", order_id: created.checkout.orderId, error_description: "Card declined." } } } });
     expect(paymentRow(created.bookingId)).toMatchObject({ status: "failed", failure_reason: "Card declined." });
     expect((await check(created.bookingId)).state).toBe("failed");
-    await webhook({ event: "payment.authorized", payload: { payment: { entity: { id: "pay_TESTGOOD1", order_id: created.orderId, method: "card" } } } });
+    await webhook({ event: "payment.authorized", payload: { payment: { entity: { id: "pay_TESTGOOD1", order_id: created.checkout.orderId, method: "card" } } } });
     expect(await check(created.bookingId)).toMatchObject({ state: "paid", booking: { status: "awaiting_approval" } });
+  });
+
+  it("notes each failed attempt once in the history, with the reason, then the success", async () => {
+    const created = await ordered();
+    const failed = (id: string, reason: string) => ({ event: "payment.failed", payload: { payment: { entity: { id, order_id: created.checkout.orderId, error_description: reason } } } });
+    await webhook(failed("pay_TESTFAIL1", "Card declined."));
+    // The payment check sees the same attempt; the webhook may come twice.
+    world.settings.orderPayments[created.checkout.orderId] = [{ id: "pay_TESTFAIL1", status: "failed", error_description: "Card declined.", created_at: 1 }];
+    await check(created.bookingId);
+    await webhook(failed("pay_TESTFAIL1", "Card declined."));
+    await webhook(failed("pay_TESTFAIL2", "The UPI request expired."));
+    await webhook({ event: "payment.authorized", payload: { payment: { entity: { id: "pay_TESTGOOD1", order_id: created.checkout.orderId, method: "upi" } } } });
+    await webhook(failed("pay_TESTFAIL3", "Too late."));
+    expect(historyOf(created.bookingId)).toEqual([
+      ["payment_failed", "Card declined."],
+      ["payment_failed", "The UPI request expired."],
+      ["payment_authorized", "pay_TESTGOOD1"],
+    ]);
   });
 
   it("stops asking Razorpay about old bookings, and doesn't fail the check when Razorpay is down", async () => {
@@ -518,6 +569,44 @@ describe("how a payment ended (the client's payment check)", () => {
     await check(created.bookingId);
     expect(world.razorpay).toHaveLength(calls);
     expect((await app.request("/api/bookings/00000000-0000-4000-8000-000000000000/payment")).status).toBe(404);
+  });
+});
+
+describe("payment gateways", () => {
+  const webhook = async (body: object) => {
+    const event = JSON.stringify(body);
+    return post("/webhooks/razorpay", event, undefined, { "X-Razorpay-Signature": await hmacHex("webhook-secret", event) });
+  };
+
+  it("records which gateway each payment was made with", async () => {
+    const id = await bookAndPay();
+    expect(paymentRow(id)).toMatchObject({ provider: "razorpay", provider_payment_id: "pay_TESTPAY01", status: "authorized" });
+  });
+
+  it("treats a payment charged at once (a gateway that can't hold) as paid, and refunds it in full if declined", async () => {
+    const created = (await (await post("/bookings/order", order())).json()) as CreateOrderResponse;
+    await webhook({ event: "payment.captured", payload: { payment: { entity: { id: "pay_TESTNOHOLD", order_id: created.checkout.orderId, method: "upi" } } } });
+    expect(bookingRow(created.bookingId).status).toBe("awaiting_approval");
+    expect(paymentRow(created.bookingId)).toMatchObject({ status: "captured", provider_payment_id: "pay_TESTNOHOLD" });
+
+    await post(`/admin/bookings/${created.bookingId}/decline`, { note: "" }, "owner-token");
+    expect(bookingRow(created.bookingId).status).toBe("declined");
+    expect(world.razorpay.at(-1)).toMatchObject({ path: "/v1/payments/pay_TESTNOHOLD/refund", body: { amount: 329_900 } });
+  });
+
+  it("confirms a payment charged at once without charging it again", async () => {
+    const created = (await (await post("/bookings/order", order())).json()) as CreateOrderResponse;
+    await webhook({ event: "payment.captured", payload: { payment: { entity: { id: "pay_TESTNOHOLD", order_id: created.checkout.orderId } } } });
+    const response = await post(`/admin/bookings/${created.bookingId}/confirm`, {}, "owner-token");
+    expect(response.status).toBe(200);
+    expect(bookingRow(created.bookingId).status).toBe("confirmed");
+    expect(world.razorpay.some((call) => call.path.endsWith("/capture"))).toBe(false);
+  });
+
+  it("turns payments off for a gateway it doesn't know, and refuses webhooks for one", async () => {
+    const unknown = createApp({ ...env, paymentProvider: "paypal" }, world.fetcher, () => clock);
+    expect((await unknown.request("/api/bookings/availability?service=career-consultation")).status).toBe(503);
+    expect((await post("/webhooks/paypal", "{}")).status).toBe(404);
   });
 });
 
@@ -820,8 +909,9 @@ describe("bookings the owner makes", () => {
   const kinds = (id: string) => world.tables.booking_events!.filter((event) => event.booking_id === id).map((event) => event.kind);
   const linkTo = (hours: number) => ({ kind: "link" as const, amountPaise: 219900, payBy: new Date(clock + hours * HOUR).toISOString() });
   const pay = async (id: string, paymentId = "pay_TESTPAY09") => {
-    const orderId = String(paymentRow(id).razorpay_order_id);
-    return post("/bookings/verify", { bookingId: id, orderId, paymentId, signature: await hmacHex("razorpay-secret", `${orderId}|${paymentId}`) });
+    const orderId = String(paymentRow(id).provider_order_id);
+    const signature = await hmacHex("razorpay-secret", `${orderId}|${paymentId}`);
+    return post("/bookings/verify", { bookingId: id, result: { razorpay_order_id: orderId, razorpay_payment_id: paymentId, razorpay_signature: signature } });
   };
 
   it("paid to Siddhesh: confirmed at once, in the calendar with Meet, the client emailed, in their account", async () => {
@@ -870,19 +960,23 @@ describe("bookings the owner makes", () => {
     expect(world.emails[0]?.html).toContain(`/en/book/status/?id=${id}`);
 
     const checkout = (await (await app.request(`/api/bookings/${id}/checkout`)).json()) as BookingCheckoutResponse;
-    expect(checkout).toMatchObject({ orderId: paymentRow(id).razorpay_order_id, amountPaise: 219900, keyId: "rzp_test_key", contact: { name: "Asha Patil" } });
+    expect(checkout).toMatchObject({
+      checkout: { provider: "razorpay", orderId: paymentRow(id).provider_order_id, publicKey: "rzp_test_key" },
+      amountPaise: 219900,
+      contact: { name: "Asha Patil" },
+    });
 
     const paid = (await (await pay(id)).json()) as BookingResponse;
     expect(paid.booking).toMatchObject({ status: "confirmed", payLink: false, meetUrl: "https://meet.google.com/abc-defg-hij" });
     expect(paymentRow(id).status).toBe("captured");
-    expect(kinds(id)).toEqual(["made_by_owner", "paid_link"]);
+    expect(kinds(id)).toEqual(["made_by_owner", "payment_received", "paid_link"]);
     expect(world.emails.slice(1).map((email) => [email.to, email.subject])).toEqual([
       ["asha@example.com", "Confirmed: Career Consultation, Tuesday, 3 November 2026 at 10:00 am IST"],
       ["owner@example.com", "Paid: Asha Patil, Tuesday, 3 November 2026 at 10:00 am IST"],
     ]);
 
     // The webhook arrives afterwards: nothing more is charged or sent.
-    const event = JSON.stringify({ event: "payment.authorized", payload: { payment: { entity: { id: "pay_TESTPAY09", order_id: paymentRow(id).razorpay_order_id, method: "upi" } } } });
+    const event = JSON.stringify({ event: "payment.authorized", payload: { payment: { entity: { id: "pay_TESTPAY09", order_id: paymentRow(id).provider_order_id, method: "upi" } } } });
     await post("/webhooks/razorpay", event, undefined, { "X-Razorpay-Signature": await hmacHex("webhook-secret", event) });
     expect(world.razorpay.filter((call) => call.path.endsWith("/capture"))).toHaveLength(1);
     expect(world.emails).toHaveLength(3);

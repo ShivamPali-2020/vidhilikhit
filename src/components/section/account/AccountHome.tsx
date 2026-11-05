@@ -7,6 +7,8 @@ import { useEffect, useState } from "react";
 import { NightBand } from "@/components/common/astro/NightBand";
 import { loadDrafts, saveDrafts } from "@/components/common/astro/saved-birth";
 import { SAVED_KEYS, SELF } from "@/components/common/astro/use-saved-drafts";
+import { InstallApp } from "@/components/common/app/InstallApp";
+import { PushToggle } from "@/components/common/app/PushToggle";
 import { Button } from "@/components/common/Button";
 import { loadAccount, type AccountData } from "@/lib/account/account-data";
 import { signOut } from "@/lib/account/auth";
@@ -17,6 +19,7 @@ import { AccountBookings } from "./AccountBookings";
 import { AccountForYou } from "./AccountForYou";
 import type { AccountViewProps } from "./AccountView";
 import { AccountLoading } from "./AccountView";
+import { MarketingToggle } from "./MarketingToggle";
 import { ProfileForm } from "./ProfileForm";
 import { SavedKundlis } from "./SavedKundlis";
 
@@ -32,7 +35,7 @@ const bringBirthToDevice = (birth: BirthDetails | null) => {
   if (birth && !loadDrafts(SAVED_KEYS.self, SELF)) saveDrafts(SAVED_KEYS.self, { self: birth });
 };
 
-/** The signed-in account: a welcome band, then bookings, saved kundlis and the profile form. */
+/** The signed-in account: a welcome band, then bookings, saved kundlis, the profile form, offers by email, and the app (install, notifications). */
 export function AccountHome({
   session,
   titleId,
@@ -43,6 +46,7 @@ export function AccountHome({
   serviceNames,
   languages,
   rashiNames,
+  appLabels,
 }: AccountHomeProps) {
   const a = content.account;
   const [load, setLoad] = useState<LoadState>({ status: "loading" });
@@ -183,15 +187,24 @@ export function AccountHome({
               locale={locale}
             />
           </div>
-          <ProfileForm
-            profile={load.data.profile}
-            content={a.profile}
-            formLabels={formLabels}
-            phoneLabels={phoneLabels}
-            locale={locale}
-            languages={languages}
-            onSaved={profileSaved}
-          />
+          <div className="space-y-6">
+            <ProfileForm
+              profile={load.data.profile}
+              content={a.profile}
+              formLabels={formLabels}
+              phoneLabels={phoneLabels}
+              locale={locale}
+              languages={languages}
+              onSaved={profileSaved}
+            />
+            <div className="rounded-3xl border border-border bg-surface p-5 empty:hidden">
+              <MarketingToggle labels={a.marketing} />
+            </div>
+            <div className="space-y-4 rounded-3xl border border-border bg-surface p-5 empty:hidden">
+              <PushToggle labels={appLabels.notifications} token={session.access_token} locale={locale} />
+              <InstallApp labels={appLabels} className="w-full sm:w-auto" />
+            </div>
+          </div>
         </div>
       ) : null}
     </div>

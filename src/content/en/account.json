@@ -127,7 +127,7 @@
           "payBy": "Pay by {deadline} to confirm this time.",
           "pay": "Pay to confirm",
           "payment": {
-            "held": "Held, not charged",
+            "held": "Paid · on hold until confirmed",
             "charged": "Paid",
             "refunded": "Refunded {amount}",
             "released": "Released",
@@ -165,6 +165,15 @@
           "saving": "Saving…",
           "saved": "Saved",
           "error": "Couldn't save. Please try again."
+        },
+        "marketing": {
+          "title": "Offers and festival greetings",
+          "text": "Now and then, an email from Siddhesh with offers, festival greetings and news. Never your booking emails, which always come.",
+          "on": "Send me these emails",
+          "off": "Stop these emails",
+          "isOn": "You'll get these emails. Every one has a link to stop them.",
+          "working": "Saving…",
+          "failed": "Couldn't save. Please try again."
         }
       }
     }

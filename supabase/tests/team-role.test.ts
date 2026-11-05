@@ -26,7 +26,7 @@ describe("owner and team roles", () => {
     await t.db.query("insert into public.admin_emails (email, is_owner) values ('siddhesh@example.com', true), ('assistant@example.com', false)");
     booking = await t.createBooking("client@example.com", client);
     const { rows } = await t.db.query<{ id: string }>(
-      "insert into public.payments (booking_id, razorpay_order_id, amount_paise, status) values ($1, 'order_client', 219900, 'captured') returning id",
+      "insert into public.payments (booking_id, provider_order_id, amount_paise, status) values ($1, 'order_client', 219900, 'captured') returning id",
       [booking],
     );
     payment = rows[0]?.id ?? "";
@@ -85,7 +85,7 @@ describe("owner and team roles", () => {
   describe("website content", () => {
     it("lets the team edit words, pages and menus, but not prices or business details", async () => {
       await t.asUser(team);
-      await t.db.query(`insert into public.site_content (key, draft) values ('services:en', '{"items":{}}'), ('page:home:en', '{}'), ('pages', '{}')`);
+      await t.db.query(`insert into public.site_content (key, draft) values ('services:en', '{"items":{}}'), ('layout:home', '{}'), ('pages', '{}')`);
       await expect(t.db.query(`insert into public.site_content (key, draft) values ('services', '{"items":{}}')`)).rejects.toThrow(/row-level security/);
       await expect(t.db.query(`insert into public.site_content (key, draft) values ('site', '{}')`)).rejects.toThrow(/row-level security/);
 

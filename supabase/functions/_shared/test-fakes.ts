@@ -2,7 +2,7 @@
  * For tests only (never imported by the app): an in-memory stand-in for
  * everything the backend calls — Supabase's REST API and Auth, Razorpay,
  * Google, Resend and Cloudflare's deploy hook — behind one `fetch`. The database part understands the
- * PostgREST filters the backend uses (eq, in, lt, gt) and acts like the
+ * PostgREST filters the backend uses (eq, in, lt, gt), upserts and bulk inserts, and acts like the
  * migrations: confirmed sessions can't overlap (requests may), and
  * `move_booking` only moves from the expected status and can change the time.
  */
@@ -10,6 +10,14 @@
 type Row = Record<string, unknown>;
 
 export const SUPABASE = "https://ref.supabase.co";
+
+/** Tables whose primary key isn't `id` (upserts and `on_conflict` use it). */
+const KEYS: Record<string, string[]> = {
+  email_subscribers: ["email"],
+  email_campaign_sends: ["campaign_id", "email"],
+  client_loyalty: ["email"],
+  client_tag_members: ["tag_id", "email"],
+};
 
 /** Only confirmed sessions take a time. */
 const TAKES_TIME = ["confirmed"];
@@ -61,11 +69,20 @@ export const createWorld = (now: () => number) => {
     session_notes: [],
     team_notes: [],
     reviews: [],
+    push_subscriptions: [],
+    email_subscribers: [],
+    email_campaigns: [],
+    email_campaign_sends: [],
+    client_loyalty: [],
+    client_tags: [],
+    client_tag_members: [],
   };
-  const emails: { to: string; subject: string; key: string; html: string }[] = [];
+  const emails: { to: string; subject: string; key: string; html: string; text: string; from: string; headers: Record<string, string> }[] = [];
   const razorpay: { path: string; body: Record<string, unknown> }[] = [];
   const google: { url: string; body: unknown }[] = [];
   const deployHooks: string[] = [];
+  /** Notifications sent to push services (`https://push.example/...`), still encrypted. */
+  const pushes: { endpoint: string; headers: Record<string, string>; body: Uint8Array }[] = [];
   const users: Record<string, { id: string; email: string; admin: boolean; owner?: boolean }> = {
     "client-token": { id: "user-client", email: "asha@example.com", admin: false },
     "owner-token": { id: "user-owner", email: "owner@example.com", admin: true, owner: true },
@@ -77,6 +94,8 @@ export const createWorld = (now: () => number) => {
     refundStatus: "processed",
     deployHookStatus: 200,
     emailDown: false,
+    /** What the push service answers (410 = the device is gone). */
+    pushStatus: 201,
     /** What Razorpay says was attempted against each order (`GET /orders/:id/payments`). */
     orderPayments: {} as Record<string, { id: string; status: string; method?: string; error_description?: string | null; created_at: number }[]>,
   };
@@ -202,14 +221,22 @@ export const createWorld = (now: () => number) => {
     if (method === "GET") return json(found);
     if (method === "POST") {
       if (table === "bookings") return insertBooking(body as Row);
+      const key = url.searchParams.get("on_conflict")?.split(",") ?? KEYS[table] ?? ["id"];
+      const same = (a: Row, b: Row) => key.every((column) => a[column] === b[column]);
       if (prefer?.includes("merge-duplicates")) {
-        tables[table] = rows.filter((row) => row.id !== (body as Row).id);
-        tables[table]!.push(body as Row);
+        const existing = rows.find((row) => same(row, body as Row));
+        if (existing) Object.assign(existing, body);
+        else rows.push({ ...(table === "email_subscribers" ? { token: crypto.randomUUID() } : {}), ...(body as Row) });
         return new Response(null, { status: 201 });
       }
-      const row = { id: nextId(), created_at: new Date(now()).toISOString(), refunded_paise: 0, ...(body as Row) };
-      rows.push(row);
-      return json([row], 201);
+      const created: Row[] = [];
+      for (const item of Array.isArray(body) ? (body as Row[]) : [body as Row]) {
+        if (prefer?.includes("ignore-duplicates") && rows.some((row) => same(row, item))) continue;
+        const row = { id: nextId(), created_at: new Date(now()).toISOString(), refunded_paise: 0, ...(table === "email_campaign_sends" ? { status: "queued" } : {}), ...item };
+        rows.push(row);
+        created.push(row);
+      }
+      return json(created, 201);
     }
     if (method === "PATCH") {
       for (const row of found) Object.assign(row, body);
@@ -249,6 +276,12 @@ export const createWorld = (now: () => number) => {
       if (url.pathname.endsWith("/refund")) return json({ id: `rfnd_TEST${++counter}AB`, status: settings.refundStatus, amount: body.amount });
     }
 
+    if (url.origin === "https://push.example") {
+      const body = init?.body instanceof Uint8Array ? init.body : new Uint8Array(0);
+      pushes.push({ endpoint: url.toString(), headers: Object.fromEntries(headers.entries()), body });
+      return new Response(null, { status: settings.pushStatus });
+    }
+
     if (url.origin === "https://api.cloudflare.com" && url.pathname.includes("/deploy_hooks/")) {
       deployHooks.push(url.toString());
       return json({ success: settings.deployHookStatus === 200 }, settings.deployHookStatus);
@@ -256,8 +289,8 @@ export const createWorld = (now: () => number) => {
 
     if (url.origin === "https://api.resend.com") {
       if (settings.emailDown) return json({ message: "down" }, 500);
-      const body = JSON.parse(rawBody ?? "{}") as { to: string[]; subject: string; html: string };
-      emails.push({ to: body.to[0] ?? "", subject: body.subject, key: headers.get("Idempotency-Key") ?? "", html: body.html });
+      const body = JSON.parse(rawBody ?? "{}") as { from: string; to: string[]; subject: string; html: string; text: string; headers?: Record<string, string> };
+      emails.push({ to: body.to[0] ?? "", subject: body.subject, key: headers.get("Idempotency-Key") ?? "", html: body.html, text: body.text, from: body.from, headers: body.headers ?? {} });
       return json({ id: "email" });
     }
 
@@ -290,5 +323,5 @@ export const createWorld = (now: () => number) => {
     throw new Error(`unexpected fetch ${method} ${url}`);
   };
 
-  return { tables, emails, razorpay, google, deployHooks, users, settings, fetcher: fetcher as typeof fetch };
+  return { tables, emails, razorpay, google, deployHooks, pushes, users, settings, fetcher: fetcher as typeof fetch };
 };

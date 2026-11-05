@@ -226,3 +226,19 @@ export const loadBookingDetails = async (bookingId: string): Promise<{ details: 
   if (error) throw error;
   return { details: (data.details ?? {}) as BookingDetailsInput, phone: data.contact_phone ?? "" };
 };
+
+/** Whether the signed-in person gets marketing emails (false until they say yes). */
+export const loadMarketing = async (): Promise<boolean> => {
+  const supabase = await getSupabase();
+  const { data, error } = await supabase.rpc("my_marketing");
+  if (error) throw error;
+  return data === true;
+};
+
+/** Says yes or no to marketing emails, for the account's proven email. */
+export const saveMarketing = async (subscribed: boolean): Promise<boolean> => {
+  const supabase = await getSupabase();
+  const { data, error } = await supabase.rpc("set_my_marketing", { p_subscribed: subscribed });
+  if (error) throw error;
+  return data === true;
+};

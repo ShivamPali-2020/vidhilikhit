@@ -89,28 +89,44 @@ export type CreateOrderRequest = {
     phone: string;
   };
   details: BookingDetailsInput;
+  /** They ticked "Send me offers and festival greetings": subscribes their email to marketing emails. */
+  marketing?: boolean;
 };
 
-/** Response of `POST /api/bookings/order`: what Razorpay Checkout needs. */
+/** The payment gateways the site can use (`docs/booking-payments/SKILL.md` → Payment providers). */
+export type PaymentProviderId = "razorpay";
+
+/**
+ * What the browser needs to open a gateway's payment window for an order
+ * (`src/lib/payments/`): which gateway, its order and its public key.
+ */
+export type CheckoutSession = {
+  provider: PaymentProviderId;
+  orderId: string;
+  /** The gateway's public key (Razorpay's key id). */
+  publicKey: string;
+};
+
+/** Response of `POST /api/bookings/order`: the booking and the payment window to open. */
 export type CreateOrderResponse = {
   ok: true;
   bookingId: string;
   reference: string;
-  orderId: string;
+  checkout: CheckoutSession;
   amountPaise: number;
   currency: "INR";
-  /** Razorpay's public key id. */
-  keyId: string;
   /** The order is open for paying until then. */
   holdExpiresAt: string;
 };
 
-/** Body of `POST /api/bookings/verify`: what Razorpay Checkout returns after paying. */
+/**
+ * Body of `POST /api/bookings/verify`: the payment window's result exactly
+ * as the gateway handed it over (Razorpay: order id, payment id, signature),
+ * which the backend checks with that gateway.
+ */
 export type VerifyPaymentRequest = {
   bookingId: string;
-  orderId: string;
-  paymentId: string;
-  signature: string;
+  result: Record<string, string>;
 };
 
 /** A booking as its status page and the client see it (no other client's details). */
@@ -134,13 +150,12 @@ export type PublicBooking = {
   payLink: boolean;
 };
 
-/** Response of `GET /api/bookings/:id/checkout`: what Razorpay Checkout needs to pay a payment link. */
+/** Response of `GET /api/bookings/:id/checkout`: the payment window for paying a payment link. */
 export type BookingCheckoutResponse = {
   ok: true;
-  orderId: string;
+  checkout: CheckoutSession;
   amountPaise: number;
   currency: "INR";
-  keyId: string;
   /** Pay before then. */
   holdExpiresAt: string;
   contact: { name: string; email: string; phone: string };
@@ -358,4 +373,44 @@ export type SweepResponse = {
   reminded: number;
   /** Review requests sent after sessions. */
   reviewsAsked: number;
+  /** Marketing emails sent (campaigns going out, within the daily limit). */
+  campaignEmails: number;
 };
+
+/** Body of `POST /api/admin/campaigns/:id/send` (owners): when to send it; now when left out. */
+export type SendCampaignRequest = { at?: string };
+
+/** After scheduling, sending, stopping or testing a campaign. */
+export type CampaignActionResponse = {
+  ok: true;
+  status: "draft" | "scheduled" | "sending" | "sent" | "cancelled";
+  sendAt: string | null;
+  /** How many it goes to (subscribed clients in its audience). */
+  recipients: number;
+};
+
+/** After `POST /api/admin/campaigns/:id/test`: who the test went to (the owner). */
+export type TestCampaignResponse = { ok: true; to: string };
+
+/**
+ * Body of `POST /api/marketing/unsubscribe` and `/resubscribe` (the
+ * unsubscribe page): the secret from the email's link, and the campaign it
+ * came from (counted).
+ */
+export type SubscriptionRequest = { token: string; campaign?: string };
+
+/** Whether that email now gets marketing emails. */
+export type SubscriptionResponse = { ok: true; subscribed: boolean };
+
+/**
+ * Body of `POST /api/push/subscribe`: this device's push subscription
+ * (`PushSubscription.toJSON()`) and the language it's using (the app's
+ * notifications, docs/app/SKILL.md).
+ */
+export type PushSubscribeRequest = {
+  subscription: { endpoint: string; keys: { p256dh: string; auth: string } };
+  locale: "en" | "hi" | "mr";
+};
+
+/** Body of `POST /api/push/unsubscribe`: the device that turns notifications off. */
+export type PushUnsubscribeRequest = { endpoint: string };

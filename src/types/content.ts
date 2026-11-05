@@ -60,3 +60,6 @@ export type PageKey =
   | "account"
   | "book"
   | "review";
+
+/** Words of the "Get the app" button, its install steps and the notifications switch (`ui.json` → `app`; the dashboard's in `dashboard.json`). */
+export type AppLabels = UiDictionary["app"];

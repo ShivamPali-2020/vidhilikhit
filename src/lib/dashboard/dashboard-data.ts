@@ -77,7 +77,7 @@ const loadMoney = async (bookingIds: string[]): Promise<Money> => {
   const [payments, amounts] = await Promise.all([
     supabase
       .from("payments")
-      .select("booking_id, status, refunded_paise, razorpay_payment_id, method, failure_reason, failed_at")
+      .select("booking_id, status, refunded_paise, provider_payment_id, method, failure_reason, failed_at")
       .in("booking_id", bookingIds),
     supabase.rpc("booking_amounts", { p_ids: bookingIds }),
   ]);
@@ -90,7 +90,7 @@ const loadMoney = async (bookingIds: string[]): Promise<Money> => {
         {
           status: row.status,
           refundedPaise: row.refunded_paise,
-          razorpayPaymentId: row.razorpay_payment_id,
+          providerPaymentId: row.provider_payment_id,
           method: row.method,
           failureReason: row.failure_reason,
           failedAt: row.failed_at,

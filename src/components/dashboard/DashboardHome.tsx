@@ -3,6 +3,7 @@
 import { ChevronRight, Hourglass, Inbox, Plus, RotateCw, Video } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { PushToggle } from "@/components/common/app/PushToggle";
 import { Button, buttonClasses } from "@/components/common/Button";
 import { bookingConfig } from "@/config/booking.config";
 import { addDays, localDate } from "@/lib/booking-rules/slots";
@@ -52,11 +53,11 @@ function SessionRow({ booking, serviceName }: { booking: DashboardBooking; servi
 /**
  * The dashboard's home: three counts, every request waiting for a decision
  * (soonest deadline first, each with its clash and other requests shown and
- * its actions inline), today's and tomorrow's sessions, and the Google
- * Calendar connection.
+ * its actions inline), today's and tomorrow's sessions, notifications on
+ * this device, and the Google Calendar connection.
  */
 export function DashboardHome({ serviceNames }: { serviceNames: Record<string, string> }) {
-  const { content, firstName, refreshRequests } = useDashboard();
+  const { content, firstName, refreshRequests, token } = useDashboard();
   const h = content.home;
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -227,6 +228,9 @@ export function DashboardHome({ serviceNames }: { serviceNames: Record<string, s
                   <ChevronRight className="size-4" aria-hidden />
                 </Link>
               </section>
+              <div className="rounded-3xl border border-border bg-surface p-5 empty:hidden">
+                <PushToggle labels={content.app.notifications} token={token} locale="en" />
+              </div>
               <CalendarCard />
             </div>
           </div>

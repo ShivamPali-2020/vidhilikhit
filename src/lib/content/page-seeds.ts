@@ -1,10 +1,9 @@
 import type { Locale, PageKey } from "@/types";
 
 /**
- * Each page's seed content file per language, loaded on demand (one chunk
- * each). Shared by the build (`getPageContent`) and the dashboard's page
- * editor, which lays its drafts over the same files. Holds no published
- * content, so client code may import it.
+ * Each page's content file per language, loaded on demand (one chunk each),
+ * for the build (`getPageContent`). Page words are edited in these files, not
+ * in the dashboard.
  */
 export const pageSeeds: Record<PageKey, Record<Locale, () => Promise<unknown>>> = {
   home: {
@@ -109,14 +108,11 @@ export const pageSeeds: Record<PageKey, Record<Locale, () => Promise<unknown>>> 
   },
 };
 
-/** One page's seed content in one language (unchecked). */
+/** One page's content in one language (unchecked). */
 export const loadPageSeed = (page: PageKey, locale: Locale): Promise<unknown> => pageSeeds[page][locale]();
 
 /** A page's name in content store keys: lowercase with hyphens ("kundliMatching" → "kundli-matching"). */
 export const storeName = (page: PageKey): string => page.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
-
-/** The content store key of a page's text in one language (edited in the dashboard). */
-export const pageKey = (page: PageKey, locale: Locale): string => `page:${storeName(page)}:${locale}`;
 
 /** The content store key of a page's section order and visibility (all languages). */
 export const layoutKey = (page: PageKey): string => `layout:${storeName(page)}`;

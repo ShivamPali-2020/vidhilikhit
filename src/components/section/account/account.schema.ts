@@ -168,6 +168,8 @@ export const accountSchema = z.object({
       saved: text,
       error: text,
     }),
+    /** Marketing emails: the client's own yes or no (never on until they say so). */
+    marketing: z.object({ title: text, text: text, on: text, off: text, isOn: text, working: text, failed: text }),
   }),
 });
 

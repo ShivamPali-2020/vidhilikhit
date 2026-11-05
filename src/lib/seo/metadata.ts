@@ -34,6 +34,8 @@ export const buildSiteMetadata = (locale: Locale, tagline: string): Metadata => 
     template: `%s · ${siteConfig.name}`,
   },
   applicationName: siteConfig.name,
+  // Added to an iPhone's home screen, the app opens full-screen under this name (src/app/manifest.ts).
+  appleWebApp: { capable: true, title: siteConfig.name, statusBarStyle: "default" },
   // Preview builds (workers.dev) stay out of search results so they never compete with the real domain.
   robots: isIndexable() ? { index: true, follow: true } : { index: false, follow: false },
   openGraph: {

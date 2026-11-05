@@ -1,20 +1,29 @@
 "use client";
 
-import { CalendarClock, ChevronRight, RotateCw, Search } from "lucide-react";
+import { CalendarClock, ChevronRight, Loader2, MailPlus, RotateCw, Search } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useDeferredValue, useEffect, useState } from "react";
 import { Button } from "@/components/common/Button";
 import { clientsFrom } from "@/lib/dashboard/clients";
+import { loyaltyOf } from "@/lib/clients/loyalty";
+import { loadClientTypes } from "@/lib/dashboard/client-types-data";
 import { loadBookings } from "@/lib/dashboard/dashboard-data";
+import { createCampaign, loadSubscribers } from "@/lib/dashboard/marketing-data";
+import { fieldClass } from "@/components/common/form/styles";
 import { fillTemplate, formatDateTime, formatPaise } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
-import type { ClientSummary } from "@/types";
+import type { ClientSummary, ClientTypes } from "@/types";
 import { useDashboard } from "../DashboardShell";
 import { IST } from "../parts";
 import { ChoiceChips } from "../ui/controls";
+import { ClientTypeBadges } from "./ClientTypes";
+import { TagsManager } from "./TagsManager";
+import { useToast } from "../ui/Toaster";
 
-type Load = { status: "loading" } | { status: "error" } | { status: "ready"; clients: ClientSummary[]; now: number };
+type Load = { status: "loading" } | { status: "error" } | { status: "ready"; clients: ClientSummary[]; now: number; subscribed: Set<string>; types: ClientTypes };
 type Sort = "recent" | "paid" | "sessions";
+type Emails = "all" | "subscribed" | "unsubscribed";
 
 const SORTS: Record<Sort, (a: ClientSummary, b: ClientSummary) => number> = {
   recent: () => 0,
@@ -25,7 +34,10 @@ const SORTS: Record<Sort, (a: ClientSummary, b: ClientSummary) => number> = {
 /**
  * Clients (`/dashboard/clients/`): everyone who booked, by email — sessions,
  * what they paid (owners only), their next or last session — searchable and
- * sortable. Each opens the client's page.
+ * sortable. Each opens the client's page. Owners also see who gets marketing
+ * emails (a filter and a label), and can choose subscribed clients to write
+ * them a campaign. Everyone sees each client's type (Loyal, tags) and can
+ * filter by it; owners manage the tags (`TagsManager`).
  */
 export function ClientsPage() {
   const { content, isOwner } = useDashboard();
@@ -34,26 +46,69 @@ export function ClientsPage() {
   const [attempt, setAttempt] = useState(0);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<Sort>("recent");
+  const [emails, setEmails] = useState<Emails>("all");
+  const [choosing, setChoosing] = useState(false);
+  const [chosen, setChosen] = useState<Set<string>>(new Set());
+  const [opening, setOpening] = useState(false);
+  /** "" = all types, "loyal", or a tag id. */
+  const [type, setType] = useState("");
   const search = useDeferredValue(query.trim().toLowerCase());
+  const router = useRouter();
+  const toast = useToast();
+  const m = c.marketing;
 
   useEffect(() => {
     let active = true;
     const now = Date.now();
-    loadBookings({ limit: 3000 }).then(
-      (bookings) => active && setLoad({ status: "ready", clients: clientsFrom(bookings, now), now }),
+    // Only owners see marketing emails (the database shows the team none).
+    Promise.all([loadBookings({ limit: 3000 }), isOwner ? loadSubscribers() : Promise.resolve([]), loadClientTypes()]).then(
+      ([bookings, subscribers, types]) =>
+        active &&
+        setLoad({
+          status: "ready",
+          clients: clientsFrom(bookings, now),
+          now,
+          subscribed: new Set(subscribers.filter((row) => row.subscribed).map((row) => row.email)),
+          types,
+        }),
       () => active && setLoad({ status: "error" }),
     );
     return () => {
       active = false;
     };
-  }, [attempt]);
+  }, [attempt, isOwner]);
 
+  const isSubscribed = (client: ClientSummary) => load.status === "ready" && load.subscribed.has(client.email);
+  const isLoyal = (client: ClientSummary) => load.status === "ready" && loyaltyOf(client.sessions, load.types.loyalty.get(client.email)).loyal;
+  const tagsOf = (client: ClientSummary) => (load.status === "ready" ? load.types.tags.filter((tag) => load.types.members.get(client.email)?.includes(tag.id)) : []);
+  const ofType = (client: ClientSummary) => !type || (type === "loyal" ? isLoyal(client) : tagsOf(client).some((tag) => tag.id === type));
   const clients =
     load.status === "ready"
       ? load.clients
           .filter((client) => !search || [client.name, client.email, client.phone].some((field) => field.toLowerCase().includes(search)))
+          .filter((client) => emails === "all" || (emails === "subscribed") === isSubscribed(client))
+          .filter(ofType)
           .sort(SORTS[sort])
       : [];
+  const choosable = clients.filter(isSubscribed);
+
+  const pick = (email: string, on: boolean) => {
+    const next = new Set(chosen);
+    if (on) next.add(email);
+    else next.delete(email);
+    setChosen(next);
+  };
+
+  /** A new campaign for the chosen clients, opened in its editor. */
+  const write = async () => {
+    setOpening(true);
+    try {
+      router.push(`/dashboard/campaign/?id=${await createCampaign({ audience: "chosen", chosen: [...chosen] })}`);
+    } catch {
+      toast({ text: content.common.error, tone: "error" });
+      setOpening(false);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -84,7 +139,62 @@ export function ClientsPage() {
             { value: "sessions", label: c.sort.sessions },
           ]}
         />
+        {load.status === "ready" ? (
+          <select value={type} onChange={(event) => setType(event.target.value)} aria-label={c.types.filter} className={cn(fieldClass, "h-10 w-auto rounded-full py-0")}>
+            <option value="">{c.types.all}</option>
+            <option value="loyal">{c.types.loyal}</option>
+            {load.types.tags.map((tag) => (
+              <option key={tag.id} value={tag.id}>
+                {tag.name}
+              </option>
+            ))}
+          </select>
+        ) : null}
+        {isOwner ? (
+          <ChoiceChips
+            label={m.filter.label}
+            value={emails}
+            onChange={setEmails}
+            choices={[
+              { value: "all", label: m.filter.all },
+              { value: "subscribed", label: m.filter.subscribed },
+              { value: "unsubscribed", label: m.filter.unsubscribed },
+            ]}
+          />
+        ) : null}
       </div>
+
+      {isOwner && load.status === "ready" ? <TagsManager types={load.types} onChange={(types) => setLoad({ ...load, types })} /> : null}
+
+      {isOwner && load.status === "ready" && load.subscribed.size > 0 ? (
+        <div className="flex flex-wrap items-center gap-2 rounded-3xl border border-border bg-surface p-3 pl-4">
+          {choosing ? (
+            <>
+              <p className="min-w-0 flex-1 basis-40 text-sm font-semibold text-fg">{chosen.size === 1 ? m.chosenOne : fillTemplate(m.chosen, { count: chosen.size })}</p>
+              <Button variant="ghost" className="h-9 px-3" onClick={() => setChosen(new Set([...chosen, ...choosable.map((client) => client.email)]))}>
+                {m.chooseAll}
+              </Button>
+              {chosen.size > 0 ? (
+                <Button variant="ghost" className="h-9 px-3" onClick={() => setChosen(new Set())}>
+                  {m.clear}
+                </Button>
+              ) : null}
+              <Button className="h-9 px-4" disabled={chosen.size === 0 || opening} onClick={write}>
+                {opening ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <MailPlus className="size-4" aria-hidden />}
+                {opening ? m.opening : m.write}
+              </Button>
+              <Button variant="secondary" className="h-9 px-4" onClick={() => setChoosing(false)}>
+                {m.done}
+              </Button>
+            </>
+          ) : (
+            <Button variant="secondary" className="h-9 px-4" onClick={() => setChoosing(true)}>
+              <MailPlus className="size-4" aria-hidden />
+              {m.choose}
+            </Button>
+          )}
+        </div>
+      ) : null}
 
       {load.status === "loading" ? (
         <p role="status" className="py-16 text-center text-muted">
@@ -105,16 +215,32 @@ export function ClientsPage() {
           <p className="mb-2 text-sm text-muted">{fillTemplate(c.count, { count: clients.length })}</p>
           <ul className="divide-y divide-border overflow-hidden rounded-3xl border border-border bg-surface">
             {clients.map((client) => (
-              <li key={client.email}>
+              <li key={client.email} className="flex items-center">
+                {choosing ? (
+                  <label className="grid shrink-0 place-items-center self-stretch pl-4 sm:pl-5" title={isSubscribed(client) ? undefined : m.notSubscribed}>
+                    <input
+                      type="checkbox"
+                      checked={chosen.has(client.email)}
+                      disabled={!isSubscribed(client)}
+                      onChange={(event) => pick(client.email, event.target.checked)}
+                      aria-label={isSubscribed(client) ? fillTemplate(m.pick, { name: client.name }) : `${client.name}: ${m.notSubscribed}`}
+                      className="size-5 accent-primary disabled:opacity-30"
+                    />
+                  </label>
+                ) : null}
                 <Link
                   href={`/dashboard/client/?email=${encodeURIComponent(client.email)}`}
-                  className="group flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-subtle/60 focus-visible:bg-subtle focus-visible:outline-none sm:px-5"
+                  className="group flex min-w-0 flex-1 items-center gap-3 px-4 py-3.5 transition-colors hover:bg-subtle/60 focus-visible:bg-subtle focus-visible:outline-none sm:px-5"
                 >
                   <span className="grid size-11 shrink-0 place-items-center rounded-full bg-primary font-display font-bold text-on-primary" aria-hidden>
                     {Array.from(client.name)[0]?.toUpperCase()}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-semibold text-fg">{client.name}</span>
+                    <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="truncate font-semibold text-fg">{client.name}</span>
+                      {isSubscribed(client) ? <span className="shrink-0 rounded-full bg-emerald-600/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 dark:text-emerald-200">{m.subscribed}</span> : null}
+                      <ClientTypeBadges loyal={isLoyal(client)} tags={tagsOf(client)} labels={c.types} />
+                    </span>
                     <span className="block truncate text-sm text-muted">{client.email}</span>
                     <span className="block text-xs tabular-nums text-muted sm:hidden">
                       {client.paidPaise === null ? null : `${formatPaise(client.paidPaise, "en")} · `}
