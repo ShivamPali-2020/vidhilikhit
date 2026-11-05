@@ -107,7 +107,8 @@ export const ownerRoutes = (env: BackendEnv, fetcher: Fetch, service: BookingSer
     if (!visitor) return c.json(failure("unauthorized", "Sign in again."), 401);
     const role = await roleOf(env, fetcher, token);
     if (role === "client") return c.json(failure("forbidden", "Only Siddhesh and his team can do this."), 403);
-    if (!service.ready) return c.json(failure("not_configured", "Online booking isn't set up yet."), 503);
+    // Bookings need the payment gateway's keys; campaigns don't (they only need the email service).
+    if (!service.ready && !/\/campaigns\//.test(c.req.path)) return c.json(failure("not_configured", "Online booking isn't set up yet."), 503);
     c.set("userId", visitor.id);
     c.set("email", visitor.email);
     c.set("owner", role === "owner");

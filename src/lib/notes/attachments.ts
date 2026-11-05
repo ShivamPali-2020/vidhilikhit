@@ -17,15 +17,34 @@ export const NOTE_FILES_MAX_BYTES = 15 * 1024 * 1024;
 /** Files in one email. */
 export const NOTE_FILES_MAX_COUNT = 10;
 
+/**
+ * A campaign's files: fewer and smaller, since every email to every
+ * subscriber carries them (and they're held until it has gone out).
+ */
+export const CAMPAIGN_FILES_MAX_BYTES = 10 * 1024 * 1024;
+export const CAMPAIGN_FILES_MAX_COUNT = 5;
+
+export type AttachmentLimits = { maxBytes: number; maxCount: number };
+const NOTE_LIMITS: AttachmentLimits = { maxBytes: NOTE_FILES_MAX_BYTES, maxCount: NOTE_FILES_MAX_COUNT };
+
 export type AttachmentProblem = { kind: "type"; name: string } | { kind: "count" } | { kind: "size" };
 
 /** Why these files can't go in one email, or null when they can. */
-export const attachmentProblem = (files: readonly { name: string; type: string; size: number }[]): AttachmentProblem | null => {
+export const attachmentProblem = (files: readonly { name: string; type: string; size: number }[], limits: AttachmentLimits = NOTE_LIMITS): AttachmentProblem | null => {
   const wrong = files.find((file) => !(NOTE_FILE_TYPES as readonly string[]).includes(file.type));
   if (wrong) return { kind: "type", name: wrong.name };
-  if (files.length > NOTE_FILES_MAX_COUNT) return { kind: "count" };
-  if (files.reduce((total, file) => total + file.size, 0) > NOTE_FILES_MAX_BYTES) return { kind: "size" };
+  if (files.length > limits.maxCount) return { kind: "count" };
+  if (files.reduce((total, file) => total + file.size, 0) > limits.maxBytes) return { kind: "size" };
   return null;
+};
+
+/** A name Storage accepts for a file (letters, numbers, dots, hyphens, underscores), keeping its extension. */
+export const storageName = (name: string): string => {
+  const clean = attachmentName(name);
+  const dot = clean.lastIndexOf(".");
+  const base = (dot > 0 ? clean.slice(0, dot) : clean).normalize("NFKD").replace(/[^\w-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "file";
+  const extension = dot > 0 ? clean.slice(dot + 1).toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 8) : "";
+  return extension ? `${base}.${extension}` : base;
 };
 
 /** A file's name as the client sees it: no folders or control characters, at most 120 characters (keeping the extension). */

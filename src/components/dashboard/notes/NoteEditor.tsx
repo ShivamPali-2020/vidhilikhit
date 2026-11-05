@@ -4,8 +4,8 @@ import type { Editor } from "@tiptap/core";
 import { Placeholder } from "@tiptap/extensions";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import { Bold, Heading3, Italic, List, ListOrdered, type LucideIcon } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { Bold, Heading3, ImagePlus, Italic, List, ListOrdered, Loader2, Minus, MousePointerClick, Sparkles, type LucideIcon } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
 import { joinDictated } from "@/lib/notes/dictation";
 import { fromDoc, toDoc } from "@/lib/notes/editor-doc";
 import { parseNote, writeNote } from "@/lib/notes/markdown";
@@ -16,6 +16,17 @@ import type { WritingLanguage } from "@/types";
 import { useDashboard } from "../DashboardShell";
 import { useWriting, WORD_END } from "../writing/use-writing";
 import { WritingBar } from "../writing/WritingBar";
+import { EmailButton, EmailImage } from "./rich-nodes";
+
+/** The campaign editor's extras: pictures (uploaded by the page), buttons with quick links, a divider and offer cards. */
+export type RichTools = {
+  /** Shrinks and stores a picture; its link and a description. */
+  uploadImage: (file: File) => Promise<{ src: string; alt: string }>;
+  /** Ready-made places a button can go ("{lang}" becomes each client's language). */
+  links: { label: string; href: string }[];
+  /** Says why a picture couldn't be added. */
+  onImageError: (error: unknown) => void;
+};
 
 export type NoteEditorProps = {
   /** The note's text (with its formatting marks). */
@@ -33,7 +44,12 @@ export type NoteEditorProps = {
   disabled?: boolean;
   /** Taller for notes to the client. */
   tall?: boolean;
+  /** A campaign email: pictures, buttons, a divider and offer cards too. */
+  rich?: RichTools;
 };
+
+/** Where a button may go: a web page, an email address or a phone number. */
+const BUTTON_LINK = /^(?:https?:\/\/|mailto:|tel:)[^\s)]+$/;
 
 /** Plain-text paste that carries formatting marks (WhatsApp, ChatGPT's copy button). */
 const MARKED = /(^|\n)\s*([-*•–]\s|\d{1,3}[.)]\s|#{1,6}\s)|\*\*?[^*\s\n][^*\n]*\*|(^|\s)_[^_\s\n][^_\n]*_/;
@@ -51,9 +67,16 @@ const textBefore = (editor: Editor) => {
  * (rich text), and WhatsApp's `*bold*` and `_italic_` (plain text). The note
  * is kept as text with a few marks (`src/lib/notes/markdown.ts`).
  */
-export default function NoteEditor({ value, onChange, language, onLanguage, placeholder, label, max, onSubmit, disabled, tall }: NoteEditorProps) {
+export default function NoteEditor({ value, onChange, language, onLanguage, placeholder, label, max, onSubmit, disabled, tall, rich }: NoteEditorProps) {
   const { content } = useDashboard();
   const w = content.writing;
+  const r = w.rich;
+  const isRich = Boolean(rich);
+  const parse = (text: string) => parseNote(text, { rich: isRich });
+  const pictureId = useId();
+  const [adding, setAdding] = useState(false);
+  const [buttonForm, setButtonForm] = useState<{ label: string; href: string } | null>(null);
+  const formIds = { label: useId(), href: useId() };
   const emitted = useRef(value);
   const editorRef = useRef<Editor | null>(null);
   // Words waiting for their spelling, and the word last changed, follow later edits.
@@ -102,17 +125,18 @@ export default function NoteEditor({ value, onChange, language, onLanguage, plac
     extensions: [
       StarterKit.configure({
         heading: { levels: [3] },
-        blockquote: false,
+        // Offer cards and dividers are campaign emails' only.
+        ...(rich ? {} : { blockquote: false as const, horizontalRule: false as const }),
         code: false,
         codeBlock: false,
-        horizontalRule: false,
         link: false,
         strike: false,
         underline: false,
       }),
       Placeholder.configure({ placeholder }),
+      ...(rich ? [EmailImage, EmailButton] : []),
     ],
-    content: toDoc(parseNote(value)),
+    content: toDoc(parse(value)),
     editorProps: {
       attributes: {
         "aria-label": label,
@@ -124,6 +148,7 @@ export default function NoteEditor({ value, onChange, language, onLanguage, plac
           tall ? "min-h-[9rem]" : "min-h-[5.5rem]",
           "[&_h3]:mb-1 [&_h3]:mt-3 [&_h3]:font-display [&_h3]:text-base [&_h3]:font-semibold first:[&_h3]:mt-0",
           "[&_p]:my-1.5 first:[&_p]:mt-0 [&_ol]:my-1.5 [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:my-1.5 [&_ul]:list-disc [&_ul]:pl-5 [&_li]:my-0.5 [&_li_p]:my-0",
+          "[&_blockquote]:my-3 [&_blockquote]:rounded-2xl [&_blockquote]:border [&_blockquote]:border-brand-gold/60 [&_blockquote]:bg-accent/10 [&_blockquote]:px-4 [&_blockquote]:py-2 [&_hr]:my-4 [&_hr]:border-border [&_.ProseMirror-selectednode]:outline-none [&_.ProseMirror-selectednode]:ring-2 [&_.ProseMirror-selectednode]:ring-accent",
           "[&_strong]:font-semibold [&_.is-editor-empty:first-child]:before:pointer-events-none [&_.is-editor-empty:first-child]:before:float-left [&_.is-editor-empty:first-child]:before:h-0 [&_.is-editor-empty:first-child]:before:text-muted/70 [&_.is-editor-empty:first-child]:before:content-[attr(data-placeholder)]",
         ),
       },
@@ -140,7 +165,7 @@ export default function NoteEditor({ value, onChange, language, onLanguage, plac
         const { $from, empty } = editor.state.selection;
         if (blocks && empty && $from.parent.content.size === 0 && editor.isActive("listItem")) editor.commands.liftListItem("listItem");
         if (html || !MARKED.test(text)) return false;
-        editor.chain().focus().insertContent(toDoc(parseNote(text)).content ?? []).run();
+        editor.chain().focus().insertContent(toDoc(parse(text)).content ?? []).run();
         return true;
       },
       handleKeyDown: (_view, event) => {
@@ -194,8 +219,8 @@ export default function NoteEditor({ value, onChange, language, onLanguage, plac
   useEffect(() => {
     if (!editor || value === emitted.current) return;
     emitted.current = value;
-    editor.commands.setContent(toDoc(parseNote(value)), { emitUpdate: false });
-  }, [editor, value]);
+    editor.commands.setContent(toDoc(parseNote(value, { rich: isRich })), { emitUpdate: false });
+  }, [editor, value, isRich]);
 
   useEffect(() => {
     editor?.setEditable(!disabled);
@@ -213,8 +238,52 @@ export default function NoteEditor({ value, onChange, language, onLanguage, plac
       heading: current?.isActive("heading") ?? false,
       bullets: current?.isActive("bulletList") ?? false,
       numbers: current?.isActive("orderedList") ?? false,
+      card: current?.isActive("blockquote") ?? false,
     }),
   });
+
+  /**
+   * Puts a picture, button or line where the cursor is: after what's
+   * selected (never replacing a picture or button just added), after an
+   * offer card when the cursor is in one, then a fresh line to keep typing on.
+   */
+  const insertBlock = (node: { type: string; attrs?: Record<string, string> }) => {
+    if (!editor) return;
+    const { selection } = editor.state;
+    const { $from } = selection;
+    let at: number | null = selection.empty ? null : selection.to;
+    for (let depth = $from.depth; depth > 0; depth -= 1) {
+      if ($from.node(depth).type.name === "blockquote") at = $from.after(depth);
+    }
+    const content = [node, { type: "paragraph" }];
+    if (at === null) editor.chain().focus().insertContent(content).run();
+    else editor.chain().focus().insertContentAt(at, content).run();
+  };
+
+  /** A picture picked: shrunk, stored, then placed where the cursor is. */
+  const addPicture = async (input: HTMLInputElement) => {
+    const file = input.files?.[0];
+    if (!file || !rich || !editor) return;
+    setAdding(true);
+    try {
+      const picture = await rich.uploadImage(file);
+      insertBlock({ type: "image", attrs: picture });
+    } catch (error) {
+      rich.onImageError(error);
+    } finally {
+      setAdding(false);
+      input.value = "";
+    }
+  };
+
+  const addButton = () => {
+    if (!editor || !buttonForm) return;
+    const label = buttonForm.label.trim();
+    const href = buttonForm.href.trim();
+    if (!label || !BUTTON_LINK.test(href)) return;
+    insertBlock({ type: "emailButton", attrs: { label, href } });
+    setButtonForm(null);
+  };
 
   const tools: { key: keyof NonNullable<typeof marks>; icon: LucideIcon; label: string; run: () => void }[] = [
     { key: "bold", icon: Bold, label: w.bold, run: () => editor?.chain().focus().toggleBold().run() },
@@ -280,9 +349,114 @@ export default function NoteEditor({ value, onChange, language, onLanguage, plac
                 <Icon className="size-3.5" aria-hidden />
               </button>
             ))}
+            {rich ? (
+              <>
+                <span aria-hidden className="mx-0.5 h-4 w-px bg-border" />
+                {/* The picture button is the file field's label, so it opens the picker itself. */}
+                <input id={pictureId} type="file" accept="image/jpeg,image/png,image/webp,image/heic" className="peer sr-only" disabled={!editor || disabled || adding} onChange={(event) => void addPicture(event.currentTarget)} />
+                <label
+                  htmlFor={pictureId}
+                  title={adding ? r.uploading : r.picture}
+                  className="grid size-7 cursor-pointer place-items-center rounded-full text-muted transition-colors hover:text-fg peer-disabled:cursor-default peer-disabled:opacity-40 peer-focus-visible:ring-2 peer-focus-visible:ring-accent"
+                >
+                  {adding ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <ImagePlus className="size-3.5" aria-hidden />}
+                  <span className="sr-only">{adding ? r.uploading : r.picture}</span>
+                </label>
+                {(
+                  [
+                    { key: "button", icon: MousePointerClick, name: r.button, run: () => setButtonForm(buttonForm ? null : { label: "", href: rich.links[0]?.href ?? "https://" }), pressed: buttonForm !== null },
+                    { key: "divider", icon: Minus, name: r.divider, run: () => insertBlock({ type: "horizontalRule" }), pressed: false },
+                    { key: "card", icon: Sparkles, name: r.card, run: () => editor?.chain().focus().toggleBlockquote().run(), pressed: marks?.card ?? false },
+                  ] as const
+                ).map(({ key, icon: Icon, name, run, pressed }) => (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-label={name}
+                    title={name}
+                    aria-pressed={key === "divider" ? undefined : pressed}
+                    disabled={!editor || disabled}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={run}
+                    className={cn(
+                      "grid size-7 place-items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-40",
+                      pressed ? "bg-surface text-fg shadow-sm" : "text-muted hover:text-fg",
+                    )}
+                  >
+                    <Icon className="size-3.5" aria-hidden />
+                  </button>
+                ))}
+              </>
+            ) : null}
           </div>
         }
       />
+      {rich && buttonForm ? (
+        <form
+          className="space-y-3 rounded-2xl border border-border bg-subtle/60 p-3.5"
+          onSubmit={(event) => {
+            event.preventDefault();
+            addButton();
+          }}
+        >
+          <p className="text-sm font-semibold text-fg">{r.buttonTitle}</p>
+          <div className="flex flex-wrap gap-1.5">
+            {rich.links.map((link) => (
+              <button
+                key={link.href}
+                type="button"
+                onClick={() => setButtonForm({ label: buttonForm.label.trim() ? buttonForm.label : link.label, href: link.href })}
+                className={cn(
+                  "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+                  buttonForm.href === link.href ? "border-primary bg-primary text-on-primary" : "border-border bg-surface text-fg hover:border-accent-ink/50",
+                )}
+              >
+                {link.label}
+              </button>
+            ))}
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label htmlFor={formIds.label} className="text-xs font-medium text-fg">
+                {r.buttonLabel}
+              </label>
+              <input
+                id={formIds.label}
+                value={buttonForm.label}
+                maxLength={40}
+                onChange={(event) => setButtonForm({ ...buttonForm, label: event.target.value })}
+                className="mt-1 h-10 w-full rounded-xl border border-border bg-bg px-3 text-base text-fg focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent/40 sm:text-sm"
+              />
+            </div>
+            <div>
+              <label htmlFor={formIds.href} className="text-xs font-medium text-fg">
+                {r.buttonLink}
+              </label>
+              <input
+                id={formIds.href}
+                value={buttonForm.href}
+                inputMode="url"
+                onChange={(event) => setButtonForm({ ...buttonForm, href: event.target.value })}
+                aria-invalid={buttonForm.href.trim() !== "" && !BUTTON_LINK.test(buttonForm.href.trim()) ? true : undefined}
+                className="mt-1 h-10 w-full rounded-xl border border-border bg-bg px-3 text-base text-fg focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent/40 aria-[invalid=true]:border-rose-600 sm:text-sm"
+              />
+            </div>
+          </div>
+          <p className="text-xs text-muted">{r.linkHint}</p>
+          <div className="flex gap-2">
+            <button
+              type="submit"
+              disabled={!buttonForm.label.trim() || !BUTTON_LINK.test(buttonForm.href.trim())}
+              className="inline-flex h-9 items-center rounded-full bg-primary px-4 text-sm font-semibold text-on-primary disabled:opacity-50"
+            >
+              {r.buttonAdd}
+            </button>
+            <button type="button" onClick={() => setButtonForm(null)} className="inline-flex h-9 items-center rounded-full px-3 text-sm font-medium text-fg hover:bg-subtle">
+              {r.cancel}
+            </button>
+          </div>
+        </form>
+      ) : null}
       {over > 0 ? (
         <p role="alert" className="text-xs text-rose-700 dark:text-rose-300">
           {fillTemplate(w.tooLong, { count: over })}

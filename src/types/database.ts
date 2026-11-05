@@ -199,6 +199,10 @@ type ReviewRow = {
   booking_id: string | null;
   position: number | null;
   approved_at: string | null;
+  /** The reviewer's social account (optional): shown on the website only when `social_public`. */
+  social_network: "instagram" | "facebook" | "youtube" | "x" | "linkedin" | null;
+  social_handle: string | null;
+  social_public: boolean;
   created_at: string;
   updated_at: string;
   updated_by: string | null;
@@ -232,6 +236,8 @@ type EmailCampaignRow = {
   sent: number;
   failed: number;
   unsubscribed: number;
+  /** Files attached to every email: [{ name, path, size, type }] (stored only until it has gone out). */
+  attachments: { name: string; path: string; size: number; type: string }[];
   created_by: string | null;
   created_at: string;
   updated_at: string;
@@ -347,7 +353,7 @@ export type Database = {
       email_campaigns: {
         Row: EmailCampaignRow;
         Insert: Partial<Pick<EmailCampaignRow, "kind" | "subject" | "body" | "audience" | "chosen" | "tag_id">>;
-        Update: Partial<Pick<EmailCampaignRow, "kind" | "subject" | "body" | "audience" | "chosen" | "tag_id">>;
+        Update: Partial<Pick<EmailCampaignRow, "kind" | "subject" | "body" | "audience" | "chosen" | "tag_id" | "attachments">>;
         Relationships: [];
       };
       client_loyalty: {
@@ -382,8 +388,9 @@ export type Database = {
       };
       reviews: {
         Row: ReviewRow;
-        Insert: Pick<ReviewRow, "name" | "text"> & Partial<Pick<ReviewRow, "lang" | "service_slug" | "place" | "highlight" | "status" | "source" | "position">>;
-        Update: Partial<Pick<ReviewRow, "name" | "text" | "lang" | "service_slug" | "place" | "highlight" | "status" | "position">>;
+        Insert: Pick<ReviewRow, "name" | "text"> &
+          Partial<Pick<ReviewRow, "lang" | "service_slug" | "place" | "highlight" | "status" | "source" | "position" | "social_network" | "social_handle" | "social_public">>;
+        Update: Partial<Pick<ReviewRow, "name" | "text" | "lang" | "service_slug" | "place" | "highlight" | "status" | "position" | "social_network" | "social_handle" | "social_public">>;
         Relationships: [];
       };
       time_off: {
@@ -417,12 +424,27 @@ export type Database = {
           p_email?: string | null;
           p_reference?: string | null;
           p_consent?: boolean;
+          p_social_network?: string | null;
+          p_social_handle?: string | null;
+          p_social_public?: boolean;
         };
         Returns: boolean;
       };
       approved_reviews: {
         Args: Record<string, never>;
-        Returns: { id: string; name: string; text: string; lang: "en" | "hi" | "mr"; service_slug: string | null; place: string | null; highlight: string | null; booked: boolean }[];
+        Returns: {
+          id: string;
+          name: string;
+          text: string;
+          lang: "en" | "hi" | "mr";
+          service_slug: string | null;
+          place: string | null;
+          highlight: string | null;
+          booked: boolean;
+          /** Only when the reviewer agreed to show it. */
+          social_network: ReviewRow["social_network"];
+          social_handle: string | null;
+        }[];
       };
       published_content: { Args: Record<string, never>; Returns: { key: string; content: Json; published_at: string | null }[] };
       my_verified_email: { Args: Record<string, never>; Returns: string | null };

@@ -3,7 +3,7 @@ import type { NoteLine } from "../../../../src/types/notes.ts";
 import type { BookingLocale } from "../emails/booking-emails.ts";
 import { EMAIL_BRAND, EMAIL_FONTS, escapeHtml, fill } from "../emails/brand.ts";
 import type { RenderedEmail } from "../emails/welcome-email.ts";
-import { MARKETING_COPY, TEST_BANNER } from "./marketing-copy.ts";
+import { MARKETING_COPY, TEST_BANNER, type CampaignKindKey } from "./marketing-copy.ts";
 
 const C = EMAIL_BRAND.colors;
 
@@ -35,16 +35,40 @@ const inline = (line: NoteLine): string =>
 const plain = (line: NoteLine): string => line.map((run) => run.text).join("");
 
 const P = `margin:0 0 16px;font-family:${EMAIL_FONTS.body};font-size:15px;line-height:25px;color:${C.fg}`;
+/** The email's text column is 560 wide less 32 on each side. */
+const COLUMN = 496;
 
-/** The campaign's text (the notes editor's marks) as email HTML and as plain text. */
+/**
+ * The campaign's text (the notes editor's marks, with pictures, buttons,
+ * dividers and highlighted cards) as email HTML and as plain text. Tables and
+ * inline styles, so it looks the same in Gmail, Outlook and phone mail apps.
+ */
 export const campaignBody = (body: string): { html: string; text: string } => {
-  const blocks = parseNote(body);
+  const blocks = parseNote(body, { rich: true });
   const html = blocks
     .map((block) => {
       if (block.type === "heading") {
         return `<h2 style="margin:22px 0 10px;font-family:${EMAIL_FONTS.display};font-size:20px;font-weight:700;line-height:28px;color:${C.primary}">${inline(block.text)}</h2>`;
       }
       if (block.type === "paragraph") return `<p style="${P}">${block.lines.map(inline).join("<br>")}</p>`;
+      if (block.type === "image") {
+        return `<img src="${escapeHtml(block.src)}" width="${COLUMN}" alt="${escapeHtml(block.alt)}" style="display:block;width:100%;max-width:${COLUMN}px;height:auto;margin:6px 0 18px;border:0;border-radius:18px">`;
+      }
+      if (block.type === "button") {
+        return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 20px"><tr>
+  <td bgcolor="${C.primary}" style="border-radius:999px;background:${C.primary}">
+    <a href="${escapeHtml(block.href)}" target="_blank" style="display:inline-block;padding:13px 28px;font-family:${EMAIL_FONTS.body};font-size:15px;font-weight:600;line-height:20px;color:${C.ivory};text-decoration:none;border-radius:999px">${escapeHtml(block.label)}&nbsp;&rarr;</a>
+  </td>
+</tr></table>`;
+      }
+      if (block.type === "divider") {
+        return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 22px"><tr><td style="border-top:1px solid ${C.border};font-size:0;line-height:0">&nbsp;</td></tr></table>`;
+      }
+      if (block.type === "callout") {
+        return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#FFF6DD" style="margin:4px 0 20px;background:#FFF6DD;border:1px solid ${C.gold};border-radius:18px"><tr>
+  <td style="padding:16px 20px;font-family:${EMAIL_FONTS.body};font-size:15px;line-height:24px;color:${C.indigo}">${block.lines.map(inline).join("<br>")}</td>
+</tr></table>`;
+      }
       const tag = block.type === "bullets" ? "ul" : "ol";
       const start = block.type === "numbers" && block.start !== 1 ? ` start="${block.start}"` : "";
       return `<${tag}${start} style="margin:0 0 16px;padding-left:22px">${block.items
@@ -55,9 +79,13 @@ export const campaignBody = (body: string): { html: string; text: string } => {
   const text = blocks
     .map((block) => {
       if (block.type === "heading") return plain(block.text).toUpperCase();
-      if (block.type === "paragraph") return block.lines.map(plain).join("\n");
+      if (block.type === "paragraph" || block.type === "callout") return block.lines.map(plain).join("\n");
+      if (block.type === "image") return block.alt ? `[${block.alt}]` : "";
+      if (block.type === "button") return `${block.label}: ${block.href}`;
+      if (block.type === "divider") return "—";
       return block.items.map((item, index) => `${block.type === "bullets" ? "•" : `${(block.type === "numbers" ? block.start : 1) + index}.`} ${plain(item)}`).join("\n");
     })
+    .filter(Boolean)
     .join("\n\n");
   return { html, text };
 };
@@ -65,6 +93,10 @@ export const campaignBody = (body: string): { html: string; text: string } => {
 export type CampaignEmail = {
   subject: string;
   body: string;
+  /** What it is: the badge at the top, in the client's language. */
+  kind?: string;
+  /** The names of the files attached to it, listed under the text. */
+  files?: string[];
   /** The subscriber's name ("" when unknown): `{name}` becomes their first name. */
   name: string;
   locale: BookingLocale;
@@ -79,9 +111,12 @@ export type CampaignEmail = {
  * gets it and the unsubscribe link in their language. Tables and inline
  * styles only, like the booking emails.
  */
-export const campaignEmail = ({ subject, body, name, locale, unsubscribeUrl, siteUrl, test }: CampaignEmail): RenderedEmail => {
+export const campaignEmail = ({ subject, body, kind, files = [], name, locale, unsubscribeUrl, siteUrl, test }: CampaignEmail): RenderedEmail => {
   const copy = MARKETING_COPY[locale];
-  const values = { name: name.trim().split(/\s+/)[0] || copy.friend };
+  // {lang} in a button's link takes the client to the website in their language.
+  const values = { name: name.trim().split(/\s+/)[0] || copy.friend, lang: locale };
+  const badge = kind && kind in copy.kinds ? copy.kinds[kind as CampaignKindKey] : null;
+  const attached = files.length > 0 ? fill(copy.attached, { names: files.join(", ") }) : null;
   const filledSubject = fill(subject, values);
   const content = campaignBody(fill(body, values));
   const finalSubject = test ? `[Test] ${filledSubject}` : filledSubject;
@@ -109,11 +144,17 @@ export const campaignEmail = ({ subject, body, name, locale, unsubscribeUrl, sit
           <td class="vl-pad" align="center" bgcolor="${C.indigo}" style="padding:26px 32px;background-color:${C.indigo};background-image:radial-gradient(60% 70% at 50% 0%,rgba(246,172,11,0.26),rgba(22,0,59,0) 70%)">
             ${siteUrl ? `<img src="${siteUrl}/email/mandala-gold.png" width="48" height="48" alt="" style="display:block;margin:0 auto 10px;width:48px;height:48px;border:0">` : ""}
             <p style="margin:0;font-family:${EMAIL_FONTS.display};font-size:12px;font-weight:700;color:${C.gold}"><span style="letter-spacing:4px">VIDHILIKHIT</span></p>
+            ${
+              badge
+                ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:14px auto 0"><tr><td style="border:1px solid rgba(246,172,11,0.55);border-radius:999px;padding:5px 14px;font-family:${EMAIL_FONTS.body};font-size:12px;font-weight:600;color:${C.gold}${locale === "en" ? ";letter-spacing:1px;text-transform:uppercase" : ""}">${escapeHtml(badge)}</td></tr></table>`
+                : ""
+            }
           </td>
         </tr>
         <tr>
           <td class="vl-pad" style="padding:28px 32px 12px">
             ${content.html}
+            ${attached ? `<p style="margin:4px 0 16px;font-family:${EMAIL_FONTS.body};font-size:13px;line-height:20px;color:${C.muted}">&#128206;&nbsp;${escapeHtml(attached)}</p>` : ""}
           </td>
         </tr>
         <tr>
@@ -130,6 +171,6 @@ export const campaignEmail = ({ subject, body, name, locale, unsubscribeUrl, sit
 </body>
 </html>`;
 
-  const text = [...(test ? [TEST_BANNER, ""] : []), content.text, "", "—", copy.reason, `${copy.unsubscribe}: ${unsubscribeUrl}`, copy.address].join("\n");
+  const text = [...(test ? [TEST_BANNER, ""] : []), content.text, ...(attached ? ["", attached] : []), "", "—", copy.reason, `${copy.unsubscribe}: ${unsubscribeUrl}`, copy.address].join("\n");
   return { subject: finalSubject, html, text };
 };

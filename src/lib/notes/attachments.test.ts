@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attachmentName, attachmentProblem, NOTE_FILES_MAX_BYTES, NOTE_FILES_MAX_COUNT, sizeLabel } from "./attachments";
+import { attachmentName, attachmentProblem, CAMPAIGN_FILES_MAX_BYTES, CAMPAIGN_FILES_MAX_COUNT, NOTE_FILES_MAX_BYTES, NOTE_FILES_MAX_COUNT, sizeLabel, storageName } from "./attachments";
 
 const pdf = (name: string, size: number) => ({ name, type: "application/pdf", size });
 
@@ -47,5 +47,22 @@ describe("sizeLabel", () => {
     expect(sizeLabel(320 * 1024)).toBe("320 KB");
     expect(sizeLabel(2.4 * 1024 * 1024)).toBe("2.4 MB");
     expect(sizeLabel(15 * 1024 * 1024)).toBe("15 MB");
+  });
+});
+
+describe("a campaign's files", () => {
+  const limits = { maxBytes: CAMPAIGN_FILES_MAX_BYTES, maxCount: CAMPAIGN_FILES_MAX_COUNT };
+
+  it("are fewer and smaller than a notes email's (every subscriber's email carries them)", () => {
+    expect(attachmentProblem(Array.from({ length: 5 }, (_, at) => pdf(`${at}.pdf`, 1)), limits)).toBeNull();
+    expect(attachmentProblem(Array.from({ length: 6 }, (_, at) => pdf(`${at}.pdf`, 1)), limits)).toEqual({ kind: "count" });
+    expect(attachmentProblem([pdf("big.pdf", 11 * 1024 * 1024)], limits)).toEqual({ kind: "size" });
+  });
+
+  it("are stored under a name Storage takes, keeping the extension (the client still sees the real name)", () => {
+    expect(storageName("Diwali offer 2026.pdf")).toBe("Diwali-offer-2026.pdf");
+    expect(storageName("दिवाळी ऑफर.PDF")).toMatch(/\.pdf$/);
+    expect(storageName("दिवाळी ऑफर.PDF")).toMatch(/^[\w-]+\.pdf$/);
+    expect(storageName("../../x.txt")).toBe("x.txt");
   });
 });

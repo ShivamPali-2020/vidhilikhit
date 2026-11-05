@@ -34,14 +34,43 @@
     "text": "It opens from your home screen like any other app, and can tell you about new requests. Nothing to download from a store.",
     "textComputer": "It opens in its own window like any other app, and can tell you about new requests. Nothing to download from a store.",
     "guides": {
-      "iosSafari": ["Tap the Share button (the square with an arrow). If you don't see it, tap ⋯ first.", "Scroll down and tap “Add to Home Screen”.", "Tap “Add”. The app appears on your home screen."],
-      "iosOther": ["Tap the Share button (the square with an arrow) next to the address bar, or find “Share” in the browser's menu.", "Tap “Add to Home Screen”.", "Tap “Add”. The app appears on your home screen."],
-      "android": ["Open the browser's menu (⋮ at the top right in Chrome, ≡ at the bottom in Edge).", "Tap “Install app”, “Add to Home screen” or “Add to phone”.", "Tap “Install”. The app appears on your home screen."],
-      "samsung": ["Tap the menu (☰) at the bottom right.", "Tap “Add page to”, then “Home screen”.", "Tap “Add”. The app appears on your home screen."],
-      "firefoxAndroid": ["Tap the menu (⋮).", "Tap “Add app to Home screen” (or “Install”).", "Tap “Add”. The app appears on your home screen."],
-      "macSafari": ["In the menu bar at the top, click File, then “Add to Dock”.", "Click “Add”. The app appears in your Dock and your Applications folder."],
-      "chrome": ["Click the install icon (a screen with a down arrow) at the right end of the address bar.", "No icon? Open the menu ⋮ → Cast, save, and share → Install page."],
-      "edge": ["Click the install icon at the right end of the address bar, if you see it.", "No icon? Open the menu ⋯ → Apps → Install this site as an app."]
+      "iosSafari": [
+        "Tap the Share button (the square with an arrow). If you don't see it, tap ⋯ first.",
+        "Scroll down and tap “Add to Home Screen”.",
+        "Tap “Add”. The app appears on your home screen."
+      ],
+      "iosOther": [
+        "Tap the Share button (the square with an arrow) next to the address bar, or find “Share” in the browser's menu.",
+        "Tap “Add to Home Screen”.",
+        "Tap “Add”. The app appears on your home screen."
+      ],
+      "android": [
+        "Open the browser's menu (⋮ at the top right in Chrome, ≡ at the bottom in Edge).",
+        "Tap “Install app”, “Add to Home screen” or “Add to phone”.",
+        "Tap “Install”. The app appears on your home screen."
+      ],
+      "samsung": [
+        "Tap the menu (☰) at the bottom right.",
+        "Tap “Add page to”, then “Home screen”.",
+        "Tap “Add”. The app appears on your home screen."
+      ],
+      "firefoxAndroid": [
+        "Tap the menu (⋮).",
+        "Tap “Add app to Home screen” (or “Install”).",
+        "Tap “Add”. The app appears on your home screen."
+      ],
+      "macSafari": [
+        "In the menu bar at the top, click File, then “Add to Dock”.",
+        "Click “Add”. The app appears in your Dock and your Applications folder."
+      ],
+      "chrome": [
+        "Click the install icon (a screen with a down arrow) at the right end of the address bar.",
+        "No icon? Open the menu ⋮ → Cast, save, and share → Install page."
+      ],
+      "edge": [
+        "Click the install icon at the right end of the address bar, if you see it.",
+        "No icon? Open the menu ⋯ → Apps → Install this site as an app."
+      ]
     },
     "endings": {
       "windows": "Click “Install”. The app opens in its own window and is in your Start menu; right-click its taskbar icon to pin it.",
@@ -169,7 +198,11 @@
     "when": "When",
     "service": "Consultation",
     "language": "Emails in {language}",
-    "languages": { "en": "English", "hi": "Hindi", "mr": "Marathi" },
+    "languages": {
+      "en": "English",
+      "hi": "Hindi",
+      "mr": "Marathi"
+    },
     "confirmBy": "Confirm by {deadline}",
     "taken": "Already confirmed for {name}",
     "takenText": "This time is already confirmed for {name}. Call the client to agree another time and confirm it there, or decline.",
@@ -203,7 +236,11 @@
       "razorpay": "Razorpay payment",
       "method": "Method",
       "refunds": "Refunds",
-      "refundStatuses": { "pending": "Pending", "processed": "Done", "failed": "Failed" },
+      "refundStatuses": {
+        "pending": "Pending",
+        "processed": "Done",
+        "failed": "Failed"
+      },
       "released": "Returned to the client (not confirmed)",
       "releasing": "Going back to the client (not confirmed)",
       "outside": "Paid to you directly",
@@ -274,12 +311,12 @@
         "details_changed": "The client changed their details",
         "reminder_sent": "Reminder emailed to the client",
         "review_asked": "Review request emailed to the client",
-      "made_by_owner": "Booked by the team",
-      "paid_link": "Confirmed: the client paid the payment link",
-      "cancelled_by_owner": "Cancelled by the team",
-      "time_taken": "Paid after another session took the time: refunded",
-      "refunded_by_owner": "Refund started by an owner",
-      "contact_updated": "Client's contact details updated by an owner"
+        "made_by_owner": "Booked by the team",
+        "paid_link": "Confirmed: the client paid the payment link",
+        "cancelled_by_owner": "Cancelled by the team",
+        "time_taken": "Paid after another session took the time: refunded",
+        "refunded_by_owner": "Refund started by an owner",
+        "contact_updated": "Client's contact details updated by an owner"
       },
       "other": "Status changed",
       "note": "Note: {note}",
@@ -659,7 +696,7 @@
       "subjectHint": "{name} becomes each client's first name.",
       "body": "Email",
       "bodyPlaceholder": "Namaste {name}, …",
-      "bodyHint": "Headings, lists, bold and italic work, and web addresses become links. {name} becomes each client's first name.",
+      "bodyHint": "Headings, lists, pictures, buttons, a line across and offer cards. {name} becomes each client's first name.",
       "audience": "Who gets it",
       "all": "Everyone subscribed",
       "allCount": "Everyone subscribed ({count})",
@@ -706,7 +743,7 @@
       "locked": "This campaign is {status}, so it can't be changed.",
       "progress": "{done} of {count} done",
       "preview": "Preview",
-      "previewText": "How it reads, with a sample name.",
+      "previewText": "Exactly the email clients get, with a sample name.",
       "sampleName": "Asha",
       "problems": {
         "empty": "Write a subject and the email first.",
@@ -714,14 +751,103 @@
         "no_recipients": "Nobody in this campaign is subscribed.",
         "not_configured": "Emails aren't set up yet.",
         "not_draft": "This campaign was already sent or scheduled.",
-        "other": "That didn't work. Please try again."
-      }
+        "other": "That didn't work. Please try again.",
+        "file_missing": "An attached file is missing. Remove it and attach it again.",
+        "email_failed": "The email service refused it: {reason}",
+        "not_deployed": "The backend hasn't been updated with campaigns yet. Whoever looks after the website needs to deploy it.",
+        "offline": "Couldn't reach the backend. Check the internet and try again."
+      },
+      "templatesTitle": "Start from a template",
+      "templatesText": "Each fills in the subject and the email with a layout to make your own. Change every word you like.",
+      "blank": "Start blank",
+      "templates": [
+        {
+          "id": "greeting",
+          "kind": "greeting",
+          "title": "Festival greeting",
+          "text": "Warm wishes for the festival, with a gentle invitation.",
+          "subject": "Warm wishes for the festival, {name}",
+          "body": "### Shubh shubhechha, {name}\n\nMay this festival bring peace, good health and prosperity to you and your family.\n\n> 🪔 **A thought for the day:** write a short blessing or a ritual to do at home.\n\nIf something is on your mind for the year ahead, Siddhesh would be glad to guide you.\n\n[Book a consultation]({site}/{lang}/services/){button}\n\nWith warm wishes,\nSiddhesh"
+        },
+        {
+          "id": "offer",
+          "kind": "offer",
+          "title": "Special offer",
+          "text": "A highlighted offer card and a booking button.",
+          "subject": "Something special for you, {name}",
+          "body": "### A special offer, just for you\n\nNamaste {name},\n\nWrite a line or two about why this offer, and why now.\n\n> ✨ **The offer:** write what it is.\n> **Until:** write the last day.\n\n[Book your session]({site}/{lang}/services/){button}\n\nSessions each week are limited, so book early."
+        },
+        {
+          "id": "newsletter",
+          "kind": "newsletter",
+          "title": "Newsletter",
+          "text": "Sections for the month ahead and a remedy, with a free tool.",
+          "subject": "This month at Vidhilikhit",
+          "body": "### Namaste {name}\n\nHere is what's new this month.\n\n### The month ahead\n\nWrite a few lines about the planets this month and what they bring.\n\n### A remedy to try\n\nShare a simple remedy, a story, or the answer to a question clients often ask.\n\n---\n\n[Get your free Kundli]({site}/{lang}/kundli/){button}"
+        },
+        {
+          "id": "update",
+          "kind": "update",
+          "title": "News from Siddhesh",
+          "text": "New timings, a new consultation, a holiday.",
+          "subject": "News from Siddhesh",
+          "body": "Namaste {name},\n\nWrite your news here: new timings, a new consultation, or days Siddhesh is away.\n\n[Visit the website]({site}/{lang}/){button}\n\nWarm regards,\nSiddhesh"
+        }
+      ],
+      "links": {
+        "book": "Book a consultation",
+        "kundli": "Get your free Kundli",
+        "whatsapp": "Message on WhatsApp",
+        "website": "Visit the website"
+      },
+      "files": {
+        "title": "Attached files",
+        "text": "PDFs, pictures or text, up to {max} together. They go inside every email, and are deleted once the campaign has gone out (their names stay).",
+        "add": "Attach files",
+        "adding": "Attaching…",
+        "remove": "Remove {name}",
+        "removed": "File removed.",
+        "total": "{size} of {max}",
+        "tooBig": "That's over {max} together. Attach fewer or smaller files.",
+        "tooMany": "Up to {count} files in a campaign.",
+        "wrongType": "{name} isn't a PDF, picture or text file.",
+        "failed": "The file couldn't be attached. Please try again.",
+        "sentWith": "Sent with:",
+        "deletedAfter": "The files were deleted after sending; only their names are kept."
+      },
+      "pictureHint": "Add pictures between paragraphs with the picture button. They're made smaller (about 150 KB) and kept, since emails show them each time they're opened.",
+      "goesTo": "Goes to {count}",
+      "goesToOne": "Goes to 1 client",
+      "goesToNobody": "Nobody yet",
+      "inGroup": "{subscribed} of {count} in this group said yes to emails.",
+      "whoGets": "Who gets it",
+      "andMore": "and {count} more",
+      "notAsked": "{count} haven't said yes yet",
+      "notAskedOne": "1 hasn't said yes yet",
+      "notAskedText": "Only clients who said yes get these emails. If one agreed another way (in person, on WhatsApp), add them here.",
+      "agreed": "They agreed",
+      "adding": "Adding…",
+      "added": "{name} will now get your emails.",
+      "saidNo": "{count} said no to these emails, so they won't get it.",
+      "phone": "Phone",
+      "computer": "Computer",
+      "inboxFrom": "Siddhesh · Vidhilikhit",
+      "previewLoading": "Making the preview…",
+      "noDeleteSent": "It reached some clients, so it's kept (its pictures stay in their emails)."
     }
   },
   "writing": {
     "language": "Writing in",
-    "languages": { "en": "English", "hi": "हिंदी", "mr": "मराठी" },
-    "short": { "en": "EN", "hi": "हिं", "mr": "मरा" },
+    "languages": {
+      "en": "English",
+      "hi": "हिंदी",
+      "mr": "मराठी"
+    },
+    "short": {
+      "en": "EN",
+      "hi": "हिं",
+      "mr": "मरा"
+    },
     "letters": "abc → {language}",
     "lettersHint": "Type {language} with English letters: “namaste” becomes the word in {language} when you press space. Esc keeps a word in English.",
     "keep": "Keep “{word}”",
@@ -739,7 +865,23 @@
     "bullets": "List",
     "numbers": "Numbered list",
     "tooLong": "{count} characters too long",
-    "loading": "Opening the editor…"
+    "loading": "Opening the editor…",
+    "rich": {
+      "picture": "Add a picture",
+      "uploading": "Adding the picture…",
+      "button": "Add a button",
+      "divider": "Add a line across",
+      "card": "Offer card (highlighted)",
+      "buttonTitle": "Add a button",
+      "buttonLabel": "Words on the button",
+      "buttonLink": "Where it goes",
+      "buttonAdd": "Add button",
+      "cancel": "Cancel",
+      "linkHint": "Links to this website open in each client's own language.",
+      "pictureUnreadable": "That picture couldn't be read. Try a JPG or PNG.",
+      "pictureTooBig": "That picture is too big even when made smaller. Try a smaller one.",
+      "pictureFailed": "The picture couldn't be added. Please try again."
+    }
   },
   "notes": {
     "team": {
@@ -1144,6 +1286,17 @@
       "en": "Namaste {name}! I hope our consultation helped you. If you have a minute, would you share your experience? {link}",
       "hi": "नमस्ते {name}! आशा है परामर्श से आपको मदद मिली। अगर एक मिनट हो, तो क्या आप अपना अनुभव साझा करेंगे? {link}",
       "mr": "नमस्कार {name}! सल्ल्याचा तुम्हाला उपयोग झाला असेल अशी आशा आहे. एक मिनिट असेल तर तुमचा अनुभव सांगाल का? {link}"
+    },
+    "social": {
+      "title": "Social account (optional)",
+      "network": "Network",
+      "handle": "Username",
+      "handleHint": "@username, or paste the link to their profile.",
+      "invalid": "That isn't a username. Use letters, numbers, dots or underscores, or paste the profile link.",
+      "shown": "Show it with the review",
+      "shownHint": "Only when the client agreed.",
+      "onSite": "Shown with the review",
+      "private": "Only for the team"
     }
   },
   "settings": {

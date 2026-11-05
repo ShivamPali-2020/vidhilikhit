@@ -8,6 +8,7 @@ import { NativeSelect } from "@/components/common/form/NativeSelect";
 import { fieldClass, hintClass, labelClass } from "@/components/common/form/styles";
 import { EASE_OUT_SOFT } from "@/components/common/motion/presets";
 import { fillTemplate } from "@/lib/format";
+import { cleanHandle, SOCIAL_NAMES, SOCIAL_NETWORKS, type SocialNetwork } from "@/lib/reviews/social";
 import { getSupabase } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils/cn";
 import type { Locale, ReviewFormContent } from "@/types";
@@ -18,23 +19,36 @@ type ReviewFormCardProps = {
   locale: Locale;
 };
 
-type Form = { name: string; place: string; service: string; text: string; reference: string; email: string; consent: boolean; website: string };
-type Problem = "name" | "text" | "consent";
+type Form = {
+  name: string;
+  place: string;
+  service: string;
+  text: string;
+  reference: string;
+  email: string;
+  network: SocialNetwork;
+  handle: string;
+  showHandle: boolean;
+  consent: boolean;
+  website: string;
+};
+type Problem = "name" | "text" | "social" | "consent";
 
 /** Fewer characters than this asks for a sentence or two more. */
 const MIN_TEXT = 20;
 const MAX_TEXT = 1500;
-const EMPTY: Form = { name: "", place: "", service: "", text: "", reference: "", email: "", consent: false, website: "" };
+const EMPTY: Form = { name: "", place: "", service: "", text: "", reference: "", email: "", network: "instagram", handle: "", showHandle: false, consent: false, website: "" };
 
 /**
  * The review form itself: name and town, the consultation, the client's own
- * words (with a count), an optional booking reference and private email, and
- * consent. A link from Siddhesh can fill the name, consultation and reference
+ * words (with a count), an optional booking reference and private email, an
+ * optional social account (shown with the review only if they tick the box),
+ * and consent. A link from Siddhesh can fill the name, consultation and reference
  * (`?name=…&for=…&ref=…`). After sending, a thank-you that says the review
  * shows once it's approved. A hidden field catches bots.
  */
 export function ReviewFormCard({ content, services, locale }: ReviewFormCardProps) {
-  const ids = { name: useId(), place: useId(), service: useId(), text: useId(), reference: useId(), email: useId() };
+  const ids = { name: useId(), place: useId(), service: useId(), text: useId(), reference: useId(), email: useId(), network: useId(), handle: useId() };
   const [form, setForm] = useState<Form>(EMPTY);
   const [tried, setTried] = useState(false);
   const [state, setState] = useState<"idle" | "sending" | "sent" | "error" | "busy">("idle");
@@ -59,8 +73,11 @@ export function ReviewFormCard({ content, services, locale }: ReviewFormCardProp
   const problems: Problem[] = [
     ...(form.name.trim() ? [] : (["name"] as const)),
     ...(form.text.trim().length >= MIN_TEXT ? [] : (["text"] as const)),
+    ...(form.handle.trim() && !cleanHandle(form.network, form.handle) ? (["social"] as const) : []),
     ...(form.consent ? [] : (["consent"] as const)),
   ];
+  /** The account as it will be saved ("@asha.patil" from a link too); null when none was typed. */
+  const handle = cleanHandle(form.network, form.handle);
   const shown = (problem: Problem) => tried && problems.includes(problem);
   const set = (change: Partial<Form>) => setForm({ ...form, ...change });
 
@@ -86,6 +103,9 @@ export function ReviewFormCard({ content, services, locale }: ReviewFormCardProp
         p_email: form.email.trim() || null,
         p_reference: form.reference.trim() || null,
         p_consent: form.consent,
+        p_social_network: handle ? form.network : null,
+        p_social_handle: handle,
+        p_social_public: Boolean(handle) && form.showHandle,
       });
       if (error) {
         setState(error.code === "54000" ? "busy" : "error");
@@ -246,6 +266,60 @@ export function ReviewFormCard({ content, services, locale }: ReviewFormCardProp
                   </p>
                 </div>
               </div>
+              <fieldset className="rounded-2xl border border-border p-4">
+                <legend className="px-1 text-sm font-medium text-fg">{content.social}</legend>
+                <div className="grid gap-4 sm:grid-cols-[11rem_minmax(0,1fr)]">
+                  <div>
+                    <label htmlFor={ids.network} className={labelClass}>
+                      {content.socialNetwork}
+                    </label>
+                    <NativeSelect
+                      className="mt-1.5"
+                      label={content.socialNetwork}
+                      value={form.network}
+                      options={SOCIAL_NETWORKS.map((network) => ({ value: network, label: SOCIAL_NAMES[network] }))}
+                      onChange={(network) => set({ network: network as SocialNetwork })}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor={ids.handle} className={labelClass}>
+                      {content.socialHandle}
+                    </label>
+                    <input
+                      id={ids.handle}
+                      value={form.handle}
+                      maxLength={200}
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      placeholder="@asha.patil"
+                      onChange={(event) => set({ handle: event.target.value })}
+                      aria-invalid={shown("social") || undefined}
+                      aria-describedby={`${ids.handle}-hint`}
+                      className={fieldClass}
+                    />
+                    <p id={`${ids.handle}-hint`} className={cn(hintClass, shown("social") && "text-red-700 dark:text-red-300")}>
+                      {shown("social") ? content.socialInvalid : handle && handle !== form.handle.trim() ? `${SOCIAL_NAMES[form.network]} · @${handle}` : content.socialHandleHint}
+                    </p>
+                  </div>
+                </div>
+                <AnimatePresence initial={false}>
+                  {handle ? (
+                    <m.label
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: "auto" }}
+                      exit={{ opacity: 0, height: 0 }}
+                      className="mt-3 flex cursor-pointer items-start gap-3 overflow-hidden"
+                    >
+                      <input type="checkbox" checked={form.showHandle} onChange={(event) => set({ showHandle: event.target.checked })} className="mt-1 size-4 shrink-0 accent-primary" />
+                      <span className="text-sm text-fg">
+                        {content.socialPublic}
+                        <span className="block text-xs text-muted">{content.socialPublicHint}</span>
+                      </span>
+                    </m.label>
+                  ) : null}
+                </AnimatePresence>
+              </fieldset>
               {/* Bots fill every field; people never see this one. */}
               <input
                 type="text"

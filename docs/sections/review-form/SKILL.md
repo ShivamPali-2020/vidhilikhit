@@ -9,11 +9,11 @@ Files: `src/components/section/review-form/` (`ReviewForm.tsx` server part with 
 
 ## Content
 
-The card's `title`; each field's label and hint (`name`, `nameHint`, `place`, `service`, `servicePlaceholder`, `text`, `textPlaceholder`, `textHint`, `reference`, `referenceHint`, `email`, `emailHint`), `consent`, `submit` / `sending`, the problems (`required`, `tooShort`, `consentRequired`, `error`, `busy`), the thank-you (`thanksTitle` with `{name}`, `thanksText`, `again`, `home`), and `promise`: up to four lines in the indigo card beside the form (what happens to a review).
+The card's `title`; each field's label and hint (`name`, `nameHint`, `place`, `service`, `servicePlaceholder`, `text`, `textPlaceholder`, `textHint`, `reference`, `referenceHint`, `email`, `emailHint`, and the social account: `social`, `socialNetwork`, `socialHandle`, `socialHandleHint`, `socialPublic`, `socialPublicHint`, `socialInvalid`), `consent`, `submit` / `sending`, the problems (`required`, `tooShort`, `consentRequired`, `error`, `busy`), the thank-you (`thanksTitle` with `{name}`, `thanksText`, `again`, `home`), and `promise`: up to four lines in the indigo card beside the form (what happens to a review).
 
 ## Behaviour
 
-- Name (as it should be shown), town, consultation (optional), the client's words (20–1,500 characters, any language), booking reference and email (both optional; the email is private), and a consent box that must be ticked.
+- Name (as it should be shown), town, consultation (optional), the client's words (20–1,500 characters, any language), booking reference and email (both optional; the email is private), their social account (optional: the network and username; an @username or a pasted profile link is cleaned and shown back as "Instagram · @asha.patil"; then **Show it with my review**, unticked, appears; one that isn't a username stops the form with a hint), and a consent box that must be ticked.
 - A link can fill it in: `?name=…&for=<consultation slug>&ref=<booking reference>` (the dashboard's "Ask for a review" on a finished booking builds it).
 - It calls `submit_review()` in Supabase (supabase-js, no backend). The review waits as **pending** in the dashboard. A reference that matches a real booking links it (the review then shows "Booked a consultation"). The page's language is saved as the review's.
 - Spam: a hidden field bots fill (they get the thank-you, nothing is saved); the database ignores the same words twice in a day and stops taking new reviews while 300 wait (the form then says to try tomorrow).

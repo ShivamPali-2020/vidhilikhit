@@ -1,7 +1,7 @@
 import { loyalEmails } from "../../../../src/lib/clients/loyalty.ts";
 import type { CampaignActionResponse } from "../../../../src/types/api.ts";
 import { bookingLocale, type BookingLocale } from "../emails/booking-emails.ts";
-import { emailProvider, sendEmail } from "../emails/send.ts";
+import { emailProvider, sendEmailWithReason, toBase64, type EmailAttachment } from "../emails/send.ts";
 import type { BackendEnv } from "../env.ts";
 import type { Fetch } from "../http.ts";
 import type { Db } from "../supabase.ts";
@@ -15,8 +15,11 @@ const IST_OFFSET = 330 * MINUTE;
 const BATCH = 40;
 /** A send claimed this long ago and never finished is marked failed, not sent again (it may have gone out). */
 const STUCK_AFTER = 15 * MINUTE;
-/** Recipients' rows are kept this long after a campaign finishes; its counts stay. */
-const KEEP_SENDS = 90 * DAY;
+/** Pictures in campaign emails (public: emails show them by link) and files attached to them (private, kept only while sending). */
+export const IMAGES_BUCKET = "campaign-images";
+export const FILES_BUCKET = "campaign-files";
+/** A picture's address in an email: the public link to it. */
+const IMAGE_LINK = /\/storage\/v1\/object\/public\/campaign-images\/([^\s)"']+)/g;
 /** Campaigns can be scheduled up to this far ahead. */
 const MAX_AHEAD = 60 * DAY;
 /** Emails per PostgREST `in.(…)` filter, so addresses stay short. */
@@ -38,6 +41,8 @@ export type CampaignRow = {
   sent: number;
   failed: number;
   unsubscribed: number;
+  /** Files attached to its emails: the name the client sees, and where it's stored (`campaign-files/<id>/<path>`, while it goes out). */
+  attachments?: { name: string; path: string; size: number; type: string }[];
 };
 
 type SubscriberRow = { email: string; name: string; locale: string; subscribed: boolean; token: string };
@@ -114,6 +119,57 @@ export const createMarketing = (env: BackendEnv, fetcher: Fetch, db: Db, now: ()
     return found;
   };
 
+  const fileNames = (campaign: CampaignRow) => (campaign.attachments ?? []).map((file) => file.name);
+
+  /** A campaign's attached files, ready to attach (null when one is missing). */
+  const attachmentsOf = async (campaign: CampaignRow): Promise<EmailAttachment[] | null> => {
+    const files: EmailAttachment[] = [];
+    for (const file of campaign.attachments ?? []) {
+      const bytes = await db.storage.download(FILES_BUCKET, `${campaign.id}/${file.path}`);
+      if (!bytes) return null;
+      files.push({ name: file.name, content: toBase64(bytes) });
+    }
+    return files;
+  };
+
+  /** Deletes a campaign's attached files once it's gone out or stopped (its list of names stays). */
+  const dropFiles = async (campaignId: string) => {
+    try {
+      const stored = await db.storage.list(FILES_BUCKET, campaignId);
+      await db.storage.remove(FILES_BUCKET, stored.filter((item) => !item.folder).map((item) => `${campaignId}/${item.name}`));
+    } catch (error) {
+      // Tried again by the sweep's clean-up.
+      console.error(`removing campaign ${campaignId}'s files failed`, error);
+    }
+  };
+
+  /** Pictures uploaded for a campaign but taken out of its text before it was sent. */
+  const dropUnusedPictures = async (campaign: CampaignRow) => {
+    const used = new Set([...campaign.body.matchAll(IMAGE_LINK)].map((match) => decodeURIComponent(match[1] ?? "")));
+    const stored = await db.storage.list(IMAGES_BUCKET, campaign.id);
+    await db.storage.remove(
+      IMAGES_BUCKET,
+      stored.filter((item) => !item.folder && !used.has(`${campaign.id}/${item.name}`)).map((item) => `${campaign.id}/${item.name}`),
+    );
+  };
+
+  /**
+   * Keeps Storage to what's needed: attached files only for campaigns still
+   * to go out (drafts, scheduled, sending), pictures only for campaigns that
+   * still exist (a deleted draft's go; a campaign that emailed anyone can't
+   * be deleted). Runs with the sweep.
+   */
+  const cleanStorage = async () => {
+    const campaigns = await db.select<{ id: string; status: string }>("email_campaigns?select=id,status");
+    const exists = new Set(campaigns.map((campaign) => campaign.id));
+    const pending = new Set(campaigns.filter((campaign) => ["draft", "scheduled", "sending"].includes(campaign.status)).map((campaign) => campaign.id));
+    for (const folder of (await db.storage.list(FILES_BUCKET, "")).filter((item) => item.folder && !pending.has(item.name))) await dropFiles(folder.name);
+    for (const folder of (await db.storage.list(IMAGES_BUCKET, "")).filter((item) => item.folder && !exists.has(item.name))) {
+      const stored = await db.storage.list(IMAGES_BUCKET, folder.name);
+      await db.storage.remove(IMAGES_BUCKET, stored.filter((item) => !item.folder).map((item) => `${folder.name}/${item.name}`));
+    }
+  };
+
   /** Sends that counted against today's limit (India's day). */
   const sentToday = async () => {
     const midnight = Math.floor((now() + IST_OFFSET) / DAY) * DAY - IST_OFFSET;
@@ -125,11 +181,13 @@ export const createMarketing = (env: BackendEnv, fetcher: Fetch, db: Db, now: ()
     const rows = await db.select<SendRow>(`email_campaign_sends?select=status&campaign_id=eq.${q(campaign.id)}`);
     const count = (status: SendRow["status"]) => rows.filter((row) => row.status === status).length;
     const waiting = count("queued") + count("sending");
-    await db.update(`email_campaigns?id=eq.${q(campaign.id)}&status=eq.sending`, {
+    const [updated] = await db.update<CampaignRow>(`email_campaigns?id=eq.${q(campaign.id)}&status=eq.sending`, {
       sent: count("sent"),
       failed: count("failed"),
       ...(waiting === 0 ? { status: "sent", finished_at: iso(now()) } : {}),
     });
+    // Gone out to everyone: its attached files aren't needed any more.
+    if (updated && waiting === 0) await dropFiles(campaign.id);
   };
 
   /** A scheduled campaign whose time has come: lists its recipients once. */
@@ -147,7 +205,7 @@ export const createMarketing = (env: BackendEnv, fetcher: Fetch, db: Db, now: ()
   };
 
   /** One recipient: claimed first (so two runs never send it twice), checked again, then sent. */
-  const deliver = async (row: SendRow, campaign: CampaignRow): Promise<boolean> => {
+  const deliver = async (row: SendRow, campaign: CampaignRow, attachments: EmailAttachment[] | null): Promise<boolean> => {
     const where = `email_campaign_sends?campaign_id=eq.${q(row.campaign_id)}&email=eq.${q(row.email)}`;
     const [claimed] = await db.update<SendRow>(`${where}&status=eq.queued`, { status: "sending", claimed_at: iso(now()) });
     if (!claimed) return false;
@@ -156,21 +214,28 @@ export const createMarketing = (env: BackendEnv, fetcher: Fetch, db: Db, now: ()
       await db.update(where, { status: "skipped" });
       return false;
     }
+    if (!attachments) {
+      await db.update(where, { status: "failed", error: "An attached file was missing." });
+      return false;
+    }
     const locale = bookingLocale(subscriber.locale);
     const email = campaignEmail({
       subject: campaign.subject,
       body: campaign.body,
+      kind: campaign.kind,
+      files: fileNames(campaign),
       name: subscriber.name,
       locale,
       unsubscribeUrl: unsubscribePage(locale, subscriber.token, campaign.id),
       siteUrl: env.siteUrl,
     });
-    const ok = await sendEmail(env, fetcher, subscriber.email, email, `campaign-${campaign.id}-${subscriber.email}`, {
+    const result = await sendEmailWithReason(env, fetcher, subscriber.email, email, `campaign-${campaign.id}-${subscriber.email}`, {
       from: env.marketingFrom,
       headers: { "List-Unsubscribe": `<${oneClick(subscriber.token, campaign.id)}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
+      attachments,
     });
-    await db.update(where, ok ? { status: "sent", sent_at: iso(now()) } : { status: "failed", error: "The email service didn't take it." });
-    return ok;
+    await db.update(where, result.ok ? { status: "sent", sent_at: iso(now()) } : { status: "failed", error: result.reason.slice(0, 300) });
+    return result.ok;
   };
 
   /**
@@ -196,15 +261,26 @@ export const createMarketing = (env: BackendEnv, fetcher: Fetch, db: Db, now: ()
         if (queued.length >= room) break;
         queued.push(...(await db.select<SendRow>(`email_campaign_sends?select=campaign_id,email,status&campaign_id=eq.${q(campaign.id)}&status=eq.queued&limit=${room - queued.length}`)).slice(0, room - queued.length));
       }
+      // Each campaign's files are read once a run, not once an email.
+      const files = new Map<string, EmailAttachment[] | null>();
       for (const row of queued) {
         const campaign = byId.get(row.campaign_id);
-        if (campaign && (await deliver(row, campaign))) sent += 1;
+        if (!campaign) continue;
+        if (!files.has(campaign.id)) files.set(campaign.id, await attachmentsOf(campaign));
+        if (await deliver(row, campaign, files.get(campaign.id) ?? null)) sent += 1;
       }
     }
     for (const campaign of sending) await recount(campaign);
 
-    const old = await db.select<{ id: string }>(`email_campaigns?select=id&status=in.(sent,cancelled)&finished_at=lt.${q(iso(now() - KEEP_SENDS))}`);
+    // Who each finished campaign went to is needed only to count today's emails: cleared the day after.
+    const midnight = Math.floor((now() + IST_OFFSET) / DAY) * DAY - IST_OFFSET;
+    const old = await db.select<{ id: string }>(`email_campaigns?select=id&status=in.(sent,cancelled)&finished_at=lt.${q(iso(midnight))}`);
     for (const part of chunks(old.map((campaign) => campaign.id))) await db.remove(`email_campaign_sends?campaign_id=in.(${list(part)})`);
+    try {
+      await cleanStorage();
+    } catch (error) {
+      console.error("cleaning campaign storage failed", error);
+    }
     return sent;
   };
 
@@ -260,6 +336,12 @@ export const createMarketing = (env: BackendEnv, fetcher: Fetch, db: Db, now: ()
       const when = at ? Date.parse(at) : now();
       if (Number.isNaN(when) || when > now() + MAX_AHEAD) throw new CampaignProblem(400, "bad_time", "Choose a time within the next 60 days.");
       if ((await audienceOf(campaign)).length === 0) throw new CampaignProblem(409, "no_recipients", "Nobody in this campaign is subscribed.");
+      if ((campaign.attachments ?? []).length > 0) {
+        const stored = new Set((await db.storage.list(FILES_BUCKET, campaign.id)).map((item) => item.name));
+        const missing = (campaign.attachments ?? []).find((file) => !stored.has(file.path));
+        if (missing) throw new CampaignProblem(409, "file_missing", `${missing.name} is missing. Remove it and attach it again.`);
+      }
+      await dropUnusedPictures(campaign).catch((error: unknown) => console.error(`tidying campaign ${id}'s pictures failed`, error));
       const [scheduled] = await db.update<CampaignRow>(`email_campaigns?id=eq.${q(id)}&status=eq.draft`, { status: "scheduled", send_at: iso(Math.max(when, now())) });
       if (!scheduled) throw new CampaignProblem(409, "not_draft", "This campaign was already sent or scheduled.");
       if (when <= now() + MINUTE) await sendDue();
@@ -273,6 +355,7 @@ export const createMarketing = (env: BackendEnv, fetcher: Fetch, db: Db, now: ()
       const [stopped] = await db.update<CampaignRow>(`email_campaigns?id=eq.${q(id)}&status=eq.sending`, { status: "cancelled", finished_at: iso(now()) });
       if (!stopped) throw new CampaignProblem(409, "not_running", "This campaign isn't scheduled or sending.");
       await db.update(`email_campaign_sends?campaign_id=eq.${q(id)}&status=eq.queued`, { status: "skipped" });
+      await dropFiles(id);
       return answer(stopped);
     },
 
@@ -282,9 +365,22 @@ export const createMarketing = (env: BackendEnv, fetcher: Fetch, db: Db, now: ()
       const campaign = await campaignById(id);
       if (!campaign) throw new CampaignProblem(404, "not_found", "No such campaign.");
       if (!campaign.subject.trim() || !campaign.body.trim()) throw new CampaignProblem(400, "empty", "Write a subject and the email first.");
-      const email = campaignEmail({ subject: campaign.subject, body: campaign.body, name, locale: "en", unsubscribeUrl: `${env.siteUrl}/en/unsubscribe/?t=test`, siteUrl: env.siteUrl, test: true });
-      const ok = await sendEmail(env, fetcher, to, email, `campaign-test-${id}-${now()}`, { from: env.marketingFrom });
-      if (!ok) throw new CampaignProblem(503, "email_failed", "The test email couldn't be sent. Please try again.");
+      const attachments = await attachmentsOf(campaign);
+      if (!attachments) throw new CampaignProblem(409, "file_missing", "An attached file is missing. Remove it and attach it again.");
+      const email = campaignEmail({
+        subject: campaign.subject,
+        body: campaign.body,
+        kind: campaign.kind,
+        files: fileNames(campaign),
+        name,
+        locale: "en",
+        unsubscribeUrl: `${env.siteUrl}/en/unsubscribe/?t=test`,
+        siteUrl: env.siteUrl,
+        test: true,
+      });
+      const result = await sendEmailWithReason(env, fetcher, to, email, `campaign-test-${id}-${now()}`, { from: env.marketingFrom, attachments });
+      // The email service's own words, so the owner (or whoever set it up) can fix it.
+      if (!result.ok) throw new CampaignProblem(503, "email_failed", result.reason);
     },
 
     /** The unsubscribe link (or the mail app's button): no more marketing emails; counted on the campaign it came from. */

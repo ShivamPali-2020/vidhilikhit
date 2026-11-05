@@ -7,30 +7,33 @@ import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useId, useState } from "react";
 import { Button } from "@/components/common/Button";
 import { fieldClass, hintClass, labelClass } from "@/components/common/form/styles";
-import { NoteView } from "@/components/common/NoteView";
+import { getPublicEnv } from "@/config/env";
+import { siteConfig } from "@/config/site.config";
 import { ApiError, api } from "@/lib/api/client";
+import { PictureProblem, uploadCampaignPicture } from "@/lib/dashboard/campaign-media";
 import { istDate, istInstant, istTime } from "@/lib/dashboard/hours";
 import { loyalEmails } from "@/lib/clients/loyalty";
 import { loadClientTypes } from "@/lib/dashboard/client-types-data";
 import { loadBookings } from "@/lib/dashboard/dashboard-data";
-import { deleteCampaign, loadCampaign, loadSubscribers, saveCampaign, type CampaignFields } from "@/lib/dashboard/marketing-data";
+import { deleteCampaign, loadCampaign, loadSubscribers, saveCampaign, setSubscription, type CampaignFields } from "@/lib/dashboard/marketing-data";
 import { fillTemplate, formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
-import type { Campaign, CampaignKind, ClientTypes, Subscriber, WritingLanguage } from "@/types";
+import type { Campaign, CampaignKind, Subscriber, WritingLanguage } from "@/types";
 import type { DashboardContent } from "../dashboard.schema";
 import { useDashboard } from "../DashboardShell";
 import { NoteField } from "../notes/NoteField";
+import type { RichTools } from "../notes/NoteEditor";
 import { IST } from "../parts";
 import { ChoiceChips, Panel, Segmented } from "../ui/controls";
+import { audienceOf, CampaignAudience, type AudienceData } from "./CampaignAudience";
+import { CampaignFiles } from "./CampaignFiles";
+import { CampaignPreview } from "./CampaignPreview";
+import { CampaignTemplates } from "./CampaignTemplates";
 import { SaveBar } from "../ui/SaveBar";
 import { useToast } from "../ui/Toaster";
 import { CampaignStatus } from "./CampaignsPage";
 
-type Load =
-  | { status: "loading" }
-  | { status: "missing" }
-  | { status: "error" }
-  | { status: "ready"; campaign: Campaign; subscribed: Set<string>; loyal: Set<string>; types: ClientTypes };
+type Load = { status: "loading" } | { status: "missing" } | { status: "error" } | ({ status: "ready"; campaign: Campaign } & AudienceData);
 type Labels = DashboardContent["campaigns"]["editor"];
 
 const KINDS: readonly CampaignKind[] = ["offer", "greeting", "newsletter", "blog", "update"];
@@ -49,9 +52,24 @@ const fieldsOf = (campaign: Campaign): CampaignFields => ({
 });
 const sameFields = (a: CampaignFields, b: CampaignFields) => JSON.stringify(a) === JSON.stringify(b);
 
-/** The backend's refusal in the owner's words. */
-const problemText = (error: unknown, labels: Labels) =>
-  error instanceof ApiError ? (labels.problems[error.code as keyof Labels["problems"]] ?? labels.problems.other) : labels.problems.other;
+/**
+ * The backend's refusal in the owner's words, as exact as it can be: the
+ * email service's own reason for a failed test, a missing file by name, a
+ * backend that doesn't know campaigns yet (not deployed), or no connection.
+ */
+const problemText = (error: unknown, labels: Labels) => {
+  const p = labels.problems;
+  if (error instanceof ApiError) {
+    if (error.code === "email_failed") return fillTemplate(p.email_failed, { reason: error.message });
+    if (error.code === "file_missing") return error.message || p.file_missing;
+    if (error.code === "not_found" && error.message.startsWith("No route")) return p.not_deployed;
+    const known = p[error.code as keyof typeof p];
+    return known ?? `${p.other} (${error.message})`;
+  }
+  // fetch itself failed: offline, or the backend can't be reached.
+  if (error instanceof TypeError) return p.offline;
+  return p.other;
+};
 
 /** An inline "are you sure?" with two buttons. */
 function Ask({ text, yes, no, onYes, onNo, danger }: { text: string; yes: string; no: string; onYes: () => void; onNo: () => void; danger?: boolean }) {
@@ -110,6 +128,8 @@ export function CampaignEditor() {
   const [busy, setBusy] = useState<null | "save" | "send" | "test" | "cancel" | "delete">(null);
   const [asking, setAsking] = useState<null | "send" | "stop" | "delete">(null);
   const [problem, setProblem] = useState<string | null>(null);
+  /** The templates were used or passed over (shown while a new draft is empty). */
+  const [blank, setBlank] = useState(false);
 
   const readAddress = useEffectEvent(() => {
     const value = new URLSearchParams(window.location.search).get("id");
@@ -134,7 +154,13 @@ export function CampaignEditor() {
           types.loyalty,
           Date.now(),
         );
-        setLoad({ status: "ready", campaign, subscribed: new Set(subscribers.filter((row: Subscriber) => row.subscribed).map((row) => row.email)), loyal, types });
+        // Everyone who booked, by email, named as on their latest booking (bookings come newest first).
+        const clients = new Map<string, string>();
+        for (const booking of bookings) {
+          const email = booking.contactEmail.toLowerCase();
+          if (!clients.has(email)) clients.set(email, booking.contactName);
+        }
+        setLoad({ status: "ready", campaign, subscribers: new Map(subscribers.map((row: Subscriber) => [row.email, row])), clients, loyal, types });
         setDraft(fieldsOf(campaign));
         setToday(istDate(Date.now()));
         setAt((current) => (current.date ? current : { date: istDate(Date.now() + 86_400_000), time: current.time }));
@@ -184,18 +210,42 @@ export function CampaignEditor() {
     );
   }
 
-  const { campaign, subscribed, loyal, types } = load;
+  const { campaign } = load;
   const editable = campaign.status === "draft";
   const saved = fieldsOf(campaign);
   const dirty = editable && !sameFields(saved, draft);
-  const chosenSubscribed = draft.chosen.filter((address) => subscribed.has(address.toLowerCase())).length;
-  const loyalSubscribed = [...loyal].filter((address) => subscribed.has(address)).length;
-  const tag = types.tags.find((item) => item.id === draft.tagId) ?? null;
-  const tagged = tag ? [...types.members].filter(([, ids]) => ids.includes(tag.id)).map(([address]) => address) : [];
-  const tagSubscribed = tagged.filter((address) => subscribed.has(address)).length;
-  const audienceCount =
-    draft.audience === "all" ? subscribed.size : draft.audience === "loyal" ? loyalSubscribed : draft.audience === "tag" ? tagSubscribed : chosenSubscribed;
+  const audienceCount = audienceOf(draft, load).getting.length;
+  const empty = !draft.subject.trim() && !draft.body.trim();
   const ready = draft.subject.trim() !== "" && draft.body.trim() !== "" && audienceCount > 0;
+  const site = getPublicEnv().siteUrl;
+  /** The editor's pictures (stored for this campaign) and buttons' quick links ("{lang}": each client's language). */
+  const rich: RichTools = {
+    uploadImage: (file) => uploadCampaignPicture(campaign.id, file),
+    links: [
+      { label: e.links.book, href: `${site}/{lang}/services/` },
+      { label: e.links.kundli, href: `${site}/{lang}/kundli/` },
+      { label: e.links.whatsapp, href: `https://wa.me/${siteConfig.contact.whatsapp}` },
+      { label: e.links.website, href: `${site}/{lang}/` },
+    ],
+    onImageError: (error) =>
+      toast({
+        text: error instanceof PictureProblem ? (error.kind === "tooBig" ? content.writing.rich.pictureTooBig : content.writing.rich.pictureUnreadable) : content.writing.rich.pictureFailed,
+        tone: "error",
+      }),
+  };
+  /** A client agreed another way: subscribed now (by an owner), and counted at once. */
+  const agreed = async (address: string) => {
+    try {
+      await setSubscription(address, true);
+      const name = load.clients.get(address) || address;
+      const subscribers = new Map(load.subscribers);
+      subscribers.set(address, { email: address, name, locale: "en", subscribed: true, changedBy: "team", changedAt: new Date().toISOString() });
+      setLoad({ ...load, subscribers });
+      toast({ text: fillTemplate(e.added, { name }) });
+    } catch {
+      toast({ text: content.common.error, tone: "error" });
+    }
+  };
   const sendAt = when === "later" && at.date && at.time ? istInstant(at.date, at.time) : null;
   const sample = { name: e.sampleName };
   const set = (patch: Partial<CampaignFields>) => {
@@ -286,12 +336,23 @@ export function CampaignEditor() {
   };
 
   const preview = (
-    <Panel title={e.preview} text={e.previewText}>
-      <div className="mt-3 rounded-2xl border border-border bg-bg p-4">
-        <p className="font-semibold text-fg">{fillTemplate(draft.subject, sample) || c.untitled}</p>
-        <NoteView text={fillTemplate(draft.body, sample)} className="mt-3" />
-      </div>
-    </Panel>
+    <CampaignPreview
+      subject={draft.subject}
+      body={draft.body}
+      kind={draft.kind}
+      files={campaign.attachments.map((file) => file.name)}
+      labels={e}
+      untitled={c.untitled}
+    />
+  );
+  const files = (
+    <CampaignFiles
+      campaignId={campaign.id}
+      files={campaign.attachments}
+      editable={editable}
+      onChange={(attachments) => setLoad({ ...load, campaign: { ...campaign, attachments } })}
+      labels={e.files}
+    />
   );
 
   return (
@@ -341,13 +402,14 @@ export function CampaignEditor() {
                     {e.stop}
                   </Button>
                 ) : null}
-                {campaign.status === "cancelled" ? (
+                {campaign.status === "cancelled" && campaign.sent === 0 && campaign.failed === 0 ? (
                   <Button variant="ghost" onClick={() => setAsking("delete")} disabled={busy !== null}>
                     <Trash2 className="size-4" aria-hidden />
                     {e.delete}
                   </Button>
                 ) : null}
               </div>
+              {campaign.status === "cancelled" && (campaign.sent > 0 || campaign.failed > 0) ? <p className="mt-3 text-xs text-muted">{e.noDeleteSent}</p> : null}
               <AnimatePresence>
                 {asking === "stop" ? <Ask text={e.stopConfirm} yes={e.yesStop} no={e.keep} onYes={cancel} onNo={() => setAsking(null)} danger /> : null}
                 {asking === "delete" ? <Ask text={e.deleteConfirm} yes={e.yesDelete} no={e.keep} onYes={remove} onNo={() => setAsking(null)} danger /> : null}
@@ -358,6 +420,7 @@ export function CampaignEditor() {
                 </p>
               ) : null}
             </Panel>
+            {files}
             <p className="px-1 text-xs text-muted">{c.limit}</p>
           </div>
           {preview}
@@ -365,6 +428,16 @@ export function CampaignEditor() {
       ) : (
         <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
           <div className="space-y-5">
+            {empty && !blank ? (
+              <CampaignTemplates
+                labels={e}
+                onPick={(template) => {
+                  set(template);
+                  setBlank(true);
+                }}
+                onBlank={() => setBlank(true)}
+              />
+            ) : null}
             <Panel title={e.kind}>
               <ChoiceChips label={e.kind} value={draft.kind} onChange={(kind) => set({ kind })} choices={KINDS.map((kind) => ({ value: kind, label: c.kinds[kind] }))} className="mt-3" />
             </Panel>
@@ -379,88 +452,23 @@ export function CampaignEditor() {
                   <p className={hintClass}>{e.subjectHint}</p>
                 </div>
                 <div>
-                  <NoteField value={draft.body} onChange={(body) => set({ body })} language={language} onLanguage={setLanguage} placeholder={e.bodyPlaceholder} label={e.body} max={MAX_BODY} tall />
+                  <NoteField value={draft.body} onChange={(body) => set({ body })} language={language} onLanguage={setLanguage} placeholder={e.bodyPlaceholder} label={e.body} max={MAX_BODY} tall rich={rich} />
                   <p className={hintClass}>{e.bodyHint}</p>
+                  <p className={hintClass}>{e.pictureHint}</p>
                 </div>
               </div>
             </Panel>
 
-            <Panel title={e.audience}>
-              <div className="mt-3">
-                <ChoiceChips
-                  label={e.audience}
-                  value={draft.audience}
-                  onChange={(audience) => set({ audience })}
-                  choices={[
-                    { value: "all", label: e.all },
-                    { value: "loyal", label: e.loyal },
-                    { value: "tag", label: e.tag },
-                    { value: "chosen", label: e.chosen },
-                  ]}
-                />
-              </div>
-              {draft.audience === "all" ? (
-                <p className="mt-3 text-sm text-fg">{fillTemplate(e.allCount, { count: subscribed.size })}</p>
-              ) : draft.audience === "loyal" ? (
-                <p className="mt-3 text-sm text-fg">{fillTemplate(e.loyalCount, { subscribed: loyalSubscribed, count: loyal.size })}</p>
-              ) : draft.audience === "tag" ? (
-                types.tags.length === 0 ? (
-                  <p className="mt-3 text-sm text-muted">{e.noTags}</p>
-                ) : (
-                  <div className="mt-3 space-y-2">
-                    <select
-                      value={tag?.id ?? ""}
-                      onChange={(event) => set({ tagId: event.target.value || null })}
-                      aria-label={e.tagPick}
-                      className={cn(fieldClass, "h-10 max-w-64")}
-                    >
-                      <option value="" disabled>
-                        {e.tagNone}
-                      </option>
-                      {types.tags.map((item) => (
-                        <option key={item.id} value={item.id}>
-                          {item.name}
-                        </option>
-                      ))}
-                    </select>
-                    {tag ? (
-                      <p className="text-sm text-fg">{fillTemplate(e.tagCount, { subscribed: tagSubscribed, count: tagged.length })}</p>
-                    ) : campaign.audience === "tag" && campaign.tagId === null ? (
-                      <p className="text-sm text-rose-700 dark:text-rose-300">{e.tagGone}</p>
-                    ) : null}
-                  </div>
-                )
-              ) : draft.chosen.length === 0 ? (
-                <p className="mt-3 text-sm text-muted">
-                  {e.chosenEmpty}{" "}
-                  <Link href="/dashboard/clients/" className="font-semibold text-accent-ink hover:underline">
-                    {e.pickMore}
-                  </Link>
-                </p>
-              ) : (
-                <>
-                  <p className="mt-3 text-sm text-fg">{fillTemplate(e.chosenCount, { subscribed: chosenSubscribed, count: draft.chosen.length })}</p>
-                  <ul className="mt-3 flex flex-wrap gap-2">
-                    {draft.chosen.map((address) => {
-                      const on = subscribed.has(address.toLowerCase());
-                      return (
-                        <li key={address} className={cn("inline-flex items-center gap-1 rounded-full py-1 pl-3 pr-1 text-xs font-medium", on ? "bg-subtle text-fg" : "bg-subtle/60 text-muted line-through")}>
-                          {address}
-                          <button
-                            type="button"
-                            onClick={() => set({ chosen: draft.chosen.filter((item) => item !== address) })}
-                            aria-label={fillTemplate(e.remove, { email: address })}
-                            className="grid size-6 place-items-center rounded-full text-muted hover:bg-border hover:text-fg"
-                          >
-                            <X className="size-3.5" aria-hidden />
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </>
-              )}
-            </Panel>
+            {files}
+
+            <CampaignAudience
+              draft={draft}
+              set={set}
+              data={load}
+              tagGone={campaign.audience === "tag" && campaign.tagId === null}
+              onAgreed={agreed}
+              labels={e}
+            />
 
             <Panel title={e.when}>
               <div className="mt-3">

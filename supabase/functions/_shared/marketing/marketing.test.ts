@@ -240,6 +240,103 @@ describe("campaigns", () => {
   });
 });
 
+describe("campaigns with pictures and files", () => {
+  const bytes = (text: string) => new TextEncoder().encode(text);
+  const pdf = { name: "Diwali offer.pdf", path: "Diwali-offer.pdf", size: 5, type: "application/pdf" };
+  const picture = (id: string, name: string) => `${SUPABASE}/storage/v1/object/public/campaign-images/${id}/${name}`;
+
+  beforeEach(() => {
+    world.tables.email_subscribers!.push(subscriber("asha@example.com", true, "hi", "Asha Patil"), subscriber("ravi@example.com", true, "en", "Ravi"));
+  });
+
+  it("carry their files in every email, and the files are deleted once everyone has it (their names stay)", async () => {
+    const { id } = draft({ attachments: [pdf] });
+    world.storage.set(`campaign-files/${id}/Diwali-offer.pdf`, bytes("hello"));
+    expect((await post(`/admin/campaigns/${id}/send`, {}, "owner-token")).status).toBe(200);
+    const sent = marketingEmails();
+    expect(sent).toHaveLength(2);
+    for (const email of sent) {
+      expect(email.attachments).toEqual([{ filename: "Diwali offer.pdf", content: btoa("hello") }]);
+    }
+    expect(sent.find((email) => email.to === "ravi@example.com")!.html).toContain("Attached to this email: Diwali offer.pdf");
+    expect(sent.find((email) => email.to === "asha@example.com")!.html).toContain("इस ईमेल के साथ संलग्न: Diwali offer.pdf");
+    expect(campaign(id)).toMatchObject({ status: "sent", attachments: [pdf] });
+    expect(world.storage.has(`campaign-files/${id}/Diwali-offer.pdf`)).toBe(false);
+  });
+
+  it("don't start when an attached file is missing, and say which", async () => {
+    const { id } = draft({ attachments: [pdf] });
+    const response = await post(`/admin/campaigns/${id}/send`, {}, "owner-token");
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ error: { code: "file_missing", message: "Diwali offer.pdf is missing. Remove it and attach it again." } });
+    expect(campaign(id).status).toBe("draft");
+    expect(marketingEmails()).toEqual([]);
+  });
+
+  it("delete a stopped campaign's files at once", async () => {
+    app = createApp(envWith({ MARKETING_DAILY_LIMIT: "1" }), world.fetcher, () => clock);
+    const { id } = draft({ attachments: [pdf] });
+    world.storage.set(`campaign-files/${id}/Diwali-offer.pdf`, bytes("hello"));
+    await post(`/admin/campaigns/${id}/send`, {}, "owner-token");
+    expect(world.storage.size).toBe(1);
+    await post(`/admin/campaigns/${id}/cancel`, {}, "owner-token");
+    expect(world.storage.size).toBe(0);
+  });
+
+  it("show their pictures, and drop the pictures taken out of the text before it went", async () => {
+    const id = crypto.randomUUID();
+    draft({ id, body: `### Shubh Deepavali\n\n![Diyas](${picture(id, "kept.jpg")})\n\n[Book now](https://vidhilikhit.example/{lang}/services/){button}` });
+    world.storage.set(`campaign-images/${id}/kept.jpg`, bytes("jpg"));
+    world.storage.set(`campaign-images/${id}/removed.jpg`, bytes("jpg"));
+    await post(`/admin/campaigns/${id}/send`, {}, "owner-token");
+    expect([...world.storage.keys()]).toEqual([`campaign-images/${id}/kept.jpg`]);
+    const asha = marketingEmails().find((email) => email.to === "asha@example.com")!;
+    expect(asha.html).toContain(`<img src="${picture(id, "kept.jpg")}"`);
+    // A button to this website opens it in the client's language.
+    expect(asha.html).toContain('href="https://vidhilikhit.example/hi/services/"');
+    expect(asha.html).toContain("पर्व की शुभकामनाएँ");
+  });
+
+  it("keep Storage to what's needed: the sweep clears finished campaigns' files and deleted drafts' pictures", async () => {
+    const finished = draft({ status: "sent", finished_at: new Date(clock).toISOString() }).id;
+    const live = draft().id;
+    world.storage.set(`campaign-files/${finished}/a.pdf`, bytes("a"));
+    world.storage.set(`campaign-files/${live}/b.pdf`, bytes("b"));
+    world.storage.set(`campaign-images/${finished}/sent.jpg`, bytes("c"));
+    world.storage.set(`campaign-images/deleted-draft/x.jpg`, bytes("d"));
+    await sweep();
+    expect([...world.storage.keys()].sort()).toEqual([`campaign-files/${live}/b.pdf`, `campaign-images/${finished}/sent.jpg`].sort());
+  });
+
+  it("forget who they went to the day after they finish (the counts stay)", async () => {
+    const { id } = draft();
+    await post(`/admin/campaigns/${id}/send`, {}, "owner-token");
+    expect(world.tables.email_campaign_sends!.filter((row) => row.campaign_id === id)).toHaveLength(2);
+    await sweep();
+    expect(world.tables.email_campaign_sends!.filter((row) => row.campaign_id === id)).toHaveLength(2);
+    clock = Date.parse("2026-11-03T00:10:00+05:30");
+    await sweep();
+    expect(world.tables.email_campaign_sends!.filter((row) => row.campaign_id === id)).toEqual([]);
+    expect(campaign(id)).toMatchObject({ status: "sent", recipients: 2, sent: 2 });
+  });
+
+  it("say why a test email was refused, in the email service's words", async () => {
+    const { id } = draft();
+    world.settings.emailDown = true;
+    const response = await post(`/admin/campaigns/${id}/test`, {}, "owner-token");
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({ error: { code: "email_failed", message: "Resend: down (500)" } });
+  });
+
+  it("work without the payment gateway's keys (bookings' actions don't)", async () => {
+    app = createApp(envWith({ RAZORPAY_KEY_ID: "", RAZORPAY_KEY_SECRET: "" }), world.fetcher, () => clock);
+    const { id } = draft();
+    expect((await post(`/admin/campaigns/${id}/test`, {}, "owner-token")).status).toBe(200);
+    expect((await post(`/admin/campaigns/${id}/send`, {}, "owner-token")).status).toBe(200);
+    expect((await post(`/admin/bookings/${crypto.randomUUID()}/confirm`, {}, "owner-token")).status).toBe(503);
+  });
+});
+
 describe("the unsubscribe link", () => {
   it("unsubscribes at once, counts it on the campaign, and can be undone", async () => {
     world.tables.email_subscribers!.push(subscriber("asha@example.com", true, "mr"));
@@ -289,6 +386,35 @@ describe("the campaign email", () => {
     expect(html).toContain("&lt;script&gt;");
     expect(html).toContain('<ol start="3"');
     expect(text).toBe("OFFER\n\nLine one\nLine two\n\n• 20% off\n• <script>x</script>\n\n3. Third");
+  });
+
+  it("draws pictures, buttons, a divider and offer cards, and leaves unsafe links as text", () => {
+    const { html, text } = campaignBody(
+      [
+        "![A diya](https://cdn.example/d.jpg)",
+        "> **Offer:** 20% off <b>",
+        "---",
+        "[Book now](https://vidhilikhit.example/en/services/){button}",
+        "",
+        "[Click](javascript:alert(1)){button}",
+        "",
+        '![x"onerror="y](https://cdn.example/x.jpg)',
+      ].join("\n"),
+    );
+    expect(html).toContain('<img src="https://cdn.example/d.jpg" width="496" alt="A diya"');
+    expect(html).toContain("<strong>Offer:</strong> 20% off &lt;b&gt;");
+    expect(html).toContain('href="https://vidhilikhit.example/en/services/"');
+    expect(html).toContain("Book now&nbsp;&rarr;");
+    expect(html).not.toContain(`href="javascript`);
+    expect(html).toContain("[Click](javascript:alert(1)){button}");
+    expect(html).toContain('alt="x&quot;onerror=&quot;y"');
+    expect(text).toContain("Book now: https://vidhilikhit.example/en/services/");
+    expect(text).toContain("[A diya]");
+  });
+
+  it("names the kind of email at the top, in the client's language", () => {
+    expect(campaignEmail({ subject: "S", body: "Hi", kind: "offer", name: "", locale: "mr", unsubscribeUrl: "https://x.example/u", siteUrl: "" }).html).toContain("खास ऑफर");
+    expect(campaignEmail({ subject: "S", body: "Hi", name: "", locale: "en", unsubscribeUrl: "https://x.example/u", siteUrl: "" }).html).not.toContain("Special offer");
   });
 
   it("greets someone without a name as a friend, in their language", () => {

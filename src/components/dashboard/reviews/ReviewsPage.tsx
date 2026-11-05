@@ -13,6 +13,7 @@ import { addReviews, deleteReview, loadReviews, saveOrder, updateReview, website
 import { fillTemplate, formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
 import type { DashboardReview, Locale, ReviewStatus } from "@/types";
+import { socialDraftOf, SocialFields, SocialLine, socialToSave, type SocialDraft } from "./ReviewSocial";
 import type { DashboardContent } from "../dashboard.schema";
 import { useDashboard } from "../DashboardShell";
 import { IST } from "../parts";
@@ -25,7 +26,7 @@ type Labels = DashboardContent["reviews"];
 type Load = { status: "loading" } | { status: "error" } | { status: "ready"; reviews: DashboardReview[] };
 
 /** A review from the website's files (the seed), for bringing them into the dashboard. */
-export type SeedReview = { name: string; text: string; lang: Locale; service?: string; place?: string; highlight?: string };
+export type SeedReview = { name: string; text: string; lang: Locale; service?: string; place?: string; highlight?: string; social?: DashboardReview["social"] };
 
 type ReviewsPageProps = {
   services: { slug: string; name: string }[];
@@ -78,9 +79,11 @@ function EditReview({
     lang: review.lang,
     highlight: review.highlight ?? "",
   });
+  const [social, setSocial] = useState<SocialDraft>(socialDraftOf(review.social));
   const [saving, setSaving] = useState(false);
   const highlightOk = !draft.highlight || draft.text.includes(draft.highlight);
-  const valid = draft.name.trim().length > 0 && draft.text.trim().length >= MIN_WORDS && highlightOk;
+  const account = socialToSave(social);
+  const valid = draft.name.trim().length > 0 && draft.text.trim().length >= MIN_WORDS && highlightOk && account !== "invalid";
 
   const useSelection = () => {
     const area = words.current;
@@ -100,6 +103,7 @@ function EditReview({
       serviceSlug: draft.serviceSlug || null,
       lang: draft.lang,
       highlight: draft.highlight || null,
+      social: account,
     });
     setSaving(false);
   };
@@ -162,6 +166,7 @@ function EditReview({
           </div>
         </div>
       </div>
+      <SocialFields value={social} onChange={setSocial} labels={labels.social} />
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={!valid || saving}>
           {e.save}
@@ -272,6 +277,12 @@ function ReviewCard({ review, services, labels, first, last, onChange, onMove, o
                 </a>
               </>
             ) : null}
+            {review.social ? (
+              <>
+                {" · "}
+                <SocialLine social={review.social} labels={labels.social} />
+              </>
+            ) : null}
           </p>
           <div className="flex flex-wrap items-center gap-1">
             {review.status !== "approved" ? (
@@ -319,15 +330,17 @@ function ReviewCard({ review, services, labels, first, last, onChange, onMove, o
 function AddReview({ services, labels, onAdd, onClose }: { services: ReviewsPageProps["services"]; labels: Labels; onAdd: (review: SeedReview) => Promise<boolean>; onClose: () => void }) {
   const a = labels.add;
   const [draft, setDraft] = useState<SeedReview & { consent: boolean }>({ name: "", text: "", lang: "en", service: "", place: "", consent: false });
+  const [social, setSocial] = useState<SocialDraft>(socialDraftOf(null));
   const [tried, setTried] = useState(false);
   const [saving, setSaving] = useState(false);
-  const valid = draft.name.trim().length > 0 && draft.text.trim().length >= MIN_WORDS && draft.consent;
+  const account = socialToSave(social);
+  const valid = draft.name.trim().length > 0 && draft.text.trim().length >= MIN_WORDS && draft.consent && account !== "invalid";
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setTried(true);
     if (!valid) return;
     setSaving(true);
-    const added = await onAdd(draft);
+    const added = await onAdd({ ...draft, social: account });
     setSaving(false);
     if (added) onClose();
   };
@@ -365,6 +378,7 @@ function AddReview({ services, labels, onAdd, onClose }: { services: ReviewsPage
               <NativeSelect className="mt-1.5" label={a.service} value={draft.service ?? ""} options={[{ value: "", label: a.none }, ...services.map((service) => ({ value: service.slug, label: service.name }))]} onChange={(service) => setDraft({ ...draft, service })} />
             </div>
           </div>
+          <SocialFields value={social} onChange={setSocial} labels={labels.social} />
           <label className={cn("flex cursor-pointer items-start gap-3 rounded-2xl border p-4", tried && !draft.consent ? "border-rose-500/60" : "border-border")}>
             <input type="checkbox" checked={draft.consent} onChange={(event) => setDraft({ ...draft, consent: event.target.checked })} className="mt-1 size-4 accent-primary" />
             <span className="text-sm text-fg">{a.consent}</span>
@@ -547,7 +561,7 @@ export function ReviewsPage({ services, seed }: ReviewsPageProps) {
   const add = async (review: SeedReview) => {
     try {
       const [created] = await addReviews([
-        { name: review.name, text: review.text, lang: review.lang, serviceSlug: review.service || null, place: review.place || null, highlight: null, source: "added" },
+        { name: review.name, text: review.text, lang: review.lang, serviceSlug: review.service || null, place: review.place || null, highlight: null, source: "added", social: review.social ?? null },
       ]);
       if (created) setLoad({ status: "ready", reviews: [created, ...reviews] });
       setTab("approved");

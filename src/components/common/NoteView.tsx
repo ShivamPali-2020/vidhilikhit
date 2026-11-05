@@ -49,6 +49,8 @@ export function NoteView({ text, lang, className }: { text: string; lang?: strin
             </ol>
           );
         }
+        // Pictures, buttons and cards are campaign emails' only (not parsed here).
+        if (block.type !== "paragraph") return null;
         return (
           <p key={index}>
             {block.lines.map((line, at) => (

@@ -7,6 +7,7 @@ import { SectionHeading } from "@/components/common/SectionHeading";
 import { i18nConfig } from "@/config/i18n.config";
 import { getReviews, getServices } from "@/lib/catalog/get-catalog";
 import { getDictionary } from "@/lib/i18n/dictionary";
+import { profileUrl, SOCIAL_NAMES } from "@/lib/reviews/social";
 import { cn } from "@/lib/utils/cn";
 import type { Review, ReviewsContent, SectionProps, UiDictionary } from "@/types";
 
@@ -92,6 +93,17 @@ function ReviewCard({ review, serviceName, labels }: ReviewCardProps) {
         <span className="min-w-0 flex-1">
           <span className="block font-semibold text-fg">{review.name}</span>
           {details ? <span className="block text-sm leading-snug text-muted">{details}</span> : null}
+          {/* Their social account, only when they agreed to show it with their review. */}
+          {review.social ? (
+            <a
+              href={profileUrl(review.social.network, review.social.handle)}
+              target="_blank"
+              rel="nofollow ugc noopener noreferrer"
+              className="mt-0.5 block truncate text-xs font-medium text-accent-ink underline-offset-4 hover:underline"
+            >
+              {SOCIAL_NAMES[review.social.network]} · @{review.social.handle}
+            </a>
+          ) : null}
         </span>
         <span className="shrink-0 rounded-full bg-subtle px-2.5 py-1 text-xs font-medium text-muted">
           {i18nConfig.settings[review.lang].label}

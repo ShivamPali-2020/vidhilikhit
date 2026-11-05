@@ -1,5 +1,6 @@
 import { getSupabase } from "@/lib/supabase/client";
-import type { Campaign, CampaignKind, Subscriber } from "@/types";
+import type { Campaign, CampaignFile, CampaignKind, Subscriber } from "@/types";
+import { removeCampaignStorage } from "./campaign-media";
 
 /**
  * Email marketing's reads and writes for owners, straight to Supabase under
@@ -8,7 +9,7 @@ import type { Campaign, CampaignKind, Subscriber } from "@/types";
  * (`api.sendCampaign`…). Every function throws on an error.
  */
 
-const CAMPAIGN_COLUMNS = "id, kind, subject, body, audience, chosen, tag_id, status, send_at, started_at, finished_at, recipients, sent, failed, unsubscribed, created_at, updated_at";
+const CAMPAIGN_COLUMNS = "id, kind, subject, body, audience, chosen, tag_id, status, send_at, started_at, finished_at, recipients, sent, failed, unsubscribed, attachments, created_at, updated_at";
 
 type CampaignRow = {
   id: string;
@@ -26,6 +27,7 @@ type CampaignRow = {
   sent: number;
   failed: number;
   unsubscribed: number;
+  attachments: CampaignFile[] | null;
   created_at: string;
   updated_at: string;
 };
@@ -46,6 +48,7 @@ const campaignFrom = (row: CampaignRow): Campaign => ({
   sent: row.sent,
   failed: row.failed,
   unsubscribed: row.unsubscribed,
+  attachments: row.attachments ?? [],
   createdAt: row.created_at,
   updatedAt: row.updated_at,
 });
@@ -111,9 +114,22 @@ export const saveCampaign = async (id: string, fields: CampaignFields): Promise<
   return campaignFrom(data as CampaignRow);
 };
 
-/** Removes a draft (or a stopped campaign). */
+/** Saves the list of a draft's attached files (the files themselves are uploaded first, `campaign-media.ts`). */
+export const saveCampaignFiles = async (id: string, attachments: CampaignFile[]): Promise<void> => {
+  const supabase = await getSupabase();
+  const { data, error } = await supabase.from("email_campaigns").update({ attachments }).eq("id", id).select("id").maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error("This campaign can't be changed any more.");
+};
+
+/**
+ * Removes a draft (or a stopped campaign that emailed nobody), with its
+ * pictures and files. Storage is tidied after; the sweep finishes anything
+ * left.
+ */
 export const deleteCampaign = async (id: string): Promise<void> => {
   const supabase = await getSupabase();
   const { error } = await supabase.from("email_campaigns").delete().eq("id", id);
   if (error) throw error;
+  await removeCampaignStorage(id).catch(() => undefined);
 };

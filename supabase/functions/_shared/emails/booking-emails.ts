@@ -127,6 +127,8 @@ const noteHtml = (blocks: NoteBlock[]): string =>
           ? `<ul style="margin:0 0 12px;padding-left:22px;${BODY_TEXT}">${items}</ul>`
           : `<ol start="${block.start}" style="margin:0 0 12px;padding-left:22px;${BODY_TEXT}">${items}</ol>`;
       }
+      // Pictures, buttons and cards are campaign emails' only (not parsed here).
+      if (block.type !== "paragraph") return "";
       return `<p style="margin:0 0 12px;${BODY_TEXT}">${block.lines.map(runsHtml).join("<br>")}</p>`;
     })
     .join("");
@@ -138,6 +140,7 @@ const noteText = (blocks: NoteBlock[]): string[] => {
     if (block.type === "heading") return [plain(block.text), ""];
     if (block.type === "bullets") return [...block.items.map((item) => `• ${plain(item)}`), ""];
     if (block.type === "numbers") return [...block.items.map((item, at) => `${block.start + at}. ${plain(item)}`), ""];
+    if (block.type !== "paragraph") return [];
     return [...block.lines.map(plain), ""];
   });
 };

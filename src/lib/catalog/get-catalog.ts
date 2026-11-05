@@ -101,6 +101,7 @@ const approvedReviews = (): Review[] | null => {
     ...(row.place ? { place: row.place } : {}),
     ...(row.highlight ? { highlight: row.highlight } : {}),
     ...(row.booked ? { booked: true } : {}),
+    ...(row.social_network && row.social_handle ? { social: { network: row.social_network, handle: row.social_handle } } : {}),
   }));
   return parseReviews({ reviews }).reviews;
 };

@@ -65,6 +65,10 @@ export const reviewSchema = z
     highlight: z.string().min(1).optional(),
     /** The client gave a booking reference that matched a real booking (from the dashboard's reviews). */
     booked: z.boolean().optional(),
+    /** The reviewer's social account, when they agreed to show it with their review. */
+    social: z
+      .object({ network: z.enum(["instagram", "facebook", "youtube", "x", "linkedin"]), handle: z.string().regex(/^[A-Za-z0-9._-]{1,60}$/) })
+      .optional(),
     /**
      * Placeholder text to preview the layout until real reviews arrive: shown
      * with a "Sample" badge on preview builds and left out of production builds.

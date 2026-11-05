@@ -153,6 +153,8 @@ export type DashboardReview = {
   bookingId: string | null;
   position: number | null;
   approvedAt: string | null;
+  /** The reviewer's social account (optional); `shown`: on the website with the review, as they chose. */
+  social: { network: "instagram" | "facebook" | "youtube" | "x" | "linkedin"; handle: string; shown: boolean } | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -225,9 +227,14 @@ export type Campaign = {
   sent: number;
   failed: number;
   unsubscribed: number;
+  /** Files attached to every email (kept in Storage only until it has gone out). */
+  attachments: CampaignFile[];
   createdAt: string;
   updatedAt: string;
 };
+
+/** A file attached to a campaign: the name clients see, where it's stored (`campaign-files/<id>/<path>`), its size and type. */
+export type CampaignFile = { name: string; path: string; size: number; type: string };
 
 /** A tag owners put clients in (`public.client_tags`). */
 export type ClientTag = { id: string; name: string };

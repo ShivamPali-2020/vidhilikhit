@@ -5,8 +5,14 @@ import type { NoteBlock, NoteLine } from "@/types";
  * Notes between their text (`markdown.ts`) and the editor's document
  * (Tiptap's JSON). Nested lists and anything the notes can't keep flatten
  * into what they can: headings, paragraphs with line breaks, bullet and
- * numbered lists, bold and italic.
+ * numbered lists, bold and italic; and, in campaign emails, pictures
+ * (`image`), buttons (`emailButton`), dividers (`horizontalRule`) and
+ * highlighted cards (`blockquote`). A picture or button whose link isn't
+ * https (mailto: and tel: too, for buttons) is dropped.
  */
+
+const SAFE_IMAGE = /^https:\/\/[^\s)]+$/;
+const SAFE_LINK = /^(?:https?:\/\/|mailto:|tel:)[^\s)]+$/;
 
 const runsToContent = (line: NoteLine): JSONContent[] =>
   line
@@ -31,6 +37,10 @@ export const toDoc = (blocks: NoteBlock[]): JSONContent => ({
           if (block.type === "heading") return { type: "heading", attrs: { level: 3 }, content: runsToContent(block.text) };
           if (block.type === "bullets") return { type: "bulletList", content: block.items.map(item) };
           if (block.type === "numbers") return { type: "orderedList", attrs: { start: block.start }, content: block.items.map(item) };
+          if (block.type === "image") return { type: "image", attrs: { src: block.src, alt: block.alt } };
+          if (block.type === "button") return { type: "emailButton", attrs: { label: block.label, href: block.href } };
+          if (block.type === "divider") return { type: "horizontalRule" };
+          if (block.type === "callout") return { type: "blockquote", content: [{ type: "paragraph", content: linesToContent(block.lines) }] };
           return { type: "paragraph", content: linesToContent(block.lines) };
         }),
 });
@@ -69,6 +79,37 @@ export const fromDoc = (doc: JSONContent): NoteBlock[] =>
       const items = itemsOf(node).filter(hasText);
       if (items.length === 0) return [];
       return node.type === "bulletList" ? [{ type: "bullets", items }] : [{ type: "numbers", items, start: Number(node.attrs?.start ?? 1) || 1 }];
+    }
+    if (node.type === "image") {
+      const src = String(node.attrs?.src ?? "");
+      return SAFE_IMAGE.test(src) ? [{ type: "image", src, alt: String(node.attrs?.alt ?? "") }] : [];
+    }
+    if (node.type === "emailButton") {
+      const href = String(node.attrs?.href ?? "");
+      const label = String(node.attrs?.label ?? "").trim();
+      return label && SAFE_LINK.test(href) ? [{ type: "button", label, href }] : [];
+    }
+    if (node.type === "horizontalRule") return [{ type: "divider" }];
+    if (node.type === "blockquote") {
+      // A card's paragraphs become its lines (a blank line between them); a picture, button or
+      // list put inside one comes out after it, so nothing put in a card is lost.
+      const blocks: NoteBlock[] = [];
+      let lines: NoteLine[] = [];
+      const flush = () => {
+        if (lines.some(hasText)) blocks.push({ type: "callout", lines });
+        lines = [];
+      };
+      for (const child of node.content ?? []) {
+        if (child.type === "paragraph") {
+          if (lines.length > 0) lines.push([]);
+          lines.push(...linesOf(child.content));
+        } else {
+          flush();
+          blocks.push(...fromDoc({ type: "doc", content: [child] }));
+        }
+      }
+      flush();
+      return blocks;
     }
     const lines = linesOf(node.content);
     return lines.some(hasText) ? [{ type: "paragraph", lines }] : [];

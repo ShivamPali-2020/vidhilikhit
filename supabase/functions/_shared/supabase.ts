@@ -68,6 +68,36 @@ export const createDb = (env: BackendEnv, fetcher: Fetch) => {
     remove: (query: string) => call<unknown>(query, { method: "DELETE" }),
     /** Calls a database function. */
     rpc: <T>(name: string, args: object = {}) => call<T>(`rpc/${name}`, { method: "POST", body: args }),
+    /** Storage, with the secret key (private buckets too). */
+    storage: {
+      /** A stored file's bytes; null when it isn't there. */
+      download: async (bucket: string, path: string): Promise<Uint8Array | null> => {
+        const response = await fetcher(`${env.supabaseUrl}/storage/v1/object/${bucket}/${path.split("/").map(encodeURIComponent).join("/")}`, { headers: auth });
+        if (response.status === 404 || response.status === 400) return null;
+        if (!response.ok) throw new DbError(response.status, "", await response.text());
+        return new Uint8Array(await response.arrayBuffer());
+      },
+      /** What's directly in a folder ("" for the top): files and folders, by name. */
+      list: async (bucket: string, folder: string): Promise<{ name: string; folder: boolean }[]> => {
+        const response = await fetcher(`${env.supabaseUrl}/storage/v1/object/list/${bucket}`, {
+          method: "POST",
+          headers: { ...auth, "Content-Type": "application/json" },
+          body: JSON.stringify({ prefix: folder, limit: 1000 }),
+        });
+        if (!response.ok) throw new DbError(response.status, "", await response.text());
+        return ((await response.json()) as { name: string; id: string | null }[]).map((item) => ({ name: item.name, folder: item.id === null }));
+      },
+      /** Deletes files (paths in the bucket); missing ones are ignored. */
+      remove: async (bucket: string, paths: string[]): Promise<void> => {
+        if (paths.length === 0) return;
+        const response = await fetcher(`${env.supabaseUrl}/storage/v1/object/${bucket}`, {
+          method: "DELETE",
+          headers: { ...auth, "Content-Type": "application/json" },
+          body: JSON.stringify({ prefixes: paths }),
+        });
+        if (!response.ok) throw new DbError(response.status, "", await response.text());
+      },
+    },
   };
 };
 

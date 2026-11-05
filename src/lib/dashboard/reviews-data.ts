@@ -7,7 +7,8 @@ import type { DashboardReview, ReviewStatus } from "@/types";
  * next publish. Every function throws on an error.
  */
 
-const COLUMNS = "id, name, text, lang, service_slug, place, highlight, status, source, email, booking_id, position, approved_at, created_at, updated_at";
+const COLUMNS =
+  "id, name, text, lang, service_slug, place, highlight, status, source, email, booking_id, position, approved_at, social_network, social_handle, social_public, created_at, updated_at";
 
 type Row = {
   id: string;
@@ -23,6 +24,9 @@ type Row = {
   booking_id: string | null;
   position: number | null;
   approved_at: string | null;
+  social_network: NonNullable<DashboardReview["social"]>["network"] | null;
+  social_handle: string | null;
+  social_public: boolean;
   created_at: string;
   updated_at: string;
 };
@@ -41,6 +45,7 @@ const reviewFrom = (row: Row): DashboardReview => ({
   bookingId: row.booking_id,
   position: row.position,
   approvedAt: row.approved_at,
+  social: row.social_network && row.social_handle ? { network: row.social_network, handle: row.social_handle, shown: row.social_public } : null,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
 });
@@ -58,7 +63,11 @@ export const loadReviews = async (): Promise<DashboardReview[]> => {
 };
 
 /** The fields the team may change. */
-export type ReviewChange = Partial<Pick<DashboardReview, "name" | "text" | "lang" | "serviceSlug" | "place" | "highlight" | "status" | "position">>;
+export type ReviewChange = Partial<Pick<DashboardReview, "name" | "text" | "lang" | "serviceSlug" | "place" | "highlight" | "status" | "position" | "social">>;
+
+/** A social account as the table keeps it (none: all three cleared). */
+const socialRow = (social: DashboardReview["social"]) =>
+  social ? { social_network: social.network, social_handle: social.handle, social_public: social.shown } : { social_network: null, social_handle: null, social_public: false };
 
 const rowChange = (change: ReviewChange) => ({
   ...(change.name !== undefined ? { name: change.name.trim() } : {}),
@@ -69,6 +78,7 @@ const rowChange = (change: ReviewChange) => ({
   ...(change.highlight !== undefined ? { highlight: change.highlight || null } : {}),
   ...(change.status !== undefined ? { status: change.status } : {}),
   ...(change.position !== undefined ? { position: change.position } : {}),
+  ...(change.social !== undefined ? socialRow(change.social) : {}),
 });
 
 /** Approves, hides, reorders or tidies a review; returns it as saved. */
@@ -89,7 +99,11 @@ export const saveOrder = async (ids: string[]): Promise<void> => {
 
 /** A review a client sent another way (WhatsApp, Google), added with their permission; or ones from the old site. */
 export const addReviews = async (
-  reviews: (Pick<DashboardReview, "name" | "text" | "lang" | "serviceSlug" | "place" | "highlight"> & { source: "added" | "imported"; position?: number })[],
+  reviews: (Pick<DashboardReview, "name" | "text" | "lang" | "serviceSlug" | "place" | "highlight"> & {
+    source: "added" | "imported";
+    position?: number;
+    social?: DashboardReview["social"];
+  })[],
 ): Promise<DashboardReview[]> => {
   const supabase = await getSupabase();
   const { data, error } = await supabase
@@ -104,6 +118,7 @@ export const addReviews = async (
         highlight: review.highlight || null,
         source: review.source,
         status: "approved" as const,
+        ...(review.social ? socialRow(review.social) : {}),
         ...(review.position !== undefined ? { position: review.position } : {}),
       })),
     )

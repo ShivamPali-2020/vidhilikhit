@@ -10,7 +10,13 @@ export type MarketingCopy = {
   reason: string;
   unsubscribe: string;
   address: string;
+  /** The badge at the top, by the campaign's kind. */
+  kinds: Record<CampaignKindKey, string>;
+  /** Under the text when files are attached; "{names}". */
+  attached: string;
 };
+
+export type CampaignKindKey = "offer" | "greeting" | "newsletter" | "blog" | "update";
 
 export const MARKETING_COPY: Record<BookingLocale, MarketingCopy> = {
   en: {
@@ -18,18 +24,24 @@ export const MARKETING_COPY: Record<BookingLocale, MarketingCopy> = {
     reason: "You're getting this email because you said yes to news and offers from Vidhilikhit.",
     unsubscribe: "Unsubscribe",
     address: "Vidhilikhit by Nakshatra Astrology · Pusad, Maharashtra",
+    kinds: { offer: "Special offer", greeting: "Festival greetings", newsletter: "Newsletter", blog: "From the blog", update: "News from Siddhesh" },
+    attached: "Attached to this email: {names}",
   },
   hi: {
     friend: "मित्र",
     reason: "आपको यह ईमेल इसलिए मिला क्योंकि आपने Vidhilikhit से समाचार और ऑफ़र पाने के लिए हाँ कहा था।",
     unsubscribe: "ईमेल पाना बंद करें",
     address: "Vidhilikhit by Nakshatra Astrology · पुसद, महाराष्ट्र",
+    kinds: { offer: "विशेष ऑफ़र", greeting: "पर्व की शुभकामनाएँ", newsletter: "न्यूज़लेटर", blog: "ब्लॉग से", update: "सिद्धेश की ओर से समाचार" },
+    attached: "इस ईमेल के साथ संलग्न: {names}",
   },
   mr: {
     friend: "मित्रा",
     reason: "Vidhilikhit कडून बातम्या आणि ऑफर मिळवण्यासाठी तुम्ही होकार दिला होता, म्हणून तुम्हाला हा ईमेल आला आहे.",
     unsubscribe: "ईमेल घेणे थांबवा",
     address: "Vidhilikhit by Nakshatra Astrology · पुसद, महाराष्ट्र",
+    kinds: { offer: "खास ऑफर", greeting: "सणाच्या शुभेच्छा", newsletter: "वृत्तपत्र", blog: "ब्लॉगवरून", update: "सिद्धेश यांच्याकडून बातमी" },
+    attached: "या ईमेलसोबत जोडलेल्या फायली: {names}",
   },
 };
 

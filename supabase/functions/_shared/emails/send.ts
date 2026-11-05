@@ -40,9 +40,37 @@ export const toBase64 = (bytes: Uint8Array): string => {
  * each email once (the booking moves and the welcome claim make sure of it),
  * and its first word becomes a tag to find emails in Brevo's logs.
  */
-export const sendEmail = async (env: BackendEnv, fetcher: Fetch, to: string, email: RenderedEmail, key: string, options: SendOptions = {}): Promise<boolean> => {
+export const sendEmail = async (env: BackendEnv, fetcher: Fetch, to: string, email: RenderedEmail, key: string, options: SendOptions = {}): Promise<boolean> =>
+  (await sendEmailWithReason(env, fetcher, to, email, key, options)).ok;
+
+/** What the email service said when it refused an email, short enough to show an owner. */
+const reasonFrom = (status: number, text: string): string => {
+  try {
+    const body = JSON.parse(text) as { message?: string; error?: string; code?: string };
+    const said = body.message ?? body.error ?? body.code;
+    if (said) return `${said} (${status})`.slice(0, 300);
+  } catch {
+    // Not JSON: the text itself.
+  }
+  return `${text.trim() || "No answer"} (${status})`.slice(0, 300);
+};
+
+/**
+ * `sendEmail`, saying why when it didn't go: no email service set up, or the
+ * service's own words (Brevo: an unverified sender, a bad key…). Shown to
+ * owners for a campaign's test email, so a problem can be fixed.
+ */
+export const sendEmailWithReason = async (
+  env: BackendEnv,
+  fetcher: Fetch,
+  to: string,
+  email: RenderedEmail,
+  key: string,
+  options: SendOptions = {},
+): Promise<{ ok: true } | { ok: false; reason: string }> => {
   const provider = emailProvider(env);
-  if (!provider || !to) return false;
+  if (!provider) return { ok: false, reason: "No email service is set up (BREVO_API_KEY or RESEND_API_KEY)." };
+  if (!to) return { ok: false, reason: "No email address to send to." };
   try {
     const response =
       provider === "brevo"
@@ -74,12 +102,13 @@ export const sendEmail = async (env: BackendEnv, fetcher: Fetch, to: string, ema
             }),
           });
     if (!response.ok) {
-      console.error(`email ${key} failed (${provider}): ${response.status} ${await response.text()}`);
-      return false;
+      const text = await response.text();
+      console.error(`email ${key} failed (${provider}): ${response.status} ${text}`);
+      return { ok: false, reason: `${provider === "brevo" ? "Brevo" : "Resend"}: ${reasonFrom(response.status, text)}` };
     }
-    return true;
+    return { ok: true };
   } catch (error) {
     console.error(`email ${key} failed (${provider})`, error);
-    return false;
+    return { ok: false, reason: `The email service couldn't be reached${error instanceof Error ? `: ${error.message}` : ""}`.slice(0, 300) };
   }
 };

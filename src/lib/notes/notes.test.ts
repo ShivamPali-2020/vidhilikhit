@@ -46,6 +46,68 @@ describe("note text", () => {
   });
 });
 
+describe("campaign emails' extras (rich)", () => {
+  const text = [
+    "### Shubh Deepavali",
+    "",
+    "![Diyas at dusk](https://cdn.example/campaign-images/c1/diya.jpg)",
+    "",
+    "> ✨ **Offer:** 20% off",
+    "> Until 15 Nov",
+    "",
+    "---",
+    "",
+    "[Book now](https://vidhilikhit.example/{lang}/services/){button}",
+  ].join("\n");
+
+  it("reads pictures, offer cards, a divider and buttons, each on its own line", () => {
+    expect(parseNote(text, { rich: true })).toEqual([
+      { type: "heading", text: [{ text: "Shubh Deepavali" }] },
+      { type: "image", alt: "Diyas at dusk", src: "https://cdn.example/campaign-images/c1/diya.jpg" },
+      { type: "callout", lines: [[{ text: "✨ " }, { text: "Offer:", bold: true }, { text: " 20% off" }], [{ text: "Until 15 Nov" }]] },
+      { type: "divider" },
+      { type: "button", label: "Book now", href: "https://vidhilikhit.example/{lang}/services/" },
+    ]);
+  });
+
+  it("writes them back the same way", () => {
+    expect(writeNote(parseNote(text, { rich: true }))).toBe(text);
+  });
+
+  it("only in campaign emails: notes read the same lines as text", () => {
+    expect(parseNote("---\n> quoted", {}).map((block) => block.type)).toEqual(["paragraph"]);
+    expect(parseNote("![x](https://a.example/x.jpg)").map((block) => block.type)).toEqual(["paragraph"]);
+  });
+
+  it("takes only https pictures and safe button links; anything else stays text", () => {
+    const blocks = parseNote("![x](http://insecure.example/x.jpg)\n\n[Click](javascript:alert(1)){button}\n\n[Mail](mailto:hi@example.com){button}\n\n[Call](tel:+919876543210){button}", { rich: true });
+    expect(blocks.map((block) => block.type)).toEqual(["paragraph", "paragraph", "button", "button"]);
+  });
+
+  it("keeps a paragraph that only looks like one of them as text, after writing", () => {
+    const blocks = [{ type: "paragraph" as const, lines: [[{ text: "---" }], [{ text: "> not a card" }], [{ text: "[a](https://x.example){button}" }], [{ text: "![b](https://x.example/b.jpg)" }]] }];
+    expect(parseNote(writeNote(blocks), { rich: true })).toEqual(blocks);
+  });
+
+  it("counts a picture's description and a button's words as words", () => {
+    expect(plainNote(text, { rich: true })).toBe("Shubh Deepavali\n\nDiyas at dusk\n\n✨ Offer: 20% off\nUntil 15 Nov\n\nBook now");
+  });
+
+  it("travel through the editor and back, dropping unsafe links", () => {
+    expect(fromDoc(toDoc(parseNote(text, { rich: true })))).toEqual(parseNote(text, { rich: true }));
+    expect(
+      fromDoc({
+        type: "doc",
+        content: [
+          { type: "image", attrs: { src: "data:image/png;base64,AAAA", alt: "pasted" } },
+          { type: "emailButton", attrs: { label: "Go", href: "javascript:alert(1)" } },
+          { type: "emailButton", attrs: { label: "  ", href: "https://x.example" } },
+        ],
+      }),
+    ).toEqual([]);
+  });
+});
+
 describe("the editor's document", () => {
   it("round-trips a note", () => {
     const blocks = parseNote("### Remedies\n\n- Wear **ruby**\n- Fast on _Tuesday_\n\n2. Rest\n\nLine one\nLine two");

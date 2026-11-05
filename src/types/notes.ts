@@ -16,7 +16,16 @@ export type NoteBlock =
   | { type: "heading"; text: NoteLine }
   | { type: "paragraph"; lines: NoteLine[] }
   | { type: "bullets"; items: NoteLine[] }
-  | { type: "numbers"; items: NoteLine[]; start: number };
+  | { type: "numbers"; items: NoteLine[]; start: number }
+  // Campaign emails only (`parseNote(text, { rich: true })`):
+  /** A picture: `![alt](https://…)` on its own line. */
+  | { type: "image"; src: string; alt: string }
+  /** A button: `[Book now](https://…){button}` on its own line. */
+  | { type: "button"; label: string; href: string }
+  /** A line across: `---`. */
+  | { type: "divider" }
+  /** A highlighted card (an offer, a date to remember): lines starting `> `. */
+  | { type: "callout"; lines: NoteLine[] };
 
 /** Languages the dashboard can listen to (voice typing) and type in. */
 export type WritingLanguage = "en" | "hi" | "mr";

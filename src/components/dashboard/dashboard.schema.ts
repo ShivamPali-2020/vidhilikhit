@@ -560,7 +560,78 @@ export const dashboardSchema = z.object({
       previewText: text,
       sampleName: text,
       /** By the backend's refusal codes. */
-      problems: z.object({ empty: text, bad_time: text, no_recipients: text, not_configured: text, not_draft: text, other: text }),
+      problems: z.object({
+        empty: text,
+        bad_time: text,
+        no_recipients: text,
+        not_configured: text,
+        not_draft: text,
+        file_missing: text,
+        /** "{reason}": the email service's own words. */
+        email_failed: text,
+        not_deployed: text,
+        offline: text,
+        other: text,
+      }),
+      templatesTitle: text,
+      templatesText: text,
+      blank: text,
+      /** Starting points; "{site}" becomes the website's address, "{lang}" each client's language, "{name}" their first name. */
+      templates: z
+        .array(
+          z.object({
+            id: text,
+            kind: z.enum(["offer", "greeting", "newsletter", "blog", "update"]),
+            title: text,
+            text,
+            subject: text,
+            body: text,
+          }),
+        )
+        .min(1),
+      /** Quick links for a button. */
+      links: z.object({ book: text, kundli: text, whatsapp: text, website: text }),
+      files: z.object({
+        title: text,
+        /** "{max}" in these. */
+        text,
+        add: text,
+        adding: text,
+        /** "{name}" in these. */
+        remove: text,
+        removed: text,
+        /** "{size}", "{max}". */
+        total: text,
+        tooBig: text,
+        /** "{count}". */
+        tooMany: text,
+        wrongType: text,
+        failed: text,
+        sentWith: text,
+        deletedAfter: text,
+      }),
+      pictureHint: text,
+      /** "{count}" in these. */
+      goesTo: text,
+      goesToOne: text,
+      goesToNobody: text,
+      /** "{subscribed}", "{count}". */
+      inGroup: text,
+      whoGets: text,
+      andMore: text,
+      notAsked: text,
+      notAskedOne: text,
+      notAskedText: text,
+      agreed: text,
+      adding: text,
+      /** "{name}". */
+      added: text,
+      saidNo: text,
+      phone: text,
+      computer: text,
+      inboxFrom: text,
+      previewLoading: text,
+      noDeleteSent: text,
     }),
   }),
   writing: z.object({
@@ -588,6 +659,23 @@ export const dashboardSchema = z.object({
     /** "{count}". */
     tooLong: text,
     loading: text,
+    /** The campaign editor's extras. */
+    rich: z.object({
+      picture: text,
+      uploading: text,
+      button: text,
+      divider: text,
+      card: text,
+      buttonTitle: text,
+      buttonLabel: text,
+      buttonLink: text,
+      buttonAdd: text,
+      cancel: text,
+      linkHint: text,
+      pictureUnreadable: text,
+      pictureTooBig: text,
+      pictureFailed: text,
+    }),
   }),
   notes: z.object({
     team: z.object({ title: text, text: text, placeholder: text, add: text, empty: text, delete: text, deleted: text, added: text, aboutBooking: text }),
@@ -847,6 +935,8 @@ export const dashboardSchema = z.object({
     sectionNames: z.record(z.string(), text),
   }),
   reviews: z.object({
+    /** A reviewer's social account: shown on the review card, editable. */
+    social: z.object({ title: text, network: text, handle: text, handleHint: text, invalid: text, shown: text, shownHint: text, onSite: text, private: text }),
     title: text,
     text: text,
     loading: text,

@@ -89,6 +89,8 @@ export const createWorld = (now: () => number) => {
     attachments: { filename: string; content: string }[];
   }[] = [];
   const razorpay: { path: string; body: Record<string, unknown> }[] = [];
+  /** Supabase Storage: each file's bytes by `<bucket>/<path>`. */
+  const storage = new Map<string, Uint8Array>();
   const google: { url: string; body: unknown }[] = [];
   const deployHooks: string[] = [];
   /** Notifications sent to push services (`https://push.example/...`), still encrypted. */
@@ -135,6 +137,29 @@ export const createWorld = (now: () => number) => {
     if (TAKES_TIME.includes(String(row.status)) && overlaps(row)) return json({ code: "23P01", message: "bookings_no_overlap" }, 409);
     tables.bookings!.push(row);
     return json([row], 201);
+  };
+
+  /** Storage's object routes: download, list a folder, delete (the secret key only, as the backend calls them). */
+  const storageCall = (method: string, rest: string, rawBody: string | undefined) => {
+    if (method === "GET") {
+      const bytes = storage.get(rest);
+      return bytes ? new Response(bytes.slice(), { status: 200 }) : json({ statusCode: "404", error: "not_found", message: "Object not found" }, 400);
+    }
+    if (method === "POST" && rest.startsWith("list/")) {
+      const bucket = rest.slice("list/".length);
+      const prefix = String((JSON.parse(rawBody ?? "{}") as { prefix?: string }).prefix ?? "").replace(/\/$/, "");
+      const inside = [...storage.keys()].filter((key) => key.startsWith(`${bucket}/`)).map((key) => key.slice(bucket.length + 1));
+      const under = prefix ? inside.filter((path) => path.startsWith(`${prefix}/`)).map((path) => path.slice(prefix.length + 1)) : inside;
+      const files = under.filter((path) => !path.includes("/")).map((name) => ({ name, id: `id-${name}` }));
+      const folders = [...new Set(under.filter((path) => path.includes("/")).map((path) => path.split("/")[0] ?? ""))].map((name) => ({ name, id: null }));
+      return json([...folders, ...files]);
+    }
+    if (method === "DELETE") {
+      const bucket = rest;
+      for (const path of (JSON.parse(rawBody ?? "{}") as { prefixes?: string[] }).prefixes ?? []) storage.delete(`${bucket}/${path}`);
+      return json([]);
+    }
+    return json({ message: "unexpected storage call" }, 400);
   };
 
   const rpc = (name: string, args: Row) => {
@@ -275,6 +300,7 @@ export const createWorld = (now: () => number) => {
       }
       if (url.pathname === "/rest/v1/rpc/is_admin") return json(users[token]?.admin === true);
       if (url.pathname === "/rest/v1/rpc/my_role") return json(users[token]?.owner ? "owner" : users[token]?.admin ? "admin" : "client");
+      if (url.pathname.startsWith("/storage/v1/object/")) return storageCall(method, decodeURIComponent(url.pathname.slice("/storage/v1/object/".length)), rawBody);
       return rest(method, url, rawBody ? JSON.parse(rawBody) : undefined, headers.get("Prefer"));
     }
 
@@ -352,5 +378,5 @@ export const createWorld = (now: () => number) => {
     throw new Error(`unexpected fetch ${method} ${url}`);
   };
 
-  return { tables, emails, razorpay, google, deployHooks, pushes, users, settings, fetcher: fetcher as typeof fetch };
+  return { tables, emails, razorpay, google, deployHooks, pushes, users, settings, storage, fetcher: fetcher as typeof fetch };
 };
