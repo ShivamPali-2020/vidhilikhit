@@ -10,6 +10,12 @@ import type { PageHeroContent, SectionProps } from "@/types";
 /**
  * Opening section of inner pages: breadcrumbs, eyebrow, `<h1>`, subtitle and an
  * optional button. CSS entrance so it shows before JavaScript loads.
+ *
+ * On phones it stays short, so what the page is for (a tool's form, the
+ * reviews, the ways to get in touch) starts on the first screen: no
+ * breadcrumbs (the tab bar shows where you are; search engines still get
+ * them as structured data), a smaller title and subtitle, less space below,
+ * and the next section starts closer too.
  */
 export function PageHero({ id, content, variant, locale }: SectionProps<PageHeroContent>) {
   const { eyebrow, title, subtitle, cta, breadcrumbs } = content;
@@ -19,8 +25,10 @@ export function PageHero({ id, content, variant, locale }: SectionProps<PageHero
     <section
       id={id}
       className={cn(
-        "relative isolate overflow-hidden border-b border-border/60 pt-28 md:pt-36",
-        decorated ? "pb-16 md:pb-24" : "pb-10 md:pb-14",
+        "relative isolate overflow-hidden border-b border-border/60 pt-24 sm:pt-28 md:pt-36",
+        decorated ? "pb-8 sm:pb-16 md:pb-24" : "pb-8 sm:pb-10 md:pb-14",
+        // The section after this one starts closer on phones (beating its own top padding).
+        "max-sm:[&+section]:pt-8",
       )}
     >
       <div
@@ -41,17 +49,17 @@ export function PageHero({ id, content, variant, locale }: SectionProps<PageHero
 
       <Container>
         {breadcrumbs ? (
-          <Breadcrumbs {...breadcrumbs} locale={locale} className="motion-safe:animate-rise" />
+          <Breadcrumbs {...breadcrumbs} locale={locale} className="motion-safe:animate-rise max-sm:hidden" />
         ) : null}
-        <div className="mt-6 max-w-3xl">
+        <div className="max-w-3xl sm:mt-6">
           {eyebrow ? (
             <Eyebrow className="motion-safe:animate-rise motion-safe:[animation-delay:60ms]">{eyebrow}</Eyebrow>
           ) : null}
-          <h1 className="mt-3 text-balance font-display text-[2.125rem] font-semibold leading-[1.12] tracking-tight text-fg motion-safe:animate-settle motion-safe:[animation-delay:120ms] sm:text-5xl md:text-[3.25rem]">
+          <h1 className="mt-3 text-balance font-display text-[1.875rem] font-semibold leading-[1.12] tracking-tight text-fg motion-safe:animate-settle motion-safe:[animation-delay:120ms] sm:text-5xl md:text-[3.25rem]">
             {title}
           </h1>
           {subtitle ? (
-            <p className="mt-5 max-w-2xl text-pretty text-lg leading-relaxed text-muted motion-safe:animate-rise motion-safe:[animation-delay:180ms]">
+            <p className="mt-3 max-w-2xl text-pretty text-base leading-relaxed text-muted sm:mt-5 sm:text-lg motion-safe:animate-rise motion-safe:[animation-delay:180ms]">
               {subtitle}
             </p>
           ) : null}
@@ -60,7 +68,7 @@ export function PageHero({ id, content, variant, locale }: SectionProps<PageHero
               href={cta.href}
               locale={locale}
               size="lg"
-              className="mt-8 motion-safe:animate-rise motion-safe:[animation-delay:240ms]"
+              className="mt-6 motion-safe:animate-rise sm:mt-8 motion-safe:[animation-delay:240ms]"
             >
               {cta.label}
             </ButtonLink>

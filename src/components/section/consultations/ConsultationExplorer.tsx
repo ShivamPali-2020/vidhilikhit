@@ -19,6 +19,8 @@ type ConsultationExplorerProps = {
   /** Cards shown while the "All" chip is selected. */
   limit?: number;
   locale: Locale;
+  /** Opening the page: closer to the title, chips aligned with it. */
+  opening?: boolean;
 };
 
 /**
@@ -26,20 +28,23 @@ type ConsultationExplorerProps = {
  * matching cards with a short stagger. In `carousel` layout the cards are a
  * swipeable, snapping row on phones and a grid from `md` up.
  */
-export function ConsultationExplorer({ cards, labels, categories, layout, limit, locale }: ConsultationExplorerProps) {
+export function ConsultationExplorer({ cards, labels, categories, layout, limit, locale, opening = false }: ConsultationExplorerProps) {
   const [filter, setFilter] = useState<Filter>("all");
   const visible =
     filter === "all" ? cards.slice(0, limit ?? cards.length) : cards.filter((card) => card.categories.includes(filter));
   const chips: Filter[] = categories.length > 0 ? ["all", ...categories] : [];
 
   return (
-    <div className="mt-12">
+    <div className={opening ? "mt-6 md:mt-8" : "mt-12"}>
       {chips.length > 0 ? (
         <div
           role="group"
           aria-label={labels.filter}
           // Bleeds to the screen edge on phones so the chip row can scroll sideways.
-          className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:justify-center sm:px-0"
+          className={cn(
+            "-mx-4 flex gap-2 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0",
+            opening ? "sm:justify-start" : "sm:justify-center",
+          )}
         >
           {chips.map((chip) => {
             const active = chip === filter;
@@ -71,10 +76,11 @@ export function ConsultationExplorer({ cards, labels, categories, layout, limit,
         key={filter}
         variants={staggerVariants(0.06)}
         initial="hidden"
-        whileInView="visible"
-        viewport={inViewOnce}
+        // Opening the page, the cards are on the first screen: they come in at once. Elsewhere, once the list
+        // is reached; a share of a long list (nine cards in a column on a phone) may never be on screen, so any part counts.
+        {...(opening ? { animate: "visible" } : { whileInView: "visible", viewport: { ...inViewOnce, amount: "some" as const } })}
         className={cn(
-          "mt-8",
+          opening ? "mt-4 md:mt-8" : "mt-8",
           layout === "carousel"
             ? "-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-4 pt-3 [scrollbar-width:none] md:mx-0 md:grid md:grid-cols-2 md:gap-6 md:overflow-visible md:px-0 lg:grid-cols-3"
             : "grid gap-6 pt-3 sm:grid-cols-2 lg:grid-cols-3",

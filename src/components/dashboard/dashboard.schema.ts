@@ -243,6 +243,8 @@ export const dashboardSchema = z.object({
       note: text,
       /** "{reason}": why a payment failed, as the gateway says. */
       reason: text,
+      /** The badge beside a step that went wrong. */
+      failed: text,
     }),
     actions: z.object({
       confirm: text,

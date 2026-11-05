@@ -11,6 +11,7 @@ Files: `src/components/section/consultations/` — `Consultations.tsx` (server: 
 
 | Field | Type | Notes |
 |---|---|---|
+| `pageTitle` | boolean (default `false`) | The section opens the page (`/services/`, which has no page hero): the title is the page's `<h1>` with a CSS entrance, the spacing is tight, chips line up with the title, and the cards come in at once, so a phone shows the title, the chips and the first consultation on the first screen |
 | `eyebrow`, `title`, `subtitle` | string | Heading block |
 | `showFilters` | boolean (default `true`) | Life-area chips (only areas with ≥1 consultation are offered) |
 | `limit` | number, optional | Cards shown under "All" (home uses 6); filters always show every match |
@@ -23,5 +24,6 @@ Variants: `carousel` (swipeable snapping row on phones, grid from `md`; home), `
 ## Behaviour
 
 - Choosing a chip re-mounts the list so matching cards stagger in again (`aria-pressed` on chips).
+- Elsewhere the cards come in when any part of the list is on screen (a share of nine cards stacked on a phone could never be on screen at once, which left the list blank).
 - "Book" opens WhatsApp with a ready message until feature `booking` is on, then `/book/<slug>/`.
 - Featured consultation (`featured: true` in config) gets a gold badge and border.

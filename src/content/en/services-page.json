@@ -5,15 +5,11 @@
     "breadcrumb": "Consultations"
   },
   "sections": {
-    "hero": {
+    "all": {
+      "pageTitle": true,
       "eyebrow": "Consultations",
       "title": "Find the right consultation",
-      "subtitle": "Every session is one-to-one with Siddhesh, online, in English, Hindi or Marathi. Prices are fixed and shown upfront."
-    },
-    "all": {
-      "eyebrow": "Choose by life area",
-      "title": "What's on your mind?",
-      "subtitle": "Filter by the part of life you want guidance on, or browse them all.",
+      "subtitle": "Every session is one-to-one with Siddhesh, online, in English, Hindi or Marathi. Prices are fixed and shown upfront.",
       "showFilters": true
     },
     "journey": {

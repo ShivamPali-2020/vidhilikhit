@@ -1,5 +1,6 @@
 import { ButtonLink } from "@/components/common/Button";
 import { Container } from "@/components/common/Container";
+import { Eyebrow } from "@/components/common/Eyebrow";
 import { Reveal } from "@/components/common/motion/Reveal";
 import { SectionHeading } from "@/components/common/SectionHeading";
 import { serviceCategories } from "@/config/services.config";
@@ -7,6 +8,7 @@ import { formatDuration, serviceBookingHref, serviceBookingLabel } from "@/lib/b
 import { getServices, getServicesCatalog } from "@/lib/catalog/get-catalog";
 import { formatInr } from "@/lib/format";
 import { getDictionary } from "@/lib/i18n/dictionary";
+import { cn } from "@/lib/utils/cn";
 import type { ConsultationsContent, SectionProps } from "@/types";
 import { ConsultationExplorer } from "./ConsultationExplorer";
 import type { ConsultationCardData, ConsultationLabels } from "./types";
@@ -14,7 +16,8 @@ import type { ConsultationCardData, ConsultationLabels } from "./types";
 /**
  * The consultations, as filterable cards with price, length and a "What you
  * get" reveal. Prepares everything on the server and hands plain data to the
- * interactive `ConsultationExplorer`.
+ * interactive `ConsultationExplorer`. With `pageTitle` it opens the page: its
+ * title is the `<h1>` and everything sits closer together.
  */
 export async function Consultations({ id, content, variant, locale }: SectionProps<ConsultationsContent>) {
   const dict = await getDictionary(locale);
@@ -51,15 +54,40 @@ export async function Consultations({ id, content, variant, locale }: SectionPro
     cards.some((card) => card.categories.includes(category)),
   );
 
+  const opening = content.pageTitle;
+
   return (
-    <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-24 py-20 md:py-24">
-      <Container>
-        <SectionHeading
-          id={`${id}-title`}
-          eyebrow={content.eyebrow}
-          title={content.title}
-          subtitle={content.subtitle}
+    <section
+      id={id}
+      aria-labelledby={`${id}-title`}
+      className={cn("scroll-mt-24", opening ? "relative isolate pb-20 pt-4 md:pb-24 md:pt-10" : "py-20 md:py-24")}
+    >
+      {opening ? (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 -top-24 -z-10 h-[30rem] bg-[radial-gradient(60%_70%_at_85%_0%,rgb(var(--c-accent)/0.16),transparent_70%)]"
         />
+      ) : null}
+      <Container>
+        {opening ? (
+          // The page's title, shown before JavaScript loads (CSS entrance; the <h1> slides without fading, for LCP).
+          <div className="max-w-3xl">
+            {content.eyebrow ? <Eyebrow className="motion-safe:animate-rise">{content.eyebrow}</Eyebrow> : null}
+            <h1
+              id={`${id}-title`}
+              className="mt-2 text-balance font-display text-[2rem] font-semibold leading-[1.12] tracking-tight text-fg motion-safe:animate-settle motion-safe:[animation-delay:60ms] sm:text-5xl md:mt-3"
+            >
+              {content.title}
+            </h1>
+            {content.subtitle ? (
+              <p className="mt-3 max-w-2xl text-pretty text-base leading-relaxed text-muted motion-safe:animate-rise motion-safe:[animation-delay:120ms] md:mt-4 md:text-lg">
+                {content.subtitle}
+              </p>
+            ) : null}
+          </div>
+        ) : (
+          <SectionHeading id={`${id}-title`} eyebrow={content.eyebrow} title={content.title} subtitle={content.subtitle} />
+        )}
         <ConsultationExplorer
           cards={cards}
           labels={labels}
@@ -67,6 +95,7 @@ export async function Consultations({ id, content, variant, locale }: SectionPro
           layout={variant === "grid" ? "grid" : "carousel"}
           limit={content.limit}
           locale={locale}
+          opening={opening}
         />
         {content.cta ? (
           <Reveal className="mt-12 text-center">

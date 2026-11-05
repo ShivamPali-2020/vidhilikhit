@@ -283,7 +283,8 @@
       },
       "other": "Status changed",
       "note": "Note: {note}",
-      "reason": "Reason: {reason}"
+      "reason": "Reason: {reason}",
+      "failed": "Failed"
     },
     "actions": {
       "confirm": "Confirm",

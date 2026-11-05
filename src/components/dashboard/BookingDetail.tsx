@@ -10,6 +10,7 @@ import { firstNameOf } from "@/lib/account/me";
 import { fillTemplate, formatDateTime, formatPaise, formatWeekdayDateTime } from "@/lib/format";
 import type { BookingHistoryEntry, DashboardBooking, DashboardRefund, RequestStanding } from "@/types";
 import { BookingActions, type ActionResult } from "./BookingActions";
+import { BookingHistory } from "./BookingHistory";
 import { MeetingCard } from "./MeetingCard";
 import { PaymentLinkCard } from "./PaymentLinkCard";
 import type { DashboardContent } from "./dashboard.schema";
@@ -28,19 +29,6 @@ type Loaded = {
 };
 
 type Load = { status: "waiting" } | { status: "loading" } | { status: "missing" } | { status: "error" } | ({ status: "ready" } & Loaded);
-
-/** Kinds whose note is the booking's earlier time. */
-const TIME_NOTES = new Set(["confirmed_new_time", "rescheduled"]);
-/** Kinds whose note is only for the system (a Razorpay id). */
-const QUIET_NOTES = new Set(["payment_authorized", "payment_received", "refund_processed", "refund_failed"]);
-/** Kinds whose note is why a payment failed. */
-const REASON_NOTES = new Set(["payment_failed", "capture_failed"]);
-
-/** One line of history: what happened, with the earlier time or the note where they help. */
-const historyLine = (entry: BookingHistoryEntry, labels: DashboardContent["booking"]["history"]) => {
-  const from = entry.note && TIME_NOTES.has(entry.kind) && !Number.isNaN(Date.parse(entry.note)) ? formatWeekdayDateTime(entry.note, "en", IST) : "";
-  return fillTemplate(labels.kinds[entry.kind] ?? labels.other, { from });
-};
 
 /** The payment's state in words (owners, who see the payment). */
 const paymentStatus = (booking: DashboardBooking, labels: DashboardContent["booking"]["payment"]) => {
@@ -259,28 +247,7 @@ export function BookingDetail({ serviceNames }: { serviceNames: Record<string, s
           </Card>
           {booking.status === "confirmed" || booking.status === "completed" ? <SessionNotes booking={booking} /> : null}
           <Card title={content.booking.history.title}>
-            <ol className="space-y-3">
-              {/* A booking the team made starts with its own "Booked by the team" entry (with its note). */}
-              {booking.madeByTeam ? null : (
-                <li className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-3 text-sm">
-                  <span className="tabular-nums text-muted">{formatDateTime(booking.createdAt, "en", IST)}</span>
-                  <span className="text-fg">{b.history.created}</span>
-                </li>
-              )}
-              {history.map((entry) => (
-                <li key={entry.id} className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-3 text-sm">
-                  <span className="tabular-nums text-muted">{formatDateTime(entry.createdAt, "en", IST)}</span>
-                  <span className="text-fg">
-                    {historyLine(entry, b.history)}
-                    {entry.note && !TIME_NOTES.has(entry.kind) && !QUIET_NOTES.has(entry.kind) ? (
-                      <span className="block text-muted [overflow-wrap:anywhere]">
-                        {REASON_NOTES.has(entry.kind) ? fillTemplate(b.history.reason, { reason: entry.note }) : fillTemplate(b.history.note, { note: entry.note })}
-                      </span>
-                    ) : null}
-                  </span>
-                </li>
-              ))}
-            </ol>
+            <BookingHistory createdAt={booking.createdAt} madeByTeam={booking.madeByTeam} history={history} labels={b.history} />
           </Card>
         </div>
 
