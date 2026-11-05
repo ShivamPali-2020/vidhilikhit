@@ -13,6 +13,7 @@ import type {
   OwnerTimesResponse,
   PaymentCheckResponse,
   RefundRequest,
+  ShareNotesResponse,
   SweepResponse,
 } from "../../../src/types/api.ts";
 import { createApp } from "./app.ts";
@@ -729,23 +730,109 @@ describe("the team role", () => {
 });
 
 describe("session notes", () => {
-  it("are announced to the client by email once written, and the time recorded", async () => {
+  /** Shares a booking's notes as the dashboard does: a form with the files. */
+  const share = (id: string, files: File[] = [], token = "owner-token") => {
+    const form = new FormData();
+    for (const file of files) form.append("files", file, file.name);
+    return app.request(`/api/admin/bookings/${id}/notes/share`, { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: form });
+  };
+  const pdf = (name: string, bytes = 1200) => new File([new Uint8Array(bytes).fill(37)], name, { type: "application/pdf" });
+  const noteRow = (id: string) => world.tables.session_notes!.find((row) => row.booking_id === id)!;
+  const write = (id: string, body: string) => world.tables.session_notes!.push({ booking_id: id, body, shared_at: null, files: [] });
+
+  it("email the note, as formatted, with the files attached; only the files' names and sizes are kept", async () => {
     const id = await bookAndPay();
-    world.tables.session_notes!.push({ booking_id: id, body: "Chant the Gayatri mantra each morning.", shared_at: null });
-    const response = await post(`/admin/bookings/${id}/notes/share`, { files: 2 }, "owner-token");
+    write(id, "### Remedies\n- Chant the **Gayatri** mantra each morning\n- Wear a pearl on Monday");
+    const chart = new File(["chart"], "chart.png", { type: "image/png" });
+    const response = await share(id, [pdf("remedies.pdf"), chart]);
     expect(response.status).toBe(200);
+    const body = (await response.json()) as ShareNotesResponse;
+
     const email = world.emails.at(-1)!;
     expect(email).toMatchObject({ to: "asha@example.com", subject: "Notes from your session: Career Consultation" });
-    expect(email.html).toContain("https://vidhilikhit.example/en/account/");
-    expect(email.html).toContain("There are files for you too");
-    expect(world.tables.session_notes![0]!.shared_at).toBeTruthy();
+    expect(email.html).toContain("Remedies</p>");
+    expect(email.html).toContain("<li style=\"margin:0 0 4px\">Chant the <strong>Gayatri</strong> mantra each morning</li>");
+    expect(email.html).toContain("Attached to this email: remedies.pdf, chart.png.");
+    expect(email.text).toContain("• Chant the Gayatri mantra each morning");
+    expect(email.attachments.map((file) => file.filename)).toEqual(["remedies.pdf", "chart.png"]);
+    expect(atob(email.attachments[1]!.content)).toBe("chart");
+    expect(atob(email.attachments[0]!.content)).toHaveLength(1200);
+
+    expect(noteRow(id).shared_at).toBeTruthy();
+    expect(noteRow(id).files).toEqual([
+      { name: "remedies.pdf", size: 1200, sent_at: body.sharedAt },
+      { name: "chart.png", size: 5, sent_at: body.sharedAt },
+    ]);
+    expect(body.files).toEqual([
+      { name: "remedies.pdf", size: 1200, sentAt: body.sharedAt },
+      { name: "chart.png", size: 5, sentAt: body.sharedAt },
+    ]);
   });
 
-  it("need a note or a file, and an admin", async () => {
+  it("can be emailed again: the note alone, or with files added to the list", async () => {
     const id = await bookAndPay();
-    expect(await errorCode(await post(`/admin/bookings/${id}/notes/share`, { files: 0 }, "owner-token"))).toBe("no_notes");
-    expect((await post(`/admin/bookings/${id}/notes/share`, { files: 1 }, "client-token")).status).toBe(403);
-    expect((await post(`/admin/bookings/${id}/notes/share`, { files: -1 }, "owner-token")).status).toBe(400);
+    write(id, "Chant the Gayatri mantra each morning.");
+    await share(id, [pdf("remedies.pdf")]);
+    clock += 60_000;
+    const again = await share(id);
+    expect(again.status).toBe(200);
+    expect(world.emails.at(-1)!.attachments).toEqual([]);
+    expect(world.emails.at(-1)!.html).not.toContain("Attached to this email");
+    expect(noteRow(id).files).toHaveLength(1);
+    clock += 60_000;
+    const third = (await (await share(id, [pdf("chart.pdf", 10)])).json()) as ShareNotesResponse;
+    expect(third.files.map((file) => file.name)).toEqual(["remedies.pdf", "chart.pdf"]);
+    expect(new Set(third.files.map((file) => file.sentAt)).size).toBe(2);
+  });
+
+  it("can be files alone, but need a note or a file", async () => {
+    const id = await bookAndPay();
+    expect(await errorCode(await share(id, [pdf("remedies.pdf")]))).toBe("no_notes");
+    write(id, "   ");
+    expect(await errorCode(await share(id))).toBe("no_notes");
+    expect((await share(id, [pdf("remedies.pdf")])).status).toBe(200);
+    expect(world.emails.at(-1)!.attachments).toHaveLength(1);
+  });
+
+  it("refuse other kinds of file, too many files, or too much for one email, before sending anything", async () => {
+    const id = await bookAndPay();
+    write(id, "Notes.");
+    const sentBefore = world.emails.length;
+    const word = new File(["x"], "notes.docx", { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
+    expect(await errorCode(await share(id, [word]))).toBe("bad_file");
+    const eleven = Array.from({ length: 11 }, (_, at) => pdf(`page-${at}.pdf`, 10));
+    const many = await share(id, eleven);
+    expect(many.status).toBe(413);
+    expect(await errorCode(many)).toBe("too_large");
+    const big = await share(id, [pdf("one.pdf", 8 * 1024 * 1024), pdf("two.pdf", 8 * 1024 * 1024)]);
+    expect(big.status).toBe(413);
+    expect((await share(id, [pdf("one.pdf", 7 * 1024 * 1024), pdf("two.pdf", 7 * 1024 * 1024)])).status).toBe(200);
+    expect(world.emails.length).toBe(sentBefore + 1);
+  });
+
+  it("keep a file's own name, without folders or odd characters", async () => {
+    const id = await bookAndPay();
+    write(id, "Notes.");
+    await share(id, [pdf("../../reports/\u0007Asha chart.pdf")]);
+    expect(world.emails.at(-1)!.attachments[0]!.filename).toBe("Asha chart.pdf");
+    expect(noteRow(id).files).toEqual([expect.objectContaining({ name: "Asha chart.pdf" })]);
+  });
+
+  it("record nothing when the email can't be sent", async () => {
+    const id = await bookAndPay();
+    write(id, "Notes.");
+    world.settings.emailDown = true;
+    expect(await errorCode(await share(id, [pdf("remedies.pdf")]))).toBe("email_failed");
+    world.settings.emailDown = false;
+    expect(noteRow(id)).toMatchObject({ shared_at: null, files: [] });
+  });
+
+  it("are shared by the team only, as a form", async () => {
+    const id = await bookAndPay();
+    write(id, "Notes.");
+    expect((await share(id, [], "client-token")).status).toBe(403);
+    expect((await share(id, [], "team-token")).status).toBe(200);
+    expect((await post(`/admin/bookings/${id}/notes/share`, { files: 1 }, "owner-token")).status).toBe(400);
   });
 });
 

@@ -111,11 +111,10 @@ export const accountSchema = z.object({
       cancelConfirm: text,
       cancelConfirmNoRefund: text,
       keep: text,
-      /** What Siddhesh shared after the session: a heading over his note and files; "{name}" in `openFile`. */
+      /** What Siddhesh shared after the session: a heading over his note and the files he emailed. */
       notesTitle: text,
-      notesFiles: text,
-      openFile: text,
-      fileError: text,
+      /** The files emailed with the note: "{date}", "{names}". */
+      filesEmailed: text,
       cancelling: text,
       cancelDone: text,
       cancelError: text,

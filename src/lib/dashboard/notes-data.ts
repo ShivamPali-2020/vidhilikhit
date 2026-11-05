@@ -1,15 +1,13 @@
 import { getSupabase } from "@/lib/supabase/client";
-import type { SessionFile, TeamNote } from "@/types";
+import type { SentFile, TeamNote } from "@/types";
 
 /**
  * Notes, straight to Supabase under row-level security: the team's private
- * notes about a client or a booking, and what Siddhesh shares with a client
- * after their session (a note, and files in the private `session-files`
- * bucket, which the client reads on their account page). Every function
- * throws on an error.
+ * notes about a client or a booking, and the note Siddhesh shares with a
+ * client after their session (they read it on their account page; files go
+ * with the notes email and are never stored, see `api.shareNotes`). Every
+ * function throws on an error.
  */
-
-const BUCKET = "session-files";
 
 type NoteRow = { id: string; client_email: string; booking_id: string | null; body: string; created_at: string; updated_at: string };
 const noteFrom = (row: NoteRow): TeamNote => ({
@@ -51,12 +49,14 @@ export const deleteTeamNote = async (id: string): Promise<void> => {
   if (error) throw error;
 };
 
-/** A booking's note for the client and when they were last told (null: nothing written yet). */
-export const loadSessionNote = async (bookingId: string): Promise<{ body: string; sharedAt: string | null; updatedAt: string } | null> => {
+/** A booking's note for the client, when they were last emailed and the files sent with it (null: nothing written yet). */
+export const loadSessionNote = async (bookingId: string): Promise<{ body: string; sharedAt: string | null; updatedAt: string; files: SentFile[] } | null> => {
   const supabase = await getSupabase();
-  const { data, error } = await supabase.from("session_notes").select("body, shared_at, updated_at").eq("booking_id", bookingId).maybeSingle();
+  const { data, error } = await supabase.from("session_notes").select("body, shared_at, updated_at, files").eq("booking_id", bookingId).maybeSingle();
   if (error) throw error;
-  return data ? { body: data.body, sharedAt: data.shared_at, updatedAt: data.updated_at } : null;
+  return data
+    ? { body: data.body, sharedAt: data.shared_at, updatedAt: data.updated_at, files: (data.files ?? []).map((file) => ({ name: file.name, size: file.size, sentAt: file.sent_at })) }
+    : null;
 };
 
 /**
@@ -76,49 +76,4 @@ export const saveSessionNote = async (bookingId: string, body: string): Promise<
   if (inserted.error.code !== "23505") throw inserted.error;
   const retried = await update();
   if (retried.error) throw retried.error;
-};
-
-/** The files shared for a booking, oldest first. */
-export const listSessionFiles = async (bookingId: string): Promise<SessionFile[]> => {
-  const supabase = await getSupabase();
-  const { data, error } = await supabase.storage.from(BUCKET).list(bookingId, { sortBy: { column: "created_at", order: "asc" } });
-  if (error) throw error;
-  return (data ?? [])
-    .filter((item) => item.id)
-    .map((item) => ({
-      path: `${bookingId}/${item.name}`,
-      name: item.name,
-      size: Number((item.metadata as { size?: number } | null)?.size ?? 0),
-      type: String((item.metadata as { mimetype?: string } | null)?.mimetype ?? ""),
-    }));
-};
-
-/** A file name Storage accepts: letters, numbers, dots, hyphens and underscores. */
-const safeName = (name: string): string => {
-  const dot = name.lastIndexOf(".");
-  const base = (dot > 0 ? name.slice(0, dot) : name).normalize("NFKD").replace(/[^\w-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "file";
-  const extension = dot > 0 ? name.slice(dot + 1).toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 8) : "";
-  return extension ? `${base}.${extension}` : base;
-};
-
-/** Uploads a file for a booking (a same-named file is replaced). */
-export const uploadSessionFile = async (bookingId: string, file: File): Promise<void> => {
-  const supabase = await getSupabase();
-  const { error } = await supabase.storage.from(BUCKET).upload(`${bookingId}/${safeName(file.name)}`, file, { upsert: true, contentType: file.type || undefined });
-  if (error) throw error;
-};
-
-/** Removes a shared file. */
-export const removeSessionFile = async (path: string): Promise<void> => {
-  const supabase = await getSupabase();
-  const { error } = await supabase.storage.from(BUCKET).remove([path]);
-  if (error) throw error;
-};
-
-/** A short-lived link to open or download a shared file. */
-export const sessionFileLink = async (path: string, download = false): Promise<string> => {
-  const supabase = await getSupabase();
-  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, 300, download ? { download: true } : undefined);
-  if (error) throw error;
-  return data.signedUrl;
 };

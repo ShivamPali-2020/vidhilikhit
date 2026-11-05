@@ -17,8 +17,21 @@ export const parseSender = (from: string): { name?: string; email: string } => {
   return match ? { ...(match[1] ? { name: match[1] } : {}), email: match[2] ?? "" } : { email: from.trim() };
 };
 
-/** What a marketing email adds: its own sender, and headers such as `List-Unsubscribe`. */
-export type SendOptions = { from?: string; headers?: Record<string, string> };
+/** A file attached to an email: its name and its bytes as base64. */
+export type EmailAttachment = { name: string; content: string };
+
+/**
+ * What an email may add: its own sender and headers such as
+ * `List-Unsubscribe` (marketing), and files (session notes).
+ */
+export type SendOptions = { from?: string; headers?: Record<string, string>; attachments?: EmailAttachment[] };
+
+/** Bytes as base64, in pieces (one call per megabyte would overflow the stack). */
+export const toBase64 = (bytes: Uint8Array): string => {
+  let binary = "";
+  for (let at = 0; at < bytes.length; at += 0x8000) binary += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
+  return btoa(binary);
+};
 
 /**
  * Sends one email and says whether the service took it. It never throws: a
@@ -44,6 +57,7 @@ export const sendEmail = async (env: BackendEnv, fetcher: Fetch, to: string, ema
               textContent: email.text,
               tags: [key.split("-")[0] ?? "email"],
               ...(options.headers ? { headers: options.headers } : {}),
+              ...(options.attachments?.length ? { attachment: options.attachments.map(({ name, content }) => ({ name, content })) } : {}),
             }),
           })
         : await fetcher("https://api.resend.com/emails", {
@@ -56,6 +70,7 @@ export const sendEmail = async (env: BackendEnv, fetcher: Fetch, to: string, ema
               html: email.html,
               text: email.text,
               ...(options.headers ? { headers: options.headers } : {}),
+              ...(options.attachments?.length ? { attachments: options.attachments.map(({ name, content }) => ({ filename: name, content })) } : {}),
             }),
           });
     if (!response.ok) {

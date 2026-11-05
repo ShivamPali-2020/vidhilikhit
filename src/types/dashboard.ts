@@ -190,14 +190,6 @@ export type TeamNote = {
   updatedAt: string;
 };
 
-/** A file shared with a client after their session (Storage `session-files/<booking id>/`). */
-export type SessionFile = {
-  /** Storage path, `<booking id>/<file name>`. */
-  path: string;
-  name: string;
-  size: number;
-  type: string;
-};
 
 
 /** Someone who said yes (or later no) to marketing emails (`public.email_subscribers`, owners only). */

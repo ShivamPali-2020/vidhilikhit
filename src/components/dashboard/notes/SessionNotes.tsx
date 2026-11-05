@@ -1,35 +1,36 @@
 "use client";
 
-import { FileImage, FileText, Loader2, Mail, Send, Trash2, UploadCloud } from "lucide-react";
+import { FileImage, FileText, Loader2, Mail, MailCheck, Send, Trash2, UploadCloud } from "lucide-react";
 import { AnimatePresence, m } from "motion/react";
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import { Button } from "@/components/common/Button";
 import { EASE_OUT_SOFT } from "@/components/common/motion/presets";
-import { api } from "@/lib/api/client";
-import { listSessionFiles, loadSessionNote, removeSessionFile, saveSessionNote, sessionFileLink, uploadSessionFile } from "@/lib/dashboard/notes-data";
+import { ApiError, api } from "@/lib/api/client";
+import { loadSessionNote, saveSessionNote } from "@/lib/dashboard/notes-data";
 import { fillTemplate, formatDateTime } from "@/lib/format";
+import { attachmentProblem, NOTE_FILE_TYPES, NOTE_FILES_MAX_BYTES, NOTE_FILES_MAX_COUNT, sizeLabel, type AttachmentProblem } from "@/lib/notes/attachments";
 import { cn } from "@/lib/utils/cn";
-import type { DashboardBooking, SessionFile, WritingLanguage } from "@/types";
+import type { DashboardBooking, SentFile, WritingLanguage } from "@/types";
 import { useDashboard } from "../DashboardShell";
 import { IST } from "../parts";
 import { Panel } from "../ui/controls";
 import { useToast } from "../ui/Toaster";
 import { NoteField } from "./NoteField";
 
-/** What the private bucket takes (it refuses anything else too). */
-const TYPES = ["application/pdf", "image/jpeg", "image/png", "image/webp", "text/plain"];
-const MAX_BYTES = 10 * 1024 * 1024;
 /** What a session note may hold (the database refuses more). */
 const MAX_NOTE = 8000;
+const MAX_LABEL = sizeLabel(NOTE_FILES_MAX_BYTES);
 
-const sizeLabel = (bytes: number) => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
+/** The same file picked twice is attached once. */
+const sameFile = (a: File, b: File) => a.name === b.name && a.size === b.size && a.lastModified === b.lastModified;
 
 /**
  * What Siddhesh shares with the client after their session: a note (remedies,
- * what to remember) and files (PDFs, pictures), dropped in or picked. The
- * client reads both on their account page; **Email the client** tells them
- * they're there (again after changes). Guests see them once they sign in with
- * their booking's email.
+ * what to remember), saved for their account page, and files (PDFs,
+ * pictures), dropped in or picked. **Email the client** sends the note with
+ * the files attached; the files are never stored (only their names and sizes,
+ * listed under "Sent by email"), so sending them again means adding them
+ * again. Guests read the note once they sign in with their booking's email.
  */
 export function SessionNotes({ booking }: { booking: DashboardBooking }) {
   const { content, token } = useDashboard();
@@ -41,19 +42,21 @@ export function SessionNotes({ booking }: { booking: DashboardBooking }) {
   const [language, setLanguage] = useState<WritingLanguage>(booking.locale === "hi" || booking.locale === "mr" ? booking.locale : "en");
   const [savedBody, setSavedBody] = useState("");
   const [sharedAt, setSharedAt] = useState<string | null>(null);
-  const [files, setFiles] = useState<SessionFile[]>([]);
-  const [busy, setBusy] = useState<"saving" | "uploading" | "sharing" | null>(null);
+  /** Picked for the next email; they stay in this browser until it's sent. */
+  const [files, setFiles] = useState<File[]>([]);
+  const [sent, setSent] = useState<SentFile[]>([]);
+  const [busy, setBusy] = useState<"saving" | "sharing" | null>(null);
   const [dragging, setDragging] = useState(false);
 
   useEffect(() => {
     let active = true;
-    Promise.all([loadSessionNote(booking.id), listSessionFiles(booking.id).catch(() => [])]).then(
-      ([note, list]) => {
+    loadSessionNote(booking.id).then(
+      (note) => {
         if (!active) return;
         setBody(note?.body ?? "");
         setSavedBody(note?.body ?? "");
         setSharedAt(note?.sharedAt ?? null);
-        setFiles(list);
+        setSent(note?.files ?? []);
         setLoaded(true);
       },
       () => active && setLoaded(true),
@@ -64,6 +67,13 @@ export function SessionNotes({ booking }: { booking: DashboardBooking }) {
   }, [booking.id]);
 
   const failed = () => toast({ text: content.common.error, tone: "error" });
+
+  const problemText = (problem: AttachmentProblem) =>
+    problem.kind === "type"
+      ? fillTemplate(s.wrongType, { name: problem.name })
+      : problem.kind === "count"
+        ? fillTemplate(s.tooMany, { count: NOTE_FILES_MAX_COUNT })
+        : fillTemplate(s.tooBig, { max: MAX_LABEL });
 
   const save = async () => {
     setBusy("saving");
@@ -79,45 +89,16 @@ export function SessionNotes({ booking }: { booking: DashboardBooking }) {
     }
   };
 
-  const upload = async (picked: FileList | File[]) => {
-    const list = [...picked];
-    const refused = list.find((file) => file.size > MAX_BYTES || !TYPES.includes(file.type));
-    if (refused) {
-      toast({ text: fillTemplate(refused.size > MAX_BYTES ? s.tooBig : s.wrongType, { name: refused.name }), tone: "error" });
-      return;
-    }
-    if (list.length === 0) return;
-    setBusy("uploading");
-    try {
-      for (const file of list) await uploadSessionFile(booking.id, file);
-      setFiles(await listSessionFiles(booking.id));
-      toast({ text: list.length === 1 ? s.uploadedOne : fillTemplate(s.uploaded, { count: list.length }) });
-    } catch {
-      failed();
-    } finally {
-      setBusy(null);
-      if (input.current) input.current.value = "";
-    }
+  /** Adds files for the next email, if they still fit in one. */
+  const add = (picked: FileList | File[]) => {
+    const next = [...files, ...[...picked].filter((file) => !files.some((have) => sameFile(have, file)))];
+    const problem = attachmentProblem(next);
+    if (problem) toast({ text: problemText(problem), tone: "error" });
+    else setFiles(next);
+    if (input.current) input.current.value = "";
   };
 
-  const remove = async (file: SessionFile) => {
-    setFiles(files.filter((item) => item.path !== file.path));
-    try {
-      await removeSessionFile(file.path);
-      toast({ text: s.removed });
-    } catch {
-      setFiles(files);
-      failed();
-    }
-  };
-
-  const open = async (file: SessionFile) => {
-    try {
-      window.open(await sessionFileLink(file.path), "_blank", "noopener,noreferrer");
-    } catch {
-      failed();
-    }
-  };
+  const remove = (file: File) => setFiles(files.filter((item) => item !== file));
 
   const share = async () => {
     setBusy("sharing");
@@ -126,11 +107,14 @@ export function SessionNotes({ booking }: { booking: DashboardBooking }) {
         await saveSessionNote(booking.id, body);
         setSavedBody(body.trim());
       }
-      const result = await api.shareNotes(booking.id, files.length, token);
+      const result = await api.shareNotes(booking.id, files, token);
       setSharedAt(result.sharedAt);
+      setSent(result.files);
+      setFiles([]);
       toast({ text: s.sharedToast });
-    } catch {
-      failed();
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 413) toast({ text: fillTemplate(s.tooBig, { max: MAX_LABEL }), tone: "error" });
+      else failed();
     } finally {
       setBusy(null);
     }
@@ -139,11 +123,12 @@ export function SessionNotes({ booking }: { booking: DashboardBooking }) {
   const onDrop = (event: DragEvent) => {
     event.preventDefault();
     setDragging(false);
-    void upload(event.dataTransfer.files);
+    add(event.dataTransfer.files);
   };
 
   const dirty = body.trim() !== savedBody;
   const hasSomething = Boolean(savedBody || body.trim()) || files.length > 0;
+  const total = files.reduce((sum, file) => sum + file.size, 0);
 
   return (
     <Panel title={s.title} text={s.text}>
@@ -156,14 +141,17 @@ export function SessionNotes({ booking }: { booking: DashboardBooking }) {
         </Button>
       ) : null}
 
-      <p className="mt-5 text-sm font-semibold text-fg">{s.files}</p>
+      <div className="mt-5 flex items-baseline justify-between gap-3">
+        <p className="text-sm font-semibold text-fg">{s.files}</p>
+        {files.length > 0 ? <p className="text-xs tabular-nums text-muted">{fillTemplate(s.total, { size: sizeLabel(total), max: MAX_LABEL })}</p> : null}
+      </div>
       <ul className="mt-2 space-y-2">
         <AnimatePresence initial={false}>
           {files.map((file) => {
             const Icon = file.type.startsWith("image/") ? FileImage : FileText;
             return (
               <m.li
-                key={file.path}
+                key={`${file.name}-${file.size}-${file.lastModified}`}
                 initial={{ opacity: 0, y: -6 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, x: 20, transition: { duration: 0.15 } }}
@@ -171,20 +159,16 @@ export function SessionNotes({ booking }: { booking: DashboardBooking }) {
                 className="flex items-center gap-3 rounded-2xl border border-border bg-bg p-2 pl-3"
               >
                 <Icon className="size-5 shrink-0 text-accent-ink" aria-hidden />
-                <button
-                  type="button"
-                  onClick={() => open(file)}
-                  aria-label={fillTemplate(s.open, { name: file.name })}
-                  className="min-w-0 flex-1 truncate text-left text-sm font-medium text-fg underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                >
+                <span className="min-w-0 flex-1 truncate text-sm font-medium text-fg" title={file.name}>
                   {file.name}
-                </button>
+                </span>
                 <span className="shrink-0 text-xs tabular-nums text-muted">{sizeLabel(file.size)}</span>
                 <button
                   type="button"
                   onClick={() => remove(file)}
+                  disabled={busy === "sharing"}
                   aria-label={fillTemplate(s.remove, { name: file.name })}
-                  className="grid size-8 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-rose-600/10 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent dark:hover:text-rose-300"
+                  className="grid size-8 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-rose-600/10 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50 dark:hover:text-rose-300"
                 >
                   <Trash2 className="size-3.5" aria-hidden />
                 </button>
@@ -206,26 +190,57 @@ export function SessionNotes({ booking }: { booking: DashboardBooking }) {
         )}
       >
         <UploadCloud className={cn("size-6 transition-transform", dragging ? "-translate-y-0.5 text-accent-ink" : "text-muted")} aria-hidden />
-        <input ref={input} type="file" multiple accept={TYPES.join(",")} className="sr-only" id={`files-${booking.id}`} onChange={(event) => event.target.files && upload(event.target.files)} />
+        <input
+          ref={input}
+          type="file"
+          multiple
+          accept={NOTE_FILE_TYPES.join(",")}
+          className="sr-only"
+          id={`files-${booking.id}`}
+          disabled={busy === "sharing"}
+          onChange={(event) => event.target.files && add(event.target.files)}
+        />
         <label
           htmlFor={`files-${booking.id}`}
           className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-surface px-4 text-sm font-semibold text-fg transition-colors hover:border-accent-ink/50 focus-within:ring-2 focus-within:ring-accent"
         >
-          {busy === "uploading" ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
-          {busy === "uploading" ? s.uploading : s.upload}
+          {s.upload}
         </label>
-        <p className="text-xs text-muted">{s.uploadHint}</p>
+        <p className="text-xs text-muted">{fillTemplate(s.uploadHint, { max: MAX_LABEL })}</p>
       </div>
 
-      <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-border pt-4">
-        <Button disabled={busy !== null || !hasSomething || body.length > MAX_NOTE} onClick={share}>
-          {busy === "sharing" ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Send className="size-4" aria-hidden />}
-          {sharedAt ? s.shareAgain : s.share}
-        </Button>
-        <p className="inline-flex items-center gap-1.5 text-xs text-muted">
-          <Mail className="size-3.5" aria-hidden />
-          {sharedAt ? fillTemplate(s.shared, { time: formatDateTime(sharedAt, "en", IST) }) : s.notShared}
-        </p>
+      {sent.length > 0 ? (
+        <div className="mt-4">
+          <p className="flex items-center gap-1.5 text-sm font-semibold text-fg">
+            <MailCheck className="size-4 text-accent-ink" aria-hidden />
+            {s.sent}
+          </p>
+          <ul className="mt-1.5 space-y-1">
+            {sent.map((file, index) => (
+              <li key={`${file.name}-${file.sentAt}-${index}`} className="flex items-baseline gap-2 text-xs text-muted">
+                <span className="min-w-0 flex-1 truncate text-fg" title={file.name}>
+                  {file.name}
+                </span>
+                <span className="shrink-0 tabular-nums">{sizeLabel(file.size)}</span>
+                <span className="shrink-0">{formatDateTime(file.sentAt, "en", IST)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      <div className="mt-5 border-t border-border pt-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <Button disabled={busy !== null || !hasSomething || body.length > MAX_NOTE} onClick={share}>
+            {busy === "sharing" ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Send className="size-4" aria-hidden />}
+            {sharedAt ? s.shareAgain : s.share}
+          </Button>
+          <p className="inline-flex items-center gap-1.5 text-xs text-muted">
+            <Mail className="size-3.5" aria-hidden />
+            {sharedAt ? fillTemplate(s.shared, { time: formatDateTime(sharedAt, "en", IST) }) : s.notShared}
+          </p>
+        </div>
+        {sharedAt && files.length === 0 ? <p className="mt-2 text-xs text-muted">{s.resendHint}</p> : null}
       </div>
     </Panel>
   );

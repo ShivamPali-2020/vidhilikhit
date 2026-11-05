@@ -60,38 +60,28 @@ const bookingFrom = (row: BookingRowLite, payments: Payments, amounts: Amounts, 
 });
 
 /**
- * What Siddhesh shared after sessions, by booking id: his note and the files
- * in Storage (`session-files/<booking id>/`). Row-level security and Storage
- * policies show a person only their own; a failure just leaves notes out.
+ * What Siddhesh shared after sessions, by booking id: his note and the names
+ * of the files he emailed with it (the files aren't stored; they're in the
+ * client's email). Row-level security shows a person only their own; a
+ * failure just leaves notes out.
  */
 const loadNotes = async (bookings: { id: string; status: string }[]): Promise<Notes> => {
   const held = bookings.filter((booking) => booking.status === "confirmed" || booking.status === "completed").map((booking) => booking.id);
   if (held.length === 0) return new Map();
   try {
     const supabase = await getSupabase();
-    const [notes, files] = await Promise.all([
-      supabase.from("session_notes").select("booking_id, body").in("booking_id", held),
-      Promise.all(held.map((id) => supabase.storage.from("session-files").list(id).then((result) => [id, result.data ?? []] as const))),
-    ]);
-    const bodies = new Map((notes.data ?? []).map((row) => [row.booking_id, row.body.trim()]));
+    const { data, error } = await supabase.from("session_notes").select("booking_id, body, files").in("booking_id", held);
+    if (error) return new Map();
     const found: Notes = new Map();
-    for (const [id, list] of files) {
-      const body = bodies.get(id) ?? "";
-      const named = list.filter((item) => item.id).map((item) => ({ path: `${id}/${item.name}`, name: item.name }));
-      if (body || named.length > 0) found.set(id, { body, files: named });
+    for (const row of data ?? []) {
+      const body = row.body.trim();
+      const files = (row.files ?? []).map((file) => ({ name: file.name, size: file.size, sentAt: file.sent_at }));
+      if (body || files.length > 0) found.set(row.booking_id, { body, files });
     }
     return found;
   } catch {
     return new Map();
   }
-};
-
-/** A short-lived link to one of the person's session files. */
-export const sessionFileUrl = async (path: string): Promise<string> => {
-  const supabase = await getSupabase();
-  const { data, error } = await supabase.storage.from("session-files").createSignedUrl(path, 300);
-  if (error) throw error;
-  return data.signedUrl;
 };
 
 /** The payments of some bookings, by booking id (row-level security shows only the ones this person may see). */

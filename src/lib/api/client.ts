@@ -121,8 +121,12 @@ export const api = {
   refundBooking: (id: string, body: RefundRequest, token: string) => post<OwnerActionResponse>(`/admin/bookings/${encodeURIComponent(id)}/refund`, body, token),
   /** Owners: a client's contact details on all their bookings (a new email moves them). */
   updateClient: (body: UpdateClientRequest, token: string) => post<UpdateClientResponse>("/admin/clients", body, token),
-  /** Owner: emails the client that their session notes (and `files` files) are ready in their account. */
-  shareNotes: (id: string, files: number, token: string) => post<ShareNotesResponse>(`/admin/bookings/${encodeURIComponent(id)}/notes/share`, { files }, token),
+  /** Owner: emails the client their session notes with these files attached (sent as a form; the files aren't stored anywhere). */
+  shareNotes: (id: string, files: File[], token: string) => {
+    const form = new FormData();
+    for (const file of files) form.append("files", file, file.name);
+    return request<ShareNotesResponse>(`/admin/bookings/${encodeURIComponent(id)}/notes/share`, { method: "POST", headers: auth(token), body: form });
+  },
   /** Owner: which Google account takes bookings. */
   googleStatus: (token: string) => request<GoogleStatusResponse>("/admin/google", { headers: auth(token) }),
   /** Owner: Google's consent page; afterwards Google returns to `returnTo` with `?google=…`. */

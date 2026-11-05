@@ -50,6 +50,7 @@ export type BookingEmailCopy = {
     badge: string;
     title: string;
     intro: string;
+    /** "{names}": the attached files' names. */
     files: string;
     button: string;
   };
@@ -231,9 +232,9 @@ export const BOOKING_COPY = {
       preview: "Siddhesh has shared notes from your consultation.",
       badge: "From Siddhesh",
       title: "Notes from your session",
-      intro: "Namaste {name}, Siddhesh has written down what to remember from your session, with any remedies.",
-      files: "There are files for you too. They're kept privately in your account.",
-      button: "Read your notes",
+      intro: "Namaste {name}, Siddhesh has shared notes from your consultation: what to remember, with any remedies.",
+      files: "Attached to this email: {names}. Save them on your phone or computer to keep them.",
+      button: "Open your account",
     },
     reminder: {
       subject: "Reminder: {service}, {date}",
@@ -400,9 +401,9 @@ export const BOOKING_COPY = {
       preview: "सिद्धेश ने आपके परामर्श के नोट्स भेजे हैं।",
       badge: "सिद्धेश से",
       title: "आपके सत्र के नोट्स",
-      intro: "नमस्ते {name}, सिद्धेश ने आपके सत्र की याद रखने योग्य बातें और उपाय लिखकर भेजे हैं।",
-      files: "आपके लिए कुछ फ़ाइलें भी हैं। वे आपके अकाउंट में सुरक्षित रखी गई हैं।",
-      button: "अपने नोट्स पढ़ें",
+      intro: "नमस्ते {name}, सिद्धेश ने आपके परामर्श के नोट्स भेजे हैं: याद रखने योग्य बातें और उपाय।",
+      files: "इस ईमेल के साथ संलग्न: {names}। इन्हें रखने के लिए अपने फ़ोन या कंप्यूटर पर सेव कर लें।",
+      button: "अपना अकाउंट खोलें",
     },
     reminder: {
       subject: "रिमाइंडर: {service}, {date}",
@@ -570,9 +571,9 @@ export const BOOKING_COPY = {
       preview: "सिद्धेश यांनी तुमच्या सल्ल्याच्या नोंदी पाठवल्या आहेत.",
       badge: "सिद्धेश यांच्याकडून",
       title: "तुमच्या सत्राच्या नोंदी",
-      intro: "नमस्कार {name}, सिद्धेश यांनी तुमच्या सत्रातील लक्षात ठेवण्याजोग्या गोष्टी आणि उपाय लिहून पाठवले आहेत.",
-      files: "तुमच्यासाठी काही फायलीही आहेत. त्या तुमच्या अकाउंटमध्ये सुरक्षित ठेवल्या आहेत.",
-      button: "तुमच्या नोंदी वाचा",
+      intro: "नमस्कार {name}, सिद्धेश यांनी तुमच्या सल्ल्याच्या नोंदी पाठवल्या आहेत: लक्षात ठेवण्याजोग्या गोष्टी आणि उपाय.",
+      files: "या ईमेलसोबत जोडलेल्या फायली: {names}. त्या जपून ठेवण्यासाठी तुमच्या फोन किंवा कॉम्प्युटरवर सेव्ह करा.",
+      button: "तुमचे अकाउंट उघडा",
     },
     reminder: {
       subject: "आठवण: {service}, {date}",

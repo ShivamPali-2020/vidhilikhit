@@ -13,11 +13,12 @@ import type {
   PaymentCheckResponse,
   PublicBooking,
   RefundRequest,
+  SentFile,
   SweepResponse,
   UpdateClientRequest,
 } from "../../../src/types/api.ts";
 import type { BookingRules } from "../../../src/types/booking.ts";
-import type { BookingPaidBy, BookingStatus, PaymentStatus } from "../../../src/types/database.ts";
+import type { BookingPaidBy, BookingStatus, PaymentStatus, SentFileRow } from "../../../src/types/database.ts";
 import type { ServiceConfig } from "../../../src/types/service.ts";
 import { createContent } from "./content.ts";
 import {
@@ -40,7 +41,7 @@ import {
   serviceName,
   type BookingLocale,
 } from "./emails/booking-emails.ts";
-import { sendEmail } from "./emails/send.ts";
+import { sendEmail, toBase64 } from "./emails/send.ts";
 import type { RenderedEmail } from "./emails/welcome-email.ts";
 import type { BackendEnv } from "./env.ts";
 import { createGoogle } from "./google.ts";
@@ -60,6 +61,9 @@ const OWNER_DAYS_AHEAD = 60;
 const CHECK_GATEWAY_FOR = 2 * 24 * 60 * MINUTE;
 
 /** A `bookings` row as the backend reads it. */
+/** A file sent with session notes, as the backend received it (never stored). */
+export type NoteAttachment = { name: string; bytes: Uint8Array };
+
 export type BookingRow = {
   id: string;
   reference: string;
@@ -1290,16 +1294,28 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
      * link to their account, and the time recorded. Each share sends again,
      * as the notes may have changed.
      */
-    shareNotes: async (bookingId: string, files: number): Promise<{ sharedAt: string }> => {
+    /**
+     * Emails the client their session notes: the note as written, with the
+     * files attached. The files are never stored; only their names and sizes
+     * are added to the note's list (`session_notes.files`).
+     */
+    shareNotes: async (bookingId: string, files: NoteAttachment[]): Promise<{ sharedAt: string; files: SentFile[] }> => {
       const booking = await bookingById(bookingId);
       if (!booking) throw new BookingProblem(404, "not_found", "No such booking.");
       const [note] = await db.select<{ body: string }>(`session_notes?select=body&booking_id=eq.${q(bookingId)}`);
-      if (!note?.body.trim() && files === 0) throw new BookingProblem(409, "no_notes", "Write a note or add a file first.");
-      const sent = await sendEmail(env, fetcher, booking.contact_email, sessionNotesEmail({ ...(await context(booking)), files }), `notes-${booking.id}-${now()}`);
+      if (!note) throw new BookingProblem(409, "no_notes", "Write a note first.");
+      if (!note.body.trim() && files.length === 0) throw new BookingProblem(409, "no_notes", "Write a note or add a file first.");
+      const email = sessionNotesEmail({ ...(await context(booking)), note: note.body, files: files.map((file) => file.name) });
+      const attachments = files.map((file) => ({ name: file.name, content: toBase64(file.bytes) }));
+      const sent = await sendEmail(env, fetcher, booking.contact_email, email, `notes-${booking.id}-${now()}`, { attachments });
       if (!sent) throw new BookingProblem(502, "email_failed", "The email couldn't be sent. Please try again.");
-      await db.rpc("mark_session_notes_shared", { p_booking: bookingId });
+      const sharedAt = iso(now());
+      const list = await db.rpc<SentFileRow[] | null>("mark_session_notes_shared", {
+        p_booking: bookingId,
+        p_files: files.map((file) => ({ name: file.name, size: file.bytes.length, sent_at: sharedAt })),
+      });
       await notifyClient(booking, "notes");
-      return { sharedAt: iso(now()) };
+      return { sharedAt, files: (list ?? []).map((row) => ({ name: row.name, size: row.size, sentAt: row.sent_at })) };
     },
 
     /**

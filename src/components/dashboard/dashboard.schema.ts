@@ -597,16 +597,18 @@ export const dashboardSchema = z.object({
       saved: text,
       files: text,
       upload: text,
-      uploading: text,
+      /** "{max}" in these: the limit for one email ("15 MB"). */
       uploadHint: text,
-      /** "{name}" in these. */
+      /** "{size}" too. */
+      total: text,
       tooBig: text,
+      /** "{count}". */
+      tooMany: text,
+      /** "{name}" in these. */
       wrongType: text,
       remove: text,
-      removed: text,
-      uploadedOne: text,
-      /** "{count}". */
-      uploaded: text,
+      sent: text,
+      resendHint: text,
       share: text,
       shareAgain: text,
       /** "{time}". */
@@ -615,7 +617,6 @@ export const dashboardSchema = z.object({
       sharedToast: text,
       /** "{email}". */
       guest: text,
-      open: text,
     }),
   }),
   publish: z.object({

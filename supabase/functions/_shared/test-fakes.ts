@@ -77,7 +77,17 @@ export const createWorld = (now: () => number) => {
     client_tags: [],
     client_tag_members: [],
   };
-  const emails: { to: string; subject: string; key: string; html: string; text: string; from: string; headers: Record<string, string> }[] = [];
+  const emails: {
+    to: string;
+    subject: string;
+    key: string;
+    html: string;
+    text: string;
+    from: string;
+    headers: Record<string, string>;
+    /** Files attached (Resend's shape: the name and the bytes as base64). */
+    attachments: { filename: string; content: string }[];
+  }[] = [];
   const razorpay: { path: string; body: Record<string, unknown> }[] = [];
   const google: { url: string; body: unknown }[] = [];
   const deployHooks: string[] = [];
@@ -173,8 +183,10 @@ export const createWorld = (now: () => number) => {
     }
     if (name === "mark_session_notes_shared") {
       const note = tables.session_notes!.find((row) => row.booking_id === args.p_booking);
-      if (note) note.shared_at = new Date(now()).toISOString();
-      return new Response(null, { status: 204 });
+      if (!note) return json(null);
+      note.shared_at = new Date(now()).toISOString();
+      note.files = [...((note.files as unknown[] | undefined) ?? []), ...((args.p_files as unknown[] | undefined) ?? [])];
+      return json(note.files);
     }
     if (name === "publish_content") {
       const moment = new Date(now()).toISOString();
@@ -289,8 +301,25 @@ export const createWorld = (now: () => number) => {
 
     if (url.origin === "https://api.resend.com") {
       if (settings.emailDown) return json({ message: "down" }, 500);
-      const body = JSON.parse(rawBody ?? "{}") as { from: string; to: string[]; subject: string; html: string; text: string; headers?: Record<string, string> };
-      emails.push({ to: body.to[0] ?? "", subject: body.subject, key: headers.get("Idempotency-Key") ?? "", html: body.html, text: body.text, from: body.from, headers: body.headers ?? {} });
+      const body = JSON.parse(rawBody ?? "{}") as {
+        from: string;
+        to: string[];
+        subject: string;
+        html: string;
+        text: string;
+        headers?: Record<string, string>;
+        attachments?: { filename: string; content: string }[];
+      };
+      emails.push({
+        to: body.to[0] ?? "",
+        subject: body.subject,
+        key: headers.get("Idempotency-Key") ?? "",
+        html: body.html,
+        text: body.text,
+        from: body.from,
+        headers: body.headers ?? {},
+        attachments: body.attachments ?? [],
+      });
       return json({ id: "email" });
     }
 

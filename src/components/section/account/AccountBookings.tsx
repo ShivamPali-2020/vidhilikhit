@@ -1,12 +1,11 @@
 "use client";
 
-import { CalendarDays, CalendarPlus, ChevronRight, FileText, Info, Loader2, MessageCircle, PenLine, Sparkles, Video } from "lucide-react";
+import { CalendarDays, CalendarPlus, ChevronRight, Info, Loader2, MessageCircle, Paperclip, PenLine, Sparkles, Video } from "lucide-react";
 import { useState } from "react";
 import { ButtonLink } from "@/components/common/Button";
 import { LocalizedLink } from "@/components/common/LocalizedLink";
 import { NoteView } from "@/components/common/NoteView";
 import { bookingConfig } from "@/config/booking.config";
-import { sessionFileUrl } from "@/lib/account/account-data";
 import { api } from "@/lib/api/client";
 import { whatsappHref } from "@/lib/booking";
 import { cancellationTerms } from "@/lib/booking-rules/refunds";
@@ -76,17 +75,11 @@ const paymentLabel = (booking: AccountBooking, labels: AccountContent["account"]
     : labels.charged;
 };
 
-/** What Siddhesh shared after the session: his note and the files (opened through short-lived private links). */
-function SharedNotes({ notes, content }: { notes: NonNullable<AccountBooking["notes"]>; content: AccountContent["account"]["bookings"] }) {
-  const [problem, setProblem] = useState(false);
-  const open = async (path: string) => {
-    setProblem(false);
-    try {
-      window.open(await sessionFileUrl(path), "_blank", "noopener,noreferrer");
-    } catch {
-      setProblem(true);
-    }
-  };
+/** What Siddhesh shared after the session: his note, and which files he emailed and when (the files are in the client's email). */
+function SharedNotes({ notes, content, locale }: { notes: NonNullable<AccountBooking["notes"]>; content: AccountContent["account"]["bookings"]; locale: Locale }) {
+  // One line per email: "Sent to your email on 5 Nov: chart.pdf, remedies.pdf".
+  const emails = new Map<string, string[]>();
+  for (const file of notes.files) emails.set(file.sentAt, [...(emails.get(file.sentAt) ?? []), file.name]);
   return (
     <div className="mt-3 rounded-2xl border border-accent-ink/25 bg-accent/[0.07] p-4">
       <p className="flex items-center gap-1.5 text-sm font-semibold text-accent-ink">
@@ -94,29 +87,12 @@ function SharedNotes({ notes, content }: { notes: NonNullable<AccountBooking["no
         {content.notesTitle}
       </p>
       {notes.body ? <NoteView text={notes.body} className="mt-2" /> : null}
-      {notes.files.length > 0 ? (
-        <ul className="mt-3 flex flex-wrap gap-2" aria-label={content.notesFiles}>
-          {notes.files.map((file) => (
-            <li key={file.path} className="min-w-0 max-w-full">
-              <button
-                type="button"
-                onClick={() => open(file.path)}
-                aria-label={fillTemplate(content.openFile, { name: file.name })}
-                title={file.name}
-                className="inline-flex h-9 max-w-full items-center gap-1.5 rounded-full border border-border bg-bg px-3.5 text-sm font-medium text-fg transition-colors hover:border-accent-ink/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-              >
-                <FileText className="size-4 shrink-0 text-accent-ink" aria-hidden />
-                <span className="truncate">{file.name}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {problem ? (
-        <p role="alert" className="mt-2 text-xs text-rose-700 dark:text-rose-300">
-          {content.fileError}
+      {[...emails].map(([sentAt, names]) => (
+        <p key={sentAt} className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-muted [overflow-wrap:anywhere]">
+          <Paperclip className="mt-0.5 size-3.5 shrink-0 text-accent-ink" aria-hidden />
+          {fillTemplate(content.filesEmailed, { date: formatDateTime(sentAt, locale, IST), names: names.join(", ") })}
         </p>
-      ) : null}
+      ))}
     </div>
   );
 }
@@ -212,7 +188,7 @@ export function AccountBookings({ bookings, content, serviceNames, locale, now, 
                   </p>
                 ) : null}
 
-                {booking.notes ? <SharedNotes notes={booking.notes} content={content} /> : null}
+                {booking.notes ? <SharedNotes notes={booking.notes} content={content} locale={locale} /> : null}
 
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   {isUpcoming && booking.status === "confirmed" && booking.meetUrl ? (

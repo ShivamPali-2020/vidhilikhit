@@ -78,46 +78,40 @@ describe("notes", () => {
       expect((await t.db.query("select body from public.session_notes where booking_id = $1", [ashaBooking])).rows).toEqual([{ body: "Chant the Gayatri mantra 21 times each morning." }]);
     });
 
-    it("record when the client was told, by the backend only", async () => {
+    it("record when the client was emailed and the files sent with it, by the backend only", async () => {
+      const files = [{ name: "remedies.pdf", size: 182044, sent_at: "2026-11-05T15:05:00Z" }];
       await t.asUser(owner);
-      await expect(t.db.query("select public.mark_session_notes_shared($1)", [ashaBooking])).rejects.toThrow(/permission denied/);
+      await expect(t.db.query("select public.mark_session_notes_shared($1, $2)", [ashaBooking, JSON.stringify(files)])).rejects.toThrow(/permission denied/);
+      await expect(t.db.query("update public.session_notes set files = '[]'::jsonb where booking_id = $1", [ashaBooking])).rejects.toThrow(/permission denied/);
       await t.asOwner();
-      await t.db.query("select public.mark_session_notes_shared($1)", [ashaBooking]);
+      expect((await t.db.query<{ list: unknown }>("select public.mark_session_notes_shared($1, $2) as list", [ashaBooking, JSON.stringify(files)])).rows[0]?.list).toEqual(files);
+      // Emailed again without files: the time moves, the list stays.
+      expect((await t.db.query<{ list: unknown }>("select public.mark_session_notes_shared($1) as list", [ashaBooking])).rows[0]?.list).toEqual(files);
+      const more = [{ name: "chart.png", size: 5120, sent_at: "2026-11-06T09:00:00Z" }];
+      expect((await t.db.query<{ list: unknown[] }>("select public.mark_session_notes_shared($1, $2) as list", [ashaBooking, JSON.stringify(more)])).rows[0]?.list).toEqual([...files, ...more]);
       expect((await t.db.query<{ shared: boolean }>("select shared_at is not null as shared from public.session_notes where booking_id = $1", [ashaBooking])).rows[0]?.shared).toBe(true);
+      await t.asUser(asha);
+      expect((await t.db.query<{ files: unknown[] }>("select files from public.session_notes")).rows[0]?.files).toHaveLength(2);
+      await t.asUser(ravi);
+      expect((await t.db.query("select files from public.session_notes where booking_id = $1", [ashaBooking])).rows).toEqual([]);
+    });
+
+    it("keep the files list a list", async () => {
+      await t.asOwner();
+      await expect(t.db.query("update public.session_notes set files = '{}'::jsonb where booking_id = $1", [ashaBooking])).rejects.toThrow(/check/);
     });
   });
 
   describe("session files", () => {
-    it("live in a private bucket", async () => {
-      await t.asOwner();
-      expect((await t.db.query("select public, file_size_limit::int as size from storage.buckets where id = 'session-files'")).rows).toEqual([{ public: false, size: 10485760 }]);
-    });
-
-    it("are uploaded by admins and read by the booking's own client only", async () => {
+    it("aren't stored: nobody can put files in the old bucket or read from it", async () => {
       await t.asUser(owner);
-      await t.db.query("insert into storage.objects (bucket_id, name) values ('session-files', $1), ('session-files', $2)", [
-        `${ashaBooking}/remedies.pdf`,
-        `${raviBooking}/chart.png`,
-      ]);
-      await t.asUser(asha);
-      expect((await t.db.query<{ name: string }>("select name from storage.objects")).rows.map((row) => row.name)).toEqual([`${ashaBooking}/remedies.pdf`]);
-      await expect(t.db.query("insert into storage.objects (bucket_id, name) values ('session-files', $1)", [`${ashaBooking}/mine.pdf`])).rejects.toThrow(
-        /row-level security/,
-      );
-      await t.db.query("delete from storage.objects");
-      await t.asUser(ravi);
-      expect(await count("select 1 from storage.objects")).toBe(1);
-      await t.asAnon();
-      expect(await count("select 1 from storage.objects")).toBe(0);
+      await expect(t.db.query("insert into storage.objects (bucket_id, name) values ('session-files', $1)", [`${ashaBooking}/remedies.pdf`])).rejects.toThrow(/row-level security/);
       await t.asOwner();
-      expect(await count("select 1 from storage.objects")).toBe(2);
-    });
-
-    it("can't be reached through an odd folder name", async () => {
-      await t.asOwner();
-      await t.db.query("insert into storage.objects (bucket_id, name) values ('session-files', 'not-a-booking/file.pdf')");
+      await t.db.query("insert into storage.objects (bucket_id, name) values ('session-files', $1)", [`${ashaBooking}/left-from-before.pdf`]);
+      await t.asUser(owner);
+      expect(await count("select 1 from storage.objects where bucket_id = 'session-files'")).toBe(0);
       await t.asUser(asha);
-      expect(await count("select 1 from storage.objects where name like 'not-a-booking/%'")).toBe(0);
+      expect(await count("select 1 from storage.objects where bucket_id = 'session-files'")).toBe(0);
     });
   });
 });

@@ -2,6 +2,7 @@
  * Types for signing in and the client account (`/account/`).
  * Database rows themselves are described in `./database.ts`.
  */
+import type { SentFile } from "./api";
 import type { BirthDetails } from "./astro";
 import type { BookingPaidBy, BookingStatus, Gender, PaymentStatus } from "./database";
 import type { Locale } from "./i18n";
@@ -57,7 +58,7 @@ export type AccountBooking = {
   /** A payment link Siddhesh sent: pay before this to confirm (null otherwise). */
   payBy: string | null;
   /** What Siddhesh shared after the session (a note and files), when he has. */
-  notes: { body: string; files: { path: string; name: string }[] } | null;
+  notes: { body: string; files: SentFile[] } | null;
 };
 
 /** A chart kept in the account. */

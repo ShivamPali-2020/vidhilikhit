@@ -318,14 +318,22 @@ export type UpdateClientResponse = {
 };
 
 /** Body of `POST /api/admin/bookings/:id/notes/share`: how many files are shared with the note. */
-export type ShareNotesRequest = {
-  files: number;
+/** A file emailed to a client with their session notes; the file itself is never stored, only this. */
+export type SentFile = {
+  name: string;
+  size: number;
+  sentAt: string;
 };
 
-/** Response of `POST /api/admin/bookings/:id/notes/share`: when the client was emailed. */
+/**
+ * Response of `POST /api/admin/bookings/:id/notes/share` (a form with the
+ * files to attach, as `files`): when the client was emailed, and every file
+ * emailed so far.
+ */
 export type ShareNotesResponse = {
   ok: true;
   sharedAt: string;
+  files: SentFile[];
 };
 
 /** Response of `GET /api/admin/google`. */

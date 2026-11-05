@@ -1,6 +1,8 @@
 import servicesEn from "../../../../src/content/en/services.json" with { type: "json" };
 import servicesHi from "../../../../src/content/hi/services.json" with { type: "json" };
 import servicesMr from "../../../../src/content/mr/services.json" with { type: "json" };
+import { parseNote } from "../../../../src/lib/notes/markdown.ts";
+import type { NoteBlock, NoteLine } from "../../../../src/types/notes.ts";
 import { BOOKING_COPY } from "./booking-copy.ts";
 import { EMAIL_BRAND, EMAIL_FONTS, escapeHtml, fill } from "./brand.ts";
 import type { RenderedEmail } from "./welcome-email.ts";
@@ -85,6 +87,10 @@ type Layout = {
   badge: string;
   title: string;
   paragraphs: string[];
+  /** A note in a card under the paragraphs, as it was formatted (session notes). */
+  note?: NoteBlock[];
+  /** Lines under the note. */
+  afterNote?: string[];
   facts: [string, string][];
   button?: { label: string; href: string };
   link?: { label: string; href: string };
@@ -95,7 +101,48 @@ type Layout = {
  * lines, a card of facts, then a button. Tables and inline styles only, like
  * the welcome email, so it looks the same in every inbox.
  */
-const render = ({ locale, subject, preview, badge, title, paragraphs, facts, button, link }: Layout, siteUrl: string): RenderedEmail => {
+const BODY_TEXT = `font-family:${EMAIL_FONTS.body};font-size:15px;line-height:24px;color:${C.fg}`;
+
+/** A line's runs as HTML: bold and italic as written, everything else escaped. */
+const runsHtml = (line: NoteLine): string =>
+  line
+    .map((run) => {
+      let html = escapeHtml(run.text);
+      if (run.italic) html = `<em>${html}</em>`;
+      if (run.bold) html = `<strong>${html}</strong>`;
+      return html;
+    })
+    .join("");
+
+/** A note as email HTML: headings, lists, paragraphs (the account page's `NoteView`, in inline styles). */
+const noteHtml = (blocks: NoteBlock[]): string =>
+  blocks
+    .map((block) => {
+      if (block.type === "heading") {
+        return `<p style="margin:6px 0 8px;font-family:${EMAIL_FONTS.display};font-size:16px;font-weight:700;line-height:22px;color:${C.fg}">${runsHtml(block.text)}</p>`;
+      }
+      if (block.type === "bullets" || block.type === "numbers") {
+        const items = block.items.map((item) => `<li style="margin:0 0 4px">${runsHtml(item)}</li>`).join("");
+        return block.type === "bullets"
+          ? `<ul style="margin:0 0 12px;padding-left:22px;${BODY_TEXT}">${items}</ul>`
+          : `<ol start="${block.start}" style="margin:0 0 12px;padding-left:22px;${BODY_TEXT}">${items}</ol>`;
+      }
+      return `<p style="margin:0 0 12px;${BODY_TEXT}">${block.lines.map(runsHtml).join("<br>")}</p>`;
+    })
+    .join("");
+
+/** A note as plain text, for the email's text part. */
+const noteText = (blocks: NoteBlock[]): string[] => {
+  const plain = (line: NoteLine) => line.map((run) => run.text).join("");
+  return blocks.flatMap((block) => {
+    if (block.type === "heading") return [plain(block.text), ""];
+    if (block.type === "bullets") return [...block.items.map((item) => `• ${plain(item)}`), ""];
+    if (block.type === "numbers") return [...block.items.map((item, at) => `${block.start + at}. ${plain(item)}`), ""];
+    return [...block.lines.map(plain), ""];
+  });
+};
+
+const render = ({ locale, subject, preview, badge, title, paragraphs, note, afterNote = [], facts, button, link }: Layout, siteUrl: string): RenderedEmail => {
   const copy = BOOKING_COPY[locale];
   const latin = locale === "en";
   const factRows = facts
@@ -142,6 +189,14 @@ const render = ({ locale, subject, preview, badge, title, paragraphs, facts, but
         <tr>
           <td class="vl-pad" style="padding:28px 32px 8px">
             ${paragraphs.map((text) => `<p style="margin:0 0 14px;font-family:${EMAIL_FONTS.body};font-size:15px;line-height:24px;color:${C.fg}">${escapeHtml(text)}</p>`).join("")}
+            ${
+              note?.length
+                ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.ivory}" style="margin:2px 0 16px;background:${C.ivory};border:1px solid ${C.border};border-radius:20px">
+              <tr><td style="padding:18px 20px 6px;word-break:break-word">${noteHtml(note)}</td></tr>
+            </table>`
+                : ""
+            }
+            ${afterNote.map((text) => `<p style="margin:0 0 14px;font-family:${EMAIL_FONTS.body};font-size:14px;line-height:22px;color:${C.muted}">${escapeHtml(text)}</p>`).join("")}
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.subtle}" style="margin:8px 0 0;background:${C.subtle};border-radius:20px">
               <tr><td style="padding:6px 20px 8px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${factRows}</table></td></tr>
             </table>
@@ -179,6 +234,8 @@ const render = ({ locale, subject, preview, badge, title, paragraphs, facts, but
     title,
     "",
     ...paragraphs.flatMap((line) => [line, ""]),
+    ...(note?.length ? noteText(note) : []),
+    ...afterNote.flatMap((line) => [line, ""]),
     ...facts.map(([label, value]) => `${label}: ${value}`),
     "",
     ...(button ? [`${button.label}: ${button.href}`] : []),
@@ -358,8 +415,12 @@ export const ownerDetailsChangedEmail = (context: Context & { locale: BookingLoc
   );
 };
 
-/** To the client when Siddhesh shares notes (and maybe files) from their session: they're in the account. */
-export const sessionNotesEmail = (context: Context & { files: number }): RenderedEmail => {
+/**
+ * To the client when Siddhesh shares notes from their session: the note
+ * itself, as he formatted it, and the names of the files attached to this
+ * email (the files aren't kept anywhere else).
+ */
+export const sessionNotesEmail = (context: Context & { note: string; files: string[] }): RenderedEmail => {
   const locale = bookingLocale(context.booking.locale);
   const c = BOOKING_COPY[locale].notes;
   const v = values(context, locale);
@@ -370,7 +431,9 @@ export const sessionNotesEmail = (context: Context & { files: number }): Rendere
       preview: c.preview,
       badge: c.badge,
       title: c.title,
-      paragraphs: [fill(c.intro, v), ...(context.files > 0 ? [c.files] : [])],
+      paragraphs: [fill(c.intro, v)],
+      note: parseNote(context.note.trim()),
+      afterNote: context.files.length > 0 ? [fill(c.files, { names: context.files.join(", ") })] : [],
       // The consultation, its time and reference (not the amount: this isn't about money).
       facts: clientFacts(context, locale).slice(0, 3),
       button: { label: c.button, href: `${context.siteUrl}/${locale}/account/` },

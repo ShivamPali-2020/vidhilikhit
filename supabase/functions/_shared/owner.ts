@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { meetLink } from "../../../src/lib/booking-rules/meet.ts";
+import { attachmentName, attachmentProblem } from "../../../src/lib/notes/attachments.ts";
 import type {
   AddMeetRequest,
   CampaignActionResponse,
@@ -14,7 +15,6 @@ import type {
   RefundRequest,
   RescheduleRequest,
   SendCampaignRequest,
-  ShareNotesRequest,
   ShareNotesResponse,
   TestCampaignResponse,
   UpdateClientRequest,
@@ -32,7 +32,6 @@ const CONNECT_MINUTES = 10;
 
 const confirmBody = z.object({ startsAt: z.iso.datetime().optional() }) satisfies z.ZodType<ConfirmRequest>;
 const rescheduleBody = z.object({ startsAt: z.iso.datetime() }) satisfies z.ZodType<RescheduleRequest>;
-const shareNotesBody = z.object({ files: z.number().int().min(0).max(100) }) satisfies z.ZodType<ShareNotesRequest>;
 const addMeetBody = z.object({ url: z.string().max(300).optional() }) satisfies z.ZodType<AddMeetRequest>;
 const sendCampaignBody = z.object({ at: z.iso.datetime().optional() }) satisfies z.ZodType<SendCampaignRequest>;
 const refundBody = z.object({
@@ -94,7 +93,7 @@ const allowedReturn = (env: BackendEnv, returnTo: string): string | null => {
  * - `POST /admin/bookings/:id/refund` (owners only; `RefundRequest`)
  * - `POST /admin/clients` (owners only; `UpdateClientRequest`): a client's contact details on all their bookings
  * - `POST /admin/bookings/:id/meet` (optionally `{ url }`): a meeting link for a confirmed session without one
- * - `POST /admin/bookings/:id/notes/share` (`{ files }`): emails the client that their session notes are ready
+ * - `POST /admin/bookings/:id/notes/share` (a form with `files`): emails the client their session notes with the files attached (never stored)
  * - `GET /admin/google`, `POST /admin/google/connect`, `POST /admin/google/disconnect` (connecting: owners only)
  * - `POST /admin/campaigns/:id/send` (owners; optionally `{ at }`), `/cancel` (unschedule or stop), `/test` (to the owner)
  */
@@ -211,13 +210,19 @@ export const ownerRoutes = (env: BackendEnv, fetcher: Fetch, service: BookingSer
     return c.json({ ok: true, booking, calendar } satisfies OwnerActionResponse);
   });
 
+  // A form with the files to attach (`files`, none for the note alone). They're checked here as in the dashboard, emailed, and never stored.
   app.post("/bookings/:id/notes/share", async (c) => {
     const id = c.req.param("id");
     if (!UUID.test(id)) return c.json(failure("not_found", "No such booking."), 404);
-    const body = shareNotesBody.safeParse(await c.req.json().catch(() => null));
-    if (!body.success) return c.json(failure("bad_request", "How many files?"), 400);
-    const { sharedAt } = await service.shareNotes(id, body.data.files);
-    return c.json({ ok: true, sharedAt } satisfies ShareNotesResponse);
+    const form = await c.req.raw.formData().catch(() => null);
+    if (!form) return c.json(failure("bad_request", "Send the files as a form."), 400);
+    const files = form.getAll("files").filter((value): value is File => typeof value !== "string");
+    const problem = attachmentProblem(files.map((file) => ({ name: file.name, type: file.type, size: file.size })));
+    if (problem?.kind === "type") return c.json(failure("bad_file", `${problem.name} can't be attached.`), 400);
+    if (problem) return c.json(failure("too_large", "Too many files, or too large for one email."), 413);
+    const attachments = await Promise.all(files.map(async (file) => ({ name: attachmentName(file.name), bytes: new Uint8Array(await file.arrayBuffer()) })));
+    const { sharedAt, files: sent } = await service.shareNotes(id, attachments);
+    return c.json({ ok: true, sharedAt, files: sent } satisfies ShareNotesResponse);
   });
 
   app.get("/google", async (c) => {

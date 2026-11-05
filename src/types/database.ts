@@ -248,10 +248,15 @@ type TeamNoteRow = {
   updated_by: string | null;
 };
 
+/** A file emailed with session notes (only its name and size are kept). */
+export type SentFileRow = { name: string; size: number; sent_at: string };
+
 type SessionNoteRow = {
   booking_id: string;
   body: string;
   shared_at: string | null;
+  /** Files emailed with the notes, oldest first (written by the backend only). */
+  files: SentFileRow[];
   created_at: string;
   updated_at: string;
   updated_by: string | null;
