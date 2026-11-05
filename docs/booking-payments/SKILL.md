@@ -114,6 +114,7 @@ Every change goes through `move_booking()` (one step, recorded in `booking_event
   - **New booking** (Bookings, Home, and a client's page): above, "Bookings the team makes".
 - **My bookings** (account page, `AccountBookings.tsx`):
   - shows only the person's own bookings, with the payment line (held / paid / refunded / released) and a Details link to the status page;
+  - a long list scrolls inside its card (at most `min(36rem, 75vh)` tall), so it doesn't stretch the page past the column beside it;
   - "Cancel booking" first shows exactly what goes back (`cancellationTerms`, the same function the backend uses). Under 24 hours nothing goes back, so the panel leads with "Ask to move it" on WhatsApp (the policy's free reschedule, which Siddhesh does in the dashboard) and offers "Cancel without refund" second.
 
 ## Payment providers

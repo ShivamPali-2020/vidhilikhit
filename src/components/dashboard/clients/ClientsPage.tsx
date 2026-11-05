@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarClock, ChevronRight, Loader2, MailPlus, RotateCw, Search } from "lucide-react";
+import { CalendarClock, ChevronDown, ChevronRight, Loader2, MailPlus, RotateCw, Search } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useDeferredValue, useEffect, useState } from "react";
@@ -10,7 +10,7 @@ import { loyaltyOf } from "@/lib/clients/loyalty";
 import { loadClientTypes } from "@/lib/dashboard/client-types-data";
 import { loadBookings } from "@/lib/dashboard/dashboard-data";
 import { createCampaign, loadSubscribers } from "@/lib/dashboard/marketing-data";
-import { fieldClass } from "@/components/common/form/styles";
+import { selectClass } from "@/components/common/form/styles";
 import { fillTemplate, formatDateTime, formatPaise } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
 import type { ClientSummary, ClientTypes } from "@/types";
@@ -140,15 +140,18 @@ export function ClientsPage() {
           ]}
         />
         {load.status === "ready" ? (
-          <select value={type} onChange={(event) => setType(event.target.value)} aria-label={c.types.filter} className={cn(fieldClass, "h-10 w-auto rounded-full py-0")}>
-            <option value="">{c.types.all}</option>
-            <option value="loyal">{c.types.loyal}</option>
-            {load.types.tags.map((tag) => (
-              <option key={tag.id} value={tag.id}>
-                {tag.name}
-              </option>
-            ))}
-          </select>
+          <span className="relative min-w-0">
+            <select value={type} onChange={(event) => setType(event.target.value)} aria-label={c.types.filter} className={cn(selectClass, "h-10 w-auto max-w-56 rounded-full pl-4 pr-9 font-medium sm:text-sm")}>
+              <option value="">{c.types.all}</option>
+              <option value="loyal">{c.types.loyal}</option>
+              {load.types.tags.map((tag) => (
+                <option key={tag.id} value={tag.id}>
+                  {tag.name}
+                </option>
+              ))}
+            </select>
+            <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
+          </span>
         ) : null}
         {isOwner ? (
           <ChoiceChips

@@ -97,11 +97,12 @@ function SharedNotes({ notes, content }: { notes: NonNullable<AccountBooking["no
       {notes.files.length > 0 ? (
         <ul className="mt-3 flex flex-wrap gap-2" aria-label={content.notesFiles}>
           {notes.files.map((file) => (
-            <li key={file.path}>
+            <li key={file.path} className="min-w-0 max-w-full">
               <button
                 type="button"
                 onClick={() => open(file.path)}
                 aria-label={fillTemplate(content.openFile, { name: file.name })}
+                title={file.name}
                 className="inline-flex h-9 max-w-full items-center gap-1.5 rounded-full border border-border bg-bg px-3.5 text-sm font-medium text-fg transition-colors hover:border-accent-ink/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               >
                 <FileText className="size-4 shrink-0 text-accent-ink" aria-hidden />
@@ -172,7 +173,8 @@ export function AccountBookings({ bookings, content, serviceNames, locale, now, 
           </ButtonLink>
         </div>
       ) : (
-        <ul className="mt-5 space-y-3">
+        // A long list scrolls inside the card, so it doesn't stretch the page beside it.
+        <ul className="mt-5 max-h-[min(36rem,75vh)] space-y-3 overflow-y-auto overscroll-contain [scrollbar-width:thin]">
           {[...upcoming, ...past].map((booking) => {
             const isUpcoming = upcoming.includes(booking);
             // Paid to Siddhesh directly, or free: changed through him (WhatsApp), not cancelled here.

@@ -3,6 +3,7 @@
 import { Award, Loader2, X } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { Button } from "@/components/common/Button";
+import { NativeSelect } from "@/components/common/form/NativeSelect";
 import { fieldClass } from "@/components/common/form/styles";
 import { LOYAL_SESSIONS, loyaltyOf } from "@/lib/clients/loyalty";
 import { createTag, isDuplicate, loadClientTypes, setLoyalty, tagClient, untagClient } from "@/lib/dashboard/client-types-data";
@@ -47,7 +48,7 @@ export function ClientTypes({ email, name, sessions }: { email: string; name: st
   const { content, isOwner } = useDashboard();
   const t = content.clients.types;
   const toast = useToast();
-  const ids = { pick: useId(), name: useId() };
+  const ids = { name: useId() };
   const [types, setTypes] = useState<Types | null>(null);
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -190,7 +191,7 @@ export function ClientTypes({ email, name, sessions }: { email: string; name: st
               <label htmlFor={ids.name} className="sr-only">
                 {t.newTagName}
               </label>
-              <input id={ids.name} autoFocus value={newName} maxLength={40} onChange={(event) => setNewName(event.target.value)} placeholder={t.newTagName} className={cn(fieldClass, "h-10 max-w-56 flex-1")} />
+              <input id={ids.name} autoFocus value={newName} maxLength={40} onChange={(event) => setNewName(event.target.value)} placeholder={t.newTagName} className={cn(fieldClass, "mt-0 max-w-56 flex-1 py-0 [&:not(textarea)]:h-10")} />
               <Button type="submit" className="h-10 px-4" disabled={busy || !newName.trim()}>
                 {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
                 {t.create}
@@ -200,35 +201,21 @@ export function ClientTypes({ email, name, sessions }: { email: string; name: st
               </Button>
             </form>
           ) : (
-            <div className="mt-3">
-              <label htmlFor={ids.pick} className="sr-only">
-                {t.addTag}
-              </label>
-              <select
-                id={ids.pick}
-                value=""
-                disabled={busy}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  if (value === "new") setAdding(true);
-                  else {
-                    const tag = others.find((item) => item.id === value);
-                    if (tag) void add(tag);
-                  }
-                }}
-                className={cn(fieldClass, "h-10 max-w-64")}
-              >
-                <option value="" disabled>
-                  {t.addTag}
-                </option>
-                {others.map((tag) => (
-                  <option key={tag.id} value={tag.id}>
-                    {tag.name}
-                  </option>
-                ))}
-                <option value="new">{t.newTag}</option>
-              </select>
-            </div>
+            <NativeSelect
+              label={t.addTag}
+              placeholder={t.addTag}
+              value=""
+              disabled={busy}
+              options={[...others.map((tag) => ({ value: tag.id, label: tag.name })), { value: "new", label: t.newTag }]}
+              onChange={(value) => {
+                if (value === "new") setAdding(true);
+                else {
+                  const tag = others.find((item) => item.id === value);
+                  if (tag) void add(tag);
+                }
+              }}
+              className="mt-3 max-w-64"
+            />
           )
         ) : null}
       </div>

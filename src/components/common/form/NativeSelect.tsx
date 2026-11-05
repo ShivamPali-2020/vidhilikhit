@@ -13,6 +13,7 @@ type NativeSelectProps = {
   /** Shown, greyed, until something is chosen ("Day", "Month"…). */
   placeholder?: string;
   invalid?: boolean;
+  disabled?: boolean;
   className?: string;
 };
 
@@ -20,7 +21,7 @@ type NativeSelectProps = {
  * The browser's own dropdown, styled like the other fields. On phones it opens
  * the system wheel — the quickest way to pick a day, month or year there.
  */
-export function NativeSelect({ label, value, options, onChange, placeholder, invalid, className }: NativeSelectProps) {
+export function NativeSelect({ label, value, options, onChange, placeholder, invalid, disabled, className }: NativeSelectProps) {
   return (
     <div className={cn("relative min-w-0", className)}>
       <select
@@ -28,6 +29,7 @@ export function NativeSelect({ label, value, options, onChange, placeholder, inv
         value={value}
         onChange={(event) => onChange(event.target.value)}
         aria-invalid={invalid || undefined}
+        disabled={disabled}
         className={cn(selectClass, "[&>option]:text-fg", !value && "text-muted/80")}
       >
         {placeholder ? (
