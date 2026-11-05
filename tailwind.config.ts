@@ -111,6 +111,37 @@ const config: Config = {
           from: { transform: "translateX(100%)" },
           to: { transform: "translateX(0)" },
         },
+        // The header logo's mandala opening out on arrival: small and turned back, overshooting, then settling.
+        bloom: {
+          "0%": { opacity: "0", transform: "scale(0.3) rotate(-150deg)" },
+          "60%": { opacity: "1", transform: "scale(1.08) rotate(12deg)" },
+          "100%": { opacity: "1", transform: "scale(1) rotate(0deg)" },
+        },
+        // The soft gold glow behind the header logo's mandala, breathing.
+        glow: {
+          "0%, 100%": { opacity: "0.45", transform: "scale(0.85)" },
+          "50%": { opacity: "1", transform: "scale(1.05)" },
+        },
+        // The logo's name rising into place from below its own line (SVG user units).
+        "logo-name": {
+          from: { transform: "translateY(480px)" },
+          to: { transform: "translateY(0)" },
+        },
+        // The tagline under the name sliding in from the left (SVG user units).
+        "logo-line": {
+          from: { opacity: "0", transform: "translateX(-220px)" },
+          to: { opacity: "1", transform: "translateX(0)" },
+        },
+        // A band of gold light crossing the logo, then resting off to the right until the next pass.
+        "logo-sweep": {
+          "0%": { transform: "translateX(0)" },
+          "18%, 100%": { transform: "translateX(5000px)" },
+        },
+        // The same light crossing once, on hover (a different name, so hovering starts it afresh).
+        "logo-sweep-once": {
+          from: { transform: "translateX(0)" },
+          to: { transform: "translateX(5000px)" },
+        },
         // Hero's "scroll down" cue.
         "scroll-cue": {
           "0%": { opacity: "0", transform: "translateY(-4px)" },
@@ -132,6 +163,13 @@ const config: Config = {
         "orbit-outer": "orbit 170s linear infinite reverse",
         marquee: "marquee 60s linear infinite",
         "scroll-cue": "scroll-cue 2.2s ease-in-out infinite",
+        bloom: "bloom 1.6s cubic-bezier(0.22, 1, 0.36, 1) both",
+        glow: "glow 5s ease-in-out infinite",
+        "logo-name": "logo-name 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.35s both",
+        "logo-line": "logo-line 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.8s both",
+        // Every 9 s after the opening; once, quicker, on hover.
+        "logo-sweep": "logo-sweep 9s ease-in-out 1.6s infinite both",
+        "logo-sweep-once": "logo-sweep-once 1.1s ease-in-out both",
         draw: "draw 1.1s cubic-bezier(0.65, 0, 0.35, 1) 0.6s both",
         nudge: "nudge 1.8s ease-in-out infinite",
         halo: "halo 2.6s ease-out infinite",

@@ -13,7 +13,7 @@ import { ButtonLink } from "../Button";
 import { Container } from "../Container";
 import { LanguageSwitcher } from "../LanguageSwitcher";
 import { LocalizedLink } from "../LocalizedLink";
-import { Logo } from "../logo/Logo";
+import { AnimatedLogo } from "../logo/AnimatedLogo";
 import { ThemeToggle } from "../ThemeToggle";
 import { AccountButton } from "./AccountButton";
 import { MenuSheet } from "./MenuSheet";
@@ -64,10 +64,10 @@ export function Header({ locale, dict, rashiNames }: HeaderProps) {
         <Link
           href={localizedHref(locale, "/")}
           aria-label={dict.a11y.home}
-          className="shrink-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="group shrink-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
-          {/* A touch smaller on the narrowest phones (under 360px), so the header never runs off the screen. */}
-          <Logo variant="lockup" className="h-7 w-auto min-[360px]:h-8 md:h-10" />
+          {/* Smaller on the narrowest phones (under 360px), so the header never runs off the screen. */}
+          <AnimatedLogo className="h-7 w-auto min-[360px]:h-9 md:h-12" />
         </Link>
 
         {links.length > 0 ? (

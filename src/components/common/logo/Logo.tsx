@@ -20,12 +20,12 @@ type LogoProps = {
  * The traced logo shapes live once in this cached file (symbols `#mark` and
  * `#wordmark`), so pages reference them instead of repeating ~40 KB of paths.
  */
-const SPRITE = "/brand/logo-sprite.svg";
+export const SPRITE = "/brand/logo-sprite.svg";
 
 // Sizes in the traced logo's own units.
-const MARK = 1270;
-const WORDMARK = { width: 3026, height: 691 };
-const LOCKUP = { height: 760, gap: 80 };
+export const MARK = 1270;
+export const WORDMARK = { width: 3026, height: 691 };
+export const LOCKUP = { height: 760, gap: 80 };
 // Offsets of the `full` variant match the original 5000×5000 artwork.
 const FULL = { height: 2126, markX: 878, wordmarkY: 1435 };
 

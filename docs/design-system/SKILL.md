@@ -62,6 +62,7 @@ Traced once from the original 5000 px PNG into `public/brand/logo-sprite.svg` (s
 - Colour via `currentColor`: mandala indigo in light, gold in dark by default; override with `markClassName`.
 - Pass `title` for an accessible name; omit for decorative use.
 - Static copies: `public/brand/logo-full.svg`, `logo-mark-gold.svg`; app icons in `src/app/` (`icon.svg`, `apple-icon.png`, `favicon.ico`).
+- **Header logo** (`AnimatedLogo.tsx`, the lockup, `h-7` under 360px, `h-9`, `md:h-12`): when a page first opens, the mandala blooms open in a soft gold glow, "VIDHILIKHIT" rises into place from below its line and "by Nakshatra Astrology" slides in. Then a slanted band of gold light crosses the letters every 9 s, the mandala turns slowly and its glow breathes. On hover (the link is a `group`) the mandala turns a third further and the light crosses at once. The name and tagline are the same wordmark shown twice, each clipped to its line (`NAME_BOTTOM`), so the shapes stay untouched. CSS only; still with reduced motion. The header stays mounted between pages, so the opening plays once per visit.
 
 ## Styling rules
 
@@ -80,7 +81,7 @@ Traced once from the original 5000 px PNG into `public/brand/logo-sprite.svg` (s
 - Components: `Reveal` (single block), `StaggerGroup` + `StaggerItem` (lists).
 - Above the fold, use CSS (`motion-safe:animate-rise` + `[animation-delay:…]`) so content shows before JavaScript.
 - Animate only `transform` and `opacity`.
-- Tailwind keyframes: `rise`, `settle` (rise without fade — use for the page `<h1>`, the LCP element), `twinkle`, `orbit-slow(er)`, `orbit-inner/middle/outer` (graha rings), `float`, `shimmer`, `marquee` (Today in the Sky strip on phones), `scroll-cue`, `draw` (an SVG path with `pathLength={1}` and `strokeDasharray={1}` drawing itself — the hero's brush stroke), `nudge` (an arrow leaning on) and `halo` (a gold ring breathing out) — both on the journey cards — and `sheet-up` / `sheet-left` (the menu sheet arriving).
+- Tailwind keyframes: `rise`, `settle` (rise without fade — use for the page `<h1>`, the LCP element), `twinkle`, `orbit-slow(er)`, `orbit-inner/middle/outer` (graha rings), `float`, `shimmer`, `marquee` (Today in the Sky strip on phones), `scroll-cue`, `draw` (an SVG path with `pathLength={1}` and `strokeDasharray={1}` drawing itself — the hero's brush stroke), `nudge` (an arrow leaning on) and `halo` (a gold ring breathing out) — both on the journey cards — `sheet-up` / `sheet-left` (the menu sheet arriving), and the header logo's `bloom`, `glow`, `logo-name`, `logo-line`, `logo-sweep` and `logo-sweep-once` (`AnimatedLogo`).
 - 3D flips (remedy cards) use arbitrary properties (`[transform-style:preserve-3d]`, `[backface-visibility:hidden]`) and `motion-reduce:transition-none`.
 - Art lives in `components/common/art/` as SVG using `currentColor`, so it follows the theme. `ZodiacWheel` (hero): dial ticks, the twelve `RashiGlyph`s in a turning ring, `GrahaOrbits` inside and the logo mandala at the centre.
 - Tool drawings: rashi glyphs are our own SVGs (`components/common/astro/RashiGlyph.tsx`, never Unicode zodiac symbols, which phones show as emoji); toolkit tiles draw themselves once (`ToolArt`, `pathLength`); the Rashifal wheel turns on a spring the short way round.
