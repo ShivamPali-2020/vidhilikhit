@@ -108,10 +108,10 @@ The bookings migration enables `pg_cron` and `pg_net` and schedules **`booking-s
 
 ### Lists at scale
 
-Supabase's API returns at most **1,000 rows per request** (`max_rows` in `supabase/config.toml`, the hosted default too). Past that, a plain read is silently cut short. So a list that can grow is never read whole (`20261107120000_lists_at_scale.sql`):
+Supabase's API returns at most **1,000 rows per request** (`max_rows` in `supabase/config.toml`, the hosted default too). Past that, a plain read is silently cut short. So a list that can grow is never read whole (`20261107120000_lists_at_scale.sql`; the Bookings page's page numbers: `20261107130000_bookings_page_numbers.sql`):
 
 - **The database pages, searches, filters, sorts and adds up**, and returns one page (50 rows) with its totals:
-  - `dashboard_bookings(tab, query, after…)`: a tab in its order, or a search through every tab. It pages by the last row's place (keyset), so new bookings never shift a page. `dashboard_booking_counts()` gives each tab's count.
+  - `dashboard_bookings(tab, query, limit, offset)`: a tab in its order, or a search through every tab, with `total` for the page numbers. `dashboard_booking_counts()` gives each tab's count.
   - `dashboard_clients(query, sort, answer, type, limit, offset)`: everyone who booked, with sessions, paid (owners), Loyal, tags and their email answer (owners), and `total`. A search looks through every booking of theirs.
   - `dashboard_people(…)` and `dashboard_people_emails(…)`: who can be picked for a campaign, an offer or a tag; owners only.
   - `campaign_audience_summary(…)`: the editor's counts. `campaign_sends_page(…)` and `campaign_send_counts(…)`: a campaign's recipients and their counts. `subscribers_page(…)`: subscribers.

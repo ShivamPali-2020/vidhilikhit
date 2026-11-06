@@ -99,6 +99,14 @@ export const dashboardSchema = z.object({
     loadMore: text,
     loadingMore: text,
     showing: text,
+    /** Page numbers under a table (`ui/Pager.tsx`): "{from}", "{to}", "{total}" in `range`; "{page}", "{pages}" in `pageOf`; "{page}" in `goTo`. */
+    rowsPerPage: text,
+    range: text,
+    pageOf: text,
+    previous: text,
+    next: text,
+    goTo: text,
+    pages: text,
   }),
   /** Signed out, not an admin, or loading. "{email}" in `notAllowedText`. */
   gate: z.object({
@@ -153,6 +161,8 @@ export const dashboardSchema = z.object({
     noMatch: text,
     loading: text,
     new: text,
+    /** The table's column headings (computers). */
+    columns: z.object({ client: text, when: text, consultation: text, status: text, amount: text, reference: text }),
   }),
   booking: z.object({
     back: text,
@@ -403,6 +413,8 @@ export const dashboardSchema = z.object({
   clients: z.object({
     title: text,
     text: text,
+    /** The table's column headings (computers). */
+    columns: z.object({ client: text, sessions: text, paid: text, activity: text }),
     /** For team members (no money). */
     textTeam: text,
     loading: text,

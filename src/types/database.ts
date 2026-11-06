@@ -483,7 +483,7 @@ export type Database = {
       team: { Args: Record<string, never>; Returns: TeamRow[] };
       set_owner: { Args: { p_email: string; p_owner: boolean }; Returns: undefined };
       dashboard_bookings: {
-        Args: { p_tab?: string; p_query?: string | null; p_after_at?: string | null; p_after_id?: string | null; p_limit?: number };
+        Args: { p_tab?: string; p_query?: string | null; p_limit?: number; p_offset?: number };
         Returns: (Pick<
           BookingRow,
           | "id"
@@ -508,7 +508,7 @@ export type Database = {
           | "offer_id"
           | "offer_label"
           | "gateway_offer"
-        > & { sort_at: string })[];
+        > & { total: number })[];
       };
       dashboard_booking_counts: { Args: Record<string, never>; Returns: { requests: number; upcoming: number; past: number; closed: number }[] };
       dashboard_clients: {

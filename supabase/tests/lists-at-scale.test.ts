@@ -85,33 +85,32 @@ describe("lists at scale", () => {
       expect(counts).toEqual({ requests: 480, upcoming: 480, past: 492, closed: 480 });
 
       const seen: string[] = [];
-      let after: { at: string | null; id: string | null } = { at: null, id: null };
-      for (;;) {
-        const page = await rows<{ id: string; sort_at: string }>("select id, sort_at from public.dashboard_bookings('past', null, $1, $2, 200)", [after.at, after.id]);
+      for (let offset = 0; ; offset += 200) {
+        const page = await rows<{ id: string; total: number }>("select id, total from public.dashboard_bookings('past', null, 200, $1)", [offset]);
         if (page.length === 0) break;
+        expect(Number(page[0]?.total)).toBe(492);
         seen.push(...page.map((row) => row.id));
-        const last = page.at(-1)!;
-        after = { at: last.sort_at, id: last.id };
       }
       expect(seen).toHaveLength(492);
       expect(new Set(seen).size).toBe(492);
 
-      const requests = await rows<{ sort_at: string }>("select sort_at from public.dashboard_bookings('requests', null, null, null, 50)");
+      const requests = await rows<{ confirm_by: string; starts_at: string }>("select confirm_by, starts_at from public.dashboard_bookings('requests', null, 50, 0)");
       expect(requests).toHaveLength(50);
-      expect(requests.map((row) => row.sort_at)).toEqual([...requests.map((row) => row.sort_at)].sort());
+      const deadlines = requests.map((row) => new Date(row.confirm_by ?? row.starts_at).getTime());
+      expect(deadlines).toEqual([...deadlines].sort((a, b) => a - b));
     });
 
     it("finds any booking by name, email, reference or phone digits, across every tab; unfinished payments never", async () => {
       await t.asUser(team);
       const oldest = await one<{ reference: string; contact_phone: string }>("select reference, contact_phone from public.bookings where contact_email = 'c0003@example.com' order by created_at limit 1");
-      expect(await rows("select id from public.dashboard_bookings('requests', 'client 0003', null, null, 50)")).toHaveLength(2);
-      expect(await rows("select id from public.dashboard_bookings('requests', 'C0003@EXAMPLE', null, null, 50)")).toHaveLength(2);
-      expect(await rows("select id from public.dashboard_bookings('requests', $1, null, null, 50)", [oldest.reference.toLowerCase()])).toHaveLength(1);
-      expect(await rows("select id from public.dashboard_bookings('requests', $1, null, null, 50)", [oldest.contact_phone.replace("+91 ", "+91-")])).toHaveLength(1);
-      expect(await rows("select id from public.dashboard_bookings('requests', 'diwali', null, null, 200)")).not.toHaveLength(0);
-      expect(await rows("select id from public.dashboard_bookings('requests', '100%', null, null, 50)")).toHaveLength(0);
+      expect(await rows("select id from public.dashboard_bookings('requests', 'client 0003', 50, 0)")).toHaveLength(2);
+      expect(await rows("select id from public.dashboard_bookings('requests', 'C0003@EXAMPLE', 50, 0)")).toHaveLength(2);
+      expect(await rows("select id from public.dashboard_bookings('requests', $1, 50, 0)", [oldest.reference.toLowerCase()])).toHaveLength(1);
+      expect(await rows("select id from public.dashboard_bookings('requests', $1, 50, 0)", [oldest.contact_phone.replace("+91 ", "+91-")])).toHaveLength(1);
+      expect(await rows("select id from public.dashboard_bookings('requests', 'diwali', 200, 0)")).not.toHaveLength(0);
+      expect(await rows("select id from public.dashboard_bookings('requests', '100%', 50, 0)")).toHaveLength(0);
       const held = await one<{ contact_email: string }>("select contact_email from public.bookings where status = 'held' limit 1");
-      const found = await rows<{ status: string }>("select status from public.dashboard_bookings('requests', $1, null, null, 50)", [held.contact_email]);
+      const found = await rows<{ status: string }>("select status from public.dashboard_bookings('requests', $1, 50, 0)", [held.contact_email]);
       expect(found.every((row) => row.status !== "held")).toBe(true);
     });
 

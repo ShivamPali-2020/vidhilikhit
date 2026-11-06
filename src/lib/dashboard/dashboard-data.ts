@@ -2,7 +2,7 @@ import { birthFromJson } from "@/lib/account/birth-json";
 import { bookedOfferFrom, gatewayOfferFrom } from "@/lib/offers/details";
 import { getSupabase } from "@/lib/supabase/client";
 import type { AccountRole, BookingHistoryEntry, DashboardBooking, DashboardPayment, DashboardRefund, Json, ListPage } from "@/types";
-import { PAGE_SIZE } from "./paging";
+import { PAGE_SIZE, totalOf } from "./paging";
 
 /**
  * What the dashboard reads, straight from Supabase in the browser. Row-level
@@ -203,29 +203,23 @@ export const loadLatestBooking = async (email: string): Promise<DashboardBooking
 /** The Bookings page's tabs. */
 export type BookingsTab = "requests" | "upcoming" | "past" | "closed";
 
-/** Where the next page starts: after this row (its place in the order, and its id). */
-export type BookingsCursor = { at: string; id: string };
-
 /**
  * One page of the Bookings page (`dashboard_bookings()`): a tab in its order
  * (requests by deadline, upcoming soonest first, past and cancelled latest
- * first), or a search through every tab, latest first. With amounts and
- * payments for owners. `next` is null on the last page.
+ * first), or a search through every tab, latest first, with how many there
+ * are. With amounts and payments for owners.
  */
-export const loadBookingsPage = async (options: { tab: BookingsTab; query?: string; after?: BookingsCursor | null; limit?: number }): Promise<{ bookings: DashboardBooking[]; next: BookingsCursor | null }> => {
+export const loadBookingsPage = async (options: { tab: BookingsTab; query?: string; offset?: number; limit?: number }): Promise<ListPage<DashboardBooking>> => {
   const supabase = await getSupabase();
-  const limit = options.limit ?? PAGE_SIZE;
   const { data, error } = await supabase.rpc("dashboard_bookings", {
     p_tab: options.tab,
     p_query: options.query?.trim() || null,
-    p_after_at: options.after?.at ?? null,
-    p_after_id: options.after?.id ?? null,
-    p_limit: limit,
+    p_limit: options.limit ?? PAGE_SIZE,
+    p_offset: options.offset ?? 0,
   });
   if (error) throw error;
   const rows = data ?? [];
-  const last = rows.at(-1);
-  return { bookings: await withPayments(rows), next: rows.length === limit && last ? { at: last.sort_at, id: last.id } : null };
+  return { rows: await withPayments(rows), total: totalOf(rows) };
 };
 
 /** How many bookings each tab of the Bookings page holds. */

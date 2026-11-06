@@ -106,7 +106,14 @@
     "leave": "You have unsaved changes. Leave without saving them?",
     "loadMore": "Load more",
     "loadingMore": "Loading…",
-    "showing": "Showing {shown} of {total}"
+    "showing": "Showing {shown} of {total}",
+    "rowsPerPage": "Rows per page",
+    "range": "{from}–{to} of {total}",
+    "pageOf": "Page {page} of {pages}",
+    "previous": "Previous page",
+    "next": "Next page",
+    "goTo": "Page {page}",
+    "pages": "Pages"
   },
   "gate": {
     "checking": "Checking your access…",
@@ -181,7 +188,15 @@
     "empty": "Nothing here yet.",
     "noMatch": "No bookings match “{query}”.",
     "loading": "Loading bookings…",
-    "new": "New booking"
+    "new": "New booking",
+    "columns": {
+      "client": "Client",
+      "when": "When",
+      "consultation": "Consultation",
+      "status": "Status",
+      "amount": "Amount",
+      "reference": "Reference"
+    }
   },
   "booking": {
     "back": "All bookings",
@@ -560,6 +575,12 @@
     "title": "Clients",
     "text": "Everyone who has booked, with their sessions and what they've paid.",
     "textTeam": "Everyone who has booked, with their sessions.",
+    "columns": {
+      "client": "Client",
+      "sessions": "Sessions",
+      "paid": "Paid",
+      "activity": "Next or last session"
+    },
     "loading": "Loading clients…",
     "search": "Search by name, email or phone",
     "sort": {

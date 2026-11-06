@@ -16,7 +16,7 @@ import type { ClientRow, ClientTypes } from "@/types";
 import { useDashboard } from "../DashboardShell";
 import { IST } from "../parts";
 import { ChoiceChips } from "../ui/controls";
-import { LoadMore } from "../ui/LoadMore";
+import { Pager, usePaging } from "../ui/Pager";
 import { ClientTypeBadges } from "./ClientTypes";
 import { TagsManager } from "./TagsManager";
 import { useToast } from "../ui/Toaster";
@@ -29,8 +29,9 @@ const NO_TYPES: ClientTypes = { tags: [], sizes: new Map(), members: new Map(), 
 /**
  * Clients (`/dashboard/clients/`): everyone who booked, by email — sessions,
  * what they paid (owners only), their next or last session — searchable and
- * sortable. The database searches, filters, sorts and adds up, and sends 50
- * at a time (**Load more**), so it stays quick with any number of clients.
+ * sortable. The database searches, filters, sorts and adds up, and sends one
+ * page (25, 50 or 100, page numbers below), so it stays quick with any number
+ * of clients. A table on computers, cards on phones.
  * Each opens the client's page. Owners also see who gets marketing emails (a
  * filter and a label), and can choose clients (subscribed or not; never
  * anyone who unsubscribed) to write them a campaign. Everyone sees each
@@ -49,7 +50,6 @@ export function ClientsPage() {
   const [choosing, setChoosing] = useState(false);
   const [chosen, setChosen] = useState<Set<string>>(new Set());
   const [opening, setOpening] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
   /** "" = all types, "loyal", or a tag id. */
   const [type, setType] = useState("");
   const search = useDebounced(query.trim());
@@ -57,19 +57,25 @@ export function ClientsPage() {
   const toast = useToast();
   const m = c.marketing;
   const answer: ClientAnswerFilter = isOwner ? emails : "all";
-  const filters = { query: search, sort, answer, type };
-  const key = [search, sort, answer, type, attempt].join("|");
+  const paging = usePaging("clients");
+  const key = [search, sort, answer, type, paging.page, paging.size, attempt].join("|");
 
   useEffect(() => {
     let active = true;
-    loadClientsPage({ query: search, sort, answer, type }).then(
+    loadClientsPage({ query: search, sort, answer, type }, (paging.page - 1) * paging.size, paging.size).then(
       (page) => active && setLoad({ key, status: "ready", clients: page.rows, total: page.total }),
       () => active && setLoad({ key, status: "error" }),
     );
     return () => {
       active = false;
     };
-  }, [key, search, sort, answer, type]);
+  }, [key, search, sort, answer, type, paging.page, paging.size]);
+
+  /** A change of search, sort or filter starts again at page 1. */
+  const refine = <T,>(apply: (value: T) => void) => (value: T) => {
+    apply(value);
+    if (paging.page !== 1) paging.reset();
+  };
 
   // The tags (names and sizes), for the filter, the badges and the tags manager.
   useEffect(() => {
@@ -84,25 +90,36 @@ export function ClientsPage() {
   }, [attempt]);
 
   const current = load?.key === key ? load : null;
-  const clients = current?.status === "ready" ? current.clients : [];
+  // While the next page comes, the last one stays (dimmed), so the table doesn't jump.
+  const shown = load?.status === "ready" ? load : null;
+  const clients = shown?.clients ?? [];
+  const clientHref = (client: ClientRow) => `/dashboard/client/?email=${encodeURIComponent(client.email)}`;
+  const sessionsText = (client: ClientRow) => (client.sessions === 0 ? c.noSessions : client.sessions === 1 ? c.sessionsOne : fillTemplate(c.sessions, { count: client.sessions }));
+  const activity = (client: ClientRow) =>
+    client.upcoming
+      ? fillTemplate(c.next, { time: formatDateTime(client.upcoming, "en", IST) })
+      : client.lastSession
+        ? fillTemplate(c.last, { time: formatDateTime(client.lastSession, "en", IST) })
+        : null;
+  const showPaid = clients.some((client) => client.paidPaise !== null);
+  /** The tick box while choosing clients to email (those who unsubscribed can't be ticked). */
+  const tick = (client: ClientRow) =>
+    choosing ? (
+      <input
+        type="checkbox"
+        checked={chosen.has(client.email)}
+        disabled={saidNo(client)}
+        onChange={(event) => pick(client.email, event.target.checked)}
+        onClick={(event) => event.stopPropagation()}
+        aria-label={saidNo(client) ? `${client.name}: ${m.notSubscribed}` : fillTemplate(m.pick, { name: client.name })}
+        className="size-5 accent-primary disabled:opacity-30"
+      />
+    ) : null;
   const isSubscribed = (client: ClientRow) => client.answer === "yes";
   /** Unsubscribed: can't be chosen for a campaign. */
   const saidNo = (client: ClientRow) => client.answer === "no";
   const tagsOf = (client: ClientRow) => types.tags.filter((tag) => client.tagIds.includes(tag.id));
   const choosable = clients.filter((client) => !saidNo(client));
-
-  const more = async () => {
-    if (current?.status !== "ready") return;
-    setLoadingMore(true);
-    try {
-      const page = await loadClientsPage(filters, current.clients.length);
-      setLoad((latest) => (latest?.key === key && latest.status === "ready" ? { ...latest, clients: [...latest.clients, ...page.rows], total: page.total } : latest));
-    } catch {
-      toast({ text: content.common.error, tone: "error" });
-    } finally {
-      setLoadingMore(false);
-    }
-  };
 
   const pick = (email: string, on: boolean) => {
     const next = new Set(chosen);
@@ -135,7 +152,7 @@ export function ClientsPage() {
           <input
             type="search"
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => refine(setQuery)(event.target.value)}
             placeholder={c.search}
             aria-label={c.search}
             className="h-12 w-full rounded-full border border-border bg-surface pl-11 pr-4 text-base text-fg placeholder:text-muted/70 focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent/40"
@@ -144,7 +161,7 @@ export function ClientsPage() {
         <ChoiceChips
           label={c.sort.label}
           value={sort}
-          onChange={setSort}
+          onChange={refine(setSort)}
           choices={[
             { value: "recent", label: c.sort.recent },
             ...(isOwner ? [{ value: "paid" as const, label: c.sort.paid }] : []),
@@ -153,7 +170,7 @@ export function ClientsPage() {
         />
         {types.tags.length > 0 ? (
           <span className="relative min-w-0">
-            <select value={type} onChange={(event) => setType(event.target.value)} aria-label={c.types.filter} className={cn(selectClass, "h-10 w-auto max-w-56 rounded-full pl-4 pr-9 font-medium sm:text-sm")}>
+            <select value={type} onChange={(event) => refine(setType)(event.target.value)} aria-label={c.types.filter} className={cn(selectClass, "h-10 w-auto max-w-56 rounded-full pl-4 pr-9 font-medium sm:text-sm")}>
               <option value="">{c.types.all}</option>
               <option value="loyal">{c.types.loyal}</option>
               {types.tags.map((tag) => (
@@ -169,7 +186,7 @@ export function ClientsPage() {
           <ChoiceChips
             label={m.filter.label}
             value={emails}
-            onChange={setEmails}
+            onChange={refine(setEmails)}
             choices={[
               { value: "all", label: m.filter.all },
               { value: "subscribed", label: m.filter.subscribed },
@@ -211,11 +228,11 @@ export function ClientsPage() {
         </div>
       ) : null}
 
-      {!current ? (
+      {!shown && current?.status !== "error" ? (
         <p role="status" className="py-16 text-center text-muted">
           {c.loading}
         </p>
-      ) : current.status === "error" ? (
+      ) : current?.status === "error" ? (
         <div role="alert" className="rounded-3xl border border-border bg-surface p-6 text-center">
           <p className="text-fg">{content.gate.error}</p>
           <Button variant="secondary" className="mt-4" onClick={() => setAttempt((count) => count + 1)}>
@@ -223,30 +240,75 @@ export function ClientsPage() {
             {content.gate.retry}
           </Button>
         </div>
-      ) : clients.length === 0 ? (
+      ) : clients.length === 0 || !shown ? (
         <p className="rounded-3xl border border-dashed border-border px-5 py-12 text-center text-muted">{search ? fillTemplate(c.noMatch, { query: search }) : c.empty}</p>
       ) : (
-        <div>
-          <p className="mb-2 text-sm text-muted">{fillTemplate(c.count, { count: current.total.toLocaleString("en-IN") })}</p>
-          <ul className="divide-y divide-border overflow-hidden rounded-3xl border border-border bg-surface">
+        <div aria-busy={!current} className={cn("transition-opacity", !current && "opacity-60")}>
+          <p className="mb-2 text-sm text-muted">{fillTemplate(c.count, { count: shown.total.toLocaleString("en-IN") })}</p>
+
+          {/* Computers: a table; the whole row opens the client (the name is its link, for the keyboard). */}
+          <div className="hidden overflow-hidden rounded-3xl border border-border bg-surface md:block">
+            <table className="w-full table-fixed text-left text-sm">
+              <thead className="border-b border-border bg-subtle/60 text-xs font-semibold uppercase tracking-wide text-muted">
+                <tr>
+                  {choosing ? <th scope="col" className="w-12 py-3 pl-5" aria-hidden /> : null}
+                  <th scope="col" className="px-5 py-3">{c.columns.client}</th>
+                  <th scope="col" className="w-[14%] px-3 py-3">{c.columns.sessions}</th>
+                  {showPaid ? <th scope="col" className="w-[12%] px-3 py-3 text-right">{c.columns.paid}</th> : null}
+                  <th scope="col" className="w-[24%] px-3 py-3">{c.columns.activity}</th>
+                  <th scope="col" className="w-10 py-3" aria-hidden />
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {clients.map((client) => (
+                  <tr key={client.email} onClick={() => router.push(clientHref(client))} className="cursor-pointer align-middle transition-colors hover:bg-subtle/60">
+                    {choosing ? <td className="py-3 pl-5" title={saidNo(client) ? m.notSubscribed : undefined}>{tick(client)}</td> : null}
+                    <td className="px-5 py-3">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary font-display text-sm font-bold text-on-primary" aria-hidden>
+                          {Array.from(client.name)[0]?.toUpperCase()}
+                        </span>
+                        <span className="min-w-0">
+                          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                            <Link href={clientHref(client)} onClick={(event) => event.stopPropagation()} className="truncate font-semibold text-fg hover:text-accent-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+                              {client.name}
+                            </Link>
+                            {isSubscribed(client) ? <span className="shrink-0 rounded-full bg-emerald-600/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 dark:text-emerald-200">{m.subscribed}</span> : null}
+                            <ClientTypeBadges loyal={client.loyal} tags={tagsOf(client)} labels={c.types} />
+                          </span>
+                          <span className="block truncate text-xs text-muted">{client.email}</span>
+                        </span>
+                      </div>
+                    </td>
+                    <td className="px-3 py-3 text-fg">{sessionsText(client)}</td>
+                    {showPaid ? <td className="px-3 py-3 text-right font-semibold tabular-nums text-fg">{client.paidPaise === null ? null : formatPaise(client.paidPaise, "en")}</td> : null}
+                    <td className={cn("px-3 py-3 text-xs", client.upcoming ? "font-semibold text-emerald-700 dark:text-emerald-300" : "text-muted")}>
+                      {activity(client) ? (
+                        <span className="inline-flex items-center gap-1.5">
+                          <CalendarClock className="size-3.5 shrink-0" aria-hidden />
+                          {activity(client)}
+                        </span>
+                      ) : null}
+                    </td>
+                    <td className="py-3 pr-3">
+                      <ChevronRight className="size-4 text-muted" aria-hidden />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Phones: cards. */}
+          <ul className="divide-y divide-border overflow-hidden rounded-3xl border border-border bg-surface md:hidden">
             {clients.map((client) => (
               <li key={client.email} className="flex items-center">
                 {choosing ? (
-                  <label className="grid shrink-0 place-items-center self-stretch pl-4 sm:pl-5" title={saidNo(client) ? m.notSubscribed : undefined}>
-                    <input
-                      type="checkbox"
-                      checked={chosen.has(client.email)}
-                      disabled={saidNo(client)}
-                      onChange={(event) => pick(client.email, event.target.checked)}
-                      aria-label={saidNo(client) ? `${client.name}: ${m.notSubscribed}` : fillTemplate(m.pick, { name: client.name })}
-                      className="size-5 accent-primary disabled:opacity-30"
-                    />
+                  <label className="grid shrink-0 place-items-center self-stretch pl-4" title={saidNo(client) ? m.notSubscribed : undefined}>
+                    {tick(client)}
                   </label>
                 ) : null}
-                <Link
-                  href={`/dashboard/client/?email=${encodeURIComponent(client.email)}`}
-                  className="group flex min-w-0 flex-1 items-center gap-3 px-4 py-3.5 transition-colors hover:bg-subtle/60 focus-visible:bg-subtle focus-visible:outline-none sm:px-5"
-                >
+                <Link href={clientHref(client)} className="group flex min-w-0 flex-1 items-center gap-3 px-4 py-3.5 transition-colors hover:bg-subtle/60 focus-visible:bg-subtle focus-visible:outline-none">
                   <span className="grid size-11 shrink-0 place-items-center rounded-full bg-primary font-display font-bold text-on-primary" aria-hidden>
                     {Array.from(client.name)[0]?.toUpperCase()}
                   </span>
@@ -257,36 +319,18 @@ export function ClientsPage() {
                       <ClientTypeBadges loyal={client.loyal} tags={tagsOf(client)} labels={c.types} />
                     </span>
                     <span className="block truncate text-sm text-muted">{client.email}</span>
-                    <span className="block text-xs tabular-nums text-muted sm:hidden">
+                    <span className="block text-xs tabular-nums text-muted">
                       {client.paidPaise === null ? null : `${formatPaise(client.paidPaise, "en")} · `}
-                      {client.sessions === 0 ? c.noSessions : client.sessions === 1 ? c.sessionsOne : fillTemplate(c.sessions, { count: client.sessions })}
+                      {sessionsText(client)}
                     </span>
-                  </span>
-                  <span className="hidden shrink-0 text-right text-sm sm:block">
-                    {client.paidPaise === null ? null : <span className="block font-semibold tabular-nums text-fg">{formatPaise(client.paidPaise, "en")}</span>}
-                    <span className="block text-xs text-muted">
-                      {client.sessions === 0 ? c.noSessions : client.sessions === 1 ? c.sessionsOne : fillTemplate(c.sessions, { count: client.sessions })}
-                    </span>
-                  </span>
-                  <span
-                    className={cn(
-                      "hidden w-44 shrink-0 items-center gap-1.5 text-xs md:flex",
-                      client.upcoming ? "font-semibold text-emerald-700 dark:text-emerald-300" : "text-muted",
-                    )}
-                  >
-                    {client.upcoming || client.lastSession ? <CalendarClock className="size-3.5 shrink-0" aria-hidden /> : null}
-                    {client.upcoming
-                      ? fillTemplate(c.next, { time: formatDateTime(client.upcoming, "en", IST) })
-                      : client.lastSession
-                        ? fillTemplate(c.last, { time: formatDateTime(client.lastSession, "en", IST) })
-                        : null}
                   </span>
                   <ChevronRight className="size-4 shrink-0 text-muted transition-transform group-hover:translate-x-0.5" aria-hidden />
                 </Link>
               </li>
             ))}
           </ul>
-          <LoadMore shown={clients.length} total={current.total} more={clients.length < current.total} loading={loadingMore} onMore={() => void more()} />
+
+          <Pager page={paging.page} size={paging.size} total={shown.total} onPage={paging.setPage} onSize={paging.setSize} />
         </div>
       )}
     </div>
