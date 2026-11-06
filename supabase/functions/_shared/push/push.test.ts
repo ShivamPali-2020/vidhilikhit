@@ -99,6 +99,7 @@ describe("the app's notifications", () => {
         SUPABASE_SECRET_KEYS: JSON.stringify({ default: "sb_secret_test" }),
         RAZORPAY_KEY_ID: "rzp_test_key",
         RAZORPAY_KEY_SECRET: "razorpay-secret",
+        PAYMENT_PROVIDER: "razorpay",
         RESEND_API_KEY: "re_test",
         SITE_URL: "https://vidhilikhit.example",
         ...(keys ? { VAPID_PUBLIC_KEY: vapid.publicKey, VAPID_PRIVATE_KEY: vapid.privateKey } : {}),

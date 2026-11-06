@@ -41,7 +41,7 @@ export type BackendEnv = {
    * `SUPABASE_SECRET_KEYS`; it never leaves the backend.
    */
   supabaseSecretKey: string;
-  /** The payment gateway new orders use (`PAYMENT_PROVIDER`: `razorpay`, the default, or `cashfree`; see `payments/index.ts`). */
+  /** The payment gateway new orders use (`PAYMENT_PROVIDER`: `cashfree`, the default, or `razorpay`; see `payments/index.ts`). */
   paymentProvider: string;
   /** Razorpay API keys (`RAZORPAY_KEY_ID` is public; `RAZORPAY_KEY_SECRET` is not). Test keys until launch. */
   razorpayKeyId: string;
@@ -136,7 +136,7 @@ export const readEnv = (source: Record<string, string | undefined>, runtime: str
   marketingDailyLimit: dailyLimit(source.MARKETING_DAILY_LIMIT),
   siteUrl: (source.SITE_URL ?? "").replace(/\/$/, ""),
   supabaseSecretKey: secretKey(source),
-  paymentProvider: (source.PAYMENT_PROVIDER ?? "").trim().toLowerCase() || "razorpay",
+  paymentProvider: (source.PAYMENT_PROVIDER ?? "").trim().toLowerCase() || "cashfree",
   razorpayKeyId: source.RAZORPAY_KEY_ID ?? "",
   razorpayKeySecret: source.RAZORPAY_KEY_SECRET ?? "",
   razorpayWebhookSecret: source.RAZORPAY_WEBHOOK_SECRET ?? "",

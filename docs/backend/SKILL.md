@@ -23,7 +23,7 @@ supabase/functions/
   _shared/jobs.ts   POST /webhooks/<gateway> (/webhooks/cashfree, /webhooks/razorpay) and POST /cron/sweep
   _shared/booking-service.ts  what a booking goes through (shared by the routes above)
   _shared/supabase.ts  REST access with the secret key; who a token belongs to; is_admin(), my_role() (roleOf)
-  _shared/payments/  the payment gateway as a plug-in: provider.ts (the contract), razorpay.ts (orders with manual capture, capture, refunds, Checkout's signature, the webhook), index.ts (which gateway: PAYMENT_PROVIDER) — docs/booking-payments/SKILL.md → Payment providers
+  _shared/payments/  the payment gateway as a plug-in: provider.ts (the contract), razorpay.ts (orders with manual capture, capture, refunds, Checkout's signature, the webhook), cashfree.ts (orders charged at once, refunds, its webhook), index.ts (which gateway: PAYMENT_PROVIDER, Cashfree by default) — docs/booking-payments/SKILL.md → Payment providers
   _shared/push/     the app's notifications: push.ts (who gets what), webpush.ts (encryption + VAPID, Web Crypto only), push-copy.ts (words), routes.ts (/push/subscribe, /push/unsubscribe) — docs/app/SKILL.md
   _shared/marketing/ email marketing: marketing.ts (subscribing from a booking, who a campaign goes to: everyone subscribed or the Loyal clients who said yes, or chosen clients or a tag's, asked or not but never anyone who unsubscribed, worked out when it sends; scheduling, batches within the daily limit, unsubscribe), marketing-email.ts (the email, from the notes editor's text), marketing-copy.ts (words around it, en/hi/mr), routes.ts (/marketing/unsubscribe, /marketing/resubscribe) — docs/dashboard/SKILL.md → Campaigns
   _shared/google.ts  OAuth connect (state signed), busy times, events with Meet links
@@ -79,10 +79,9 @@ Secrets in use:
 - `EMAIL_FROM`: the sender, `Vidhilikhit <no-reply@vidhilikhit.in>` with Brevo (it must be a verified sender there); without it, Resend's test sender.
 - `MARKETING_FROM` (optional): the sender of marketing emails, e.g. `Siddhesh · Vidhilikhit <no-reply@vidhilikhit.in>` (a verified Brevo sender); without it, `EMAIL_FROM`.
 - `MARKETING_DAILY_LIMIT` (optional, default 200): marketing emails per India day at most, so Brevo's free 300 a day leaves room for booking emails; `0` stops them.
-- `PAYMENT_PROVIDER`: `cashfree` or `razorpay` (the default): the gateway until an owner chooses one in Settings (`payment_settings`). Set both gateways' keys to switch freely; booking routes answer 503 when no gateway has its keys, and new orders when the chosen one doesn't.
+- `PAYMENT_PROVIDER`: `cashfree` (the default) or `razorpay`: the gateway until an owner chooses one in Settings (`payment_settings`). Set both gateways' keys to switch freely; booking routes answer 503 when no gateway has its keys, and new orders when the chosen one doesn't.
 - `CASHFREE_CLIENT_ID`, `CASHFREE_CLIENT_SECRET` (also checks Cashfree's webhook signature), `CASHFREE_ENV` (`sandbox` or `production`).
 - `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`: keep them while any Razorpay payment is still to confirm or refund.
-- `PAYMENT_PROVIDER`: the gateway new orders use (`razorpay`, the default and only one so far). An id the backend doesn't know turns payments off. Each payment keeps the gateway it was made with.
 - `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`: the app's notification keys, made by `node scripts/vapid-keys.mjs` (docs/app/SKILL.md). Without them no notification is sent.
 - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`: the calendar's OAuth client (its own Google Cloud project, "Vidhilikhit Calendar"; redirect URI `…/functions/v1/api/google/callback`).
 - `GOOGLE_TOKEN_KEY`: 32 random bytes, base64. It encrypts the saved refresh token (AES-GCM) and signs the connect `state`. Changing it means connecting Google again.

@@ -47,7 +47,7 @@ import type { RenderedEmail } from "./emails/welcome-email.ts";
 import type { BackendEnv } from "./env.ts";
 import { createGoogle } from "./google.ts";
 import type { Fetch } from "./http.ts";
-import { createPaymentProvider, PaymentError, PROVIDER_IDS, providerById, type PaymentProvider, type ProviderRefund } from "./payments/index.ts";
+import { createPaymentProvider, isProviderId, PaymentError, PROVIDER_IDS, providerById, type PaymentProvider, type ProviderRefund } from "./payments/index.ts";
 import type { ClientPushKind, StaffPushKind } from "./push/push-copy.ts";
 import { createMarketing } from "./marketing/marketing.ts";
 import { createPush } from "./push/push.ts";
@@ -168,8 +168,10 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
    * one it was made with (`gatewayOf`).
    */
   const payments = createPaymentProvider(env, fetcher, now);
-  /** One of each gateway, made once (Cashfree keeps its new orders' payment sessions). */
-  const gateways = new Map<string, PaymentProvider>([[payments.id, payments]]);
+  /** A secret naming a gateway the backend doesn't know (a typo) turns payments off. */
+  const secretKnown = isProviderId(env.paymentProvider);
+  /** One of each gateway, made once (Cashfree keeps its new orders' payment sessions); never the typo's stand-in. */
+  const gateways = new Map<string, PaymentProvider>(secretKnown ? [[payments.id, payments]] : []);
   const gatewayById = (id: string): PaymentProvider | null => {
     const known = gateways.get(id) ?? providerById(env, fetcher, id, now);
     if (known) gateways.set(id, known);
@@ -697,8 +699,8 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
   };
 
   return {
-    /** Whether payments can be taken (secret key and the gateway's keys set). */
-    ready: Boolean(env.supabaseUrl && env.supabaseSecretKey && PROVIDER_IDS.some((id) => gatewayById(id)?.configured)),
+    /** Whether payments can be taken (secret key, a known `PAYMENT_PROVIDER`, and a gateway's keys set). */
+    ready: Boolean(env.supabaseUrl && env.supabaseSecretKey && secretKnown && PROVIDER_IDS.some((id) => gatewayById(id)?.configured)),
 
     paymentGateways,
 

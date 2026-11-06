@@ -9,12 +9,12 @@ export { PaymentError, type PaymentAttempt, type PaymentEvent, type PaymentProvi
 
 /** Every gateway the backend knows. A new one: its file, an entry here, its id in `PaymentProviderId`. */
 const PROVIDERS: Record<PaymentProviderId, (env: BackendEnv, fetcher: Fetch, now?: () => number) => PaymentProvider> = {
-  razorpay: createRazorpay,
   cashfree: createCashfree,
+  razorpay: createRazorpay,
 };
 
 /**
- * The gateway new orders use (`PAYMENT_PROVIDER`: Razorpay by default, or Cashfree). An
+ * The gateway new orders use (`PAYMENT_PROVIDER`: Cashfree by default, or Razorpay). An
  * id the backend doesn't know counts as not set up, so no order is made
  * with the wrong gateway.
  */
@@ -22,7 +22,7 @@ export const createPaymentProvider = (env: BackendEnv, fetcher: Fetch, now?: () 
   const provider = providerById(env, fetcher, env.paymentProvider, now);
   if (provider) return provider;
   console.error(`unknown PAYMENT_PROVIDER "${env.paymentProvider}"; payments are off`);
-  return { ...createRazorpay(env, fetcher), configured: false };
+  return { ...createCashfree(env, fetcher), configured: false };
 };
 
 /**

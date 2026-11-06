@@ -30,6 +30,7 @@ const env = readEnv(
     SUPABASE_SECRET_KEYS: JSON.stringify({ default: "sb_secret_test" }),
     RAZORPAY_KEY_ID: "rzp_test_key",
     RAZORPAY_KEY_SECRET: "razorpay-secret",
+    PAYMENT_PROVIDER: "razorpay",
     RAZORPAY_WEBHOOK_SECRET: "webhook-secret",
     GOOGLE_CLIENT_ID: "google-client",
     GOOGLE_CLIENT_SECRET: "google-secret",

@@ -13,6 +13,7 @@ const envWith = (extra: Record<string, string> = {}) =>
       SUPABASE_SECRET_KEYS: JSON.stringify({ default: "sb_secret_test" }),
       RAZORPAY_KEY_ID: "rzp_test_key",
       RAZORPAY_KEY_SECRET: "razorpay-secret",
+      PAYMENT_PROVIDER: "razorpay",
       CRON_SECRET: "cron-secret",
       RESEND_API_KEY: "re_test",
       EMAIL_FROM: "Vidhilikhit <no-reply@vidhilikhit.example>",

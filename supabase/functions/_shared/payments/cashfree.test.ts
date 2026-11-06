@@ -101,6 +101,11 @@ describe("Cashfree's own rules", () => {
     const raw = '{"data":{"refund":{"refund_amount":170.00}}}';
     expect(await webhookSignature("secret", "1785401067911", raw)).toBe(createHmac("sha256", "secret").update(`1785401067911${raw}`).digest("base64"));
   });
+
+  it("is the gateway when PAYMENT_PROVIDER isn't set", () => {
+    expect(readEnv({}, "node").paymentProvider).toBe("cashfree");
+    expect(readEnv({ PAYMENT_PROVIDER: " Razorpay " }, "node").paymentProvider).toBe("razorpay");
+  });
 });
 
 describe("booking with Cashfree", () => {
@@ -272,8 +277,8 @@ describe("booking with Cashfree", () => {
       changedBy: null,
       changedAt: null,
       gateways: [
-        { id: "razorpay", configured: true, canHold: true, live: false },
         { id: "cashfree", configured: true, canHold: false, live: false },
+        { id: "razorpay", configured: true, canHold: true, live: false },
       ],
     } satisfies PaymentGatewaysResponse);
     expect((await gateways("team-token")).status).toBe(403);
