@@ -14,7 +14,8 @@ type ThemeToggleProps = {
 /**
  * One button that switches between light and dark.
  *
- * Until the visitor clicks, the site is light (see `Providers`);
+ * Until the visitor clicks, the site is dark on laptops and light on phones
+ * and tablets (see `Providers`);
  * `resolvedTheme` is the theme showing now. The icon
  * shows the theme a click switches to, and is picked with `dark:` classes so it
  * is right on the first paint, before React loads.

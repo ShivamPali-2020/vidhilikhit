@@ -5,6 +5,7 @@ import { getDashboardContent } from "@/components/dashboard/dashboard.schema";
 import { Providers } from "@/components/common/providers/Providers";
 import { siteConfig } from "@/config/site.config";
 import { fontVariables } from "@/lib/fonts";
+import { deviceThemeScript } from "@/lib/theme/device-theme";
 import { cn } from "@/lib/utils/cn";
 import "../globals.css";
 
@@ -26,9 +27,13 @@ export const metadata: Metadata = {
  */
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   return (
-    // `suppressHydrationWarning`: next-themes adds the theme class before React loads.
+    // `suppressHydrationWarning`: the theme class is added before React loads (`deviceThemeScript`, then next-themes).
     // `overflow-x-clip`: the page itself never scrolls sideways on phones.
     <html lang="en" className={cn(fontVariables, "overflow-x-clip")} suppressHydrationWarning>
+      <head>
+        {/* The device's starting theme (dark on laptops, light on phones), before the first paint. */}
+        <script dangerouslySetInnerHTML={{ __html: deviceThemeScript }} />
+      </head>
       <body className="min-h-dvh bg-bg font-sans text-fg antialiased selection:bg-accent/30">
         <Providers>
           <DashboardShell content={content}>{children}</DashboardShell>

@@ -8,10 +8,12 @@ import { MotionProvider } from "../motion/MotionProvider";
 /**
  * Browser-side providers wrapped around every page.
  *
- * Theme: light ("Dawn") until the visitor picks dark with `ThemeToggle`;
- * their pick is remembered. The device setting isn't followed. `next-themes`
- * sets the `dark` class before the first paint, so there is no flash of the
- * wrong theme on static pages.
+ * Theme: each device starts dark on laptops and light ("Dawn") on phones and
+ * tablets (`deviceThemeScript` in the layouts' `<head>` saves it on the first
+ * visit); the visitor's pick with `ThemeToggle` is remembered. The device's
+ * light/dark setting isn't followed. `next-themes` sets the `dark` class
+ * before the first paint, so there is no flash of the wrong theme on static
+ * pages; light is its fallback when storage is blocked.
  *
  * App: the install prompt and the notifications' service worker (`AppSetup`).
  */

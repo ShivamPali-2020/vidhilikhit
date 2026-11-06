@@ -3,6 +3,7 @@ import { Logo } from "@/components/common/logo/Logo";
 import { StarField } from "@/components/common/StarField";
 import { i18nConfig } from "@/config/i18n.config";
 import { fontVariables } from "@/lib/fonts";
+import { deviceThemeScript } from "@/lib/theme/device-theme";
 import type { Locale } from "@/types";
 import "./globals.css";
 
@@ -19,12 +20,6 @@ const MESSAGES: Record<Locale, { heading: string; link: string }> = {
 };
 
 /**
- * Applies the visitor's saved theme (the same `theme` key next-themes uses),
- * light unless they picked dark — this page has no theme provider.
- */
-const themeScript = `try{if(localStorage.getItem("theme")==="dark")document.documentElement.classList.add("dark")}catch(e){}`;
-
-/**
  * The one 404 page for every unknown URL (served by Cloudflare as `404.html`).
  * It sits outside the language layouts, so it brings its own fonts, styles and theme.
  */
@@ -32,7 +27,8 @@ export default function GlobalNotFound() {
   return (
     <html lang="en" className={fontVariables} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        {/* The visitor's theme, or the device's starting one (this page has no theme provider). */}
+        <script dangerouslySetInnerHTML={{ __html: deviceThemeScript }} />
       </head>
       <body className="relative min-h-dvh bg-bg font-sans text-fg antialiased">
         <main className="relative isolate flex min-h-dvh flex-col items-center justify-center gap-10 overflow-hidden px-6 py-16 text-center">

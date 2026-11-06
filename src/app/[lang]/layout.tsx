@@ -11,6 +11,7 @@ import { fontVariables } from "@/lib/fonts";
 import { getDictionary } from "@/lib/i18n/dictionary";
 import { hasMobileTabBar } from "@/lib/navigation";
 import { buildSiteMetadata } from "@/lib/seo/metadata";
+import { deviceThemeScript } from "@/lib/theme/device-theme";
 import { cn } from "@/lib/utils/cn";
 import "../globals.css";
 
@@ -39,9 +40,13 @@ export default async function LanguageLayout({ children, params }: LayoutProps<"
   const [dict, names] = await Promise.all([getDictionary(lang), getAstroNames(lang)]);
 
   return (
-    // `suppressHydrationWarning`: next-themes adds the theme class before React loads.
+    // `suppressHydrationWarning`: the theme class is added before React loads (`deviceThemeScript`, then next-themes).
     // `overflow-x-clip`: the page itself never scrolls sideways on phones (rows that swipe scroll inside themselves).
     <html lang={lang} className={cn(fontVariables, "overflow-x-clip")} suppressHydrationWarning>
+      <head>
+        {/* The device's starting theme (dark on laptops, light on phones), before the first paint. */}
+        <script dangerouslySetInnerHTML={{ __html: deviceThemeScript }} />
+      </head>
       <body
         className={cn(
           "min-h-dvh bg-bg font-sans text-fg antialiased selection:bg-accent/30",
