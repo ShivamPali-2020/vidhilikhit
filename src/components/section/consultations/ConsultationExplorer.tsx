@@ -6,6 +6,7 @@ import { inViewOnce, riseVariants, staggerVariants } from "@/components/common/m
 import { cn } from "@/lib/utils/cn";
 import type { Locale, ServiceCategory } from "@/types";
 import { ConsultationCard } from "./ConsultationCard";
+import { ConsultationMenu } from "./ConsultationMenu";
 import type { ConsultationCardData, ConsultationLabels } from "./types";
 
 type Filter = ServiceCategory | "all";
@@ -25,13 +26,14 @@ type ConsultationExplorerProps = {
 
 /**
  * Filter chips + consultation cards. Choosing a life area re-reveals the
- * matching cards with a short stagger. In `carousel` layout the cards are a
- * swipeable, snapping row on phones and a grid from `md` up.
+ * matching cards with a short stagger. In `carousel` layout (home) phones get
+ * every consultation at once as a compact menu (`ConsultationMenu`), and the
+ * cards are a grid from `md` up.
  */
 export function ConsultationExplorer({ cards, labels, categories, layout, limit, locale, opening = false }: ConsultationExplorerProps) {
   const [filter, setFilter] = useState<Filter>("all");
-  const visible =
-    filter === "all" ? cards.slice(0, limit ?? cards.length) : cards.filter((card) => card.categories.includes(filter));
+  const matching = filter === "all" ? cards : cards.filter((card) => card.categories.includes(filter));
+  const visible = filter === "all" ? cards.slice(0, limit ?? cards.length) : matching;
   const chips: Filter[] = categories.length > 0 ? ["all", ...categories] : [];
 
   return (
@@ -71,6 +73,11 @@ export function ConsultationExplorer({ cards, labels, categories, layout, limit,
         </div>
       ) : null}
 
+      {layout === "carousel" ? (
+        // Phones: the whole list, short rows (the limit is for the grid of big cards).
+        <ConsultationMenu key={`menu-${filter}`} cards={matching} labels={labels} locale={locale} className="mt-6 md:hidden" />
+      ) : null}
+
       <m.ul
         // A new list per filter, so the matching cards animate in afresh.
         key={filter}
@@ -82,16 +89,12 @@ export function ConsultationExplorer({ cards, labels, categories, layout, limit,
         className={cn(
           opening ? "mt-4 md:mt-8" : "mt-8",
           layout === "carousel"
-            ? "-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-4 pt-3 [scrollbar-width:none] md:mx-0 md:grid md:grid-cols-2 md:gap-6 md:overflow-visible md:px-0 lg:grid-cols-3"
+            ? "hidden gap-6 pt-3 md:grid md:grid-cols-2 lg:grid-cols-3"
             : "grid gap-6 pt-3 sm:grid-cols-2 lg:grid-cols-3",
         )}
       >
         {visible.map((card) => (
-          <m.li
-            key={card.slug}
-            variants={riseVariants}
-            className={cn(layout === "carousel" && "w-[85%] shrink-0 snap-center sm:w-[60%] md:w-auto")}
-          >
+          <m.li key={card.slug} variants={riseVariants}>
             <ConsultationCard card={card} labels={labels} locale={locale} />
           </m.li>
         ))}

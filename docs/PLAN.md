@@ -161,7 +161,7 @@ Order and visibility come from `home.config.ts`; Siddhesh can reorder or hide se
    - Headline "Let the Stars Guide You", two CTAs: *Book a consultation* / *Get free Kundli*.
    - A glass **Quick Kundli** card (name, date, time, place) jumps straight to results.
    - Below it, trust chips with real facts only: **10+ years of practice** · English, हिंदी, मराठी · Sessions on Google Meet · Secure payments by Razorpay.
-2. **Today in the Sky.** A live strip with today's tithi, nakshatra, yoga, sunrise/sunset and Rahu Kaal, calculated in the browser for Pusad or the visitor's city. It's a marquee on mobile. (Astrotalk's fake "Priya just booked…" ticker is deliberately *not* copied.)
+2. **Today in the Sky.** A live strip with today's tithi, nakshatra, yoga, sunrise/sunset and Rahu Kaal, calculated in the browser for Pusad or the visitor's city. On phones all of it sits still on a night-sky panel. (Astrotalk's fake "Priya just booked…" ticker is deliberately *not* copied.)
 3. **Cosmic Toolkit (bento grid).**
    - Asymmetric tiles: a big Kundli tile with a mini chart drawing itself, Kundli Milan with two rings interlocking, Manglik, Panchang, and a Moon-sign finder.
    - Each tile is labelled "Free · PDF".

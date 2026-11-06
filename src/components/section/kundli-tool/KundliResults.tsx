@@ -116,19 +116,20 @@ export function KundliResults({
       </Block>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.1fr_0.9fr]">
-        <div>
+        {/* The card grows to the row's height, with the link under it (not over the next card). */}
+        <div className="flex flex-col">
           <h3 className="sr-only">{labels.manglik.title}</h3>
           <ManglikCard
             result={kundli.manglik}
             labels={labels.manglik}
             names={names}
             heading={labels.manglik.title}
-            className="h-full"
+            className="flex-1"
           />
           <LocalizedLink
             href={manglikHref}
             locale={locale}
-            className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-accent-ink hover:underline"
+            className="mt-3 inline-flex items-center gap-1.5 self-start text-sm font-semibold text-accent-ink hover:underline"
           >
             {content.manglikLink}
             <ArrowRight className="size-4" aria-hidden />

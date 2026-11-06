@@ -82,11 +82,6 @@ const config: Config = {
           from: { transform: "translateY(14px)" },
           to: { transform: "translateY(0)" },
         },
-        // Endless horizontal scroll; the content is rendered twice, so -50% loops seamlessly.
-        marquee: {
-          from: { transform: "translateX(0)" },
-          to: { transform: "translateX(-50%)" },
-        },
         // A line drawing itself (SVG path with pathLength="1" and stroke-dasharray 1).
         draw: {
           from: { strokeDashoffset: "1" },
@@ -161,10 +156,11 @@ const config: Config = {
         "orbit-middle": "orbit 110s linear infinite",
         // Rahu and Ketu move backwards through the zodiac, so their ring turns the other way.
         "orbit-outer": "orbit 170s linear infinite reverse",
-        marquee: "marquee 60s linear infinite",
         "scroll-cue": "scroll-cue 2.2s ease-in-out infinite",
         bloom: "bloom 1.6s cubic-bezier(0.22, 1, 0.36, 1) both",
         glow: "glow 5s ease-in-out infinite",
+        // The header logo's mandala, turning all the while: slow, but clearly moving.
+        "logo-turn": "orbit 24s linear infinite",
         "logo-name": "logo-name 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.35s both",
         "logo-line": "logo-line 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.8s both",
         // Every 9 s after the opening; once, quicker, on hover.

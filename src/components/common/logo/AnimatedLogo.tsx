@@ -23,7 +23,8 @@ type AnimatedLogoProps = {
  * The header's logo, alive. When the page opens, the mandala blooms open
  * within a soft gold glow, the name rises into place from below its line and
  * the tagline slides in after it. Then a band of gold light crosses the name
- * every few seconds while the mandala turns slowly and its glow breathes. On
+ * every few seconds while the mandala keeps turning (a full turn every 24 s,
+ * on phones and computers alike) and its glow breathes. On
  * hover (the parent link is a `group`) the mandala turns a third further and
  * the light crosses at once.
  *
@@ -66,11 +67,11 @@ export function AnimatedLogo({ title, className }: AnimatedLogoProps) {
         </mask>
       </defs>
 
-      {/* The mandala: its glow breathing; it blooms open, turns further on hover, and turns slowly all the while. */}
+      {/* The mandala: its glow breathing; it blooms open, turns further on hover, and keeps turning all the while. */}
       <circle cx={CENTRE} cy={CENTRE} r={CENTRE} fill={`url(#${ref("glow")})`} className="[transform-origin:380px_380px] motion-safe:animate-glow" />
       <g className="[transform-origin:380px_380px] motion-safe:animate-bloom">
         <g className="transition-transform duration-1000 ease-out [transform-origin:380px_380px] motion-safe:group-hover:rotate-[120deg]">
-          <g className="[transform-origin:380px_380px] motion-safe:animate-orbit-slow">
+          <g className="[transform-origin:380px_380px] motion-safe:animate-logo-turn">
             <use href={`${SPRITE}#mark`} width={LOCKUP.height} height={LOCKUP.height} className="text-fg dark:text-brand-gold" />
           </g>
         </g>

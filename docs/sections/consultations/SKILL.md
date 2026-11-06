@@ -19,7 +19,7 @@ Files: `src/components/section/consultations/` — `Consultations.tsx` (server: 
 
 The consultations themselves come from the services catalog (`docs/catalogs/SKILL.md`).
 
-Variants: `carousel` (swipeable snapping row on phones, grid from `md`; home), `grid` (grid everywhere; `/services/`).
+Variants: `carousel` (home: on phones every consultation as a compact menu, `ConsultationMenu.tsx`; a grid of cards from `md`), `grid` (grid everywhere; `/services/`).
 
 ## Behaviour
 
@@ -27,3 +27,4 @@ Variants: `carousel` (swipeable snapping row on phones, grid from `md`; home), `
 - Elsewhere the cards come in when any part of the list is on screen (a share of nine cards stacked on a phone could never be on screen at once, which left the list blank).
 - "Book" opens WhatsApp with a ready message until feature `booking` is on, then `/book/<slug>/`.
 - Featured consultation (`featured: true` in config) gets a gold badge and border.
+- **Phones on home (`ConsultationMenu`)**: every consultation (the `limit` is only for the cards), each a short row: icon, name, price (the sale price beside the crossed-out one during a sale), length, Featured, and the summary in two lines. Tapping a row (anywhere on it; the name is the button, `aria-expanded`) opens the full summary, What you get and Details / Book; one row is open at a time, and it turns the icon to the primary colour.

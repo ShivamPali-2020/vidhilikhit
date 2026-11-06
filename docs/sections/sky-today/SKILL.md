@@ -20,4 +20,4 @@ Values (tithi, nakshatra, yoga, sunrise, sunset, Rahu Kaal) come from the engine
 ## Behaviour
 
 - The HTML carries the build day's values (search engines see real text). 300 ms after load the strip checks today's date at the place and, if it changed, loads the engine and recalculates.
-- Phones: a slow marquee (two copies, the second `aria-hidden`; still with reduced motion). From `md`: a 3- then 6-column grid; times never break inside "4:23 pm".
+- Phones: all six readings sit still on a night-sky panel (`brand-indigo`, gold icons, ivory values), two columns, so nothing moves while it's read. From `md`: light cards in a 3- then 6-column grid; times never break inside "4:23 pm".
