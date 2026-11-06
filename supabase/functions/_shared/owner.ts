@@ -16,12 +16,16 @@ import type {
   RescheduleRequest,
   SendCampaignRequest,
   ShareNotesResponse,
+  ChoosePaymentGatewayRequest,
+  EmailDeliveryResponse,
+  PaymentGatewaysResponse,
   TestCampaignResponse,
   UpdateClientRequest,
   UpdateClientResponse,
 } from "../../../src/types/api.ts";
 import type { BookingService } from "./booking-service.ts";
 import { detailsSchema, PHONE } from "./bookings.ts";
+import { emailDelivery, MESSAGE_ID } from "./emails/send.ts";
 import type { BackendEnv } from "./env.ts";
 import { readState, signState } from "./google.ts";
 import { bearerToken, failure, UUID, type Fetch } from "./http.ts";
@@ -34,6 +38,7 @@ const confirmBody = z.object({ startsAt: z.iso.datetime().optional() }) satisfie
 const rescheduleBody = z.object({ startsAt: z.iso.datetime() }) satisfies z.ZodType<RescheduleRequest>;
 const addMeetBody = z.object({ url: z.string().max(300).optional() }) satisfies z.ZodType<AddMeetRequest>;
 const sendCampaignBody = z.object({ at: z.iso.datetime().optional() }) satisfies z.ZodType<SendCampaignRequest>;
+const gatewayBody = z.object({ provider: z.enum(["razorpay", "cashfree"]) }) satisfies z.ZodType<ChoosePaymentGatewayRequest>;
 const refundBody = z.object({
   amountPaise: z.number().int().min(0).max(10_000_000),
   cancel: z.boolean(),
@@ -197,8 +202,35 @@ export const ownerRoutes = (env: BackendEnv, fetcher: Fetch, service: BookingSer
     if (!c.get("owner")) return c.json(ownersOnly(), 403);
     const id = c.req.param("id");
     if (!UUID.test(id)) return c.json(failure("not_found", "No such campaign."), 404);
-    await service.marketing.test(id, c.get("email"), "");
-    return c.json({ ok: true, to: c.get("email") } satisfies TestCampaignResponse);
+    const sent = await service.marketing.test(id, c.get("email"), "");
+    return c.json({ ok: true, to: c.get("email"), ...sent } satisfies TestCampaignResponse);
+  });
+
+  /** Which payment gateway new orders use, and every gateway with its keys set or not (Settings). */
+  app.get("/payments/gateway", async (c) => {
+    if (!c.get("owner")) return c.json(ownersOnly(), 403);
+    return c.json({ ok: true, ...(await service.paymentGateways()) } satisfies PaymentGatewaysResponse);
+  });
+
+  /** An owner switches the gateway new orders use (Razorpay holds money until confirmed; Cashfree charges at once). */
+  app.post("/payments/gateway", async (c) => {
+    if (!c.get("owner")) return c.json(ownersOnly(), 403);
+    const body = gatewayBody.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json(failure("bad_request", "No such payment gateway."), 400);
+    return c.json({ ok: true, ...(await service.choosePaymentGateway(body.data.provider, c.get("email"))) } satisfies PaymentGatewaysResponse);
+  });
+
+  /** What the email service did with an email it accepted (a campaign's test): its delivery log. */
+  app.get("/campaigns/delivery", async (c) => {
+    if (!c.get("owner")) return c.json(ownersOnly(), 403);
+    const id = c.req.query("id") ?? "";
+    if (!MESSAGE_ID.test(id)) return c.json(failure("bad_request", "No such email."), 400);
+    const delivery = await emailDelivery(env, fetcher, id).catch((error: unknown) => {
+      console.error("delivery log not readable", error);
+      return null;
+    });
+    if (!delivery) return c.json(failure("unavailable", "The email service's log couldn't be read."), 502);
+    return c.json({ ok: true, ...delivery } satisfies EmailDeliveryResponse);
   });
 
   app.post("/bookings/:id/meet", async (c) => {

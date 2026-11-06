@@ -8,6 +8,7 @@ import { loadBooking } from "@/lib/dashboard/dashboard-data";
 import { requestStanding } from "@/lib/dashboard/standing";
 import { firstNameOf } from "@/lib/account/me";
 import { fillTemplate, formatDateTime, formatPaise, formatWeekdayDateTime } from "@/lib/format";
+import { gatewayName } from "@/lib/payments/names";
 import type { BookingHistoryEntry, DashboardBooking, DashboardRefund, RequestStanding } from "@/types";
 import { BookingActions, type ActionResult } from "./BookingActions";
 import { BookingHistory } from "./BookingHistory";
@@ -296,7 +297,7 @@ export function BookingDetail({ serviceNames }: { serviceNames: Record<string, s
               ) : null}
               {booking.payment?.providerPaymentId ? (
                 <div className="flex justify-between gap-3">
-                  <dt className="text-muted">{b.payment.razorpay}</dt>
+                  <dt className="text-muted">{fillTemplate(b.payment.gatewayPayment, { gateway: gatewayName(booking.payment.provider) })}</dt>
                   <dd className="font-mono text-xs text-fg [overflow-wrap:anywhere]">{booking.payment.providerPaymentId}</dd>
                 </div>
               ) : null}

@@ -70,7 +70,7 @@ export const navigationConfig = {
       { icon: "lock", label: "private" },
       { icon: "video", label: "meet" },
       { icon: "languages", label: "languages" },
-      { icon: "shield", label: "razorpay", feature: "booking" },
+      { icon: "shield", label: "payments", feature: "booking" },
     ],
   },
 } as const satisfies NavigationConfig;

@@ -91,7 +91,7 @@
           "open": "Details",
           "cancel": "Cancel booking",
           "cancelTitle": "Cancel this booking?",
-          "cancelRelease": "You haven't been charged yet. The held {amount} is released by itself.",
+          "cancelRelease": "Siddhesh hasn't confirmed it yet, so all {amount} comes back to you.",
           "cancelRefund": "{amount} ({percent}% of your payment) will be refunded to the way you paid.",
           "cancelNoRefund": "It's less than 24 hours away, so cancelling won't refund anything.",
           "cancelLate": "You can move it to another time once, free of charge, instead.",
@@ -128,7 +128,7 @@
             "held": "Paid · on hold until confirmed",
             "charged": "Paid",
             "refunded": "Refunded {amount}",
-            "released": "Released",
+            "released": "Returned",
             "failed": "Payment didn't go through",
             "outside": "Paid to Siddhesh",
             "free": "Free"

@@ -26,6 +26,15 @@ export const hmacHex = async (secret: string, message: string): Promise<string> 
   return toHex(await crypto.subtle.sign("HMAC", key, encoder.encode(message)));
 };
 
+/** HMAC-SHA256 of `message`, as base64 (Cashfree's webhook signature format). */
+export const hmacBase64 = async (secret: string, message: string): Promise<string> => {
+  const key = await crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return toBase64(new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(message))));
+};
+
+/** SHA-256 of `text`, as lowercase hex. */
+export const sha256Hex = async (text: string): Promise<string> => toHex(await crypto.subtle.digest("SHA-256", encoder.encode(text)));
+
 /** Compares two strings in time that doesn't depend on where they differ. */
 export const safeEqual = (a: string, b: string): boolean => {
   if (a.length !== b.length) return false;

@@ -26,7 +26,7 @@ export type BookingStatus =
   | "expired"
   | "cancelled";
 
-/** Where a Razorpay payment stands (`public.payment_status`): held when authorised, charged when captured. */
+/** Where an online payment stands (`public.payment_status`): held when authorised, charged when captured. */
 export type PaymentStatus = "created" | "authorized" | "captured" | "failed" | "refunded";
 
 /** Gender on a profile (`profiles.gender`); Kundli Milan fills the person's own side from it. */
@@ -71,7 +71,7 @@ type BookingRow = {
   calendar_event_id: string | null;
   /** The admin who made it in the dashboard; null when the client booked on the website. */
   made_by: string | null;
-  /** online: Razorpay; outside: paid to Siddhesh directly; free: no charge. */
+  /** online: through the payment gateway; outside: paid to Siddhesh directly; free: no charge. */
   paid_by: BookingPaidBy;
   created_at: string;
   updated_at: string;

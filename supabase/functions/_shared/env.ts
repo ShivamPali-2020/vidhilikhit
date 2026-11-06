@@ -41,13 +41,21 @@ export type BackendEnv = {
    * `SUPABASE_SECRET_KEYS`; it never leaves the backend.
    */
   supabaseSecretKey: string;
-  /** The payment gateway new orders use (`PAYMENT_PROVIDER`, default `razorpay`; see `payments/index.ts`). */
+  /** The payment gateway new orders use (`PAYMENT_PROVIDER`: `razorpay`, the default, or `cashfree`; see `payments/index.ts`). */
   paymentProvider: string;
   /** Razorpay API keys (`RAZORPAY_KEY_ID` is public; `RAZORPAY_KEY_SECRET` is not). Test keys until launch. */
   razorpayKeyId: string;
   razorpayKeySecret: string;
   /** Checks that webhook calls really come from Razorpay (`RAZORPAY_WEBHOOK_SECRET`). */
   razorpayWebhookSecret: string;
+  /**
+   * Cashfree's keys (`CASHFREE_CLIENT_ID`, the App ID; `CASHFREE_CLIENT_SECRET`,
+   * which also signs its webhooks) and which of its environments they're for
+   * (`CASHFREE_ENV`: `sandbox` for test keys, the default, or `production`).
+   */
+  cashfreeClientId: string;
+  cashfreeClientSecret: string;
+  cashfreeEnv: "sandbox" | "production";
   /** The Google OAuth client for the calendar (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`). */
   googleClientId: string;
   googleClientSecret: string;
@@ -132,6 +140,9 @@ export const readEnv = (source: Record<string, string | undefined>, runtime: str
   razorpayKeyId: source.RAZORPAY_KEY_ID ?? "",
   razorpayKeySecret: source.RAZORPAY_KEY_SECRET ?? "",
   razorpayWebhookSecret: source.RAZORPAY_WEBHOOK_SECRET ?? "",
+  cashfreeClientId: (source.CASHFREE_CLIENT_ID ?? "").trim(),
+  cashfreeClientSecret: (source.CASHFREE_CLIENT_SECRET ?? "").trim(),
+  cashfreeEnv: (source.CASHFREE_ENV ?? "").trim().toLowerCase() === "production" ? "production" : "sandbox",
   googleClientId: source.GOOGLE_CLIENT_ID ?? "",
   googleClientSecret: source.GOOGLE_CLIENT_SECRET ?? "",
   googleTokenKey: source.GOOGLE_TOKEN_KEY ?? "",

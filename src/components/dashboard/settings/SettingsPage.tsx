@@ -15,6 +15,7 @@ import { completePhone, phoneCountry, phoneDraft } from "@/lib/phone/phone";
 import { cn } from "@/lib/utils/cn";
 import type { ContentDocument, PhoneDraft } from "@/types";
 import { CalendarCard } from "../CalendarCard";
+import { PaymentGateway } from "./PaymentGateway";
 import { useDashboard } from "../DashboardShell";
 import { usePublish } from "../publish/PublishProvider";
 import { Panel } from "../ui/controls";
@@ -322,6 +323,7 @@ export function SettingsPage() {
         </div>
 
         <div className="space-y-6 lg:sticky lg:top-8">
+          <PaymentGateway />
           <CalendarCard />
           <section className="rounded-3xl border border-border bg-surface p-5">
             <div className="flex items-start gap-3">

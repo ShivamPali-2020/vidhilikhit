@@ -51,9 +51,9 @@ export type AccountBooking = {
   meetUrl: string | null;
   /** While awaiting approval: Siddhesh confirms before this. */
   confirmBy: string | null;
-  /** Its Razorpay payment (held, charged, refunded), when there is one. */
+  /** Its online payment (held, charged, refunded), when there is one. */
   payment: { status: PaymentStatus; refundedPaise: number } | null;
-  /** Online (Razorpay), paid to Siddhesh directly, or free. */
+  /** Online (through the payment gateway), paid to Siddhesh directly, or free. */
   paidBy: BookingPaidBy;
   /** A payment link Siddhesh sent: pay before this to confirm (null otherwise). */
   payBy: string | null;

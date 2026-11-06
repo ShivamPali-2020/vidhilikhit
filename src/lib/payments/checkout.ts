@@ -20,12 +20,13 @@ export type CheckoutOptions = {
   name: string;
   description: string;
   prefill: { name: string; email: string; contact: string };
-  /** The window closes itself when the held time runs out. */
+  /** The window closes itself when the held time runs out (gateways that can). */
   timeoutSeconds: number;
 };
 
 const OPENERS: Record<PaymentProviderId, () => Promise<(options: CheckoutOptions) => Promise<CheckoutOutcome>>> = {
   razorpay: async () => (await import("./razorpay")).openRazorpay,
+  cashfree: async () => (await import("./cashfree")).openCashfree,
 };
 
 /** Opens the gateway's window for an order and waits until the client pays or closes it. Throws if it can't load. */

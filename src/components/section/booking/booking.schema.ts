@@ -153,7 +153,7 @@ export const bookingSchema = z.object({
     /** A payment link Siddhesh sent: "{amount}" in `text` and `button`, "{deadline}", and the Razorpay window's line ("{service}", "{date}"). */
     payLink: z.object({ title: text, text: text, deadline: text, button: text, paying: text, failed: text, checkout: text }),
     timeline: z.object({ paid: text, confirm: text, session: text }),
-    payment: z.object({ held: text, charged: text, refunded: text, released: text, failed: text, pending: text, outside: text, free: text }),
+    payment: z.object({ held: text, charged: text, refunded: text, refunding: text, released: text, failed: text, pending: text, outside: text, free: text }),
     join: text,
     addToCalendar: text,
     account: text,

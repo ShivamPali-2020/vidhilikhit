@@ -11,6 +11,7 @@ import type {
   CreateOwnerBookingRequest,
   CreateOwnerBookingResponse,
   PaymentCheckResponse,
+  PaymentGatewaysResponse,
   PublicBooking,
   RefundRequest,
   SentFile,
@@ -46,7 +47,7 @@ import type { RenderedEmail } from "./emails/welcome-email.ts";
 import type { BackendEnv } from "./env.ts";
 import { createGoogle } from "./google.ts";
 import type { Fetch } from "./http.ts";
-import { createPaymentProvider, PaymentError, providerById, type PaymentProvider, type ProviderRefund } from "./payments/index.ts";
+import { createPaymentProvider, PaymentError, PROVIDER_IDS, providerById, type PaymentProvider, type ProviderRefund } from "./payments/index.ts";
 import type { ClientPushKind, StaffPushKind } from "./push/push-copy.ts";
 import { createMarketing } from "./marketing/marketing.ts";
 import { createPush } from "./push/push.ts";
@@ -105,6 +106,9 @@ export type PaymentRow = {
   failure_reason?: string | null;
 };
 
+/** A payment with its refunds started and not back yet (what the client's page shows). */
+type ShownPayment = PaymentRow & { refunding_paise: number };
+
 /** Something the caller got wrong or can't do now; routes turn it into an error response. */
 export class BookingProblem extends Error {
   constructor(
@@ -158,10 +162,42 @@ const detailsComplete = (asks: ServiceConfig["asks"], details: BookingDetailsInp
  */
 export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () => number = Date.now) => {
   const db = createDb(env, fetcher);
-  /** The gateway new orders use; each payment keeps the one it was made with (`gatewayOf`). */
-  const payments = createPaymentProvider(env, fetcher);
-  const gatewayById = (id: string): PaymentProvider | null => (id === payments.id ? payments : providerById(env, fetcher, id));
+  /**
+   * The gateway the `PAYMENT_PROVIDER` secret names: new orders use it until
+   * an owner chooses one in Settings (`chosenGateway`). Each payment keeps the
+   * one it was made with (`gatewayOf`).
+   */
+  const payments = createPaymentProvider(env, fetcher, now);
+  /** One of each gateway, made once (Cashfree keeps its new orders' payment sessions). */
+  const gateways = new Map<string, PaymentProvider>([[payments.id, payments]]);
+  const gatewayById = (id: string): PaymentProvider | null => {
+    const known = gateways.get(id) ?? providerById(env, fetcher, id, now);
+    if (known) gateways.set(id, known);
+    return known;
+  };
   const gatewayOf = (payment: Pick<PaymentRow, "provider">): PaymentProvider => gatewayById(payment.provider) ?? payments;
+  /** The gateway new orders use: an owner's choice in Settings (`payment_settings`), else the secret's. */
+  const chosenGateway = async () => {
+    // Unreadable (the table not made yet): the secret's gateway, so bookings never stop over it.
+    const [row] = await db.select<{ provider: string; changed_by: string | null; changed_at: string }>("payment_settings?select=provider,changed_by,changed_at").catch((error: unknown) => {
+      console.error("payment_settings not readable", error);
+      return [];
+    });
+    return { gateway: (row && gatewayById(row.provider)) || payments, changedBy: row?.changed_by ?? null, changedAt: row?.changed_at ?? null };
+  };
+  /** Every gateway, as the Settings page shows it, and which new orders use. */
+  const paymentGateways = async (): Promise<Omit<PaymentGatewaysResponse, "ok">> => {
+    const { gateway, changedBy, changedAt } = await chosenGateway();
+    return {
+      current: gateway.id,
+      changedBy,
+      changedAt,
+      gateways: PROVIDER_IDS.flatMap((id) => {
+        const known = gatewayById(id);
+        return known ? [{ id, configured: known.configured, canHold: known.canHold, live: known.live }] : [];
+      }),
+    };
+  };
   const google = createGoogle(env, fetcher, db);
   const content = createContent(db);
   const push = createPush(env, fetcher, db, now);
@@ -201,6 +237,20 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
 
   const bookingById = async (id: string) => (await db.select<BookingRow>(`bookings?select=*&id=eq.${q(id)}`))[0] ?? null;
   const paymentOf = async (bookingId: string) => (await db.select<PaymentRow>(`payments?select=*&booking_id=eq.${q(bookingId)}`))[0] ?? null;
+
+  /** A booking's payment as the client sees it: with what's being refunded and isn't back yet. */
+  const shownPaymentOf = async (bookingId: string): Promise<ShownPayment | null> => {
+    const payment = await paymentOf(bookingId);
+    if (!payment) return null;
+    const pending = await db.select<{ amount_paise: number }>(`refunds?select=amount_paise&payment_id=eq.${q(payment.id)}&status=eq.pending`);
+    return { ...payment, refunding_paise: pending.reduce((sum, row) => sum + row.amount_paise, 0) };
+  };
+
+  /** The booking's page, where a gateway that had to leave the site sends the client back. */
+  const statusPageOf = (booking: BookingRow) => `${env.siteUrl}/${bookingLocale(booking.locale)}/book/status/?id=${booking.id}`;
+
+  /** Who pays, for gateways that want the client's details on the order. */
+  const customerOf = (booking: BookingRow) => ({ name: booking.contact_name, email: booking.contact_email, phone: booking.contact_phone });
 
   const move = async (
     booking: { id: string },
@@ -399,7 +449,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
   const payable = (booking: BookingRow): boolean =>
     booking.status === "held" && booking.made_by !== null && booking.hold_expires_at !== null && Date.parse(booking.hold_expires_at) > now();
 
-  const toPublic = (booking: BookingRow, payment: PaymentRow | null): PublicBooking => ({
+  const toPublic = (booking: BookingRow, payment: ShownPayment | PaymentRow | null): PublicBooking => ({
     id: booking.id,
     reference: booking.reference,
     serviceSlug: booking.service_slug,
@@ -410,7 +460,14 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
     meetUrl: booking.status === "confirmed" ? booking.meet_url : null,
     holdExpiresAt: booking.status === "held" ? booking.hold_expires_at : null,
     confirmBy: booking.status === "awaiting_approval" ? booking.confirm_by : null,
-    payment: payment ? { status: payment.status, refundedPaise: payment.refunded_paise, failureReason: payment.failure_reason ?? null } : null,
+    payment: payment
+      ? {
+          status: payment.status,
+          refundedPaise: payment.refunded_paise,
+          refundingPaise: "refunding_paise" in payment ? payment.refunding_paise : 0,
+          failureReason: payment.failure_reason ?? null,
+        }
+      : null,
     paidBy: booking.paid_by,
     payLink: payable(booking),
   });
@@ -418,7 +475,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
   const publicById = async (id: string): Promise<PublicBooking> => {
     const booking = await bookingById(id);
     if (!booking) throw new BookingProblem(404, "not_found", "No such booking.");
-    return toPublic(booking, await paymentOf(id));
+    return toPublic(booking, await shownPaymentOf(id));
   };
 
   /** Records a refund (new or updated); once processed, updates the payment's total and settles the booking. */
@@ -456,7 +513,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
   /** Refunds part or all of a charged payment and records it. */
   const refund = async (booking: BookingRow, payment: PaymentRow, amountPaise: number, reason: string) => {
     if (!payment.provider_payment_id) throw new BookingProblem(409, "no_payment", "This booking has no charged payment.");
-    const result = await gatewayOf(payment).refund(payment.provider_payment_id, amountPaise, { booking_id: booking.id, reason });
+    const result = await gatewayOf(payment).refund({ orderId: payment.provider_order_id, paymentId: payment.provider_payment_id }, amountPaise, { booking_id: booking.id, reason });
     // Recorded against the payment we refunded, whatever the gateway's reply says.
     await settleRefund(payment.provider, { ...result, paymentId: payment.provider_payment_id }, reason);
   };
@@ -556,7 +613,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
     await emailOwners((locale) => ownerPaidEmail({ ...ctx, locale }), `owner-paid-${moved.id}`);
     await notifyClient(moved, "confirmed");
     await notifyStaff(moved, "paid");
-    return toPublic(moved, await paymentOf(moved.id));
+    return toPublic(moved, await shownPaymentOf(moved.id));
   };
 
   const paymentByOrder = async (provider: string, orderId: string) =>
@@ -606,7 +663,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
         await send(moved.contact_email, bookingReceivedEmail(ctx), `received-${moved.id}`);
         await emailOwners((locale) => ownerNewBookingEmail({ ...ctx, locale, taken }), `owner-new-${moved.id}`);
         await notifyStaff(moved, "request");
-        return toPublic(moved, await paymentOf(moved.id));
+        return toPublic(moved, await shownPaymentOf(moved.id));
       }
     }
     return publicById(booking.id);
@@ -641,7 +698,18 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
 
   return {
     /** Whether payments can be taken (secret key and the gateway's keys set). */
-    ready: Boolean(env.supabaseUrl && env.supabaseSecretKey && payments.configured),
+    ready: Boolean(env.supabaseUrl && env.supabaseSecretKey && PROVIDER_IDS.some((id) => gatewayById(id)?.configured)),
+
+    paymentGateways,
+
+    /** An owner chooses the gateway new orders use (only one whose keys are set). Orders made before keep theirs. */
+    choosePaymentGateway: async (id: string, email: string): Promise<Omit<PaymentGatewaysResponse, "ok">> => {
+      const gateway = gatewayById(id);
+      if (!gateway) throw new BookingProblem(400, "bad_request", "No such payment gateway.");
+      if (!gateway.configured) throw new BookingProblem(409, "not_configured", "This gateway's keys aren't set on the backend yet.");
+      await db.upsert("payment_settings", { id: true, provider: gateway.id, changed_by: email.slice(0, 254), changed_at: iso(now()) });
+      return paymentGateways();
+    },
 
     /** The app's notifications (the subscribe routes). */
     push,
@@ -667,6 +735,8 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
     createOrder: async (input: CreateOrderRequest, userId: string | null): Promise<CreateOrderResponse> => {
       const service = await serviceOf(input.service);
       if (!service) throw new BookingProblem(404, "unknown_service", "No such consultation.");
+      const { gateway } = await chosenGateway();
+      if (!gateway.configured) throw new BookingProblem(503, "not_configured", "Online booking isn't set up yet.");
       if (!detailsComplete(service.asks, input.details)) throw new BookingProblem(400, "missing_details", "Some details are missing.");
 
       await db.rpc("expire_stale_holds");
@@ -696,24 +766,27 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
 
       let orderId: string;
       try {
-        ({ orderId } = await payments.createOrder({
+        ({ orderId } = await gateway.createOrder({
           amountPaise,
           receipt: booking.reference,
           notes: { booking_id: booking.id, reference: booking.reference, service: service.slug },
           holdForMinutes: rules.captureWindowMinutes,
+          payBy: booking.hold_expires_at ?? iso(now() + rules.holdMinutes * MINUTE),
+          customer: customerOf(booking),
+          returnUrl: statusPageOf(booking),
         }));
       } catch (error) {
-        console.error(`${payments.id} order failed`, error);
+        console.error(`${gateway.id} order failed`, error);
         await move(booking, ["held"], "expired", "order_failed", { note: error instanceof Error ? error.message.slice(0, 400) : undefined });
         throw new BookingProblem(502, "payment_unavailable", "Payments are unavailable right now. Please try again.");
       }
-      await db.insert("payments", { booking_id: booking.id, provider: payments.id, provider_order_id: orderId, amount_paise: amountPaise, status: "created" });
+      await db.insert("payments", { booking_id: booking.id, provider: gateway.id, provider_order_id: orderId, amount_paise: amountPaise, status: "created" });
 
       return {
         ok: true,
         bookingId: booking.id,
         reference: booking.reference,
-        checkout: payments.checkout(orderId),
+        checkout: await gateway.checkout(orderId),
         amountPaise,
         currency: "INR",
         holdExpiresAt: booking.hold_expires_at ?? iso(now()),
@@ -808,7 +881,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       const ctx = await context(updated);
       await emailOwners((locale) => ownerDetailsChangedEmail({ ...ctx, locale }), `details-${updated.id}-${now()}`);
       await notifyStaff(updated, "details");
-      return toPublic(updated, await paymentOf(updated.id));
+      return toPublic(updated, await shownPaymentOf(updated.id));
     },
 
     /**
@@ -854,7 +927,8 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       await send(booking.contact_email, bookingCancelledEmail({ ...ctx, terms: told }), `cancelled-${booking.id}`);
       await emailOwners((locale) => ownerCancelledEmail({ ...ctx, locale, returnedPaise: terms.amountPaise }), `owner-cancelled-${booking.id}`);
       await notifyStaff(booking, "cancelled");
-      return { booking: await publicById(booking.id), terms };
+      // What actually happened: a request charged at once (a gateway that can't hold) was refunded, not released.
+      return { booking: await publicById(booking.id), terms: told };
     },
 
     /** Open times for a consultation as the owner sees them (no minimum notice, further ahead), for booking it himself. */
@@ -887,6 +961,8 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       }
       const link = input.payment.kind === "link" ? input.payment : null;
       const payBy = link ? Date.parse(link.payBy) : 0;
+      const gateway = link ? (await chosenGateway()).gateway : payments;
+      if (link && !gateway.configured) throw new BookingProblem(503, "not_configured", "Online payments aren't set up yet.");
       if (link && (!(payBy >= now() + 10 * MINUTE) || payBy > start)) {
         throw new BookingProblem(400, "bad_deadline", "The time to pay by must be at least 10 minutes away, and before the session.");
       }
@@ -927,20 +1003,23 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
 
       if (link) {
         try {
-          const { orderId } = await payments.createOrder({
+          const { orderId } = await gateway.createOrder({
             amountPaise,
             receipt: booking.reference,
             notes: { booking_id: booking.id, reference: booking.reference, service: service.slug },
             holdForMinutes: rules.captureWindowMinutes,
+            payBy: iso(payBy),
+            customer: customerOf(booking),
+            returnUrl: statusPageOf(booking),
           });
-          await db.insert("payments", { booking_id: booking.id, provider: payments.id, provider_order_id: orderId, amount_paise: amountPaise, status: "created" });
+          await db.insert("payments", { booking_id: booking.id, provider: gateway.id, provider_order_id: orderId, amount_paise: amountPaise, status: "created" });
         } catch (error) {
-          console.error(`${payments.id} order failed`, error);
+          console.error(`${gateway.id} order failed`, error);
           await move(booking, ["held"], "cancelled", "order_failed", { note: error instanceof Error ? error.message.slice(0, 400) : undefined });
           throw new BookingProblem(502, "payment_unavailable", "The payment link couldn't be made. Please try again.");
         }
         if (input.notify) await send(booking.contact_email, paymentLinkEmail(await context(booking)), `paylink-${booking.id}`);
-        return { booking: toPublic(booking, await paymentOf(booking.id)) };
+        return { booking: toPublic(booking, await shownPaymentOf(booking.id)) };
       }
 
       const { calendar, patch } = await calendarFor(booking, start, end);
@@ -962,7 +1041,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
         throw new BookingProblem(409, "not_payable", "This booking can't be paid now.");
       }
       return {
-        checkout: gatewayOf(payment).checkout(payment.provider_order_id),
+        checkout: await gatewayOf(payment).checkout(payment.provider_order_id),
         amountPaise: payment.amount_paise,
         currency: "INR",
         holdExpiresAt: booking.hold_expires_at ?? iso(now()),
@@ -1052,7 +1131,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       if (!moved) throw new BookingProblem(409, "not_awaiting", "This booking just changed. Please reload.");
       await send(moved.contact_email, bookingConfirmedEmail({ ...(await context(moved)), previous: moving ? booking.starts_at : undefined }), `confirmed-${moved.id}`);
       await notifyClient(moved, "confirmed");
-      return { booking: toPublic(moved, await paymentOf(moved.id)), calendar };
+      return { booking: toPublic(moved, await shownPaymentOf(moved.id)), calendar };
     },
 
     /**
@@ -1098,7 +1177,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       await db.insert("booking_events", { booking_id: booking.id, kind: "meet_added", from_status: "confirmed", to_status: "confirmed" });
       await send(updated.contact_email, meetLinkEmail(await context(updated)), `meet-${updated.id}`);
       await notifyClient(updated, "meet");
-      return { booking: toPublic(updated, await paymentOf(updated.id)), calendar: pasted ? "pasted" : "added" };
+      return { booking: toPublic(updated, await shownPaymentOf(updated.id)), calendar: pasted ? "pasted" : "added" };
     },
 
     /**
@@ -1146,7 +1225,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       }
       await send(moved.contact_email, bookingMovedEmail({ ...(await context(moved)), previous: booking.starts_at }), `moved-${moved.id}-${start}`);
       await notifyClient(moved, "moved");
-      return { booking: toPublic(moved, await paymentOf(moved.id)), calendar };
+      return { booking: toPublic(moved, await shownPaymentOf(moved.id)), calendar };
     },
 
     /**

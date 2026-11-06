@@ -52,9 +52,9 @@ Without it, Publish still makes the content live for the backend (prices), and t
 | `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` / `_BING_SITE_VERIFICATION` | empty | the `content` of the Search Console / Bing meta tag (optional) |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | test pair's public key | prod pair's public key (each environment its own; `node scripts/vapid-keys.mjs`, docs/app/SKILL.md). Empty: notifications off |
 
-Secrets (Supabase secret key, Razorpay key secret and webhook secret, Resend key, Google client secrets, `GOOGLE_TOKEN_KEY`, `CRON_SECRET`) live only in Supabase secrets — never in `.env*` files that ship, never in chat. To set several at once, put them in a file **outside the repo** and run `npx supabase secrets set --env-file <file> --project-ref jvafbdaadvygldiergic`, then delete the file. The full list is in `docs/backend/SKILL.md`.
+Secrets (Supabase secret key, Cashfree's secret key, Razorpay key secret and webhook secret, Resend key, Google client secrets, `GOOGLE_TOKEN_KEY`, `CRON_SECRET`) live only in Supabase secrets — never in `.env*` files that ship, never in chat. To set several at once, put them in a file **outside the repo** and run `npx supabase secrets set --env-file <file> --project-ref jvafbdaadvygldiergic`, then delete the file. The full list is in `docs/backend/SKILL.md`.
 
-`NEXT_PUBLIC_SITE_ENV` also switches online booking: on in `preview` (Razorpay test keys), off in `production` until launch (`features.config.ts`).
+`NEXT_PUBLIC_SITE_ENV` also switches online booking: on in `preview` (the gateway's test keys), off in `production` until launch (`features.config.ts`).
 
 ## Backend
 
@@ -68,7 +68,12 @@ Secrets (Supabase secret key, Razorpay key secret and webhook secret, Resend key
 - [ ] Google Search Console (domain property for vidhilikhit.in) + Bing Webmaster Tools: verify (DNS record, or the `NEXT_PUBLIC_*_SITE_VERIFICATION` tags), submit `/sitemap.xml`, request indexing of `/en/`, `/hi/`, `/mr/`.
 - [ ] Google Business Profile "Vidhilikhit by Nakshatra Astrology" (Pusad) with the site link; add social profiles to `siteConfig.social`.
 - [x] `public/_redirects` for every old Wix URL (301) — done in Phase 1; re-check against the Wix sitemap at launch.
-- [ ] Razorpay live keys (Siddhesh's account, KYC done): swap `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET`, add the live webhook (same URL, events incl. **`payment.authorized`**, new `RAZORPAY_WEBHOOK_SECRET`), test a real cancellation, then set `booking: true` in `features.config.ts`.
+- [ ] Cashfree (`docs/booking-payments/SKILL.md` → Cashfree), first with sandbox keys, then live (Siddhesh's account, KYC done):
+  1. Put `PAYMENT_PROVIDER=cashfree`, `CASHFREE_CLIENT_ID`, `CASHFREE_CLIENT_SECRET` and `CASHFREE_ENV` (`sandbox`, later `production`) in a file outside the repo; `npx supabase secrets set --env-file <file> --project-ref jvafbdaadvygldiergic`; delete the file; `npm run functions:deploy`.
+  2. Cashfree dashboard → Payment Gateway → Developers → Webhooks: add `https://jvafbdaadvygldiergic.supabase.co/functions/v1/api/webhooks/cashfree`, version **2025-01-01**, events: payment success, failed, user dropped, refund (and auto refund).
+  3. Developers → Whitelisting: add the website's domain (the workers.dev preview now, `vidhilikhit.in` at launch), or the payment window won't open in production.
+  4. Book, pay, decline and cancel once each with test payments; in production, once with a real small payment, then set `booking: true` in `features.config.ts`.
+  - (Razorpay instead: swap `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET`, add the live webhook with **`payment.authorized`**, new `RAZORPAY_WEBHOOK_SECRET`, `PAYMENT_PROVIDER=razorpay`.)
 - [ ] Siddhesh connects his own Google Calendar in the dashboard (replacing the developer's), and becomes the owner in `admin_emails`.
 - [ ] Brevo: `vidhilikhit.in` authenticated, sender `no-reply@vidhilikhit.in`, Supabase SMTP and the backend's `BREVO_API_KEY` / `EMAIL_FROM` set (`docs/supabase/SKILL.md` step 3); Google OAuth app for sign-in published.
 - [ ] Marketing emails: optionally `MARKETING_FROM` (a verified Brevo sender) and `MARKETING_DAILY_LIMIT` (default 200, under Brevo's 300 a day); docs/backend/SKILL.md.

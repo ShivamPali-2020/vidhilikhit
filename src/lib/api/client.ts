@@ -1,6 +1,10 @@
 import { getPublicEnv } from "@/config/env";
 import type {
   CampaignActionResponse,
+  ChoosePaymentGatewayRequest,
+  EmailDeliveryResponse,
+  PaymentGatewaysResponse,
+  PaymentProviderId,
   SendCampaignRequest,
   SubscriptionRequest,
   SubscriptionResponse,
@@ -155,4 +159,11 @@ export const api = {
   cancelCampaign: (id: string, token: string) => post<CampaignActionResponse>(`/admin/campaigns/${id}/cancel`, {}, token),
   /** Owners: the campaign to their own inbox, as a test. */
   testCampaign: (id: string, token: string) => post<TestCampaignResponse>(`/admin/campaigns/${id}/test`, {}, token),
+  /** Which payment gateway new orders use, and each gateway's state (owners). */
+  paymentGateways: (token: string) => request<PaymentGatewaysResponse>("/admin/payments/gateway", { headers: auth(token) }),
+  choosePaymentGateway: (provider: PaymentProviderId, token: string) =>
+    post<PaymentGatewaysResponse>("/admin/payments/gateway", { provider } satisfies ChoosePaymentGatewayRequest, token),
+  /** What the email service did with an email it accepted (a campaign's test). */
+  emailDelivery: (messageId: string, token: string) =>
+    request<EmailDeliveryResponse>(`/admin/campaigns/delivery?id=${encodeURIComponent(messageId)}`, { headers: auth(token) }),
 };

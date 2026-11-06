@@ -17,6 +17,7 @@ import type { ClientSummary, ClientTypes } from "@/types";
 import { useDashboard } from "../DashboardShell";
 import { IST } from "../parts";
 import { ChoiceChips } from "../ui/controls";
+import type { Person } from "../campaigns/ClientPicker";
 import { ClientTypeBadges } from "./ClientTypes";
 import { TagsManager } from "./TagsManager";
 import { useToast } from "../ui/Toaster";
@@ -170,7 +171,15 @@ export function ClientsPage() {
         ) : null}
       </div>
 
-      {isOwner && load.status === "ready" ? <TagsManager types={load.types} onChange={(types) => setLoad({ ...load, types })} /> : null}
+      {isOwner && load.status === "ready" ? (
+        <TagsManager
+          types={load.types}
+          onChange={(types) => setLoad({ ...load, types })}
+          people={load.clients
+            .map((client): Person => ({ email: client.email, name: client.name, answer: load.subscribed.has(client.email) ? "yes" : load.saidNo.has(client.email) ? "no" : "notAsked" }))
+            .sort((a, b) => a.name.localeCompare(b.name))}
+        />
+      ) : null}
 
       {isOwner && load.status === "ready" && load.clients.length > 0 ? (
         <div className="flex flex-wrap items-center gap-2 rounded-3xl border border-border bg-surface p-3 pl-4">

@@ -1,3 +1,4 @@
+import type { DeliveryEventKind } from "../../../../src/types/api.ts";
 import type { BackendEnv } from "../env.ts";
 import type { Fetch } from "../http.ts";
 import type { RenderedEmail } from "./welcome-email.ts";
@@ -67,7 +68,7 @@ export const sendEmailWithReason = async (
   email: RenderedEmail,
   key: string,
   options: SendOptions = {},
-): Promise<{ ok: true } | { ok: false; reason: string }> => {
+): Promise<{ ok: true; id: string | null } | { ok: false; reason: string }> => {
   const provider = emailProvider(env);
   if (!provider) return { ok: false, reason: "No email service is set up (BREVO_API_KEY or RESEND_API_KEY)." };
   if (!to) return { ok: false, reason: "No email address to send to." };
@@ -106,9 +107,69 @@ export const sendEmailWithReason = async (
       console.error(`email ${key} failed (${provider}): ${response.status} ${text}`);
       return { ok: false, reason: `${provider === "brevo" ? "Brevo" : "Resend"}: ${reasonFrom(response.status, text)}` };
     }
-    return { ok: true };
+    // The service's id for the email (Brevo: `messageId`; Resend: `id`), to look up what became of it.
+    const sent = (await response.json().catch(() => ({}))) as { messageId?: string; id?: string };
+    return { ok: true, id: sent.messageId ?? sent.id ?? null };
   } catch (error) {
     console.error(`email ${key} failed (${provider})`, error);
     return { ok: false, reason: `The email service couldn't be reached${error instanceof Error ? `: ${error.message}` : ""}`.slice(0, 300) };
   }
+};
+
+
+/** Brevo's event names (and Resend's last event) in ours (`DeliveryEventKind`); others are left out. */
+const DELIVERY_EVENTS: Record<string, DeliveryEventKind> = {
+  requests: "accepted",
+  sent: "accepted",
+  delivered: "delivered",
+  deferred: "deferred",
+  delivery_delayed: "deferred",
+  softBounces: "bounced",
+  hardBounces: "bounced",
+  bounces: "bounced",
+  bounced: "bounced",
+  blocked: "blocked",
+  spam: "spam",
+  complained: "spam",
+  invalid: "invalid",
+  opened: "opened",
+  unique_opened: "opened",
+  error: "error",
+};
+
+/** An id the services give (Brevo: `<…@…>`; Resend: a uuid), checked before it goes into a URL. */
+export const MESSAGE_ID = /^[A-Za-z0-9<>@._+-]{3,200}$/;
+
+/**
+ * What the email service did with one email it accepted: Brevo's log for
+ * that message (accepted, delivered, delayed, bounced or blocked, with the
+ * receiving server's reason), or Resend's last event. Oldest first. Null when
+ * the service can't be asked. For owners debugging a campaign's test email.
+ */
+export const emailDelivery = async (
+  env: BackendEnv,
+  fetcher: Fetch,
+  id: string,
+): Promise<{ provider: "brevo" | "resend"; events: { kind: DeliveryEventKind; reason: string | null; at: string }[] } | null> => {
+  const provider = emailProvider(env);
+  if (!provider || !MESSAGE_ID.test(id)) return null;
+  if (provider === "brevo") {
+    const response = await fetcher(`https://api.brevo.com/v3/smtp/statistics/events?messageId=${encodeURIComponent(id)}&days=7&limit=50&sort=asc`, {
+      headers: { "api-key": env.brevoApiKey, Accept: "application/json" },
+    });
+    if (!response.ok) return null;
+    const { events = [] } = (await response.json()) as { events?: { event: string; reason?: string | null; date: string }[] };
+    return {
+      provider,
+      events: events
+        .filter((event) => DELIVERY_EVENTS[event.event])
+        .map((event) => ({ kind: DELIVERY_EVENTS[event.event]!, reason: event.reason?.trim().slice(0, 300) || null, at: event.date }))
+        .sort((a, b) => Date.parse(a.at) - Date.parse(b.at)),
+    };
+  }
+  const response = await fetcher(`https://api.resend.com/emails/${encodeURIComponent(id)}`, { headers: { Authorization: `Bearer ${env.resendApiKey}` } });
+  if (!response.ok) return null;
+  const email = (await response.json()) as { last_event?: string; created_at?: string };
+  const kind = DELIVERY_EVENTS[email.last_event ?? ""];
+  return { provider, events: kind ? [{ kind, reason: null, at: email.created_at ?? new Date().toISOString() }] : [] };
 };

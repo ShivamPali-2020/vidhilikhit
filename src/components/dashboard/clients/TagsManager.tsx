@@ -1,33 +1,79 @@
 "use client";
 
-import { Check, PencilLine, Tags, Trash2 } from "lucide-react";
+import { Check, ChevronDown, Loader2, PencilLine, Plus, Tags, Trash2, Users } from "lucide-react";
 import { AnimatePresence, m } from "motion/react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Button } from "@/components/common/Button";
 import { fieldClass } from "@/components/common/form/styles";
-import { deleteTag, isDuplicate, renameTag } from "@/lib/dashboard/client-types-data";
+import { createTag, deleteTag, isDuplicate, renameTag, tagClient, untagClient } from "@/lib/dashboard/client-types-data";
 import { fillTemplate } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
 import type { ClientTag, ClientTypes } from "@/types";
+import { ClientPicker, type Person } from "../campaigns/ClientPicker";
 import { useDashboard } from "../DashboardShell";
 import { useToast } from "../ui/Toaster";
 
+type TagsManagerProps = {
+  types: ClientTypes;
+  onChange: (next: ClientTypes) => void;
+  /** Everyone who can be put in a tag, with what they said about marketing emails. */
+  people: readonly Person[];
+};
+
 /**
- * Owners, on the Clients page: **Tags (N)** opens the list of tags with how
- * many clients have each, to rename or remove one (asked first; it comes off
- * every client, and campaigns to it go to nobody). Tags are added on a
- * client's page.
+ * Owners, on the Clients page: **Tags (N)** opens the tags. Make one (a name;
+ * the same name in other capitals is refused), tick who's in each (the
+ * client picker, saved at once), rename, or remove one (asked first; it
+ * comes off every client, and campaigns to it go to nobody). Tags can also
+ * be added on a client's page and in a campaign.
  */
-export function TagsManager({ types, onChange }: { types: ClientTypes; onChange: (next: ClientTypes) => void }) {
+export function TagsManager({ types, onChange, people }: TagsManagerProps) {
   const { content } = useDashboard();
   const t = content.clients.types;
   const toast = useToast();
+  const newId = useId();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
   const [removing, setRemoving] = useState<ClientTag | null>(null);
   const [busy, setBusy] = useState(false);
+  const [newName, setNewName] = useState("");
+  /** The tag whose clients are shown, and the client being saved into or out of it. */
+  const [members, setMembers] = useState<string | null>(null);
+  const [saving, setSaving] = useState<string | null>(null);
 
-  const count = (tag: ClientTag) => [...types.members.values()].filter((ids) => ids.includes(tag.id)).length;
+  const emailsIn = (tag: ClientTag) => new Set([...types.members].filter(([, ids]) => ids.includes(tag.id)).map(([email]) => email));
+
+  const create = async () => {
+    const name = newName.trim();
+    if (!name) return;
+    setBusy(true);
+    try {
+      const tag = await createTag(name);
+      onChange({ ...types, tags: [...types.tags, tag].sort((a, b) => a.name.localeCompare(b.name)) });
+      setNewName("");
+      setMembers(tag.id);
+      toast({ text: fillTemplate(t.made, { tag: tag.name }) });
+    } catch (error) {
+      toast({ text: isDuplicate(error) ? t.tagExists : content.common.error, tone: "error" });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** Puts a client in a tag or takes them out, saved at once. */
+  const pick = async (tag: ClientTag, email: string, on: boolean) => {
+    setSaving(email);
+    try {
+      if (on) await tagClient(tag.id, email);
+      else await untagClient(tag.id, email);
+      const ids = types.members.get(email) ?? [];
+      onChange({ ...types, members: new Map(types.members).set(email, on ? [...ids, tag.id] : ids.filter((id) => id !== tag.id)) });
+    } catch {
+      toast({ text: content.common.error, tone: "error" });
+    } finally {
+      setSaving(null);
+    }
+  };
 
   const rename = async () => {
     if (!editing?.name.trim()) return;
@@ -76,9 +122,33 @@ export function TagsManager({ types, onChange }: { types: ClientTypes; onChange:
           >
             <p className="font-display text-lg font-semibold text-fg">{t.manageTitle}</p>
             <p className="mt-1 text-sm text-muted">{types.tags.length === 0 ? t.manageEmpty : t.manageText}</p>
+            <form
+              className="mt-3 flex flex-wrap items-center gap-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void create();
+              }}
+            >
+              <label htmlFor={newId} className="sr-only">
+                {t.newTagName}
+              </label>
+              <input
+                id={newId}
+                value={newName}
+                maxLength={40}
+                onChange={(event) => setNewName(event.target.value)}
+                placeholder={t.newPlaceholder}
+                className={cn(fieldClass, "mt-0 max-w-64 flex-1 basis-40 py-0 [&:not(textarea)]:h-10")}
+              />
+              <Button type="submit" className="h-10 px-4" disabled={busy || !newName.trim()}>
+                {busy && newName.trim() ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Plus className="size-4" aria-hidden />}
+                {t.create}
+              </Button>
+            </form>
             <ul className="mt-3 divide-y divide-border">
               {types.tags.map((tag) => {
-                const members = count(tag);
+                const inTag = emailsIn(tag);
+                const shown = members === tag.id;
                 return (
                   <li key={tag.id} className="py-2.5">
                     {editing?.id === tag.id ? (
@@ -109,8 +179,17 @@ export function TagsManager({ types, onChange }: { types: ClientTypes; onChange:
                       <div className="flex items-center gap-2">
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm font-semibold text-fg">{tag.name}</span>
-                          <span className="block text-xs text-muted">{members === 1 ? t.membersOne : fillTemplate(t.members, { count: members })}</span>
+                          <span className="block text-xs text-muted">{inTag.size === 1 ? t.membersOne : fillTemplate(t.members, { count: inTag.size })}</span>
                         </span>
+                        <button
+                          type="button"
+                          onClick={() => setMembers(shown ? null : tag.id)}
+                          aria-expanded={shown}
+                          aria-label={fillTemplate(t.whoIn, { tag: tag.name, count: inTag.size })}
+                          className={cn("grid size-9 place-items-center rounded-full hover:bg-subtle hover:text-fg", shown ? "bg-subtle text-fg" : "text-muted")}
+                        >
+                          <Users className="size-4" aria-hidden />
+                        </button>
                         <button
                           type="button"
                           onClick={() => setEditing({ id: tag.id, name: tag.name })}
@@ -129,6 +208,16 @@ export function TagsManager({ types, onChange }: { types: ClientTypes; onChange:
                         </button>
                       </div>
                     )}
+                    {shown ? (
+                      <div className="mt-2">
+                        <button type="button" onClick={() => setMembers(null)} className="mb-2 inline-flex items-center gap-1.5 text-sm font-semibold text-accent-ink hover:underline">
+                          {fillTemplate(t.whoIn, { tag: tag.name, count: inTag.size })}
+                          <ChevronDown className="size-4 rotate-180" aria-hidden />
+                        </button>
+                        <ClientPicker people={people} picked={inTag} onPick={(email, on) => void pick(tag, email, on)} blockSaidNo={false} saving={saving} labels={content.campaigns.editor.picker} />
+                        <p className="mt-1.5 text-xs text-muted">{t.savesAtOnce}</p>
+                      </div>
+                    ) : null}
                     {removing?.id === tag.id ? (
                       <div role="alertdialog" aria-label={fillTemplate(t.deleteConfirm, { tag: tag.name })} className="mt-2 flex flex-wrap items-center gap-2 rounded-2xl bg-rose-600/[0.07] p-3 pl-4">
                         <p className="min-w-0 flex-1 basis-48 text-sm text-fg">{fillTemplate(t.deleteConfirm, { tag: tag.name })}</p>

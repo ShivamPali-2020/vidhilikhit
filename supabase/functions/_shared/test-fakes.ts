@@ -76,6 +76,7 @@ export const createWorld = (now: () => number) => {
     client_loyalty: [],
     client_tags: [],
     client_tag_members: [],
+    payment_settings: [],
   };
   const emails: {
     to: string;
@@ -89,6 +90,8 @@ export const createWorld = (now: () => number) => {
     attachments: { filename: string; content: string }[];
   }[] = [];
   const razorpay: { path: string; body: Record<string, unknown> }[] = [];
+  /** Calls to Cashfree's sandbox: method, path, body and headers. */
+  const cashfree: { method: string; path: string; body: Record<string, unknown>; headers: Record<string, string> }[] = [];
   /** Supabase Storage: each file's bytes by `<bucket>/<path>`. */
   const storage = new Map<string, Uint8Array>();
   const google: { url: string; body: unknown }[] = [];
@@ -110,6 +113,14 @@ export const createWorld = (now: () => number) => {
     pushStatus: 201,
     /** What Razorpay says was attempted against each order (`GET /orders/:id/payments`). */
     orderPayments: {} as Record<string, { id: string; status: string; method?: string; error_description?: string | null; created_at: number }[]>,
+    /** What Cashfree says was attempted against each order (`GET /pg/orders/:id/payments`). */
+    cashfreePayments: {} as Record<string, Record<string, unknown>[]>,
+    /** The state Cashfree gives a new refund. */
+    cashfreeRefundStatus: "PENDING",
+    /** What Resend says last happened to an email (`GET /emails/:id`). */
+    resendLastEvent: "delivered",
+    /** Brevo's log of what happened to emails (`GET /v3/smtp/statistics/events`), by message id. */
+    brevoEvents: [] as { messageId: string; event: string; reason?: string; date: string; email: string; from?: string }[],
   };
 
   const overlaps = (candidate: Row, ignoreId?: string) =>
@@ -321,6 +332,22 @@ export const createWorld = (now: () => number) => {
       if (url.pathname.endsWith("/refund")) return json({ id: `rfnd_TEST${++counter}AB`, status: settings.refundStatus, amount: body.amount });
     }
 
+    if (url.origin === "https://sandbox.cashfree.com" && url.pathname.startsWith("/pg/")) {
+      const body = rawBody ? (JSON.parse(rawBody) as Record<string, unknown>) : {};
+      cashfree.push({ method, path: url.pathname, body, headers: Object.fromEntries(headers.entries()) });
+      if (headers.get("x-client-secret") !== "cashfree-secret") return json({ message: "authentication Failed", code: "request_failed", type: "authentication_error" }, 401);
+      const [, , , orderId, part] = url.pathname.split("/");
+      if (method === "POST" && url.pathname === "/pg/orders") {
+        return json({ cf_order_id: String(++counter), order_id: body.order_id, order_amount: body.order_amount, order_status: "ACTIVE", payment_session_id: `session_${String(body.order_id)}` });
+      }
+      if (method === "GET" && orderId && !part) return json({ order_id: orderId, order_status: "ACTIVE", payment_session_id: `session_${orderId}` });
+      if (method === "GET" && part === "payments") return json(settings.cashfreePayments[orderId ?? ""] ?? []);
+      if (method === "POST" && part === "refunds") {
+        const paid = (settings.cashfreePayments[orderId ?? ""] ?? []).find((payment) => payment.payment_status === "SUCCESS");
+        return json({ cf_refund_id: String(++counter), cf_payment_id: paid?.cf_payment_id ?? null, refund_id: body.refund_id, order_id: orderId, refund_amount: body.refund_amount, refund_status: settings.cashfreeRefundStatus });
+      }
+    }
+
     if (url.origin === "https://push.example") {
       const body = init?.body instanceof Uint8Array ? init.body : new Uint8Array(0);
       pushes.push({ endpoint: url.toString(), headers: Object.fromEntries(headers.entries()), body });
@@ -332,7 +359,37 @@ export const createWorld = (now: () => number) => {
       return json({ success: settings.deployHookStatus === 200 }, settings.deployHookStatus);
     }
 
+    if (url.origin === "https://api.brevo.com") {
+      if (method === "GET" && url.pathname === "/v3/smtp/statistics/events") {
+        const id = url.searchParams.get("messageId");
+        return json({ events: settings.brevoEvents.filter((event) => !id || event.messageId === id) });
+      }
+      if (settings.emailDown) return json({ code: "unauthorized", message: "Key not found" }, 401);
+      const body = JSON.parse(rawBody ?? "{}") as {
+        sender: { name?: string; email: string };
+        to: { email: string }[];
+        subject: string;
+        htmlContent: string;
+        textContent: string;
+        tags?: string[];
+        headers?: Record<string, string>;
+        attachment?: { name: string; content: string }[];
+      };
+      emails.push({
+        to: body.to[0]?.email ?? "",
+        subject: body.subject,
+        key: body.tags?.[0] ?? "",
+        html: body.htmlContent,
+        text: body.textContent,
+        from: body.sender.name ? `${body.sender.name} <${body.sender.email}>` : body.sender.email,
+        headers: body.headers ?? {},
+        attachments: (body.attachment ?? []).map((file) => ({ filename: file.name, content: file.content })),
+      });
+      return json({ messageId: `<20261106.${emails.length}@smtp-relay.mailin.fr>` }, 201);
+    }
+
     if (url.origin === "https://api.resend.com") {
+      if (method === "GET" && url.pathname.startsWith("/emails/")) return json({ id: url.pathname.split("/")[2], last_event: settings.resendLastEvent, created_at: new Date(now()).toISOString() });
       if (settings.emailDown) return json({ message: "down" }, 500);
       const body = JSON.parse(rawBody ?? "{}") as {
         from: string;
@@ -353,7 +410,7 @@ export const createWorld = (now: () => number) => {
         headers: body.headers ?? {},
         attachments: body.attachments ?? [],
       });
-      return json({ id: "email" });
+      return json({ id: `re_${emails.length}` });
     }
 
     if (url.origin === "https://oauth2.googleapis.com") {
@@ -385,5 +442,5 @@ export const createWorld = (now: () => number) => {
     throw new Error(`unexpected fetch ${method} ${url}`);
   };
 
-  return { tables, emails, razorpay, google, deployHooks, pushes, users, settings, storage, fetcher: fetcher as typeof fetch };
+  return { tables, emails, razorpay, cashfree, google, deployHooks, pushes, users, settings, storage, fetcher: fetcher as typeof fetch };
 };

@@ -36,7 +36,7 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/book/[slug
   return { ...metadata, robots: { index: false, follow: false } };
 }
 
-/** Booking a consultation: time, details, contact, then payment (Razorpay). */
+/** Booking a consultation: time, details, contact, then payment (the gateway's window). */
 export default async function BookServicePage({ params }: PageProps<"/[lang]/book/[slug]">) {
   const { lang, slug } = await params;
   const { locale, service } = load(lang, slug);

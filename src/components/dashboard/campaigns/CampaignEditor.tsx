@@ -18,7 +18,7 @@ import { loadBookings } from "@/lib/dashboard/dashboard-data";
 import { deleteCampaign, loadCampaign, loadSubscribers, saveCampaign, setSubscription, type CampaignFields } from "@/lib/dashboard/marketing-data";
 import { fillTemplate, formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
-import type { Campaign, CampaignKind, Subscriber, WritingLanguage } from "@/types";
+import type { Campaign, CampaignKind, Subscriber, TestCampaignResponse, WritingLanguage } from "@/types";
 import type { DashboardContent } from "../dashboard.schema";
 import { useDashboard } from "../DashboardShell";
 import { NoteField } from "../notes/NoteField";
@@ -29,6 +29,7 @@ import { audienceOf, CampaignAudience, type AudienceData } from "./CampaignAudie
 import { CampaignFiles } from "./CampaignFiles";
 import { CampaignPreview } from "./CampaignPreview";
 import { CampaignTemplates } from "./CampaignTemplates";
+import { TestDelivery } from "./TestDelivery";
 import { SaveBar } from "../ui/SaveBar";
 import { useToast } from "../ui/Toaster";
 import { CampaignStatus } from "./CampaignsPage";
@@ -130,6 +131,8 @@ export function CampaignEditor() {
   const [problem, setProblem] = useState<string | null>(null);
   /** The templates were used or passed over (shown while a new draft is empty). */
   const [blank, setBlank] = useState(false);
+  /** The last test email: its sender, and the email service's id to follow what became of it. */
+  const [tested, setTested] = useState<TestCampaignResponse | null>(null);
 
   const readAddress = useEffectEvent(() => {
     const value = new URLSearchParams(window.location.search).get("id");
@@ -297,9 +300,11 @@ export function CampaignEditor() {
   const test = async () => {
     setBusy("test");
     setProblem(null);
+    setTested(null);
     try {
       await persist();
       const result = await api.testCampaign(campaign.id, token);
+      setTested(result);
       toast({ text: fillTemplate(e.testSent, { email: result.to || ownerEmail }) });
     } catch (error) {
       setProblem(problemText(error, e));
@@ -525,6 +530,7 @@ export function CampaignEditor() {
                     {problem}
                   </p>
                 ) : null}
+                {tested ? <TestDelivery key={tested.messageId ?? "none"} sent={tested} token={token} labels={e.delivery} /> : null}
               </div>
               <p className="mt-4 text-xs text-muted">{c.limit}</p>
             </Panel>

@@ -26,7 +26,7 @@ Before changing an area, read its skill in `docs/` (also linked into `.claude/sk
 | `docs/deployment/SKILL.md` | Cloudflare, environment variables, go-live |
 | `docs/supabase/SKILL.md` | Database, auth, storage, cron |
 | `docs/astro-engine/SKILL.md` | Kundli / milan / manglik / panchang / rashifal calculations, the free tools, birth places, PDFs |
-| `docs/booking-payments/SKILL.md` | Booking pages, Razorpay (held payments), requests and confirming, rescheduling, Google Calendar, refunds |
+| `docs/booking-payments/SKILL.md` | Booking pages, payments (Cashfree; Razorpay's held payments), requests and confirming, rescheduling, Google Calendar, refunds |
 | `docs/dashboard/SKILL.md` | Siddhesh's dashboard at `/dashboard/`: bookings, clients, campaigns (email marketing), notes, availability, team, consultations, which pages and sections show, reviews, settings, publishing website content |
 | `docs/app/SKILL.md` | The installable app (manifest, "Get the app"), its service worker and notifications (web push, VAPID keys) |
 

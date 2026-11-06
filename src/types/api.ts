@@ -75,7 +75,7 @@ export type BookingDetailsInput = {
   question?: string;
 };
 
-/** Body of `POST /api/bookings/order`: holds the time and creates the Razorpay order. */
+/** Body of `POST /api/bookings/order`: holds the time and creates the payment gateway's order. */
 export type CreateOrderRequest = {
   service: string;
   /** One of the times from availability, ISO 8601. */
@@ -94,18 +94,51 @@ export type CreateOrderRequest = {
 };
 
 /** The payment gateways the site can use (`docs/booking-payments/SKILL.md` → Payment providers). */
-export type PaymentProviderId = "razorpay";
+export type PaymentProviderId = "razorpay" | "cashfree";
+
+/** A payment gateway as the dashboard's Settings shows it. */
+export type PaymentGatewayInfo = {
+  id: PaymentProviderId;
+  /** Its keys are set on the backend. */
+  configured: boolean;
+  /** Holds the client's money until Siddhesh confirms (Razorpay); otherwise it charges at once and refunds requests he doesn't take. */
+  canHold: boolean;
+  /** Live keys (real money), not test keys. */
+  live: boolean;
+};
+
+/** Response of `GET` and `POST /api/admin/payments/gateway` (owners): the gateway new orders use, who chose it, and every gateway. */
+export type PaymentGatewaysResponse = {
+  ok: true;
+  current: PaymentProviderId;
+  changedBy: string | null;
+  changedAt: string | null;
+  gateways: PaymentGatewayInfo[];
+};
+
+/** Body of `POST /api/admin/payments/gateway`: the gateway new orders use from now on. */
+export type ChoosePaymentGatewayRequest = { provider: PaymentProviderId };
 
 /**
  * What the browser needs to open a gateway's payment window for an order
- * (`src/lib/payments/`): which gateway, its order and its public key.
+ * (`src/lib/payments/`): which gateway and its order, then what that
+ * gateway's window asks for.
  */
-export type CheckoutSession = {
-  provider: PaymentProviderId;
-  orderId: string;
-  /** The gateway's public key (Razorpay's key id). */
-  publicKey: string;
-};
+export type CheckoutSession =
+  | {
+      provider: "razorpay";
+      orderId: string;
+      /** Razorpay's key id (public). */
+      publicKey: string;
+    }
+  | {
+      provider: "cashfree";
+      orderId: string;
+      /** The order's `payment_session_id`. */
+      sessionId: string;
+      /** Which Cashfree the window talks to: test keys or live ones. */
+      mode: "sandbox" | "production";
+    };
 
 /** Response of `POST /api/bookings/order`: the booking and the payment window to open. */
 export type CreateOrderResponse = {
@@ -121,8 +154,8 @@ export type CreateOrderResponse = {
 
 /**
  * Body of `POST /api/bookings/verify`: the payment window's result exactly
- * as the gateway handed it over (Razorpay: order id, payment id, signature),
- * which the backend checks with that gateway.
+ * as the gateway handed it over (Razorpay: order id, payment id, signature;
+ * Cashfree: the order id), which the backend checks with that gateway.
  */
 export type VerifyPaymentRequest = {
   bookingId: string;
@@ -142,9 +175,12 @@ export type PublicBooking = {
   meetUrl: string | null;
   holdExpiresAt: string | null;
   confirmBy: string | null;
-  /** `failureReason`: why the last attempt failed, in Razorpay's words (null when none failed). */
-  payment: { status: PaymentStatus; refundedPaise: number; failureReason: string | null } | null;
-  /** Online (Razorpay), paid to Siddhesh directly, or free. */
+  /**
+   * `failureReason`: why the last attempt failed, in the gateway's words (null
+   * when none failed). `refundingPaise`: refunds started but not finished.
+   */
+  payment: { status: PaymentStatus; refundedPaise: number; refundingPaise: number; failureReason: string | null } | null;
+  /** Online (through the payment gateway), paid to Siddhesh directly, or free. */
   paidBy: BookingPaidBy;
   /** Siddhesh made it in the dashboard and it waits for the client to pay (`holdExpiresAt` is the deadline). */
   payLink: boolean;
@@ -163,7 +199,7 @@ export type BookingCheckoutResponse = {
 
 /**
  * Response of `GET /api/bookings/:id/payment`: the booking after asking
- * Razorpay how its payment stands (the client's "checking your payment"
+ * the gateway how its payment stands (the client's "checking your payment"
  * screen asks every few seconds for up to 3 minutes).
  * - `paid`: the payment went through (held or charged); the booking moved on.
  * - `failed`: the last attempt failed and nothing went through (`booking.payment.failureReason` says why).
@@ -398,7 +434,22 @@ export type CampaignActionResponse = {
 };
 
 /** After `POST /api/admin/campaigns/:id/test`: who the test went to (the owner). */
-export type TestCampaignResponse = { ok: true; to: string };
+/**
+ * Response of `POST /api/admin/campaigns/:id/test`: where it went, the sender
+ * it went from (`MARKETING_FROM`), and the email service's id for it (to
+ * follow with `GET /api/admin/campaigns/delivery?id=…`).
+ */
+export type TestCampaignResponse = { ok: true; to: string; from: string; messageId: string | null };
+
+/** What became of an email the service accepted. */
+export type DeliveryEventKind = "accepted" | "delivered" | "deferred" | "bounced" | "blocked" | "spam" | "invalid" | "opened" | "error";
+
+/** Response of `GET /api/admin/campaigns/delivery?id=…`: the email service's log for one email, oldest first. */
+export type EmailDeliveryResponse = {
+  ok: true;
+  provider: "brevo" | "resend";
+  events: { kind: DeliveryEventKind; reason: string | null; at: string }[];
+};
 
 /**
  * Body of `POST /api/marketing/unsubscribe` and `/resubscribe` (the

@@ -1,14 +1,14 @@
 {
   "meta": {
     "title": "Book {service}",
-    "description": "Choose a time for your consultation with Siddhesh and pay securely. You're charged only when he confirms.",
+    "description": "Choose a time for your consultation with Siddhesh and pay securely. If he can't take your time, you get all your money back.",
     "breadcrumb": "Book"
   },
   "sections": {
     "booking": {
       "eyebrow": "Book a consultation",
       "title": "Book {service}",
-      "intro": "Choose a time that suits you. Your payment is only held until Siddhesh confirms, so you're charged only once he does.",
+      "intro": "Choose a time that suits you and pay to request it. If Siddhesh can't take it, you get all your money back.",
       "steps": { "time": "Time", "details": "Details", "contact": "Contact", "pay": "Pay" },
       "stepOf": "Step {current} of {total}",
       "change": "Change",
@@ -69,8 +69,8 @@
       "pay": {
         "title": "Check and pay",
         "points": [
-          "You're charged only when Siddhesh confirms, within 24 hours. Until then the amount is only held.",
-          "If this time doesn't suit him, he'll get in touch to agree another, or the hold is released by itself.",
+          "Siddhesh confirms within 24 hours. If he can't take your booking, all your money comes back to you.",
+          "If this time doesn't suit him, he'll get in touch to agree another.",
           "Cancel 24 hours or more before for a full refund. Later than that, you can move it once, free.",
           "Your Google Meet link arrives by email once he confirms."
         ],
@@ -78,7 +78,7 @@
         "terms": "terms",
         "refund": "refund policy",
         "button": "Pay {amount}",
-        "secure": "Secure payment by Razorpay: UPI, cards, net banking and wallets.",
+        "secure": "Secure payment: UPI, cards, net banking and wallets.",
         "held": "Finish paying within {time}.",
         "resume": "Pay now",
         "expired": "The payment window has closed. Please choose a time again.",
@@ -101,7 +101,7 @@
           "paidText": "Opening your booking…",
           "failed": "Payment didn't go through",
           "failedText": "No money was taken. If any left your account, it comes back by itself within 5–7 working days.",
-          "reason": "Razorpay says: {reason}",
+          "reason": "Reason given: {reason}",
           "retry": "Try again",
           "timeout": "We haven't heard back yet",
           "timeoutText": "Some payments, like UPI, take a little longer. If money left your account, your booking updates by itself and we'll email you.",
@@ -117,7 +117,7 @@
         "mode": "Where",
         "online": "Google Meet",
         "total": "Total",
-        "charged": "Charged only when confirmed"
+        "charged": "Full refund if not confirmed"
       },
       "statusMeta": {
         "title": "Your booking",
@@ -143,13 +143,13 @@
           "expired": "Payment not completed"
         },
         "texts": {
-          "held": "We're waiting for Razorpay to confirm your payment. This page updates by itself.",
-          "awaiting_approval": "Your request is with Siddhesh, and your payment is held, not charged. If this time doesn't suit him, he'll get in touch to agree another. You'll get an email the moment he confirms.",
+          "held": "We're waiting for your payment to be confirmed. This page updates by itself.",
+          "awaiting_approval": "Your request is with Siddhesh. If this time doesn't suit him, he'll get in touch to agree another, and if he can't take it, all your money comes back to you. You'll get an email the moment he confirms.",
           "confirmed": "Siddhesh has confirmed your consultation. Join with Google Meet at the time below.",
           "completed": "Thank you for consulting Siddhesh. We hope it helped.",
           "no_show": "This session was missed. Message Siddhesh if you'd like another time.",
-          "declined": "Siddhesh couldn't take this time. You haven't been charged; the held amount is released by itself.",
-          "cancelled": "This booking is cancelled. You haven't been charged; the held amount is released by itself.",
+          "declined": "Siddhesh couldn't take this time, so all your money comes back to you, the way you paid. Banks usually show it within 5–7 working days.",
+          "cancelled": "This booking is cancelled, and all your money comes back to you, the way you paid. Banks usually show it within 5–7 working days.",
           "refund_pending": "This booking is cancelled and the refund has started. Banks usually show it within 5–7 working days.",
           "refunded": "This booking is cancelled and the refund is complete.",
           "expired": "The payment didn't finish in time. If money left your account, it's returned by itself."
@@ -172,7 +172,8 @@
           "held": "Paid {amount} · on hold until Siddhesh confirms",
           "charged": "Paid: {amount}",
           "refunded": "Refunded: {amount}",
-          "released": "Released: {amount}",
+          "refunding": "Refund on its way: {amount}",
+          "released": "Returned to you: {amount}",
           "failed": "The payment didn't go through",
           "pending": "Waiting for payment",
           "outside": "Paid to Siddhesh directly",

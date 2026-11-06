@@ -66,6 +66,7 @@ export const createRazorpay = (env: BackendEnv, fetcher: Fetch): PaymentProvider
   return {
     id: "razorpay",
     configured: Boolean(env.razorpayKeyId && env.razorpayKeySecret),
+    live: env.razorpayKeyId.startsWith("rzp_live_"),
     canHold: true,
 
     createOrder: async (input) => {
@@ -86,7 +87,7 @@ export const createRazorpay = (env: BackendEnv, fetcher: Fetch): PaymentProvider
       await call(`${paymentPath(paymentId)}/capture`, { amount: amountPaise, currency: "INR" });
     },
 
-    refund: async (paymentId, amountPaise, notes) =>
+    refund: async ({ paymentId }, amountPaise, notes) =>
       toRefund(await call<RazorpayRefund>(`${paymentPath(paymentId)}/refund`, { amount: amountPaise, speed: "normal", notes })),
 
     attempts: async (orderId) => {
@@ -101,7 +102,7 @@ export const createRazorpay = (env: BackendEnv, fetcher: Fetch): PaymentProvider
       }));
     },
 
-    checkout: (orderId) => ({ provider: "razorpay", orderId, publicKey: env.razorpayKeyId }),
+    checkout: async (orderId) => ({ provider: "razorpay", orderId, publicKey: env.razorpayKeyId }),
 
     verifyResult: async (result) => {
       const orderId = result.razorpay_order_id ?? "";

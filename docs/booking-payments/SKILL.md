@@ -1,6 +1,6 @@
 ---
 name: vidhilikhit-booking-payments
-description: Consultation booking and Razorpay payments in Vidhilikhit — the booking page and status page, open times (only confirmed sessions take a time; many clients may request one), held (manual-capture) payments charged only when Siddhesh confirms, confirming at another time, rescheduling, Google Calendar with Meet links, cancellations and refunds under the policy, the webhook and the 5-minute sweep. Use before touching booking or payment code.
+description: Consultation booking and payments (Cashfree or Razorpay, one contract) in Vidhilikhit — the booking page and status page, open times (only confirmed sessions take a time; many clients may request one), payments held until Siddhesh confirms (Razorpay) or charged at once and refunded in full if he doesn't (Cashfree), confirming at another time, rescheduling, Google Calendar with Meet links, cancellations and refunds under the policy, the webhook and the 5-minute sweep. Use before touching booking or payment code.
 ---
 
 # Booking and payments
@@ -20,14 +20,14 @@ Built in Phase 4. Design notes: `docs/PLAN.md` §8. The backend side is in `docs
      - Every consultation also offers an optional note.
      - Saved birth details on the device fill it, and Kundli Milan's pair for Match Making.
    - **Contact:** name, email, WhatsApp number (`PhoneField`, international form). A signed-in visitor's profile fills it, and so does a guest's last booking (`vl-booking-contact` on the device).
-   - **Pay:** `POST /bookings/order` records the request (`held`) and makes the gateway's order (Razorpay; see Payment providers); its payment window opens (`src/lib/payments/checkout.ts`, script loaded on demand). The visitor has **10 minutes** to pay ("Finish paying within 08:42"); if the window is closed, "Pay now" reuses the same order. After that, the visitor chooses a time again.
+   - **Pay:** `POST /bookings/order` records the request (`held`) and makes the gateway's order (`PAYMENT_PROVIDER`: Cashfree or Razorpay; see Payment providers); its payment window opens (`src/lib/payments/checkout.ts`, script loaded on demand). The visitor has **10 minutes** to pay ("Finish paying within 08:42"); if the window is closed, "Pay now" reuses the same order. After that, the visitor chooses a time again.
    - **Requests don't take a time.** Several clients may request the same time; only a **confirmed** session removes it from the open times. Siddhesh picks which request to confirm and confirms the others at another time or declines them.
    - **When Razorpay's window closes** (paid, an attempt failed, or a UPI payment still on its way), **Checking your payment** (`PaymentCheck.tsx`) takes the pay step's place: it asks `GET /bookings/:id/payment` every 4 s for up to **3 minutes**, with a ring counting down. The backend asks Razorpay itself (`GET /orders/:id/payments`), so the answer doesn't wait for the webhook. It ends as:
      - **Payment successful** → a moment later, the status page;
      - **Payment didn't go through**, with Razorpay's reason ("Razorpay says: …"), **Try again** (Razorpay's window on the same order while the time is held, else choose a time again) and WhatsApp;
      - **We haven't heard back yet** after 3 minutes (some UPI payments take longer): if money left their account the booking updates by itself; **Check again** starts another 3 minutes.
    - The window closed without a failure: one quiet check in case a UPI payment went through (then the same screen, as paid).
-2. **Paid = held, not charged.** Orders use **manual capture**: the payment is only authorised.
+2. **Paid = held, not charged (Razorpay).** Orders use **manual capture**: the payment is only authorised. **Cashfree charges at once** (`canHold: false`): the payment counts as paid the same way, confirming charges nothing more, and a request that doesn't go ahead is refunded in full. The website's words are true for both ("if he can't take it, you get all your money back").
    - Checkout's handler calls `POST /bookings/verify` (signature checked).
    - The `payment.authorized` webhook does the same if the visitor closed the tab. Whichever comes first wins; the second changes nothing.
    - The booking becomes `awaiting_approval` with a `confirm_by` deadline. The client gets "Booking received" and the team gets "New request" (everyone with booking emails on in the dashboard's Team page; by default the owners).
@@ -54,7 +54,7 @@ Built in Phase 4. Design notes: `docs/PLAN.md` §8. The backend side is in `docs
    - On a confirmed session's page, **Send on WhatsApp** opens WhatsApp to the client with the time and Meet link in their language, ready to send (free; nothing is sent automatically).
    - Until the session starts, the client can change what they shared and their WhatsApp number on their account page (`POST /bookings/:id/details`, signed in, their own booking; the consultation's form rules apply). The team gets "Details changed" and the booking's history notes `details_changed`. The time doesn't change this way.
 5. **Or moves a confirmed session** ("Move to another time", after agreeing with the client): the booking keeps its status with the new time, the calendar event moves (Google tells the client), and the client gets "Your session has a new time". The owner can choose any open time, with no minimum notice.
-6. **Or declines** (optional note). The booking becomes `declined` and nothing is charged. Razorpay can't release a held payment early, so **the money returns when the capture window ends (24 h after paying)**; banks then take their usual 5–7 days.
+6. **Or declines** (optional note). The booking becomes `declined`. Razorpay: nothing is charged, and since it can't release a held payment early, **the money returns when the capture window ends (24 h after paying)**. Cashfree: the payment is refunded in full at once (the status page shows "Refund on its way" until Cashfree's webhook says it's done). Banks then take their usual 5–7 days.
 7. **The sweep** (every 5 min):
    - drops orders that were never paid;
    - declines bookings past `confirm_by` (client emailed, payment released);
@@ -124,11 +124,13 @@ The booking code never talks to a gateway directly: it goes through one contract
 | Side | Where | What |
 |---|---|---|
 | Backend | `supabase/functions/_shared/payments/provider.ts` | `PaymentProvider`: `createOrder`, `capture`, `refund`, `attempts` (the payment check), `checkout` (what the browser needs), `verifyResult` (the payment window's result), `parseWebhook` (into `authorized` / `captured` / `failed` / `refund` events), and `canHold` |
-| Backend | `payments/razorpay.ts`, listed in `payments/index.ts` | The Razorpay implementation |
-| Website | `src/lib/payments/checkout.ts` + `razorpay.ts` | `openCheckout({ session, … })` loads the gateway's window for `CheckoutSession.provider`; the result goes back untouched to `POST /bookings/verify` as `{ bookingId, result }` |
+| Backend | `payments/razorpay.ts`, `payments/cashfree.ts`, listed in `payments/index.ts` | The two gateways |
+| Website | `src/lib/payments/checkout.ts` + `razorpay.ts`, `cashfree.ts` | `openCheckout({ session, … })` loads the gateway's window for `CheckoutSession.provider`; the result goes back untouched to `POST /bookings/verify` as `{ bookingId, result }` |
 | Database | `payments.provider`, `provider_order_id`, `provider_payment_id`; `refunds.provider_refund_id` | Every payment keeps the gateway it was made with (`20261102090000_payment_providers.sql`), so switching never strands an order that is still waiting or being refunded |
 
-- **Which gateway:** the backend secret `PAYMENT_PROVIDER` (default `razorpay`). The webhook is `/webhooks/<gateway>`.
+- **Which gateway:** an owner chooses in the dashboard's **Settings → Online payments** (`payment_settings`, read for every new order; only a gateway whose keys are set can be chosen). Until then, the backend secret `PAYMENT_PROVIDER` (`cashfree`, or `razorpay`, the default). Razorpay holds money until Siddhesh confirms, so a request he doesn't take costs no fee; Cashfree charges at once and refunds it (its fee may stay). The webhook is `/webhooks/<gateway>`; keep both gateways' webhooks set up while both may be used. Switching never strands anything: a payment made with Razorpay is still confirmed or refunded with Razorpay (its keys must stay set until those are settled).
+- **The contract also carries:** the client's name, email and phone and the pay-by time for `createOrder` (Cashfree wants them on the order), the order id with every refund (Cashfree refunds by order), and an async `checkout` (Cashfree's window needs the order's payment session).
+- **The client's page** (`PublicBooking.payment.refundingPaise`): refunds started but not back yet, so a cancelled request on a gateway that charges at once says "Refund on its way", never "no refund applies".
 - **Gateways that can't hold money** (`canHold: false`, common for UPI outside Razorpay): orders are charged when paid. A payment already charged at the request stage counts as paid like a held one; confirming doesn't charge again; a request that doesn't go ahead (declined, cancelled by the client, not confirmed in time) is refunded in full instead of released (`giveBack` in `booking-service.ts`), and the emails say so. The same path handles a `captured` webhook on an unpaid Razorpay order.
 - **Adding a gateway:**
   1. Its id in `PaymentProviderId` (`src/types/api.ts`).
@@ -136,6 +138,21 @@ The booking code never talks to a gateway directly: it goes through one contract
   3. A website adapter added to `OPENERS` in `src/lib/payments/checkout.ts`.
   4. Tests beside the Razorpay ones, then set `PAYMENT_PROVIDER` and point the gateway's webhook at `/webhooks/<id>`.
   5. A few words name Razorpay (`book.json` → `pay.secure`, failure lines; `dashboard.json` → payments): change them with the gateway.
+
+## Cashfree
+
+The gateway in use from November 2026 (`PAYMENT_PROVIDER=cashfree`). Files: `supabase/functions/_shared/payments/cashfree.ts` (tested in `cashfree.test.ts` against a fake sandbox in `test-fakes.ts`) and `src/lib/payments/cashfree.ts`.
+
+- **Keys** (backend secrets only): `CASHFREE_CLIENT_ID` (the App ID), `CASHFREE_CLIENT_SECRET` (the Secret Key; it also signs the webhooks), `CASHFREE_ENV` = `sandbox` (test keys, the default) or `production`. Nothing goes in the website's build: the browser gets only each order's payment session and the mode.
+- **API:** `https://sandbox.cashfree.com/pg` or `https://api.cashfree.com/pg`, `x-api-version: 2025-01-01` (`CASHFREE_VERSION`). Amounts are rupees with two decimals (`rupees()`).
+- **Orders:** our id (`<reference>-<8 random>`), the amount, the client (a hashed id from their email, the phone as 10 digits for India or with its + code, else a stand-in; name and email), `return_url` = the booking's status page, `notify_url` = our webhook, open until the pay-by time but at least 16 minutes (a payment after the booking's own 10 minutes still reaches Siddhesh as a request), and tags (booking id, reference, consultation).
+- **The window:** the JS SDK v3 (`sdk.cashfree.com/js/v3/cashfree.js`, loaded on Pay) as a popup (`redirectTarget: "_modal"`). It hands back no signature: a finished window sends `{ order_id }` to `POST /bookings/verify`, and the backend asks Cashfree for the order's payments (`GET /orders/:id/payments`); a `SUCCESS` is recorded as charged. Closed or errored counts as dismissed, with one quiet check. Inside an app's own browser it may leave for the bank and come back to the status page.
+- **States:** `SUCCESS` → charged; `FAILED`, `USER_DROPPED`, `CANCELLED`, `VOID` → failed with Cashfree's words (`error_description`, else `payment_message`); `PENDING`, `NOT_ATTEMPTED` → still in progress. Payment groups read as Razorpay's methods (upi, card, netbanking, wallet).
+- **Refunds:** `POST /orders/:id/refunds`, standard speed, our `rf-…` id (also the idempotency key). `SUCCESS` → processed; `CANCELLED`, `REJECTED` → failed; others pending.
+- **Webhook:** `…/functions/v1/api/webhooks/cashfree`, version **2025-01-01**. The signature is base64 HMAC-SHA256 of `x-webhook-timestamp` followed by the raw body, with the client secret. Events: `PAYMENT_SUCCESS_WEBHOOK`, `PAYMENT_FAILED_WEBHOOK`, `PAYMENT_USER_DROPPED_WEBHOOK`, `REFUND_STATUS_WEBHOOK`, `AUTO_REFUND_STATUS_WEBHOOK`. Ids may come as numbers; they're kept as text. Payment webhooks also come through each order's `notify_url`; refund ones need the dashboard's webhook.
+- **Holding money:** Cashfree can hold UPI and card payments only through its server-to-server "pre-authorisation" flow, switched on per account, not in its standard window. So this integration charges at once and refunds requests that don't go ahead. Cashfree may keep its fee on a refunded payment: check the pricing.
+- **Testing:** sandbox keys and Cashfree's test cards and UPI ids; a refund note of `SUCCESS` / `FAILED` / `PENDING` simulates that refund result in sandbox.
+- **Setting it up:** see `docs/deployment/SKILL.md` → Go-live (keys, webhook, whitelisting the website's domain).
 
 ## Razorpay
 

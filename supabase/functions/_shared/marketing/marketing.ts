@@ -397,8 +397,12 @@ export const createMarketing = (env: BackendEnv, fetcher: Fetch, db: Db, now: ()
       return answer(stopped);
     },
 
-    /** The campaign to the owner's own inbox, marked as a test (any status). */
-    test: async (id: string, to: string, name: string) => {
+    /**
+     * The campaign to the owner's own inbox, marked as a test (any status).
+     * Says which sender it went from and the email service's id for it, so
+     * the dashboard can follow what became of it (`emailDelivery`).
+     */
+    test: async (id: string, to: string, name: string): Promise<{ from: string; messageId: string | null }> => {
       if (!configured) throw new CampaignProblem(503, "not_configured", "Emails aren't set up yet.");
       const campaign = await campaignById(id);
       if (!campaign) throw new CampaignProblem(404, "not_found", "No such campaign.");
@@ -419,6 +423,7 @@ export const createMarketing = (env: BackendEnv, fetcher: Fetch, db: Db, now: ()
       const result = await sendEmailWithReason(env, fetcher, to, email, `campaign-test-${id}-${now()}`, { from: env.marketingFrom, attachments });
       // The email service's own words, so the owner (or whoever set it up) can fix it.
       if (!result.ok) throw new CampaignProblem(503, "email_failed", result.reason);
+      return { from: env.marketingFrom, messageId: result.id };
     },
 
     /** The unsubscribe link (or the mail app's button): no more marketing emails; counted on the campaign it came from. */

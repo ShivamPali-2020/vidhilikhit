@@ -30,7 +30,7 @@ const booking = (id: string, email: string, startsAt: string, status: DashboardB
   payment,
   ...extra,
 });
-const charged = { status: "captured" as const, refundedPaise: 0, providerPaymentId: "pay_1", method: "upi", failureReason: null, failedAt: null };
+const charged = { status: "captured" as const, refundedPaise: 0, provider: "razorpay", providerPaymentId: "pay_1", method: "upi", failureReason: null, failedAt: null };
 
 describe("clients", () => {
   it("are grouped by email with their sessions, money and what's next", () => {

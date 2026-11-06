@@ -106,7 +106,7 @@ export const bookingRoutes = (env: BackendEnv, fetcher: Fetch, service: BookingS
     const paid = await service.gatewayOf(payment).verifyResult(result);
     if (!paid) return c.json(failure("bad_signature", "The payment couldn't be verified."), 400);
     if (paid.orderId !== payment.provider_order_id) return c.json(failure("not_found", "No such booking."), 404);
-    const booking = await service.recordAuthorization(payment.provider, paid.orderId, paid.paymentId, null);
+    const booking = await service.recordAuthorization(payment.provider, paid.orderId, paid.paymentId, paid.method ?? null, paid.captured ?? false);
     if (!booking) return c.json(failure("not_found", "No such booking."), 404);
     return c.json({ ok: true, booking } satisfies BookingResponse);
   });

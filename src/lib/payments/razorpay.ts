@@ -48,14 +48,16 @@ const loadCheckout = (): Promise<void> => {
  * success still ends as paid; closing it after a failure reports Razorpay's reason.
  */
 export const openRazorpay = async (options: CheckoutOptions): Promise<CheckoutOutcome> => {
+  const session = options.session;
+  if (session.provider !== "razorpay") throw new Error("checkout_unavailable");
   await loadCheckout();
   const Razorpay = window.Razorpay;
   if (!Razorpay) throw new Error("checkout_unavailable");
   return new Promise<CheckoutOutcome>((resolve) => {
     let failure: string | null = null;
     const checkout = new Razorpay({
-      key: options.session.publicKey,
-      order_id: options.session.orderId,
+      key: session.publicKey,
+      order_id: session.orderId,
       amount: options.amountPaise,
       currency: "INR",
       name: options.name,

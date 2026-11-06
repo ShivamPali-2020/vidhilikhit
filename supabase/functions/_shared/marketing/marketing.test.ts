@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import type { CampaignActionResponse, CreateOrderRequest, SubscriptionResponse, SweepResponse } from "../../../../src/types/api.ts";
+import type { CampaignActionResponse, CreateOrderRequest, EmailDeliveryResponse, SubscriptionResponse, SweepResponse, TestCampaignResponse } from "../../../../src/types/api.ts";
 import { createApp } from "../app.ts";
 import { readEnv } from "../env.ts";
 import { createWorld, SUPABASE } from "../test-fakes.ts";
@@ -251,7 +251,12 @@ describe("campaigns", () => {
 
   it("send a test to the owner only, and are owners' alone", async () => {
     const { id } = draft();
-    expect(await (await post(`/admin/campaigns/${id}/test`, {}, "owner-token")).json()).toEqual({ ok: true, to: "owner@example.com" });
+    expect(await (await post(`/admin/campaigns/${id}/test`, {}, "owner-token")).json()).toEqual({
+      ok: true,
+      to: "owner@example.com",
+      from: "Siddhesh · Vidhilikhit <no-reply@vidhilikhit.example>",
+      messageId: expect.stringMatching(/^re_\d+$/),
+    });
     expect(marketingEmails()).toEqual([expect.objectContaining({ to: "owner@example.com", subject: "[Test] Happy Diwali, friend" })]);
     expect(campaign(id).status).toBe("draft");
 
@@ -259,6 +264,42 @@ describe("campaigns", () => {
       expect((await post(`/admin/campaigns/${id}/${action}`, {}, "team-token")).status).toBe(403);
       expect((await post(`/admin/campaigns/${id}/${action}`, {}, "client-token")).status).toBe(403);
     }
+  });
+
+  it("say which sender a test went from, and what the email service did with it (Brevo's log, with the reason)", async () => {
+    app = createApp(envWith({ BREVO_API_KEY: "xkeysib-test" }), world.fetcher, () => clock);
+    const { id } = draft();
+    const sent = (await (await post(`/admin/campaigns/${id}/test`, {}, "owner-token")).json()) as TestCampaignResponse;
+    expect(sent).toMatchObject({ to: "owner@example.com", from: "Siddhesh · Vidhilikhit <no-reply@vidhilikhit.example>", messageId: expect.stringMatching(/^<.+@smtp-relay\.mailin\.fr>$/) });
+    expect(marketingEmails()).toEqual([]);
+    expect(world.emails.at(-1)).toMatchObject({ to: "owner@example.com", from: "Siddhesh · Vidhilikhit <no-reply@vidhilikhit.example>" });
+
+    const messageId = sent.messageId!;
+    world.settings.brevoEvents.push(
+      { messageId, event: "blocked", reason: "DMARC policy of vidhilikhit.example: sender domain not authenticated", date: "2026-11-02T08:00:05+05:30", email: "owner@example.com" },
+      { messageId, event: "requests", date: "2026-11-02T08:00:01+05:30", email: "owner@example.com" },
+      { messageId: "<someone-else@smtp-relay.mailin.fr>", event: "delivered", date: "2026-11-02T08:00:02+05:30", email: "x@example.com" },
+    );
+    const log = async (token: string, messageIdParam = messageId) =>
+      app.request(`/api/admin/campaigns/delivery?id=${encodeURIComponent(messageIdParam)}`, { headers: { Authorization: `Bearer ${token}` } });
+    expect(await (await log("owner-token")).json()).toEqual({
+      ok: true,
+      provider: "brevo",
+      events: [
+        { kind: "accepted", reason: null, at: "2026-11-02T08:00:01+05:30" },
+        { kind: "blocked", reason: "DMARC policy of vidhilikhit.example: sender domain not authenticated", at: "2026-11-02T08:00:05+05:30" },
+      ],
+    } satisfies EmailDeliveryResponse);
+    expect((await log("team-token")).status).toBe(403);
+    expect((await log("owner-token", "not an id; drop table")).status).toBe(400);
+  });
+
+  it("follow a test sent through Resend by its last event", async () => {
+    world.settings.resendLastEvent = "bounced";
+    const { id } = draft();
+    const sent = (await (await post(`/admin/campaigns/${id}/test`, {}, "owner-token")).json()) as TestCampaignResponse;
+    const log = (await (await app.request(`/api/admin/campaigns/delivery?id=${sent.messageId!}`, { headers: { Authorization: "Bearer owner-token" } })).json()) as EmailDeliveryResponse;
+    expect(log).toMatchObject({ provider: "resend", events: [{ kind: "bounced", reason: null }] });
   });
 
   it("don't go out without an email service", async () => {

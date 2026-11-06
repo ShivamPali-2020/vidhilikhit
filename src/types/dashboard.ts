@@ -28,7 +28,7 @@ export type DashboardBooking = {
   confirmBy: string | null;
   /** Made in the dashboard by the team (else the client booked online). */
   madeByTeam: boolean;
-  /** Online (Razorpay), paid to Siddhesh directly, or free. */
+  /** Online (through the payment gateway), paid to Siddhesh directly, or free. */
   paidBy: BookingPaidBy;
   /** A payment link's deadline (held bookings made by the team). */
   holdExpiresAt: string | null;
@@ -61,7 +61,8 @@ export type BookableService = {
 export type DashboardPayment = {
   status: PaymentStatus;
   refundedPaise: number;
-  /** The payment's id at its gateway (Razorpay's `pay_…`). */
+  /** The gateway it was made with ("razorpay", "cashfree"), and the payment's id there. */
+  provider: string;
   providerPaymentId: string | null;
   method: string | null;
   /** Why the last attempt failed (the gateway's words), and when. */
@@ -79,7 +80,7 @@ export type BookingHistoryEntry = {
   createdAt: string;
 };
 
-/** A refund of a booking's payment (or a held payment Razorpay released). */
+/** A refund of a booking's payment (or a held payment the gateway released). */
 export type DashboardRefund = {
   id: string;
   amountPaise: number;

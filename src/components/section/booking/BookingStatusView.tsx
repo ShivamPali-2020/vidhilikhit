@@ -56,7 +56,7 @@ const ICONS: Record<BookingStatus, LucideIcon> = {
 /** "20261103T043000Z": Google Calendar's date format. */
 const calendarStamp = (iso: string) => new Date(iso).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
 
-/** The payment line: held, charged, refunded or released; paid to Siddhesh directly, or free. */
+/** The payment line: held, charged (with a refund on its way), refunded or returned; paid to Siddhesh directly, or free. */
 const paymentLine = (booking: PublicBooking, labels: BookingContent["status"]["payment"], locale: Locale): string => {
   const amount = formatPaise(booking.amountPaise, locale);
   if (booking.paidBy === "outside") return `${labels.outside}: ${amount}`;
@@ -69,9 +69,11 @@ const paymentLine = (booking: PublicBooking, labels: BookingContent["status"]["p
     return fillTemplate(labels.released, { amount });
   }
   if (payment.status === "refunded") return fillTemplate(labels.refunded, { amount: formatPaise(payment.refundedPaise, locale) });
-  return payment.refundedPaise > 0
-    ? `${fillTemplate(labels.charged, { amount })} · ${fillTemplate(labels.refunded, { amount: formatPaise(payment.refundedPaise, locale) })}`
-    : fillTemplate(labels.charged, { amount });
+  return [
+    fillTemplate(labels.charged, { amount }),
+    ...(payment.refundedPaise > 0 ? [fillTemplate(labels.refunded, { amount: formatPaise(payment.refundedPaise, locale) })] : []),
+    ...(payment.refundingPaise > 0 ? [fillTemplate(labels.refunding, { amount: formatPaise(payment.refundingPaise, locale) })] : []),
+  ].join(" · ");
 };
 
 /**
@@ -169,12 +171,14 @@ export function BookingStatusView({ content, serviceNames, locale }: BookingStat
   ];
   const amount = formatPaise(booking.amountPaise, locale);
   // Cancelled with nothing to give back online: paid to Siddhesh directly, free, or a link never paid.
+  // Charged and nothing coming back: cancelled late. Charged with a refund on its way: a request
+  // that didn't go ahead, with a gateway that charges at once.
   const cancelledText =
     booking.paidBy === "outside"
       ? s.cancelledOutside
       : booking.paidBy === "free" || !booking.payment || booking.payment.status === "created"
         ? s.cancelledUnpaid
-        : booking.payment.status === "captured"
+        : booking.payment.status === "captured" && booking.payment.refundingPaise === 0
           ? s.cancelledLate
           : s.texts.cancelled;
 
