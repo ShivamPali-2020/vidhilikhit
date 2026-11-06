@@ -149,6 +149,7 @@
     "percentOff": "{percent}% छूट",
     "flatOff": "{amount} की छूट",
     "upTo": "(अधिकतम {amount})",
+    "withCode": "कोड {code} से {discount}",
     "free": "निःशुल्क",
     "every": "सभी परामर्शों पर",
     "some": "चुने हुए परामर्शों पर",

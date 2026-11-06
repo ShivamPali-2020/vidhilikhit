@@ -27,4 +27,5 @@ Variants: `carousel` (home: on phones every consultation as a compact menu, `Con
 - Elsewhere the cards come in when any part of the list is on screen (a share of nine cards stacked on a phone could never be on screen at once, which left the list blank).
 - "Book" opens WhatsApp with a ready message until feature `booking` is on, then `/book/<slug>/`.
 - Featured consultation (`featured: true` in config) gets a gold badge and border.
+- While an offer covers a consultation, `OfferBadge` shows what it saves ("20% off", or "20% off with code DIWALI" for a banner code) on the card's top edge, right, and in the phone row beside its length (`docs/offers/SKILL.md`).
 - **Phones on home (`ConsultationMenu`)**: every consultation (the `limit` is only for the cards), each a short row: icon, name, price (the sale price beside the crossed-out one during a sale), length, Featured, and the summary in two lines. Tapping a row (anywhere on it; the name is the button, `aria-expanded`) opens the full summary, What you get and Details / Book; one row is open at a time, and it turns the icon to the primary colour.

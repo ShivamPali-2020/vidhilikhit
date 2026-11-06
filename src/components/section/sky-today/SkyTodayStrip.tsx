@@ -24,9 +24,9 @@ const keepTogether = (time: string): string => time.replace(/\s/g, "\u00a0");
 
 /**
  * Today's tithi, nakshatra, yoga, sunrise, sunset and Rahu Kaal for Pusad.
- * Baked in at build time; recalculated in the browser on a later day. On
- * phones all six sit still on a night-sky panel (two columns, so each can be
- * read at a glance); from md they are light cards, in one row on wide screens.
+ * Baked in at build time; recalculated in the browser on a later day. All
+ * six sit still on a night-sky panel: two columns on phones, three on
+ * tablets, one row on wide screens.
  */
 export function SkyTodayStrip({ content, initial, names, labels, locale }: SkyTodayStripProps) {
   const [panchang, setPanchang] = useState(initial);
@@ -75,22 +75,23 @@ export function SkyTodayStrip({ content, initial, names, labels, locale }: SkyTo
           <ArrowRight className="size-4" aria-hidden />
         </LocalizedLink>
       </div>
-      {/* Phones: every reading at once on a night-sky panel; from md: light cards in a row. */}
-      <div className="relative isolate mt-5 overflow-hidden rounded-[1.75rem] bg-brand-indigo p-3 ring-1 ring-brand-gold/20 md:overflow-visible md:rounded-none md:bg-transparent md:p-0 md:ring-0">
-        <div aria-hidden className="pointer-events-none absolute -right-16 -top-16 -z-10 size-48 rounded-full bg-brand-gold/20 blur-3xl md:hidden" />
+      {/* Every reading at once on a night-sky panel (the same in both themes). */}
+      <div className="relative isolate mt-5 overflow-hidden rounded-[1.75rem] bg-brand-indigo p-3 ring-1 ring-brand-gold/20 md:p-4">
+        <div aria-hidden className="pointer-events-none absolute -right-16 -top-16 -z-10 size-48 rounded-full bg-brand-gold/20 blur-3xl md:size-72" />
+        <div aria-hidden className="pointer-events-none absolute -bottom-20 -left-16 -z-10 hidden size-72 rounded-full bg-rose-400/15 blur-3xl md:block" />
         <ul className="grid grid-cols-2 gap-2.5 md:grid-cols-3 md:gap-3 xl:grid-cols-6">
           {items.map(({ icon: Icon, label, value }) => (
             // Phones: the icon beside the label, the value under both; from md: the icon beside the text.
             <li
               key={label}
-              className="grid min-w-0 grid-cols-[auto_1fr] content-start items-center gap-x-2 gap-y-1 rounded-2xl bg-brand-ivory/[0.07] p-3 ring-1 ring-brand-ivory/10 md:flex md:items-center md:gap-3 md:border md:border-border md:bg-surface/80 md:px-4 md:py-3 md:ring-0"
+              className="grid min-w-0 grid-cols-[auto_1fr] content-start items-center gap-x-2 gap-y-1 rounded-2xl bg-brand-ivory/[0.07] p-3 ring-1 ring-brand-ivory/10 md:flex md:gap-3 md:px-4"
             >
-              <span className="grid size-6 shrink-0 place-items-center rounded-full bg-brand-gold/15 text-brand-gold md:size-auto md:bg-transparent md:text-accent-ink">
-                <Icon className="size-3.5 md:size-5" aria-hidden />
+              <span className="grid size-6 shrink-0 place-items-center rounded-full bg-brand-gold/15 text-brand-gold md:size-9">
+                <Icon className="size-3.5 md:size-[1.125rem]" aria-hidden />
               </span>
               <span className="contents md:block md:min-w-0">
-                <span className="block min-w-0 text-xs text-brand-lavender md:text-muted">{label}</span>
-                <span className="col-span-2 block font-semibold text-brand-ivory md:font-medium md:text-fg">{value}</span>
+                <span className="block min-w-0 text-xs text-brand-lavender">{label}</span>
+                <span className="col-span-2 block font-semibold text-brand-ivory">{value}</span>
               </span>
             </li>
           ))}

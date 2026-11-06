@@ -5,6 +5,7 @@ import { AnimatePresence, m } from "motion/react";
 import { useId, useState } from "react";
 import { ButtonLink } from "@/components/common/Button";
 import { EASE_OUT_SOFT, inViewOnce, riseVariants, staggerVariants } from "@/components/common/motion/presets";
+import { OfferBadge } from "@/components/common/offers/OfferBadge";
 import { OfferPrice } from "@/components/common/offers/OfferPrice";
 import { SaleBookLink } from "@/components/common/offers/SaleBookLink";
 import { ServiceIcon } from "@/components/common/ServiceIcon";
@@ -21,8 +22,8 @@ type RowProps = {
 };
 
 /**
- * One consultation as a compact row: icon, name, price, length and its
- * summary in two lines. Tapping anywhere on it opens the full summary, "What
+ * One consultation as a compact row: icon, name, price, length, its offer
+ * badge while one covers it, and its summary in two lines. Tapping anywhere on it opens the full summary, "What
  * you get" and the Details / Book buttons.
  */
 function ConsultationRow({ card, labels, locale, open, onToggle }: RowProps) {
@@ -81,6 +82,7 @@ function ConsultationRow({ card, labels, locale, open, onToggle }: RowProps) {
               {card.featured ? (
                 <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-on-accent">{labels.featured}</span>
               ) : null}
+              <OfferBadge slug={card.slug} priceInr={card.priceInr} locale={locale} labels={labels.offers} className="px-2 py-0.5 text-[11px]" />
             </p>
             <ChevronDown
               className={cn("size-4 shrink-0 text-accent-ink transition-transform duration-300", open && "rotate-180")}

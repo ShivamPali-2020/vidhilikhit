@@ -149,6 +149,7 @@
     "percentOff": "{percent}% सूट",
     "flatOff": "{amount} सूट",
     "upTo": "(जास्तीत जास्त {amount})",
+    "withCode": "कोड {code} वापरून {discount}",
     "free": "मोफत",
     "every": "सर्व सल्ल्यांवर",
     "some": "निवडक सल्ल्यांवर",

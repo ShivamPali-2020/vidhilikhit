@@ -149,6 +149,7 @@
     "percentOff": "{percent}% off",
     "flatOff": "{amount} off",
     "upTo": "(up to {amount})",
+    "withCode": "{discount} with code {code}",
     "free": "Free",
     "every": "on every consultation",
     "some": "on selected consultations",

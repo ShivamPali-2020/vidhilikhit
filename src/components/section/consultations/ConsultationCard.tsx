@@ -6,6 +6,7 @@ import { useId, useState } from "react";
 import { ButtonLink } from "@/components/common/Button";
 import { LocalizedLink } from "@/components/common/LocalizedLink";
 import { EASE_OUT_SOFT } from "@/components/common/motion/presets";
+import { OfferBadge } from "@/components/common/offers/OfferBadge";
 import { OfferPrice, type SaleView } from "@/components/common/offers/OfferPrice";
 import { SaleBookLink } from "@/components/common/offers/SaleBookLink";
 import { ServiceIcon } from "@/components/common/ServiceIcon";
@@ -23,7 +24,8 @@ type ConsultationCardProps = {
 
 /**
  * One consultation: icon, name, summary, length and price, an expandable
- * "What you get" list, and Details / Book buttons. Lifts on hover.
+ * "What you get" list, and Details / Book buttons. Lifts on hover. While an
+ * offer covers it, a badge on its top edge says what it saves (`OfferBadge`).
  */
 export function ConsultationCard({ card, labels, locale, sale }: ConsultationCardProps) {
   const [open, setOpen] = useState(false);
@@ -42,6 +44,14 @@ export function ConsultationCard({ card, labels, locale, sale }: ConsultationCar
           {labels.featured}
         </span>
       ) : null}
+      <OfferBadge
+        slug={card.slug}
+        priceInr={card.priceInr}
+        locale={locale}
+        labels={labels.offers}
+        sale={sale}
+        className="absolute -top-3 right-6 max-w-[60%]"
+      />
 
       <div className="flex items-start justify-between gap-4">
         <span className="inline-flex size-12 items-center justify-center rounded-2xl bg-subtle text-accent-ink ring-1 ring-border transition-transform duration-500 group-hover:rotate-6 group-hover:scale-105">
