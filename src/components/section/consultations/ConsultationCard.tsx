@@ -6,6 +6,8 @@ import { useId, useState } from "react";
 import { ButtonLink } from "@/components/common/Button";
 import { LocalizedLink } from "@/components/common/LocalizedLink";
 import { EASE_OUT_SOFT } from "@/components/common/motion/presets";
+import { OfferPrice, type SaleView } from "@/components/common/offers/OfferPrice";
+import { SaleBookLink } from "@/components/common/offers/SaleBookLink";
 import { ServiceIcon } from "@/components/common/ServiceIcon";
 import { cn } from "@/lib/utils/cn";
 import type { Locale } from "@/types";
@@ -15,13 +17,15 @@ type ConsultationCardProps = {
   card: ConsultationCardData;
   labels: ConsultationLabels;
   locale: Locale;
+  /** A sale to show instead of the live one (the dashboard's offer preview); null shows none. */
+  sale?: SaleView | null;
 };
 
 /**
  * One consultation: icon, name, summary, length and price, an expandable
  * "What you get" list, and Details / Book buttons. Lifts on hover.
  */
-export function ConsultationCard({ card, labels, locale }: ConsultationCardProps) {
+export function ConsultationCard({ card, labels, locale, sale }: ConsultationCardProps) {
   const [open, setOpen] = useState(false);
   const listId = useId();
 
@@ -43,8 +47,16 @@ export function ConsultationCard({ card, labels, locale }: ConsultationCardProps
         <span className="inline-flex size-12 items-center justify-center rounded-2xl bg-subtle text-accent-ink ring-1 ring-border transition-transform duration-500 group-hover:rotate-6 group-hover:scale-105">
           <ServiceIcon name={card.icon} className="size-6" />
         </span>
-        <p className="text-right">
-          <span className="block font-display text-3xl font-semibold leading-none text-fg">{card.price}</span>
+        <p className="flex min-w-0 flex-col items-end text-right">
+          <OfferPrice
+            slug={card.slug}
+            priceInr={card.priceInr}
+            locale={locale}
+            labels={labels.offers}
+            align="end"
+            sale={sale}
+            className="block font-display text-3xl font-semibold leading-none text-fg"
+          />
           <span className="mt-1.5 inline-flex items-center gap-1 text-sm text-muted">
             <Clock className="size-3.5" aria-hidden />
             {card.duration}
@@ -97,12 +109,18 @@ export function ConsultationCard({ card, labels, locale }: ConsultationCardProps
         <ButtonLink href={card.detailHref} locale={locale} variant="secondary" className="flex-1">
           {labels.details}
         </ButtonLink>
-        <ButtonLink href={card.bookHref} locale={locale} className="flex-1" aria-label={`${labels.book}: ${card.name}`}>
+        <SaleBookLink
+          href={card.bookHref}
+          locale={locale}
+          className="flex-1"
+          aria-label={`${labels.book}: ${card.name}`}
+          sale={{ slug: card.slug, priceInr: card.priceInr, service: card.name, duration: card.duration, template: labels.whatsappOffer, free: labels.offers.free, locale }}
+        >
           {/* WhatsApp icon while booking happens there (Phase 1); an arrow once online booking is on. */}
           {card.bookHref.startsWith("https://") ? <MessageCircle className="size-4" aria-hidden /> : null}
           {labels.bookShort}
           {card.bookHref.startsWith("/") ? <ArrowRight className="size-4" aria-hidden /> : null}
-        </ButtonLink>
+        </SaleBookLink>
       </div>
     </article>
   );

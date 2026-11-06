@@ -57,6 +57,13 @@ const merged = (booking: AccountBooking, updated: PublicBooking): AccountBooking
   payBy: updated.payLink ? updated.holdExpiresAt : null,
 });
 
+/** What offers saved on a booking ("Diwali offer · DIWALI saved you ₹500"). */
+const savedLabel = (booking: AccountBooking, labels: AccountContent["account"]["bookings"]["payment"], locale: Locale): string | null => {
+  const saved = (booking.offer?.discountPaise ?? 0) + booking.gatewayDiscountPaise;
+  if (booking.paidBy === "free" || saved === 0) return null;
+  return fillTemplate(labels.saved, { offer: booking.offer?.label ?? "", amount: formatPaise(saved, locale) }).trim();
+};
+
 /** "Held, not charged", "Paid · Refunded ₹1,099.50", "Released"… */
 const paymentLabel = (booking: AccountBooking, labels: AccountContent["account"]["bookings"]["payment"], locale: Locale): string | null => {
   if (booking.paidBy === "outside") return labels.outside;
@@ -153,14 +160,15 @@ export function AccountBookings({ bookings, content, serviceNames, locale, now, 
         <ul className="mt-5 max-h-[min(36rem,75vh)] space-y-3 overflow-y-auto overscroll-contain [scrollbar-width:thin]">
           {[...upcoming, ...past].map((booking) => {
             const isUpcoming = upcoming.includes(booking);
-            // Paid to Siddhesh directly, or free: changed through him (WhatsApp), not cancelled here.
-            const terms = isUpcoming && booking.paidBy === "online"
+            // Paid to Siddhesh directly, or made free by him: changed through him (WhatsApp). Their own free request (an offer) they can cancel.
+            const terms = isUpcoming && (booking.paidBy === "online" || (booking.paidBy === "free" && booking.ownBooking))
               ? cancellationTerms({ status: booking.status, startsAt: booking.startsAt, amountPaise: booking.amountPaise, now, rules: bookingConfig })
               : null;
             const payment = paymentLabel(booking, content.payment, locale);
+            const saved = savedLabel(booking, content.payment, locale);
             const open = cancelling === booking.id;
             // Under 24 hours: nothing back, so moving it (free, once) comes first.
-            const late = terms?.kind === "refund" && terms.amountPaise === 0;
+            const late = booking.paidBy !== "free" && terms?.kind === "refund" && terms.amountPaise === 0;
             // What they shared can change until the session starts.
             const editable = (booking.status === "awaiting_approval" || booking.status === "confirmed") && Date.parse(booking.startsAt) > now;
             return (
@@ -176,8 +184,14 @@ export function AccountBookings({ bookings, content, serviceNames, locale, now, 
                 </div>
                 <p className="mt-1 text-sm text-fg">{formatDateTime(booking.startsAt, locale, IST)}</p>
                 <p className="mt-0.5 text-xs text-muted">
-                  {fillTemplate(content.reference, { reference: booking.reference })} · {booking.paidBy === "free" ? content.payment.free : formatInr(booking.amountPaise / 100, locale)}
+                  {fillTemplate(content.reference, { reference: booking.reference })} ·{" "}
+                  {booking.paidBy === "free"
+                    ? booking.offer
+                      ? fillTemplate(content.payment.freeOffer, { offer: booking.offer.label })
+                      : content.payment.free
+                    : formatInr(booking.amountPaise / 100, locale)}
                   {payment ? ` · ${payment}` : ""}
+                  {saved ? ` · ${saved}` : ""}
                 </p>
                 {booking.payBy && Date.parse(booking.payBy) > now ? (
                   <p className="mt-1 text-xs font-medium text-accent-ink">{fillTemplate(content.payBy, { deadline: formatDateTime(booking.payBy, locale, IST) })}</p>
@@ -270,7 +284,9 @@ export function AccountBookings({ bookings, content, serviceNames, locale, now, 
                   <div role="group" aria-label={content.cancelTitle} className="mt-3 rounded-2xl border border-rose-600/25 bg-rose-600/[0.06] p-4">
                     <p className="font-semibold text-fg">{content.cancelTitle}</p>
                     <p className="mt-1 text-sm text-fg">
-                      {terms.kind === "release"
+                      {booking.paidBy === "free"
+                        ? content.cancelFree
+                        : terms.kind === "release"
                         ? fillTemplate(content.cancelRelease, { amount: formatPaise(terms.amountPaise, locale) })
                         : terms.amountPaise > 0
                           ? fillTemplate(content.cancelRefund, { amount: formatPaise(terms.amountPaise, locale), percent: terms.percent })

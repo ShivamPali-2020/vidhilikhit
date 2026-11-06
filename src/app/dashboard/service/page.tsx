@@ -25,6 +25,8 @@ const previewLabels = async (): Promise<Record<Locale, CardPreviewLabels>> =>
             book: serviceBookingLabel(dict),
             bookShort: dict.services.bookShort,
             featured: dict.services.featured,
+            offers: dict.offers,
+            whatsappOffer: dict.booking.whatsappOffer,
           },
           duration: dict.services.duration,
         };

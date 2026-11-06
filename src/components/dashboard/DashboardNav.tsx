@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  BadgePercent,
   CalendarDays,
   Clock3,
   Contact,
@@ -28,7 +29,7 @@ import { fillTemplate } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
 import type { DashboardContent } from "./dashboard.schema";
 
-type NavKey = "home" | "bookings" | "clients" | "campaigns" | "availability" | "services" | "pages" | "reviews" | "team" | "settings";
+type NavKey = "home" | "bookings" | "clients" | "campaigns" | "offers" | "availability" | "services" | "pages" | "reviews" | "team" | "settings";
 
 /** What the navigation counts: requests to confirm (on Bookings) and reviews waiting (on Reviews). */
 export type NavCounts = { bookings: number; reviews: number };
@@ -52,6 +53,7 @@ const NAV: readonly NavItem[] = [
   { key: "bookings", href: "/dashboard/bookings/", icon: CalendarDays, group: "work", badge: "bookings", matches: (path) => path.startsWith("/dashboard/booking") },
   { key: "clients", href: "/dashboard/clients/", icon: Contact, group: "work", matches: (path) => path.startsWith("/dashboard/client") },
   { key: "campaigns", href: "/dashboard/campaigns/", icon: Megaphone, group: "work", ownerOnly: true, matches: (path) => path.startsWith("/dashboard/campaign") },
+  { key: "offers", href: "/dashboard/offers/", icon: BadgePercent, group: "work", ownerOnly: true, matches: (path) => path.startsWith("/dashboard/offer") },
   { key: "availability", href: "/dashboard/availability/", icon: Clock3, group: "setup", matches: (path) => path.startsWith("/dashboard/availability") },
   { key: "services", href: "/dashboard/services/", icon: Sparkles, group: "website", matches: (path) => path.startsWith("/dashboard/service") },
   { key: "pages", href: "/dashboard/pages/", icon: FileText, group: "website", matches: (path) => path.startsWith("/dashboard/page") },

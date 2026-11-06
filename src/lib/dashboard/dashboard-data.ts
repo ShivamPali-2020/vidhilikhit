@@ -1,4 +1,5 @@
 import { birthFromJson } from "@/lib/account/birth-json";
+import { bookedOfferFrom, gatewayOfferFrom } from "@/lib/offers/details";
 import { getSupabase } from "@/lib/supabase/client";
 import type { AccountRole, BookingHistoryEntry, DashboardBooking, DashboardPayment, DashboardRefund, Json } from "@/types";
 
@@ -12,7 +13,7 @@ import type { AccountRole, BookingHistoryEntry, DashboardBooking, DashboardPayme
 
 /** The amount isn't readable as a column; owners get it from `booking_amounts()`. */
 const COLUMNS =
-  "id, reference, user_id, service_slug, starts_at, ends_at, busy_until, status, meet_url, confirm_by, created_at, locale, contact_name, contact_email, contact_phone, details, made_by, paid_by, hold_expires_at";
+  "id, reference, user_id, service_slug, starts_at, ends_at, busy_until, status, meet_url, confirm_by, created_at, locale, contact_name, contact_email, contact_phone, details, made_by, paid_by, hold_expires_at, offer_id, offer_label, gateway_offer";
 
 type Row = {
   id: string;
@@ -34,9 +35,13 @@ type Row = {
   made_by: string | null;
   paid_by: DashboardBooking["paidBy"];
   hold_expires_at: string | null;
+  offer_id: string | null;
+  offer_label: string | null;
+  gateway_offer: string | null;
 };
 
-type Money = { payments: Map<string, DashboardPayment>; amounts: Map<string, number> };
+type Amount = { amountPaise: number; price: NonNullable<DashboardBooking["price"]> };
+type Money = { payments: Map<string, DashboardPayment>; amounts: Map<string, Amount> };
 
 const NO_MONEY: Money = { payments: new Map(), amounts: new Map() };
 
@@ -51,7 +56,11 @@ const bookingFrom = (row: Row, money: Money): DashboardBooking => {
     endsAt: row.ends_at,
     busyUntil: row.busy_until,
     status: row.status,
-    amountPaise: money.amounts.get(row.id) ?? null,
+    amountPaise: money.amounts.get(row.id)?.amountPaise ?? null,
+    price: money.amounts.get(row.id)?.price ?? null,
+    offerId: row.offer_id ?? null,
+    offerLabel: row.offer_label ?? null,
+    gatewayOffer: row.gateway_offer ?? null,
     meetUrl: row.meet_url,
     confirmBy: row.confirm_by,
     madeByTeam: row.made_by !== null,
@@ -98,7 +107,21 @@ const loadMoney = async (bookingIds: string[]): Promise<Money> => {
         },
       ]),
     ),
-    amounts: new Map((amounts.data ?? []).map((row) => [row.id, row.amount_paise])),
+    amounts: new Map(
+      (amounts.data ?? []).map((row) => [
+        row.id,
+        {
+          amountPaise: row.amount_paise,
+          price: {
+            listPaise: row.list_price_paise ?? null,
+            offerDiscountPaise: row.offer_discount_paise ?? 0,
+            gatewayDiscountPaise: row.gateway_discount_paise ?? 0,
+            offer: bookedOfferFrom(row.offer_details),
+            gatewayOffer: gatewayOfferFrom(row.gateway_offer_details),
+          },
+        },
+      ]),
+    ),
   };
 };
 

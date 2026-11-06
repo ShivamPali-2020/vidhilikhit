@@ -101,6 +101,8 @@ export const accountSchema = z.object({
       cancelRelease: text,
       /** After confirmation: "{amount}", "{percent}" refunded. */
       cancelRefund: text,
+      /** Free (an offer): nothing was paid. */
+      cancelFree: text,
       /** Under 24 hours: nothing back. */
       cancelNoRefund: text,
       /** Under 24 hours: move it once for free instead. */
@@ -140,7 +142,8 @@ export const accountSchema = z.object({
       /** A payment link Siddhesh sent: "{deadline}" in `payBy`. */
       payBy: text,
       pay: text,
-      payment: z.object({ held: text, charged: text, refunded: text, released: text, failed: text, outside: text, free: text }),
+      /** "{offer} saved you {amount}"; "Free with {offer}". */
+      payment: z.object({ held: text, charged: text, refunded: text, released: text, failed: text, outside: text, free: text, saved: text, freeOffer: text }),
     }),
     kundlis: z.object({
       title: text,

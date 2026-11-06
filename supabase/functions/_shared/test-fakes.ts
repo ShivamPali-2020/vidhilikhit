@@ -3,8 +3,9 @@
  * everything the backend calls — Supabase's REST API and Auth, Razorpay,
  * Google, Resend and Cloudflare's deploy hook — behind one `fetch`. The database part understands the
  * PostgREST filters the backend uses (eq, in, lt, gt), upserts and bulk inserts, and acts like the
- * migrations: confirmed sessions can't overlap (requests may), and
- * `move_booking` only moves from the expected status and can change the time.
+ * migrations: confirmed sessions can't overlap (requests may), a booking's price adds up and its
+ * offer's limits hold, and `move_booking` only moves from the expected status and can change the
+ * time and what a gateway charged.
  */
 
 type Row = Record<string, unknown>;
@@ -77,6 +78,7 @@ export const createWorld = (now: () => number) => {
     client_tags: [],
     client_tag_members: [],
     payment_settings: [],
+    offers: [],
   };
   const emails: {
     to: string;
@@ -113,6 +115,8 @@ export const createWorld = (now: () => number) => {
     pushStatus: 201,
     /** What Razorpay says was attempted against each order (`GET /orders/:id/payments`). */
     orderPayments: {} as Record<string, { id: string; status: string; method?: string; error_description?: string | null; created_at: number }[]>,
+    /** Razorpay's payments by id (`GET /payments/:id`): what a payment was authorized for, and its offers. */
+    razorpayPayments: {} as Record<string, Record<string, unknown>>,
     /** What Cashfree says was attempted against each order (`GET /pg/orders/:id/payments`). */
     cashfreePayments: {} as Record<string, Record<string, unknown>[]>,
     /** The state Cashfree gives a new refund. */
@@ -132,6 +136,22 @@ export const createWorld = (now: () => number) => {
         Date.parse(String(other.busy_until)) > Date.parse(String(candidate.starts_at)),
     );
 
+  /** `check_offer_limits()`: the offer runs, and has uses left in all and for this client. */
+  const offerProblem = (row: Row): string | null => {
+    const offer = tables.offers!.find((item) => item.id === row.offer_id);
+    const at = now();
+    if (!offer || offer.paused || offer.archived_at || Date.parse(String(offer.starts_at)) > at || (offer.ends_at && Date.parse(String(offer.ends_at)) <= at)) return "offer_not_live";
+    const using = tables.bookings!.filter(
+      (other) =>
+        other.offer_id === offer.id &&
+        (["awaiting_approval", "confirmed", "completed", "no_show"].includes(String(other.status)) ||
+          (other.status === "held" && Date.parse(String(other.hold_expires_at)) > at)),
+    );
+    if (offer.max_uses != null && using.length >= Number(offer.max_uses)) return "offer_used_up";
+    if (offer.per_client != null && using.filter((other) => other.contact_email === row.contact_email).length >= Number(offer.per_client)) return "offer_already_used";
+    return null;
+  };
+
   const insertBooking = (body: Row) => {
     const row: Row = {
       id: nextId(),
@@ -141,11 +161,24 @@ export const createWorld = (now: () => number) => {
       calendar_event_id: null,
       made_by: null,
       paid_by: "online",
+      list_price_paise: null,
+      offer_id: null,
+      offer_label: null,
+      offer_discount_paise: 0,
+      gateway_discount_paise: 0,
+      gateway_offer: null,
+      offer_details: null,
+      gateway_offer_details: null,
       created_at: new Date(now()).toISOString(),
       ...body,
     };
     row.busy_until = new Date(Date.parse(String(row.ends_at)) + Number(row.gap_minutes ?? 0) * 60_000).toISOString();
     if (TAKES_TIME.includes(String(row.status)) && overlaps(row)) return json({ code: "23P01", message: "bookings_no_overlap" }, 409);
+    if (row.list_price_paise != null && Number(row.amount_paise) !== Number(row.list_price_paise) - Number(row.offer_discount_paise) - Number(row.gateway_discount_paise)) {
+      return json({ code: "23514", message: 'new row for relation "bookings" violates check constraint "bookings_price_adds_up"' }, 400);
+    }
+    const problem = row.offer_id ? offerProblem(row) : null;
+    if (problem) return json({ code: "P0001", message: problem }, 400);
     tables.bookings!.push(row);
     return json([row], 201);
   };
@@ -255,6 +288,10 @@ export const createWorld = (now: () => number) => {
       row.confirm_by = to === "awaiting_approval" ? (patch.confirm_by ?? row.confirm_by) : null;
       if (patch.meet_url !== undefined) row.meet_url = patch.meet_url ?? row.meet_url;
       if (patch.calendar_event_id !== undefined) row.calendar_event_id = patch.calendar_event_id ?? row.calendar_event_id;
+      if (patch.amount_paise != null) row.amount_paise = Number(patch.amount_paise);
+      if (patch.gateway_discount_paise != null) row.gateway_discount_paise = Number(patch.gateway_discount_paise);
+      if (patch.gateway_offer != null) row.gateway_offer = patch.gateway_offer;
+      if (patch.gateway_offer_details && typeof patch.gateway_offer_details === "object") row.gateway_offer_details = patch.gateway_offer_details;
       return json([row]);
     }
     throw new Error(`unexpected rpc ${name}`);
@@ -328,6 +365,10 @@ export const createWorld = (now: () => number) => {
       if (settings.razorpayDown) return json({ error: { code: "SERVER_ERROR", description: "down" } }, 500);
       if (url.pathname === "/v1/orders") return json({ id: `order_TEST${counter + 1}AB`, amount: body.amount, currency: "INR", status: "created" });
       if (method === "GET" && url.pathname.endsWith("/payments")) return json({ entity: "collection", items: settings.orderPayments[url.pathname.split("/")[3] ?? ""] ?? [] });
+      if (method === "GET" && /^\/v1\/payments\/[^/]+$/.test(url.pathname)) {
+        const id = url.pathname.split("/")[3] ?? "";
+        return json({ id, entity: "payment", status: "authorized", method: "upi", ...settings.razorpayPayments[id] });
+      }
       if (url.pathname.endsWith("/capture")) return json({ id: url.pathname.split("/")[3], status: "captured", amount: body.amount });
       if (url.pathname.endsWith("/refund")) return json({ id: `rfnd_TEST${++counter}AB`, status: settings.refundStatus, amount: body.amount });
     }

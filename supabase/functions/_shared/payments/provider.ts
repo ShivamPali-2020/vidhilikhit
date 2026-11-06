@@ -9,8 +9,29 @@ import type { CheckoutSession, PaymentProviderId } from "../../../../src/types/a
  * The website's side is `src/lib/payments/`.
  */
 
+/**
+ * An offer the gateway applied at its own checkout, as it reports it (each
+ * field when it says): its id there, code, title, description, its kind of
+ * offer, and any cashback the client gets later (nothing taken off here).
+ */
+export type GatewayOffer = {
+  id: string | null;
+  code: string | null;
+  title: string | null;
+  description: string | null;
+  type: string | null;
+  cashbackPaise: number | null;
+};
+
+/**
+ * What the client actually paid, when the gateway says: an offer at the
+ * gateway (a Cashfree offer, a bank's instant discount at Razorpay) takes
+ * some off the order's amount. `offer`: that offer, when the gateway names it.
+ */
+export type Charged = { amountPaise?: number | null; offer?: GatewayOffer | null };
+
 /** One payment attempted against an order, in the gateway's words turned into ours. */
-export type PaymentAttempt = {
+export type PaymentAttempt = Charged & {
   id: string;
   /** `created` = still in progress (e.g. a UPI request not answered yet). */
   status: "created" | "authorized" | "captured" | "failed" | "refunded";
@@ -25,8 +46,8 @@ export type ProviderRefund = { id: string; paymentId: string; amountPaise: numbe
 
 /** What a webhook call means for us; a gateway's other events are `ignored`. */
 export type PaymentEvent =
-  | { kind: "authorized"; orderId: string; paymentId: string; method: string | null }
-  | { kind: "captured"; orderId: string; paymentId: string; method: string | null }
+  | ({ kind: "authorized"; orderId: string; paymentId: string; method: string | null } & Charged)
+  | ({ kind: "captured"; orderId: string; paymentId: string; method: string | null } & Charged)
   | { kind: "failed"; orderId: string; paymentId: string; reason: string | null }
   | { kind: "refund"; refund: ProviderRefund }
   | { kind: "ignored" };
@@ -71,7 +92,7 @@ export type PaymentProvider = {
     customer: { name: string; email: string; phone: string };
     returnUrl: string;
   }) => Promise<{ orderId: string }>;
-  /** Charges a held payment (when Siddhesh confirms). Never called when `canHold` is false. */
+  /** Charges a held payment (when Siddhesh confirms), for the amount the client authorized. Never called when `canHold` is false. */
   capture: (paymentId: string, amountPaise: number) => Promise<void>;
   /** Gives back part or all of a charged payment (some gateways refund by order, so both ids come). */
   refund: (payment: { orderId: string; paymentId: string }, amountPaise: number, notes: Record<string, string>) => Promise<ProviderRefund>;
@@ -84,7 +105,7 @@ export type PaymentProvider = {
    * signature, or asking the gateway). Null when it can't be trusted.
    * `captured`: the money was charged already (a gateway that can't hold).
    */
-  verifyResult: (result: Record<string, string>) => Promise<{ orderId: string; paymentId: string; method?: string | null; captured?: boolean } | null>;
+  verifyResult: (result: Record<string, string>) => Promise<({ orderId: string; paymentId: string; method?: string | null; captured?: boolean } & Charged) | null>;
   /** A webhook call, checked; null when it isn't really from the gateway. */
   parseWebhook: (raw: string, header: (name: string) => string | undefined) => Promise<PaymentEvent[] | null>;
 };

@@ -24,6 +24,8 @@ type ClientPickerProps = {
   blockSaidNo: boolean;
   /** The email being saved, or "all" while any is: ticks wait. */
   saving?: string | null;
+  /** Each client's answer about marketing emails (left out where it doesn't matter, e.g. offers). */
+  showAnswers?: boolean;
   labels: Labels;
 };
 
@@ -32,7 +34,7 @@ type ClientPickerProps = {
  * "Said yes", "Not asked" or "Unsubscribed"; "Chosen" shows just the ticked
  * ones. Used for a campaign's chosen clients and for who's in a tag.
  */
-export function ClientPicker({ people, picked, onPick, onPickMany, blockSaidNo, saving = null, labels: p }: ClientPickerProps) {
+export function ClientPicker({ people, picked, onPick, onPickMany, blockSaidNo, saving = null, showAnswers = true, labels: p }: ClientPickerProps) {
   const [query, setQuery] = useState("");
   const [only, setOnly] = useState(false);
   const search = useDeferredValue(query.trim().toLowerCase());
@@ -116,16 +118,18 @@ export function ClientPicker({ people, picked, onPick, onPickMany, blockSaidNo, 
                     <span className="block truncate text-sm font-medium text-fg">{name}</span>
                     {person.name ? <span className="block truncate text-xs text-muted">{person.email}</span> : null}
                   </span>
-                  <span
-                    className={cn(
-                      "shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold",
-                      person.answer === "yes" && "bg-emerald-600/15 text-emerald-800 dark:text-emerald-200",
-                      person.answer === "notAsked" && "bg-subtle text-muted",
-                      person.answer === "no" && "bg-rose-600/10 text-rose-800 dark:text-rose-200",
-                    )}
-                  >
-                    {p.answers[person.answer]}
-                  </span>
+                  {showAnswers ? (
+                    <span
+                      className={cn(
+                        "shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold",
+                        person.answer === "yes" && "bg-emerald-600/15 text-emerald-800 dark:text-emerald-200",
+                        person.answer === "notAsked" && "bg-subtle text-muted",
+                        person.answer === "no" && "bg-rose-600/10 text-rose-800 dark:text-rose-200",
+                      )}
+                    >
+                      {p.answers[person.answer]}
+                    </span>
+                  ) : null}
                 </label>
               </li>
             );

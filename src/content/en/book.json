@@ -90,9 +90,49 @@
           "checkout": "The payment window couldn't open. Check your connection and try again.",
           "network": "Something went wrong. Please try again.",
           "notConfigured": "Online booking isn't open yet. Please message Siddhesh on WhatsApp.",
-          "missing": "Some details are missing. Please check the steps above."
+          "missing": "Some details are missing. Please check the steps above.",
+          "priceChanged": "The price just changed: an offer ended or ran out. Please check the total and try again.",
+          "freeWaiting": "You already have a free request waiting for Siddhesh. He'll reply to that one first."
         },
         "checkoutDescription": "{service} · {date}",
+        "code": {
+          "toggle": "Have an offer code?",
+          "label": "Offer code",
+          "placeholder": "e.g. DIWALI",
+          "apply": "Apply",
+          "remove": "Remove",
+          "checking": "Checking…",
+          "applied": "{code} applied",
+          "statuses": {
+            "unknown": "That code isn't right. Please check it and try again.",
+            "ended": "That offer has ended.",
+            "not_started": "That offer hasn't started yet.",
+            "paused": "That offer is paused right now.",
+            "not_for_this": "That code isn't for this consultation.",
+            "not_for_you": "That code is for some clients only. If it was sent to you, use the same email in step 3.",
+            "used_up": "That offer has been used up.",
+            "already_used": "This code has already been used with your email.",
+            "better_offer_applied": "Your code works, but a better offer already applies, so we've kept that one."
+          }
+        },
+        "lines": {
+          "price": "Price",
+          "total": "Total",
+          "save": "You save {amount}",
+          "forYou": "for you",
+          "free": "Free"
+        },
+        "free": {
+          "button": "Send request",
+          "sending": "Sending your request…",
+          "sent": "Request sent. Opening your booking…",
+          "points": [
+            "It's free with {offer}: there's nothing to pay.",
+            "Siddhesh confirms within 24 hours. If this time doesn't suit him, he'll get in touch to agree another.",
+            "Your Google Meet link arrives by email once he confirms."
+          ],
+          "agree": "By sending this request you agree to the {terms} and the {refund}."
+        },
         "check": {
           "checking": "Checking your payment",
           "checkingText": "This usually takes a few seconds. Please keep this page open.",
@@ -177,7 +217,10 @@
           "failed": "The payment didn't go through",
           "pending": "Waiting for payment",
           "outside": "Paid to Siddhesh directly",
-          "free": "Free session"
+          "free": "Free session",
+          "offer": "{offer} saved you {amount}",
+          "gatewayOffer": "An offer when paying saved you {amount}",
+          "freeOffer": "Free with {offer}"
         },
         "join": "Join Google Meet",
         "addToCalendar": "Add to Google Calendar",

@@ -7,6 +7,8 @@ import type {
   CancelBookingResponse,
   PaymentCheckResponse,
   CreateOrderRequest,
+  QuoteRequest,
+  QuoteResponse,
   UpdateBookingDetailsRequest,
   VerifyPaymentRequest,
 } from "../../../src/types/api.ts";
@@ -49,7 +51,16 @@ const orderBody = z.object({
   }),
   details: detailsSchema,
   marketing: z.boolean().optional(),
+  code: z.string().trim().max(40).optional(),
+  expectPaise: z.number().int().min(0).max(100_000_000).optional(),
 }) satisfies z.ZodType<CreateOrderRequest>;
+
+const quoteBody = z.object({
+  service: z.string().min(1).max(80),
+  // As typed so far: an offer for this client applies only when it matches exactly.
+  email: z.string().trim().max(254).optional(),
+  code: z.string().trim().max(40).optional(),
+}) satisfies z.ZodType<QuoteRequest>;
 
 const detailsBody = z.object({
   details: orderBody.shape.details,
@@ -65,9 +76,11 @@ const verifyBody = z.object({
 /**
  * Public booking routes (the booking and status pages):
  * - `GET /bookings/availability?service=<slug>`: open times, today to the end of the booking window.
- * - `POST /bookings/order`: holds a time and makes the payment gateway's order. A
- *   signed-in visitor's booking goes straight into their account; a guest's
- *   joins it later by email.
+ * - `POST /bookings/quote`: the price for this client with the best offer, and their code's status.
+ * - `POST /bookings/order`: holds a time and makes the payment gateway's order, for
+ *   the quoted price (or, made free by an offer, sends the request without
+ *   paying). A signed-in visitor's booking goes straight into their account;
+ *   a guest's joins it later by email.
  * - `POST /bookings/verify`: the payment window's success, checked with its gateway.
  * - `GET /bookings/:id`: the status page (the id is a long random UUID).
  * - `GET /bookings/:id/payment`: how the payment stands, asking the gateway too (the "checking your payment" screen).
@@ -89,6 +102,12 @@ export const bookingRoutes = (env: BackendEnv, fetcher: Fetch, service: BookingS
     return c.json({ ok: true, service: slug, days } satisfies AvailabilityResponse);
   });
 
+  app.post("/quote", async (c) => {
+    const parsed = quoteBody.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json(failure("bad_request", "Check the consultation and code."), 400);
+    return c.json({ ok: true, ...(await service.quote(parsed.data)) } satisfies QuoteResponse);
+  });
+
   app.post("/order", async (c) => {
     const parsed = orderBody.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json(failure("bad_request", "Check the booking details."), 400);
@@ -106,7 +125,7 @@ export const bookingRoutes = (env: BackendEnv, fetcher: Fetch, service: BookingS
     const paid = await service.gatewayOf(payment).verifyResult(result);
     if (!paid) return c.json(failure("bad_signature", "The payment couldn't be verified."), 400);
     if (paid.orderId !== payment.provider_order_id) return c.json(failure("not_found", "No such booking."), 404);
-    const booking = await service.recordAuthorization(payment.provider, paid.orderId, paid.paymentId, paid.method ?? null, paid.captured ?? false);
+    const booking = await service.recordAuthorization(payment.provider, paid.orderId, paid.paymentId, paid.method ?? null, paid.captured ?? false, paid);
     if (!booking) return c.json(failure("not_found", "No such booking."), 404);
     return c.json({ ok: true, booking } satisfies BookingResponse);
   });

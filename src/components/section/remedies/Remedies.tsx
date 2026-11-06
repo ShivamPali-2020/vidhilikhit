@@ -3,12 +3,12 @@ import { RemedyArt } from "@/components/common/art/RemedyArt";
 import { ButtonLink } from "@/components/common/Button";
 import { Container } from "@/components/common/Container";
 import { LocalizedLink } from "@/components/common/LocalizedLink";
+import { OfferPrice } from "@/components/common/offers/OfferPrice";
 import { Reveal } from "@/components/common/motion/Reveal";
 import { StaggerGroup, StaggerItem } from "@/components/common/motion/Stagger";
 import { SectionHeading } from "@/components/common/SectionHeading";
 import { formatDuration } from "@/lib/booking";
 import { getRemedies, getServices } from "@/lib/catalog/get-catalog";
-import { formatInr } from "@/lib/format";
 import { getDictionary } from "@/lib/i18n/dictionary";
 import { cn } from "@/lib/utils/cn";
 import type { RemediesContent, SectionProps } from "@/types";
@@ -81,7 +81,8 @@ export async function Remedies({ id, content, variant, locale }: SectionProps<Re
                         <span className="block font-semibold text-fg">{remedy.service.name}</span>
                       </span>
                       <span className="flex shrink-0 items-center gap-2 text-sm text-muted">
-                        {formatInr(remedy.service.priceInr, locale)} · {formatDuration(remedy.service.durationMinutes, dict)}
+                        <OfferPrice slug={remedy.service.slug} priceInr={remedy.service.priceInr} locale={locale} labels={dict.offers} layout="inline" /> ·{" "}
+                        {formatDuration(remedy.service.durationMinutes, dict)}
                         <ArrowRight className="size-4 text-accent-ink" aria-hidden />
                       </span>
                     </LocalizedLink>

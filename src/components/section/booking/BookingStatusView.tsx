@@ -56,11 +56,22 @@ const ICONS: Record<BookingStatus, LucideIcon> = {
 /** "20261103T043000Z": Google Calendar's date format. */
 const calendarStamp = (iso: string) => new Date(iso).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
 
-/** The payment line: held, charged (with a refund on its way), refunded or returned; paid to Siddhesh directly, or free. */
+/** What offers saved: ours ("Diwali offer · DIWALI saved you ₹500") and one at the payment gateway. */
+const savedLines = (booking: PublicBooking, labels: BookingContent["status"]["payment"], locale: Locale): string[] => [
+  ...(booking.offer ? [fillTemplate(labels.offer, { offer: booking.offer.label, amount: formatPaise(booking.offer.discountPaise, locale) })] : []),
+  ...(booking.gatewayOffer ? [fillTemplate(labels.gatewayOffer, { amount: formatPaise(booking.gatewayOffer.discountPaise, locale) })] : []),
+];
+
+/** The payment line, with what offers saved: held, charged (a refund on its way), refunded or returned; paid to Siddhesh directly; free (with its offer). */
 const paymentLine = (booking: PublicBooking, labels: BookingContent["status"]["payment"], locale: Locale): string => {
+  if (booking.paidBy === "free") return booking.offer ? fillTemplate(labels.freeOffer, { offer: booking.offer.label }) : labels.free;
+  const line = moneyLine(booking, labels, locale);
+  return booking.payment?.status === "failed" ? line : [line, ...savedLines(booking, labels, locale)].join(" · ");
+};
+
+const moneyLine = (booking: PublicBooking, labels: BookingContent["status"]["payment"], locale: Locale): string => {
   const amount = formatPaise(booking.amountPaise, locale);
   if (booking.paidBy === "outside") return `${labels.outside}: ${amount}`;
-  if (booking.paidBy === "free") return labels.free;
   const payment = booking.payment;
   if (!payment || payment.status === "created") return labels.pending;
   if (payment.status === "failed") return payment.failureReason ? `${labels.failed}: ${payment.failureReason}` : labels.failed;

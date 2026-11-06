@@ -10,6 +10,7 @@
     "bookings": "Bookings",
     "clients": "Clients",
     "campaigns": "Campaigns",
+    "offers": "Offers",
     "availability": "Availability",
     "team": "Team",
     "services": "Consultations",
@@ -167,7 +168,7 @@
   "bookings": {
     "title": "Bookings",
     "text": "Every booking, including the ones you made. A client's unfinished payments aren't listed.",
-    "search": "Search by name, phone, email or reference",
+    "search": "Search by name, phone, email, reference or coupon",
     "tabs": {
       "requests": "Requests",
       "upcoming": "Upcoming",
@@ -250,7 +251,43 @@
       "lastFailed": "The client's last payment failed: {reason}",
       "lastFailedPlain": "The client's last payment failed",
       "refundedTeam": "Refunded",
-      "teamNote": "Amounts and refunds are for the owners."
+      "teamNote": "Amounts and refunds are for the owners.",
+      "price": "Price",
+      "offer": "Offer",
+      "gatewayOffer": "Offer when paying",
+      "gatewayOfferUnnamed": "At the payment gateway",
+      "paid": "Paid",
+      "used": {
+        "title": "Coupons used",
+        "ours": "Your offer",
+        "codeTyped": "Code typed at payment",
+        "sale": "A sale: applied by itself",
+        "personal": "Applied by itself for this client",
+        "audiences": {
+          "all": "for everyone",
+          "new": "for new clients",
+          "loyal": "for Loyal clients",
+          "tag": "for clients with a tag",
+          "chosen": "for chosen clients"
+        },
+        "open": "Open the offer",
+        "gateway": "{gateway}'s own offer",
+        "unnamed": "An offer at {gateway}",
+        "types": {
+          "DISCOUNT": "Instant discount",
+          "CASHBACK": "Cashback",
+          "DISCOUNT_AND_CASHBACK": "Discount and cashback",
+          "NO_COST_EMI": "No-cost EMI"
+        },
+        "code": "Code",
+        "id": "Offer ID",
+        "off": "−{amount}",
+        "cashback": "{amount} cashback",
+        "cashbackNote": "The cashback reaches the client later; nothing was taken off this payment.",
+        "findIt": "Find it in {gateway}'s dashboard, under Offers.",
+        "copy": "Copy {value}",
+        "copied": "Copied"
+      }
     },
     "refund": {
       "button": "Refund",
@@ -316,8 +353,12 @@
         "cancelled_by_owner": "Cancelled by the team",
         "time_taken": "Paid after another session took the time: refunded",
         "refunded_by_owner": "Refund started by an owner",
-        "contact_updated": "Client's contact details updated by an owner"
+        "contact_updated": "Client's contact details updated by an owner",
+        "offer_applied": "Booked with an offer: {offer}",
+        "gateway_offer": "Paid less with an offer at the payment gateway: {offer}",
+        "gateway_cashback": "Paid with a cashback offer at the payment gateway: {offer}"
       },
+      "unnamedOffer": "no name given",
       "other": "Status changed",
       "note": "Note: {note}",
       "reason": "Reason: {reason}",
@@ -595,7 +636,15 @@
       },
       "switch": "Marketing emails for {name}",
       "savedOn": "{name} is subscribed.",
-      "savedOff": "{name} won't get marketing emails."
+      "savedOff": "{name} won't get marketing emails.",
+      "got": "Campaigns they got ({count})",
+      "sentAt": "Sent {time}",
+      "sends": {
+        "queued": "Waiting to go",
+        "sent": "Sent",
+        "failed": "Didn't go out",
+        "skipped": "Not sent: they unsubscribed first"
+      }
     },
     "types": {
       "filter": "Type",
@@ -899,7 +948,243 @@
       "computer": "Computer",
       "inboxFrom": "Siddhesh · Vidhilikhit",
       "previewLoading": "Making the preview…",
-      "noDeleteSent": "It reached some clients, so it's kept (its pictures stay in their emails)."
+      "sentEmail": "The email you sent",
+      "sentEmailText": "Exactly what {count} clients got, each with their own name. Sent {time}.",
+      "scheduledEmail": "The email that will go out",
+      "scheduledEmailText": "Exactly what clients will get, each with their own name. Goes {time}.",
+      "noDeleteSent": "It reached some clients, so it's kept (its pictures stay in their emails).",
+      "recipients": {
+        "title": "Who got it",
+        "text": "Every client this campaign went to ({count}). Tap See their email to read exactly what one of them got.",
+        "filters": {
+          "all": "Everyone",
+          "sent": "Sent",
+          "failed": "Failed",
+          "skipped": "Skipped",
+          "waiting": "Waiting"
+        },
+        "statuses": {
+          "sent": "Sent",
+          "failed": "Failed",
+          "skipped": "Unsubscribed first",
+          "waiting": "Waiting"
+        },
+        "picked": "Picked by you",
+        "sentAt": "Sent {time}",
+        "search": "Search by name or email",
+        "noMatch": "Nobody matches \"{query}\".",
+        "see": "See their email",
+        "seeFor": "See the email {name} got",
+        "showing": "Showing",
+        "everyone": "The email everyone got",
+        "theirEmail": "What {name} got",
+        "theirEmailText": "Exactly the email sent to {email} on {time}, in {language}.",
+        "theirEmailFailed": "The email meant for {email}, in {language}. It didn't go out: the email service refused it.",
+        "notKept": "This campaign went out before the dashboard kept who got each email, so only its counts remain. Campaigns from now on list everyone.",
+        "none": "Nobody was subscribed when it went out, so no one got it."
+      }
+    }
+  },
+  "offers": {
+    "title": "Offers",
+    "text": "Sales that apply by themselves, and codes clients type when they pay. The website's prices follow within a minute; nothing to publish.",
+    "new": "New offer",
+    "loading": "Loading offers…",
+    "empty": "No offers yet. A Diwali sale, a code for a campaign, a free session for family: make one here.",
+    "tabs": {
+      "live": "Running",
+      "scheduled": "Coming up",
+      "ended": "Ended"
+    },
+    "statuses": {
+      "live": "Running",
+      "scheduled": "Starts {date}",
+      "paused": "Paused",
+      "ended": "Ended",
+      "usedUp": "Used up",
+      "archived": "Archived"
+    },
+    "kinds": {
+      "sale": "Sale",
+      "code": "Code"
+    },
+    "audiences": {
+      "all": "Everyone",
+      "new": "New clients",
+      "loyal": "Loyal clients",
+      "tag": "Tag: {tag}",
+      "tagGone": "A removed tag",
+      "chosen": "{count} chosen clients"
+    },
+    "discount": {
+      "percent": "{percent}% off",
+      "cap": "{percent}% off, at most {amount}",
+      "flat": "{amount} off",
+      "free": "Free"
+    },
+    "every": "every consultation",
+    "some": "{count} consultations",
+    "until": "until {date}",
+    "noEnd": "no end date",
+    "uses": "{count} used",
+    "usesOf": "{count} of {max} used",
+    "gave": "{off} off · {paid} paid",
+    "editor": {
+      "back": "All offers",
+      "newTitle": "New offer",
+      "loading": "Loading the offer…",
+      "notFound": "This offer doesn't exist any more.",
+      "name": "Name",
+      "nameHint": "Clients see it as you write it, e.g. “Diwali offer”.",
+      "kind": "How it applies",
+      "kinds": {
+        "sale": "Sale",
+        "code": "Code"
+      },
+      "kindHints": {
+        "sale": "Applies by itself to everyone it's for. The website shows the price crossed out.",
+        "code": "Clients type the code when they pay, or open your link with it filled in."
+      },
+      "code": "Code",
+      "codeHint": "Letters, numbers and hyphens, 3 to 20. Clients can type it in small letters too.",
+      "generate": "Make one",
+      "codeTaken": "Another offer that hasn't ended uses this code. Choose another.",
+      "discount": "Discount",
+      "discountTypes": {
+        "percent": "Percentage",
+        "flat": "Amount (₹)"
+      },
+      "percent": "Percent off",
+      "cap": "At most (₹, optional)",
+      "flat": "Amount off (₹)",
+      "prices": "What clients pay",
+      "free": "Free",
+      "freeHint": "A free booking skips payment and comes to you as a request, like any other.",
+      "services": "Consultations",
+      "allServices": "Every consultation",
+      "someServices": "Only some",
+      "audience": "Who it's for",
+      "audiences": {
+        "all": "Everyone",
+        "new": "New clients",
+        "loyal": "Loyal",
+        "tag": "A tag",
+        "chosen": "Choose clients"
+      },
+      "audienceHints": {
+        "all": "Anyone booking these consultations.",
+        "new": "Only people booking for the first time: no earlier session with that email.",
+        "loyal": "Your Loyal clients ({count} now). It applies by itself once they enter their email.",
+        "tag": "Clients in the tag. It applies by itself once they enter their email.",
+        "chosen": "The clients you tick. It applies by itself once they enter their email."
+      },
+      "tag": "Tag",
+      "noTags": "No tags yet. Make one on the Clients page.",
+      "when": "When",
+      "starts": "Starts",
+      "ends": "Ends",
+      "endDate": "Has an end date",
+      "endHint": "Times are India time. It stops at the end time.",
+      "limits": "Limits",
+      "maxUses": "Bookings in all",
+      "perClient": "Bookings per client",
+      "noLimit": "No limit",
+      "limitsHint": "A booking that doesn't go ahead (declined, cancelled, never paid) gives its use back.",
+      "banner": "Show in the website's top banner",
+      "bannerHint": "A strip on every page with the offer and its last day. Only for offers everyone can use.",
+      "paused": "Paused",
+      "pausedHint": "Stops it for now without ending it.",
+      "share": "Share",
+      "shareHint": "The booking link with the code filled in.",
+      "copy": "Copy link",
+      "copied": "Link copied",
+      "whatsapp": "Send on WhatsApp",
+      "shareMessage": "{name}: use code {code} when you book. {link}",
+      "preview": "On the website",
+      "previewHint": "A consultation card while it runs.",
+      "noPreview": "Choose a consultation to see it.",
+      "ideas": {
+        "title": "Start from an idea",
+        "text": "Pick one and change anything, or start blank.",
+        "blank": "Start blank",
+        "items": {
+          "festival": {
+            "name": "Festival sale",
+            "text": "15% off every consultation for a week, in the website's banner."
+          },
+          "campaign": {
+            "name": "Code for a campaign",
+            "text": "₹300 off with a code you send by email or WhatsApp, once per client."
+          },
+          "welcome": {
+            "name": "Welcome offer",
+            "text": "₹300 off a first booking, by itself for new clients."
+          },
+          "loyal": {
+            "name": "Thank you",
+            "text": "20% off for your Loyal clients, by itself once they give their email."
+          },
+          "family": {
+            "name": "Family",
+            "text": "Free sessions for a tag like Family. They come to you as requests."
+          }
+        }
+      },
+      "summary": {
+        "who": {
+          "all": "Everyone booking gets",
+          "new": "New clients get",
+          "loyal": "Loyal clients get",
+          "tag": "Clients tagged {tag} get",
+          "chosen": "The {count} clients you ticked get"
+        },
+        "sentence": "{who} {discount} on {scope}{code}, {when}.",
+        "code": " with code {code}",
+        "from": "from {start}",
+        "fromUntil": "from {start} until {end}",
+        "limits": " At most {max} bookings in all.",
+        "perClient": " {count} per client.",
+        "paused": " Paused right now.",
+        "free": "free sessions"
+      },
+      "previewCode": "A code doesn't change the website's prices: clients see the discount when they pay, after typing it or opening your link.",
+      "stats": "So far",
+      "statLabels": {
+        "uses": "Bookings",
+        "off": "Discount given",
+        "paid": "Paid"
+      },
+      "usedBy": {
+        "title": "Who used it",
+        "empty": "No bookings with it yet.",
+        "paid": "paid {amount}",
+        "free": "free",
+        "all": "Show all {count}",
+        "fewer": "Show fewer"
+      },
+      "save": "Save offer",
+      "saved": "Offer saved. The website shows it within a minute.",
+      "archive": "End and archive",
+      "archiveConfirm": "End this offer now? It stops at once; bookings that used it keep their price.",
+      "yesArchive": "End it",
+      "archived": "Offer ended",
+      "delete": "Delete",
+      "deleteConfirm": "Delete this offer? Nobody has used it.",
+      "yesDelete": "Delete",
+      "deleted": "Offer deleted",
+      "keep": "Keep it",
+      "overlap": "“{offer}” also runs on some of these consultations. One offer per booking: the bigger discount applies.",
+      "gatewayNote": "Offers made in Cashfree's or Razorpay's own dashboard come on top of this one. Keep those off unless you want both.",
+      "problems": {
+        "name": "Give it a name.",
+        "code": "A code is 3 to 20 letters, numbers or hyphens.",
+        "percent": "Choose 1 to 100 percent.",
+        "flat": "Enter at least ₹1.",
+        "services": "Choose at least one consultation.",
+        "tag": "Choose a tag.",
+        "chosen": "Tick at least one client.",
+        "window": "The end has to be after the start."
+      }
     }
   },
   "writing": {

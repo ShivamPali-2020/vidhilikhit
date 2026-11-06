@@ -1,0 +1,238 @@
+import { bestOffer, coversService, discountFor, normalizeCode, notLiveReason } from "../../../../src/lib/offers/pricing.ts";
+import type { BookedOffer, OfferAudience, OfferCodeStatus, OfferDiscount, OfferKind, OfferQuote, OfferRule, PublicOffer } from "../../../../src/types/offers.ts";
+import type { Db } from "../supabase.ts";
+
+const q = encodeURIComponent;
+
+/** An `offers` row. */
+export type OfferRow = {
+  id: string;
+  name: string;
+  kind: OfferKind;
+  code: string | null;
+  discount_type: "percent" | "flat";
+  percent: number | null;
+  max_discount_paise: number | null;
+  flat_paise: number | null;
+  services: string[] | null;
+  audience: OfferAudience;
+  tag_id: string | null;
+  chosen: string[];
+  starts_at: string;
+  ends_at: string | null;
+  max_uses: number | null;
+  per_client: number | null;
+  banner: boolean;
+  paused: boolean;
+  archived_at: string | null;
+};
+
+/** The offer a booking was made with, as the booking keeps it (`details`: the whole of it, as it was then). */
+export type AppliedOffer = { id: string; label: string; discountPaise: number; details: BookedOffer };
+
+/** Bookings that use their offer (held ones only while the hold lasts), as `check_offer_limits()` counts them. */
+const USING = ["held", "awaiting_approval", "confirmed", "completed", "no_show"];
+
+const discountOf = (row: OfferRow): OfferDiscount =>
+  row.discount_type === "flat" ? { type: "flat", flatPaise: row.flat_paise ?? 0 } : { type: "percent", percent: row.percent ?? 0, maxDiscountPaise: row.max_discount_paise };
+
+const ruleOf = (row: OfferRow): OfferRule => ({
+  discount: discountOf(row),
+  services: row.services,
+  startsAt: row.starts_at,
+  endsAt: row.ends_at,
+  paused: row.paused,
+  archivedAt: row.archived_at,
+});
+
+/** How a booking remembers its offer: the name, and the code for codes ("Diwali offer · DIWALI"). */
+export const offerLabel = (offer: { name: string; code: string | null }) => (offer.code ? `${offer.name} · ${offer.code}` : offer.name).slice(0, 90);
+
+/**
+ * Siddhesh's sales and codes (docs/offers/SKILL.md): which run now, who
+ * they're for, and what a consultation costs one client with the best of
+ * them. The backend's quote is the price: the website only shows it, and
+ * the order is made for it. Limits are counted here to answer clearly, and
+ * held by the database as the booking is made.
+ */
+export const createOffers = (db: Db, deps: { now: () => number; loyal: () => Promise<string[]> }) => {
+  /** Offers not archived (whether each runs now is checked against its window). */
+  const current = () => db.select<OfferRow>("offers?select=*&archived_at=is.null");
+
+  /** Bookings using each offer: in all, and by email. */
+  const usesOf = async (rows: OfferRow[]) => {
+    const limited = rows.filter((row) => row.max_uses !== null || row.per_client !== null).map((row) => row.id);
+    const uses = new Map<string, { total: number; by: Map<string, number> }>();
+    if (limited.length === 0) return uses;
+    const bookings = await db.select<{ offer_id: string; contact_email: string; status: string; hold_expires_at: string | null }>(
+      `bookings?select=offer_id,contact_email,status,hold_expires_at&offer_id=in.(${limited.map(q).join(",")})&status=in.(${USING.join(",")})`,
+    );
+    const at = deps.now();
+    for (const booking of bookings) {
+      if (booking.status === "held" && !(Date.parse(booking.hold_expires_at ?? "") > at)) continue;
+      const entry = uses.get(booking.offer_id) ?? { total: 0, by: new Map<string, number>() };
+      entry.total += 1;
+      entry.by.set(booking.contact_email, (entry.by.get(booking.contact_email) ?? 0) + 1);
+      uses.set(booking.offer_id, entry);
+    }
+    return uses;
+  };
+
+  /** Used up for everyone, or for this client; null while it has uses left. */
+  const limitReached = (row: OfferRow, uses: Awaited<ReturnType<typeof usesOf>>, email: string | null): "used_up" | "already_used" | null => {
+    const entry = uses.get(row.id);
+    if (row.max_uses !== null && (entry?.total ?? 0) >= row.max_uses) return "used_up";
+    if (row.per_client !== null && email && (entry?.by.get(email) ?? 0) >= row.per_client) return "already_used";
+    return null;
+  };
+
+  /** Who an offer is for, asked once per quote (the Loyal list and tag members are read only when needed). */
+  const audienceCheck = (email: string | null) => {
+    let loyal: Promise<Set<string>> | null = null;
+    const tags = new Map<string, Promise<Set<string>>>();
+    let returning: Promise<boolean> | null = null;
+    return async (row: OfferRow): Promise<boolean> => {
+      if (row.audience === "all") return true;
+      if (!email) return false;
+      switch (row.audience) {
+        case "new":
+          // New: never had a request go through (paid, free or paid to Siddhesh directly).
+          returning ??= db
+            .select<{ id: string }>(`bookings?select=id&contact_email=eq.${q(email)}&status=in.(awaiting_approval,confirmed,completed,no_show)&limit=1`)
+            .then((rows) => rows.length > 0);
+          return !(await returning);
+        case "loyal":
+          loyal ??= deps.loyal().then((emails) => new Set(emails.map((item) => item.toLowerCase())));
+          return (await loyal).has(email);
+        case "tag": {
+          if (!row.tag_id) return false;
+          let members = tags.get(row.tag_id);
+          if (!members) {
+            members = db.select<{ email: string }>(`client_tag_members?select=email&tag_id=eq.${q(row.tag_id)}`).then((rows) => new Set(rows.map((item) => item.email)));
+            tags.set(row.tag_id, members);
+          }
+          return (await members).has(email);
+        }
+        case "chosen":
+          return row.chosen.some((item) => item.toLowerCase() === email);
+      }
+    };
+  };
+
+  return {
+    /**
+     * The sales running now for everyone, with each consultation's price
+     * with them, and codes advertised in the banner: what the website shows
+     * (`GET /offers`). Ones used up are left out.
+     */
+    live: async (services: { slug: string; priceInr: number }[]): Promise<PublicOffer[]> => {
+      const at = deps.now();
+      const rows = (await current()).filter((row) => row.audience === "all" && (row.kind === "sale" || row.banner) && notLiveReason(ruleOf(row), at) === null);
+      const uses = await usesOf(rows);
+      return rows
+        .filter((row) => limitReached(row, uses, null) === null)
+        .sort((a, b) => Number(b.banner) - Number(a.banner) || Date.parse(b.starts_at) - Date.parse(a.starts_at))
+        .map((row) => ({
+          id: row.id,
+          name: row.name,
+          kind: row.kind,
+          code: row.kind === "code" ? row.code : null,
+          discount: discountOf(row),
+          services: row.services,
+          endsAt: row.ends_at,
+          banner: row.banner,
+          prices:
+            row.kind === "sale"
+              ? Object.fromEntries(
+                  services
+                    .filter((service) => coversService(row, service.slug) && discountFor(discountOf(row), service.priceInr * 100) > 0)
+                    .map((service) => [service.slug, service.priceInr * 100 - discountFor(discountOf(row), service.priceInr * 100)]),
+                )
+              : {},
+        }));
+    },
+
+    /**
+     * What a consultation costs one client: every sale running for them
+     * (everyone's, and new-client, Loyal, tag or hand-picked ones once they
+     * gave their email), and the code they typed. The one taking most off
+     * applies (a typed code wins a tie). The code's own status says why it
+     * didn't, when it didn't.
+     */
+    quote: async (input: { slug: string; pricePaise: number; email?: string | null; code?: string | null }): Promise<{ quote: OfferQuote; applied: AppliedOffer | null }> => {
+      const at = deps.now();
+      const email = input.email?.trim().toLowerCase() || null;
+      const typed = input.code?.trim() ? normalizeCode(input.code) : null;
+      const rows = await current();
+      const forClient = audienceCheck(email);
+
+      const typedRow = typed ? (rows.find((row) => row.code === typed && row.kind === "code") ?? null) : null;
+      const sales = rows.filter((row) => row.kind === "sale" && notLiveReason(ruleOf(row), at) === null && coversService(row, input.slug));
+      const uses = await usesOf([...sales, ...(typedRow ? [typedRow] : [])]);
+
+      let codeStatus: OfferCodeStatus | null = null;
+      if (input.code?.trim()) {
+        if (!typed) codeStatus = "unknown";
+        else if (!typedRow) {
+          // A code from an archived offer has ended; anything else isn't a code.
+          const archived = await db.select<{ id: string }>(`offers?select=id&code=eq.${q(typed)}&limit=1`);
+          codeStatus = archived.length > 0 ? "ended" : "unknown";
+        } else {
+          codeStatus =
+            notLiveReason(ruleOf(typedRow), at) ??
+            (!coversService(typedRow, input.slug) ? "not_for_this" : null) ??
+            (!(await forClient(typedRow)) ? "not_for_you" : null) ??
+            limitReached(typedRow, uses, email);
+        }
+      }
+
+      const candidates = [
+        ...(typedRow && codeStatus === null ? [typedRow] : []),
+        ...(await Promise.all(sales.map(async (row) => ((await forClient(row)) && limitReached(row, uses, email) === null ? row : null)))).filter(
+          (row): row is OfferRow => row !== null,
+        ),
+      ]
+        .map((row) => ({ row, discountPaise: discountFor(discountOf(row), input.pricePaise) }))
+        .filter((candidate) => candidate.discountPaise > 0);
+      const best = bestOffer(candidates);
+      if (typedRow && codeStatus === null) codeStatus = best?.row.id === typedRow.id ? "applied" : "better_offer_applied";
+
+      const discountPaise = best?.discountPaise ?? 0;
+      return {
+        quote: {
+          pricePaise: input.pricePaise,
+          discountPaise,
+          payPaise: input.pricePaise - discountPaise,
+          offer: best
+            ? {
+                id: best.row.id,
+                name: best.row.name,
+                kind: best.row.kind,
+                code: best.row.kind === "code" ? best.row.code : null,
+                endsAt: best.row.ends_at,
+                personal: best.row.audience !== "all",
+              }
+            : null,
+          code: input.code?.trim() ? { code: typed ?? input.code.trim().slice(0, 20).toUpperCase(), status: codeStatus ?? "unknown" } : null,
+        },
+        applied: best
+          ? {
+              id: best.row.id,
+              label: offerLabel(best.row),
+              discountPaise,
+              details: {
+                name: best.row.name,
+                kind: best.row.kind,
+                code: best.row.kind === "code" ? best.row.code : null,
+                audience: best.row.audience,
+                discount: discountOf(best.row),
+                discountPaise,
+              },
+            }
+          : null,
+      };
+    },
+  };
+};
+
+export type Offers = ReturnType<typeof createOffers>;

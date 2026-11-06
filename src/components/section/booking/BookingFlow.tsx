@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, CircleAlert, Clock, Loader2, Lock, MessageCircle, RotateCw, ShieldCheck, Sparkles } from "lucide-react";
+import { Check, CircleAlert, Clock, Loader2, Lock, MessageCircle, RotateCw, Send, ShieldCheck, Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useId, useRef, useState, type ReactNode } from "react";
 import { BirthFields, completeBirth, emptyBirth, type BirthDraft } from "@/components/common/astro/BirthFields";
@@ -14,16 +14,19 @@ import { useSession } from "@/hooks/use-session";
 import { loadProfile } from "@/lib/account/account-data";
 import { meSnapshot, parseMe } from "@/lib/account/me";
 import { ApiError, api } from "@/lib/api/client";
-import { fillTemplate, formatFullDateTime, formatInr, formatLongDate } from "@/lib/format";
+import { fillTemplate, formatFullDateTime, formatLongDate, formatPaise } from "@/lib/format";
 import { localizedHref } from "@/lib/i18n/paths";
+import { savedCode, saveCode } from "@/lib/offers/live";
+import { normalizeCode } from "@/lib/offers/pricing";
 import { openCheckout } from "@/lib/payments/checkout";
 import { completePhone, emptyPhone, phoneDraft } from "@/lib/phone/phone";
 import { siteConfig } from "@/config/site.config";
 import { cn } from "@/lib/utils/cn";
-import type { AvailabilityDay, BookingDetailsInput, CreateOrderResponse, Locale, PhoneDraft, Service, UiDictionary } from "@/types";
+import type { AvailabilityDay, BookingDetailsInput, CreateOrderResponse, Locale, OfferLabels, OfferQuote, PhoneDraft, Service, UiDictionary } from "@/types";
 import type { BookingContent } from "./booking.schema";
 import { BookingSummary } from "./BookingSummary";
 import { PaymentCheck } from "./PaymentCheck";
+import { PayOffer } from "./PayOffer";
 import { TimePicker } from "./TimePicker";
 
 type BookingFlowProps = {
@@ -35,6 +38,8 @@ type BookingFlowProps = {
   durationLabel: string;
   /** WhatsApp chat with Siddhesh, message pre-filled, for when no time suits. */
   helpHref: string;
+  /** Words around offers ("until 9 November"). */
+  offerLabels: OfferLabels;
   locale: Locale;
 };
 
@@ -48,6 +53,8 @@ type Payment =
   | { status: "verifying"; order: CreateOrderResponse }
   /** Razorpay's window closed after paying or a failed attempt: asking how it ended (up to 3 minutes). */
   | { status: "checking"; order: CreateOrderResponse }
+  /** An offer made it free: the request went to Siddhesh without paying; the status page opens. */
+  | { status: "sent" }
   | { status: "error"; message: string };
 
 const IST = "Asia/Kolkata";
@@ -101,7 +108,7 @@ const clock = (milliseconds: number) => {
  * payment" says how it ended (paid, failed with Razorpay's reason, or not
  * heard back yet); once paid, the status page takes over.
  */
-export function BookingFlow({ service, content, formLabels, phoneLabels, durationLabel, helpHref, locale }: BookingFlowProps) {
+export function BookingFlow({ service, content, formLabels, phoneLabels, durationLabel, helpHref, offerLabels, locale }: BookingFlowProps) {
   const c = content;
   const router = useRouter();
   const session = useSession();
@@ -127,6 +134,11 @@ export function BookingFlow({ service, content, formLabels, phoneLabels, duratio
   const [errorsFor, setErrorsFor] = useState<number | null>(null);
   const [payment, setPayment] = useState<Payment>({ status: "idle" });
   const [now, setNow] = useState(0);
+  // The price: the backend's quote for this client (with their email, so their own offers apply) and their code.
+  const [code, setCode] = useState("");
+  const [codeFromLink, setCodeFromLink] = useState(false);
+  const [quote, setQuote] = useState<{ key: string; data: OfferQuote | null } | null>(null);
+  const [quoteRound, setQuoteRound] = useState(0);
 
   const signedIn = session.status === "signed-in" ? session.session : null;
 
@@ -169,6 +181,11 @@ export function BookingFlow({ service, content, formLabels, phoneLabels, duratio
     } else if (service.asks === "birth" && own) {
       setBirth(own);
       setFromSaved(true);
+    }
+    const linked = savedCode();
+    if (linked) {
+      setCode(normalizeCode(linked) ?? linked.toUpperCase().slice(0, 20));
+      setCodeFromLink(true);
     }
     const contact = readSavedContact();
     if (contact) {
@@ -259,6 +276,37 @@ export function BookingFlow({ service, content, formLabels, phoneLabels, duratio
   const contactOk = name.trim().length > 0 && EMAIL.test(email.trim()) && Boolean(savedPhone);
   const stepOk = [Boolean(slot), detailsOk, contactOk, true];
 
+  // The quote, asked again when the pay step opens with a new email or code (or after the price changed).
+  const onPayStep = step === 3;
+  const quoteEmail = contactOk ? email.trim().toLowerCase() : "";
+  const quoteKey = `${quoteEmail}|${code}|${quoteRound}`;
+  useEffect(() => {
+    if (!onPayStep) return;
+    let active = true;
+    api.quote({ service: service.slug, ...(quoteEmail ? { email: quoteEmail } : {}), ...(code ? { code } : {}) }).then(
+      (data) => active && setQuote({ key: quoteKey, data }),
+      // Not answered: the regular price shows, and the backend prices the order anyway.
+      () => active && setQuote({ key: quoteKey, data: null }),
+    );
+    return () => {
+      active = false;
+    };
+  }, [onPayStep, service.slug, quoteEmail, code, quoteKey]);
+  const quoted = quote?.data ?? null;
+  const checkingPrice = onPayStep && quote?.key !== quoteKey;
+  const payPaise = quoted ? quoted.payPaise : service.priceInr * 100;
+  const free = quoted?.payPaise === 0;
+
+  const applyCode = (typed: string) => {
+    const next = normalizeCode(typed) ?? typed.toUpperCase().slice(0, 20);
+    setCode(next);
+    saveCode(next);
+  };
+  const removeCode = () => {
+    setCode("");
+    saveCode(null);
+  };
+
   const next = () => {
     if (!stepOk[step]) {
       setErrorsFor(step);
@@ -287,6 +335,8 @@ export function BookingFlow({ service, content, formLabels, phoneLabels, duratio
     if (error.code === "slot_taken") return c.pay.errors.slotTaken;
     if (error.code === "not_configured") return c.pay.errors.notConfigured;
     if (error.code === "missing_details" || error.code === "bad_request") return c.pay.errors.missing;
+    if (error.code === "price_changed") return c.pay.errors.priceChanged;
+    if (error.code === "free_waiting") return c.pay.errors.freeWaiting;
     return c.pay.errors.network;
   };
 
@@ -361,13 +411,31 @@ export function BookingFlow({ service, content, formLabels, phoneLabels, duratio
     try {
       const contact = { name: name.trim(), email: email.trim(), phone: savedPhone };
       const order = await api.createOrder(
-        { service: service.slug, startsAt: slot, locale, contact, details: details(), ...(marketing ? { marketing: true } : {}) },
+        {
+          service: service.slug,
+          startsAt: slot,
+          locale,
+          contact,
+          details: details(),
+          ...(marketing ? { marketing: true } : {}),
+          ...(code ? { code } : {}),
+          // The total shown: the backend refuses if it changed meanwhile, so the client never pays a price they didn't see.
+          ...(quoted ? { expectPaise: quoted.payPaise } : {}),
+        },
         signedIn?.access_token,
       );
       if (!signedIn) saveContact(contact);
+      if ("free" in order) {
+        saveCode(null);
+        setPayment({ status: "sent" });
+        paid(order.bookingId);
+        return;
+      }
       await openWindow(order);
     } catch (error) {
       setPayment({ status: "error", message: errorMessage(error) });
+      // The price changed (an offer ended or ran out): the new quote shows before trying again.
+      if (error instanceof ApiError && error.code === "price_changed") setQuoteRound((count) => count + 1);
       if (error instanceof ApiError && error.code === "slot_taken") {
         setSlot(null);
         setAttempt((count) => count + 1);
@@ -377,8 +445,8 @@ export function BookingFlow({ service, content, formLabels, phoneLabels, duratio
   };
 
   const hasTimes = openings.status === "ready" && openings.days.some((day) => day.slots.length > 0);
-  const busy = payment.status === "preparing" || payment.status === "paying" || payment.status === "verifying";
-  const price = formatInr(service.priceInr, locale);
+  const busy = payment.status === "preparing" || payment.status === "paying" || payment.status === "verifying" || payment.status === "sent";
+  const total = free ? c.pay.lines.free : formatPaise(payPaise, locale);
   const when = slot ? formatFullDateTime(slot, locale, IST) : null;
   const titles = [c.steps.time, c.steps.details, c.steps.contact, c.steps.pay];
   const summaries = [
@@ -625,10 +693,23 @@ export function BookingFlow({ service, content, formLabels, phoneLabels, duratio
       );
     }
 
+    const points = free ? c.pay.free.points.map((point) => fillTemplate(point, { offer: quoted?.offer?.name ?? "" })) : c.pay.points;
     return (
       <div>
-        <ul className="space-y-2.5">
-          {c.pay.points.map((point) => (
+        <PayOffer
+          quote={quoted}
+          pricePaise={service.priceInr * 100}
+          code={code}
+          checking={checkingPrice}
+          startOpen={codeFromLink}
+          onApply={applyCode}
+          onRemove={removeCode}
+          labels={c.pay}
+          offerLabels={offerLabels}
+          locale={locale}
+        />
+        <ul className="mt-5 space-y-2.5">
+          {points.map((point) => (
             <li key={point} className="flex gap-2.5 text-sm text-fg">
               <Check className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden />
               {point}
@@ -649,22 +730,30 @@ export function BookingFlow({ service, content, formLabels, phoneLabels, duratio
           </p>
         ) : null}
 
-        <Button size="lg" onClick={pay} disabled={busy} className="mt-6 w-full sm:w-auto">
-          {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Lock className="size-4" aria-hidden />}
-          {payment.status === "preparing"
-            ? c.pay.preparing
-            : payment.status === "verifying"
-              ? c.pay.verifying
-              : payment.status === "held"
-                ? `${c.pay.resume} · ${price}`
-                : fillTemplate(c.pay.button, { amount: price })}
+        <Button size="lg" onClick={pay} disabled={busy || checkingPrice} className="mt-6 w-full sm:w-auto">
+          {busy || checkingPrice ? <Loader2 className="size-4 animate-spin" aria-hidden /> : free ? <Send className="size-4" aria-hidden /> : <Lock className="size-4" aria-hidden />}
+          {payment.status === "sent"
+            ? c.pay.free.sent
+            : payment.status === "preparing"
+              ? free
+                ? c.pay.free.sending
+                : c.pay.preparing
+              : payment.status === "verifying"
+                ? c.pay.verifying
+                : payment.status === "held"
+                  ? `${c.pay.resume} · ${formatPaise(payment.order.amountPaise, locale)}`
+                  : free
+                    ? c.pay.free.button
+                    : fillTemplate(c.pay.button, { amount: total })}
         </Button>
-        <p className="mt-3 flex items-start gap-2 text-xs text-muted">
-          <ShieldCheck className="mt-px size-3.5 shrink-0 text-accent-ink" aria-hidden />
-          {c.pay.secure}
-        </p>
+        {free ? null : (
+          <p className="mt-3 flex items-start gap-2 text-xs text-muted">
+            <ShieldCheck className="mt-px size-3.5 shrink-0 text-accent-ink" aria-hidden />
+            {c.pay.secure}
+          </p>
+        )}
         <p className="mt-2 text-xs text-muted">
-          {c.pay.agree.split(/(\{terms\}|\{refund\})/).map((part) =>
+          {(free ? c.pay.free.agree : c.pay.agree).split(/(\{terms\}|\{refund\})/).map((part) =>
             part === "{terms}" ? (
               <LocalizedLink key={part} href="/terms/" locale={locale} className="underline underline-offset-2 hover:text-fg">
                 {c.pay.terms}
@@ -756,7 +845,11 @@ export function BookingFlow({ service, content, formLabels, phoneLabels, duratio
         serviceName={service.name}
         when={when}
         durationLabel={durationLabel}
-        price={price}
+        price={formatPaise(service.priceInr * 100, locale)}
+        offer={quoted?.offer ? { name: quoted.offer.name, amount: formatPaise(quoted.discountPaise, locale) } : null}
+        total={total}
+        priceLabel={c.pay.lines.price}
+        refundNote={!free}
         labels={c.summary}
         className="hidden lg:block lg:sticky lg:top-28"
       />

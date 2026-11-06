@@ -5,7 +5,7 @@ import type { PaymentProvider } from "./provider.ts";
 import { createCashfree } from "./cashfree.ts";
 import { createRazorpay } from "./razorpay.ts";
 
-export { PaymentError, type PaymentAttempt, type PaymentEvent, type PaymentProvider, type ProviderRefund } from "./provider.ts";
+export { PaymentError, type Charged, type PaymentAttempt, type PaymentEvent, type PaymentProvider, type ProviderRefund } from "./provider.ts";
 
 /** Every gateway the backend knows. A new one: its file, an entry here, its id in `PaymentProviderId`. */
 const PROVIDERS: Record<PaymentProviderId, (env: BackendEnv, fetcher: Fetch, now?: () => number) => PaymentProvider> = {

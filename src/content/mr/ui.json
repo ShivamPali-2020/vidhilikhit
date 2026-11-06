@@ -142,8 +142,24 @@
     "related": "हेही पाहा",
     "allConsultations": "सर्व सल्ला सेवा"
   },
+  "offers": {
+    "regular": "नेहमीचे शुल्क",
+    "now": "ऑफर शुल्क",
+    "ends": "{date} पर्यंत",
+    "percentOff": "{percent}% सूट",
+    "flatOff": "{amount} सूट",
+    "upTo": "(जास्तीत जास्त {amount})",
+    "free": "मोफत",
+    "every": "सर्व सल्ल्यांवर",
+    "some": "निवडक सल्ल्यांवर",
+    "banner": "{offer}: {scope} {discount}",
+    "code": "पेमेंट करताना कोड {code} वापरा",
+    "see": "सल्ला सेवा पाहा",
+    "close": "ही ऑफर लपवा"
+  },
   "booking": {
     "whatsappMessage": "नमस्कार सिद्धेशजी, मला {service} ({duration}, {price}) बुक करायचे आहे. कृपया उपलब्ध वेळ कळवा.",
+    "whatsappOffer": "नमस्कार सिद्धेशजी, मला {offer} सह {service} ({duration}) बुक करायचे आहे: {was} ऐवजी {price}. कृपया उपलब्ध वेळ कळवा.",
     "general": "नमस्कार सिद्धेशजी, मला सल्ल्याबद्दल माहिती हवी आहे."
   },
   "reviews": {

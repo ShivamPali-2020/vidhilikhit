@@ -55,6 +55,11 @@ export type AccountBooking = {
   payment: { status: PaymentStatus; refundedPaise: number } | null;
   /** Online (through the payment gateway), paid to Siddhesh directly, or free. */
   paidBy: BookingPaidBy;
+  /** Made by the client on the website (not by Siddhesh in the dashboard): a free one of theirs (an offer) they can cancel. */
+  ownBooking: boolean;
+  /** The offer it was booked with ("Diwali offer · DIWALI") and what it took off; what a gateway's offer took off. */
+  offer: { label: string; discountPaise: number } | null;
+  gatewayDiscountPaise: number;
   /** A payment link Siddhesh sent: pay before this to confirm (null otherwise). */
   payBy: string | null;
   /** What Siddhesh shared after the session (a note and files), when he has. */

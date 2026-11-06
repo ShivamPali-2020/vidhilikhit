@@ -13,6 +13,7 @@ import { ButtonLink } from "../Button";
 import { Container } from "../Container";
 import { LanguageSwitcher } from "../LanguageSwitcher";
 import { LocalizedLink } from "../LocalizedLink";
+import { OfferBanner } from "../offers/OfferBanner";
 import { AnimatedLogo } from "../logo/AnimatedLogo";
 import { ThemeToggle } from "../ThemeToggle";
 import { AccountButton } from "./AccountButton";
@@ -60,6 +61,7 @@ export function Header({ locale, dict, rashiNames }: HeaderProps) {
         scrolled ? "border-border/70 bg-bg/75 backdrop-blur-md" : "border-transparent bg-transparent",
       )}
     >
+      <OfferBanner labels={dict.offers} locale={locale} />
       <Container className="flex h-16 items-center justify-between gap-3 md:h-20">
         <Link
           href={localizedHref(locale, "/")}

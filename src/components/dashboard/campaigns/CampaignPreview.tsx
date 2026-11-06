@@ -6,7 +6,7 @@ import { getPublicEnv } from "@/config/env";
 import { fillTemplate } from "@/lib/format";
 import { plainNote } from "@/lib/notes/markdown";
 import { cn } from "@/lib/utils/cn";
-import type { CampaignKind } from "@/types";
+import type { CampaignKind, Locale } from "@/types";
 import type { DashboardContent } from "../dashboard.schema";
 import { Panel, Segmented } from "../ui/controls";
 
@@ -19,6 +19,11 @@ type CampaignPreviewProps = {
   files: string[];
   labels: Labels;
   untitled: string;
+  /** A sent or scheduled campaign: "The email you sent", when and to how many (else "Preview"). */
+  title?: string;
+  text?: string;
+  /** One client's own copy: the name it greeted them by ("" for none), its language, and whether they were picked by hand (else a sample name, in English). */
+  recipient?: { name: string; locale: Locale; picked: boolean } | null;
 };
 
 /** The phone and computer widths the email is shown at. */
@@ -30,13 +35,18 @@ const WIDTHS = { phone: "w-[375px]", computer: "w-[620px]" } as const;
  * computer's width, under how it reads in an inbox (sender, subject, first
  * words). Shown in a frame that runs no scripts.
  */
-export function CampaignPreview({ subject, body, kind, files, labels, untitled }: CampaignPreviewProps) {
+export function CampaignPreview({ subject, body, kind, files, labels, untitled, title, text, recipient = null }: CampaignPreviewProps) {
   const [device, setDevice] = useState<keyof typeof WIDTHS>("phone");
   const [html, setHtml] = useState<string | null>(null);
+  // The subject as the email has it (with their first name, or the email's own word for a friend).
+  const [shownSubject, setShownSubject] = useState<string | null>(null);
   const [height, setHeight] = useState(640);
   const frame = useRef<HTMLIFrameElement>(null);
   // The file names as one value, so a new list with the same names doesn't rebuild the email.
   const fileList = files.join("\n");
+  const name = recipient ? recipient.name : labels.sampleName;
+  const locale = recipient?.locale ?? "en";
+  const picked = recipient?.picked ?? false;
 
   useEffect(() => {
     let active = true;
@@ -48,30 +58,38 @@ export function CampaignPreview({ subject, body, kind, files, labels, untitled }
           body,
           kind,
           files: fileList ? fileList.split("\n") : [],
-          name: labels.sampleName,
-          locale: "en",
+          name,
+          locale,
           unsubscribeUrl: "#",
           siteUrl: getPublicEnv().siteUrl,
+          chosen: picked,
         });
         setHtml(email.html);
+        setShownSubject(email.subject);
       });
     }, 250);
     return () => {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [subject, body, kind, fileList, labels.sampleName]);
+  }, [subject, body, kind, fileList, name, locale, picked]);
 
   /** The frame grows with the email, so the page scrolls instead of the frame. */
   const fit = () => {
-    const document = frame.current?.contentDocument;
-    if (document?.body) setHeight(Math.max(320, document.documentElement.scrollHeight));
+    const element = frame.current;
+    const document = element?.contentDocument;
+    if (!element || !document?.body) return;
+    // Measured at no height, so a shorter email (another client's copy) shrinks the frame too.
+    element.style.height = "0px";
+    const measured = document.documentElement.scrollHeight;
+    element.style.height = "";
+    setHeight(Math.max(320, measured));
   };
 
-  const firstWords = plainNote(fillTemplate(body, { name: labels.sampleName }), { rich: true }).replace(/\s+/g, " ").slice(0, 110);
+  const firstWords = plainNote(fillTemplate(body, { name: name.trim().split(/\s+/)[0] || labels.sampleName }), { rich: true }).replace(/\s+/g, " ").slice(0, 110);
 
   return (
-    <Panel title={labels.preview} text={labels.previewText}>
+    <Panel title={title ?? labels.preview} text={text ?? labels.previewText}>
       <div className="mt-3 flex items-center justify-between gap-3">
         <Segmented
           label={labels.preview}
@@ -92,7 +110,7 @@ export function CampaignPreview({ subject, body, kind, files, labels, untitled }
         </span>
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold text-fg">{labels.inboxFrom}</p>
-          <p className="truncate text-sm text-fg">{fillTemplate(subject, { name: labels.sampleName }) || untitled}</p>
+          <p className="truncate text-sm text-fg">{(shownSubject ?? fillTemplate(subject, { name: labels.sampleName })) || untitled}</p>
           <p className="truncate text-xs text-muted">{firstWords}</p>
         </div>
       </div>

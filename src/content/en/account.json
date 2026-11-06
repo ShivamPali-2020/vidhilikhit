@@ -93,6 +93,7 @@
           "cancelTitle": "Cancel this booking?",
           "cancelRelease": "Siddhesh hasn't confirmed it yet, so all {amount} comes back to you.",
           "cancelRefund": "{amount} ({percent}% of your payment) will be refunded to the way you paid.",
+          "cancelFree": "Nothing was paid for this booking, so there's nothing to refund.",
           "cancelNoRefund": "It's less than 24 hours away, so cancelling won't refund anything.",
           "cancelLate": "You can move it to another time once, free of charge, instead.",
           "moveInstead": "Ask to move it",
@@ -131,7 +132,9 @@
             "released": "Returned",
             "failed": "Payment didn't go through",
             "outside": "Paid to Siddhesh",
-            "free": "Free"
+            "free": "Free",
+            "saved": "{offer} saved you {amount}",
+            "freeOffer": "Free with {offer}"
           }
         },
         "kundlis": {

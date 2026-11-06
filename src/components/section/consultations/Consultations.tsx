@@ -32,6 +32,7 @@ export async function Consultations({ id, content, variant, locale }: SectionPro
     icon: service.icon,
     categories: service.categories,
     featured: "featured" in service && service.featured === true,
+    priceInr: service.priceInr,
     price: formatInr(service.priceInr, locale),
     duration: formatDuration(service.durationMinutes, dict),
     bookHref: serviceBookingHref(service, locale, dict),
@@ -47,6 +48,8 @@ export async function Consultations({ id, content, variant, locale }: SectionPro
     book: serviceBookingLabel(dict),
     bookShort: dict.services.bookShort,
     featured: dict.services.featured,
+    offers: dict.offers,
+    whatsappOffer: dict.booking.whatsappOffer,
   };
 
   // Only offer chips for life areas that have at least one consultation.

@@ -73,6 +73,17 @@ type BookingRow = {
   made_by: string | null;
   /** online: through the payment gateway; outside: paid to Siddhesh directly; free: no charge. */
   paid_by: BookingPaidBy;
+  /** The offer it was booked with (a snapshot: "Diwali offer · DIWALI"), and an offer at the payment gateway (its name or id). */
+  offer_id: string | null;
+  offer_label: string | null;
+  gateway_offer: string | null;
+  /** Not readable from the website: through `booking_amounts()`, like `amount_paise`. */
+  list_price_paise: number | null;
+  offer_discount_paise: number;
+  gateway_discount_paise: number;
+  /** The offer as it was when booked (`BookedOffer`), and a gateway's offer as it reported it (`GatewayOfferDetails`): through `booking_amounts()` too. */
+  offer_details: Json | null;
+  gateway_offer_details: Json | null;
   created_at: string;
   updated_at: string;
 };
@@ -84,7 +95,11 @@ type PaymentRow = {
   provider: string;
   provider_order_id: string;
   provider_payment_id: string | null;
+  /** What the gateway charged; `order_paise` is what the order asked when that was less (the gateway's own offer). */
   amount_paise: number;
+  order_paise: number | null;
+  gateway_offer: string | null;
+  gateway_offer_details: Json | null;
   refunded_paise: number;
   status: PaymentStatus;
   method: string | null;
@@ -218,6 +233,47 @@ type EmailSubscriberRow = {
   changed_by: "booking" | "account" | "team" | "link";
   changed_at: string;
   created_at: string;
+};
+
+/** A sale or code (`offers`): owners read and write it; the backend prices bookings with it. */
+export type OfferRow = {
+  id: string;
+  name: string;
+  kind: "sale" | "code";
+  code: string | null;
+  discount_type: "percent" | "flat";
+  percent: number | null;
+  max_discount_paise: number | null;
+  flat_paise: number | null;
+  services: string[] | null;
+  audience: "all" | "new" | "loyal" | "tag" | "chosen";
+  tag_id: string | null;
+  chosen: string[];
+  starts_at: string;
+  ends_at: string | null;
+  max_uses: number | null;
+  per_client: number | null;
+  banner: boolean;
+  paused: boolean;
+  archived_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+/** What owners may write in an offer (column grants). */
+type OfferWritable = Omit<OfferRow, "id" | "created_at" | "updated_at">;
+
+/** One recipient of a campaign: owners read it; the backend writes it as it sends. */
+type EmailCampaignSendRow = {
+  campaign_id: string;
+  email: string;
+  status: "queued" | "sending" | "sent" | "failed" | "skipped";
+  error: string | null;
+  claimed_at: string | null;
+  sent_at: string | null;
+  name: string | null;
+  locale: string | null;
+  picked: boolean;
 };
 
 /** A marketing email (`public.email_campaigns`): owners write drafts; the backend sends and counts. */
@@ -357,6 +413,18 @@ export type Database = {
         Update: Partial<Pick<EmailCampaignRow, "kind" | "subject" | "body" | "audience" | "chosen" | "tag_id" | "attachments">>;
         Relationships: [];
       };
+      email_campaign_sends: {
+        Row: EmailCampaignSendRow;
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      offers: {
+        Row: OfferRow;
+        Insert: Partial<OfferWritable> & Pick<OfferWritable, "name">;
+        Update: Partial<OfferWritable>;
+        Relationships: [];
+      };
       client_loyalty: {
         Row: { email: string; loyal: boolean; set_at: string; set_by: string | null };
         Insert: never;
@@ -414,7 +482,18 @@ export type Database = {
       release_welcome: { Args: Record<string, never>; Returns: undefined };
       team: { Args: Record<string, never>; Returns: TeamRow[] };
       set_owner: { Args: { p_email: string; p_owner: boolean }; Returns: undefined };
-      booking_amounts: { Args: { p_ids: string[] }; Returns: { id: string; amount_paise: number }[] };
+      booking_amounts: {
+        Args: { p_ids: string[] };
+        Returns: {
+          id: string;
+          amount_paise: number;
+          list_price_paise: number | null;
+          offer_discount_paise: number;
+          gateway_discount_paise: number;
+          offer_details?: Json | null;
+          gateway_offer_details?: Json | null;
+        }[];
+      };
       submit_review: {
         Args: {
           p_name: string;

@@ -27,7 +27,16 @@ export type EmailBooking = {
   paid_by?: string;
   /** A payment link's deadline. */
   hold_expires_at?: string | null;
+  /** Our offer as booked ("Diwali offer · DIWALI") and what it took off. */
+  offer_label?: string | null;
+  offer_discount_paise?: number;
+  /** An offer at the payment gateway, and what it took off. */
+  gateway_offer?: string | null;
+  gateway_discount_paise?: number;
 };
+
+/** How the client's payment stands when their request goes to Siddhesh. */
+export type PaidHow = "held" | "charged";
 
 const C = EMAIL_BRAND.colors;
 const INTL: Record<BookingLocale, string> = { en: "en-IN", hi: "hi-IN", mr: "mr-IN" };
@@ -261,6 +270,15 @@ const values = ({ booking, names }: Context, locale: BookingLocale, extra: Recor
   ...extra,
 });
 
+/** What offers took off, as fact rows: ours ("Diwali offer · DIWALI (−₹500)") and the gateway's. */
+const offerFacts = (booking: EmailBooking, locale: BookingLocale): [string, string][] => {
+  const f = BOOKING_COPY[locale].facts;
+  const rows: [string, string][] = [];
+  if (booking.offer_label && booking.offer_discount_paise) rows.push([f.offer, `${booking.offer_label} (−${formatAmount(booking.offer_discount_paise, locale)})`]);
+  if (booking.gateway_discount_paise) rows.push([f.offer, `${booking.gateway_offer ?? f.gatewayOffer} (−${formatAmount(booking.gateway_discount_paise, locale)})`]);
+  return rows;
+};
+
 const clientFacts = ({ booking, names }: Context, locale: BookingLocale, amountPaise = booking.amount_paise): [string, string][] => {
   const f = BOOKING_COPY[locale].facts;
   return [
@@ -268,6 +286,7 @@ const clientFacts = ({ booking, names }: Context, locale: BookingLocale, amountP
     [f.when, formatWhen(booking.starts_at, locale)],
     [f.reference, booking.reference],
     [f.amount, booking.paid_by === "free" ? f.free : formatAmount(amountPaise, locale)],
+    ...offerFacts(booking, locale),
   ];
 };
 
@@ -276,11 +295,17 @@ const statusPage = ({ booking, siteUrl }: Context, locale: BookingLocale) => `${
 /** The booking in the owner's dashboard (English only, so no language in the address). */
 const dashboardPage = ({ booking, siteUrl }: Context) => `${siteUrl}/dashboard/booking/?id=${booking.id}`;
 
-/** To the client after paying: the request is in, the money held (not charged), Siddhesh will confirm. */
-export const bookingReceivedEmail = (context: Context): RenderedEmail => {
+/**
+ * To the client once their request is in: the money held until Siddhesh
+ * confirms (Razorpay), already paid and all of it back if he can't take it
+ * (Cashfree), or nothing to pay (an offer made it free).
+ */
+export const bookingReceivedEmail = (context: Context & { paid?: PaidHow }): RenderedEmail => {
   const locale = bookingLocale(context.booking.locale);
   const c = BOOKING_COPY[locale].received;
-  const v = values(context, locale);
+  const v = values(context, locale, { offer: context.booking.offer_label ?? "" });
+  const money =
+    context.booking.paid_by === "free" ? [fill(c.free, v), c.ifNotFree] : context.paid === "charged" ? [fill(c.charged, v), c.ifNotCharged] : [fill(c.held, v), c.ifNot];
   return render(
     {
       locale,
@@ -288,7 +313,7 @@ export const bookingReceivedEmail = (context: Context): RenderedEmail => {
       preview: c.preview,
       badge: c.badge,
       title: c.title,
-      paragraphs: [fill(c.intro, v), fill(c.held, v), c.ifNot],
+      paragraphs: [fill(c.intro, v), ...money],
       facts: clientFacts(context, locale),
       button: { label: c.button, href: statusPage(context, locale) },
     },
@@ -573,7 +598,11 @@ export const bookingCancelledEmail = (context: Context & { terms: { kind: "relea
       preview: c.preview,
       badge: c.badge,
       title: c.title,
-      paragraphs: [fill(c.intro, v), fill(context.terms.kind === "release" ? c.release : context.terms.amountPaise > 0 ? c.refund : c.none, v)],
+      // Free (an offer): nothing to say about money.
+      paragraphs: [
+        fill(c.intro, v),
+        ...(context.booking.paid_by === "free" ? [] : [fill(context.terms.kind === "release" ? c.release : context.terms.amountPaise > 0 ? c.refund : c.none, v)]),
+      ],
       facts: clientFacts(context, locale),
       button: { label: c.button, href: `${context.siteUrl}/${locale}/book/${context.booking.service_slug}/` },
     },
@@ -595,11 +624,12 @@ const sharedFacts = (details: Record<string, unknown>, locale: BookingLocale): [
   return rows;
 };
 
-export const ownerNewBookingEmail = (context: Context & { locale: BookingLocale; taken?: boolean }): RenderedEmail => {
+export const ownerNewBookingEmail = (context: Context & { locale: BookingLocale; taken?: boolean; paid?: PaidHow }): RenderedEmail => {
   const { locale, booking } = context;
   const c = BOOKING_COPY[locale].owner;
   const f = BOOKING_COPY[locale].facts;
-  const v = values(context, locale, { name: booking.contact_name });
+  const v = values(context, locale, { name: booking.contact_name, offer: booking.offer_label ?? "" });
+  const lapse = booking.paid_by === "free" ? c.lapseFree : context.paid === "charged" ? c.lapseCharged : c.lapseHeld;
   const facts: [string, string][] = [
     [f.service, serviceName(booking.service_slug, locale, context.names)],
     [f.when, formatWhen(booking.starts_at, locale)],
@@ -609,7 +639,7 @@ export const ownerNewBookingEmail = (context: Context & { locale: BookingLocale;
     [f.email, booking.contact_email],
     ...sharedFacts(booking.details, locale),
   ];
-  facts.push([f.reference, booking.reference], [f.amount, v.amount]);
+  facts.push([f.reference, booking.reference], [f.amount, booking.paid_by === "free" ? f.free : v.amount], ...offerFacts(booking, locale));
   return render(
     {
       locale,
@@ -617,7 +647,7 @@ export const ownerNewBookingEmail = (context: Context & { locale: BookingLocale;
       preview: fill(c.preview, v),
       badge: c.badge,
       title: c.title,
-      paragraphs: [fill(c.intro, v), ...(context.taken ? [c.taken] : [])],
+      paragraphs: [`${fill(c.intro, v)} ${fill(lapse, v)}`, ...(context.taken ? [c.taken] : [])],
       facts,
       button: { label: c.button, href: dashboardPage(context) },
     },

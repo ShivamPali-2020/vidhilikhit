@@ -2,10 +2,11 @@
  * Types shared by the website and the backend (`supabase/functions/`).
  *
  * The backend imports this file directly, so it must stay self-contained:
- * types only, no `@/` paths; the only import is the (also self-contained)
- * database types, by relative path.
+ * types only, no `@/` paths; the only imports are the (also self-contained)
+ * database and offer types, by relative path.
  */
 import type { BookingPaidBy, BookingStatus, PaymentStatus } from "./database.ts";
+import type { OfferQuote, PublicOffer } from "./offers.ts";
 
 /** Response of `GET /api/health`. */
 export type HealthResponse = {
@@ -91,6 +92,40 @@ export type CreateOrderRequest = {
   details: BookingDetailsInput;
   /** They ticked "Send me offers and festival greetings": subscribes their email to marketing emails. */
   marketing?: boolean;
+  /** A code typed when paying (or filled in by a link). */
+  code?: string;
+  /**
+   * The total the client was shown (the quote's `payPaise`). When the price
+   * changed since (an offer ended or ran out), the order is refused with
+   * `price_changed` and the page shows the new one first.
+   */
+  expectPaise?: number;
+};
+
+/** Body of `POST /api/bookings/quote`: a consultation's price for this client, with their code. */
+export type QuoteRequest = {
+  service: string;
+  /** Lets offers for new clients, Loyal clients, a tag or hand-picked clients apply. */
+  email?: string;
+  code?: string;
+};
+
+/** Response of `POST /api/bookings/quote`. */
+export type QuoteResponse = { ok: true } & OfferQuote;
+
+/** Response of `GET /api/offers`: the sales running now (and codes in the banner). */
+export type LiveOffersResponse = { ok: true; offers: PublicOffer[] };
+
+/**
+ * Response of `POST /api/bookings/order` when an offer made it free: no
+ * payment, the request goes straight to Siddhesh (the status page shows it).
+ */
+export type FreeRequestResponse = {
+  ok: true;
+  free: true;
+  bookingId: string;
+  reference: string;
+  amountPaise: 0;
 };
 
 /** The payment gateways the site can use (`docs/booking-payments/SKILL.md` → Payment providers). */
@@ -182,6 +217,12 @@ export type PublicBooking = {
   payment: { status: PaymentStatus; refundedPaise: number; refundingPaise: number; failureReason: string | null } | null;
   /** Online (through the payment gateway), paid to Siddhesh directly, or free. */
   paidBy: BookingPaidBy;
+  /** The consultation's price before offers (`amountPaise` when none applied). */
+  pricePaise: number;
+  /** Our offer, as it was when booked ("Diwali offer · DIWALI"), and what it took off. */
+  offer: { label: string; discountPaise: number } | null;
+  /** An offer at the payment gateway (a bank's or Cashfree's) and what it took off; its name when known. */
+  gatewayOffer: { label: string | null; discountPaise: number } | null;
   /** Siddhesh made it in the dashboard and it waits for the client to pay (`holdExpiresAt` is the deadline). */
   payLink: boolean;
 };

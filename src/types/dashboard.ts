@@ -7,6 +7,7 @@ import type { BirthDetails } from "./astro";
 import type { AvailabilitySettings } from "./booking";
 import type { BookingPaidBy, BookingStatus, PaymentStatus, ReviewStatus } from "./database";
 import type { Locale } from "./i18n";
+import type { BookedOffer, GatewayOfferDetails } from "./offers";
 import type { BookingAsks } from "./service";
 
 /** A booking as the dashboard shows it: the time, everything the client gave, and its payment. */
@@ -23,6 +24,24 @@ export type DashboardBooking = {
   status: BookingStatus;
   /** Null for team members: only owners see money (`booking_amounts()`). */
   amountPaise: number | null;
+  /**
+   * What it cost before offers and what they took off (owners; null for team
+   * members). `listPaise` is null for bookings made in the dashboard.
+   * `offer`: Siddhesh's offer as it was when booked; `gatewayOffer`: an offer
+   * at the payment gateway as the gateway reported it (a cashback one takes
+   * nothing off).
+   */
+  price: {
+    listPaise: number | null;
+    offerDiscountPaise: number;
+    gatewayDiscountPaise: number;
+    offer: BookedOffer | null;
+    gatewayOffer: GatewayOfferDetails | null;
+  } | null;
+  /** The offer it was booked with ("Diwali offer · DIWALI") and an offer at the payment gateway: names only, the team sees them too. */
+  offerId: string | null;
+  offerLabel: string | null;
+  gatewayOffer: string | null;
   meetUrl: string | null;
   /** While awaiting approval: confirm before this, or it's declined by itself. */
   confirmBy: string | null;
@@ -233,6 +252,26 @@ export type Campaign = {
   createdAt: string;
   updatedAt: string;
 };
+
+/**
+ * One recipient of a campaign (`public.email_campaign_sends`): waiting, being
+ * sent, sent, failed (with the email service's reason) or skipped (they
+ * unsubscribed before their turn); with the name it greeted them by, its
+ * language, and whether they got it picked by hand rather than subscribed.
+ */
+export type CampaignSend = {
+  campaignId: string;
+  email: string;
+  status: "queued" | "sending" | "sent" | "failed" | "skipped";
+  error: string | null;
+  sentAt: string | null;
+  name: string | null;
+  locale: Locale | null;
+  picked: boolean;
+};
+
+/** A campaign a client got, for their page. */
+export type ClientCampaign = { send: CampaignSend; campaign: Pick<Campaign, "id" | "kind" | "subject" | "status" | "startedAt" | "finishedAt"> };
 
 /** A file attached to a campaign: the name clients see, where it's stored (`campaign-files/<id>/<path>`), its size and type. */
 export type CampaignFile = { name: string; path: string; size: number; type: string };

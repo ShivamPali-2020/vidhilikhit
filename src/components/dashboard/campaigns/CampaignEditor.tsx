@@ -1,10 +1,10 @@
 "use client";
 
 import { ArrowLeft, Loader2, RotateCw, Send, TestTube2, Trash2, X } from "lucide-react";
-import { AnimatePresence, m } from "motion/react";
+import { AnimatePresence } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useEffectEvent, useId, useState } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { Button } from "@/components/common/Button";
 import { fieldClass, hintClass, labelClass } from "@/components/common/form/styles";
 import { getPublicEnv } from "@/config/env";
@@ -18,7 +18,7 @@ import { loadBookings } from "@/lib/dashboard/dashboard-data";
 import { deleteCampaign, loadCampaign, loadSubscribers, saveCampaign, setSubscription, type CampaignFields } from "@/lib/dashboard/marketing-data";
 import { fillTemplate, formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
-import type { Campaign, CampaignKind, Subscriber, TestCampaignResponse, WritingLanguage } from "@/types";
+import type { Campaign, CampaignKind, CampaignSend, Subscriber, TestCampaignResponse, WritingLanguage } from "@/types";
 import type { DashboardContent } from "../dashboard.schema";
 import { useDashboard } from "../DashboardShell";
 import { NoteField } from "../notes/NoteField";
@@ -28,9 +28,11 @@ import { ChoiceChips, Panel, Segmented } from "../ui/controls";
 import { audienceOf, CampaignAudience, type AudienceData } from "./CampaignAudience";
 import { CampaignFiles } from "./CampaignFiles";
 import { CampaignPreview } from "./CampaignPreview";
+import { CampaignRecipients } from "./CampaignRecipients";
 import { CampaignTemplates } from "./CampaignTemplates";
 import { TestDelivery } from "./TestDelivery";
 import { SaveBar } from "../ui/SaveBar";
+import { Ask } from "../ui/Ask";
 import { useToast } from "../ui/Toaster";
 import { CampaignStatus } from "./CampaignsPage";
 
@@ -72,34 +74,6 @@ const problemText = (error: unknown, labels: Labels) => {
   return p.other;
 };
 
-/** An inline "are you sure?" with two buttons. */
-function Ask({ text, yes, no, onYes, onNo, danger }: { text: string; yes: string; no: string; onYes: () => void; onNo: () => void; danger?: boolean }) {
-  return (
-    <m.div
-      role="alertdialog"
-      aria-label={text}
-      initial={{ opacity: 0, y: -6 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0 }}
-      className={cn("flex flex-wrap items-center gap-2 rounded-2xl p-3 pl-4", danger ? "bg-rose-600/[0.07]" : "bg-accent/10")}
-    >
-      <p className="min-w-0 flex-1 basis-56 text-sm text-fg">{text}</p>
-      <Button variant="ghost" className="h-9 px-3" onClick={onNo}>
-        {no}
-      </Button>
-      {danger ? (
-        <button type="button" onClick={onYes} className="inline-flex h-9 items-center rounded-full bg-rose-700 px-4 text-sm font-medium text-white hover:bg-rose-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
-          {yes}
-        </button>
-      ) : (
-        <Button className="h-9 px-4" onClick={onYes}>
-          {yes}
-        </Button>
-      )}
-    </m.div>
-  );
-}
-
 /**
  * One campaign (`/dashboard/campaign/?id=…`, owners). A draft: what it is,
  * the subject and the email (the notes editor; `{name}` becomes each
@@ -133,9 +107,15 @@ export function CampaignEditor() {
   const [blank, setBlank] = useState(false);
   /** The last test email: its sender, and the email service's id to follow what became of it. */
   const [tested, setTested] = useState<TestCampaignResponse | null>(null);
+  /** Once it's gone out: the client whose own email the preview shows (`?to=` opens with one), or null for the email everyone got. */
+  const [viewing, setViewing] = useState<CampaignSend | null>(null);
+  const [to, setTo] = useState<string | null>(null);
+  const previewBox = useRef<HTMLDivElement>(null);
 
   const readAddress = useEffectEvent(() => {
-    const value = new URLSearchParams(window.location.search).get("id");
+    const params = new URLSearchParams(window.location.search);
+    const value = params.get("id");
+    setTo(params.get("to"));
     setId(value);
     if (!value) setLoad({ status: "missing" });
   });
@@ -340,6 +320,36 @@ export function CampaignEditor() {
     }
   };
 
+  // A recipient's name: as their email greeted them, else as they booked or subscribed.
+  const nameOf = (send: CampaignSend) => send.name ?? load.clients.get(send.email) ?? load.subscribers.get(send.email)?.name ?? "";
+  const r = e.recipients;
+  const see = (send: CampaignSend | null) => {
+    setViewing(send);
+    // On phones the email is above the list: bring it into view.
+    if (send && window.matchMedia("(max-width: 1023px)").matches) {
+      const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      requestAnimationFrame(() => previewBox.current?.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" }));
+    }
+  };
+
+  // Once sent or scheduled, the preview is the email itself: what went out (or will), when and to how many, or one client's own copy.
+  const went = campaign.finishedAt ?? campaign.startedAt;
+  const shownAs =
+    viewing && !editable
+      ? {
+          title: fillTemplate(r.theirEmail, { name: nameOf(viewing) || viewing.email }),
+          text: fillTemplate(viewing.sentAt ? r.theirEmailText : r.theirEmailFailed, {
+            email: viewing.email,
+            language: content.booking.languages[viewing.locale ?? "en"],
+            time: viewing.sentAt ? formatDateTime(viewing.sentAt, "en", IST) : "",
+          }),
+          recipient: { name: viewing.name ?? "", locale: viewing.locale ?? "en", picked: viewing.picked },
+        }
+      : campaign.status === "scheduled" && campaign.sendAt
+        ? { title: e.scheduledEmail, text: fillTemplate(e.scheduledEmailText, { time: formatDateTime(campaign.sendAt, "en", IST) }) }
+        : campaign.status !== "draft" && went
+          ? { title: e.sentEmail, text: fillTemplate(e.sentEmailText, { count: campaign.sent, time: formatDateTime(went, "en", IST) }) }
+          : {};
   const preview = (
     <CampaignPreview
       subject={draft.subject}
@@ -348,6 +358,7 @@ export function CampaignEditor() {
       files={campaign.attachments.map((file) => file.name)}
       labels={e}
       untitled={c.untitled}
+      {...shownAs}
     />
   );
   const files = (
@@ -425,10 +436,24 @@ export function CampaignEditor() {
                 </p>
               ) : null}
             </Panel>
+            <CampaignRecipients campaign={campaign} nameOf={nameOf} selected={viewing?.email ?? null} onSelect={see} initial={to} labels={r} />
             {files}
             <p className="px-1 text-xs text-muted">{c.limit}</p>
           </div>
-          {preview}
+          {/* The email first on phones: it's what an owner opens a sent campaign to see. */}
+          <div ref={previewBox} className="order-first scroll-mt-4 space-y-2 lg:sticky lg:top-8 lg:order-none">
+            {viewing ? (
+              <button
+                type="button"
+                onClick={() => setViewing(null)}
+                className="inline-flex items-center gap-1.5 rounded-full px-1 text-sm font-semibold text-accent-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                <ArrowLeft className="size-4" aria-hidden />
+                {r.everyone}
+              </button>
+            ) : null}
+            {preview}
+          </div>
         </div>
       ) : (
         <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">

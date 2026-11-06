@@ -249,6 +249,7 @@ export function ServiceEditor({ previews }: { previews: Record<Locale, CardPrevi
     icon: service.icon,
     categories: service.categories,
     featured: Boolean(service.featured),
+    priceInr: service.priceInr || 0,
     price: formatInr(service.priceInr || 0, language),
     duration: fillTemplate(preview.duration, { minutes: service.durationMinutes || 0 }),
     bookHref: `/book/${service.slug}/`,
@@ -500,7 +501,8 @@ export function ServiceEditor({ previews }: { previews: Record<Locale, CardPrevi
         <div className="lg:sticky lg:top-8">
           <Panel title={e.preview} text={e.previewText}>
             <div lang={language} onClickCapture={stopLinks} className={cn("pt-3 transition-opacity", service.hidden && "opacity-50")}>
-              <ConsultationCard card={card} labels={preview.card} locale={language} />
+              {/* The price being edited, without any sale running now. */}
+              <ConsultationCard card={card} labels={preview.card} locale={language} sale={null} />
             </div>
           </Panel>
         </div>

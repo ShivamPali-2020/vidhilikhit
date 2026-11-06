@@ -142,8 +142,24 @@
     "related": "You may also like",
     "allConsultations": "All consultations"
   },
+  "offers": {
+    "regular": "Regular price",
+    "now": "Offer price",
+    "ends": "until {date}",
+    "percentOff": "{percent}% off",
+    "flatOff": "{amount} off",
+    "upTo": "(up to {amount})",
+    "free": "Free",
+    "every": "on every consultation",
+    "some": "on selected consultations",
+    "banner": "{offer}: {discount} {scope}",
+    "code": "Use code {code} when you pay",
+    "see": "See consultations",
+    "close": "Hide this offer"
+  },
   "booking": {
     "whatsappMessage": "Namaste Siddhesh, I would like to book the {service} consultation ({duration}, {price}). Please let me know the available times.",
+    "whatsappOffer": "Namaste Siddhesh, I would like to book the {service} consultation ({duration}) with the {offer}: {price} instead of {was}. Please let me know the available times.",
     "general": "Namaste Siddhesh, I would like to ask about a consultation."
   },
   "reviews": {

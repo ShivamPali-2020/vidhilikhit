@@ -272,14 +272,16 @@ export const createMarketing = (env: BackendEnv, fetcher: Fetch, db: Db, now: ()
       headers: { "List-Unsubscribe": `<${oneClick(subscriber.token, campaign.id)}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
       attachments,
     });
-    await db.update(where, result.ok ? { status: "sent", sent_at: iso(now()) } : { status: "failed", error: result.reason.slice(0, 300) });
+    // What made this copy theirs, so the dashboard can show exactly what they got.
+    const copy = { name: subscriber.name.slice(0, 120) || null, locale, picked: subscriber.subscribed !== true };
+    await db.update(where, result.ok ? { status: "sent", sent_at: iso(now()), ...copy } : { status: "failed", error: result.reason.slice(0, 300), ...copy });
     return result.ok;
   };
 
   /**
    * The sweep's part (and right after "Send now"): starts campaigns whose time
    * has come, sends the next batch within today's limit, updates the counts,
-   * and clears old recipients' rows. Returns how many emails went out.
+   * and clears files no campaign needs. Returns how many emails went out.
    */
   const sendDue = async (): Promise<number> => {
     if (!configured) return 0;
@@ -310,10 +312,6 @@ export const createMarketing = (env: BackendEnv, fetcher: Fetch, db: Db, now: ()
     }
     for (const campaign of sending) await recount(campaign);
 
-    // Who each finished campaign went to is needed only to count today's emails: cleared the day after.
-    const midnight = Math.floor((now() + IST_OFFSET) / DAY) * DAY - IST_OFFSET;
-    const old = await db.select<{ id: string }>(`email_campaigns?select=id&status=in.(sent,cancelled)&finished_at=lt.${q(iso(midnight))}`);
-    for (const part of chunks(old.map((campaign) => campaign.id))) await db.remove(`email_campaign_sends?campaign_id=in.(${list(part)})`);
     try {
       await cleanStorage();
     } catch (error) {
@@ -326,6 +324,8 @@ export const createMarketing = (env: BackendEnv, fetcher: Fetch, db: Db, now: ()
 
   return {
     configured,
+
+    loyal,
 
     /** "Send me offers and festival greetings" ticked when booking: a fresh yes (even after unsubscribing before). */
     subscribeFromBooking: async (email: string, name: string, locale: string) => {

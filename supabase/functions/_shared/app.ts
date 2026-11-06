@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
-import type { ApiErrorBody, HealthResponse } from "../../../src/types/api.ts";
+import type { ApiErrorBody, HealthResponse, LiveOffersResponse } from "../../../src/types/api.ts";
 import { accountRoutes } from "./account.ts";
 import { BookingProblem, createBookingService } from "./booking-service.ts";
 import { bookingRoutes } from "./bookings.ts";
@@ -50,6 +50,16 @@ export const createApp = (env: BackendEnv, fetcher: Fetch = fetch, now: () => nu
       time: new Date().toISOString(),
     };
     return c.json(body);
+  });
+
+  // The sales running now, for the website's prices and banner: public, kept a minute by browsers.
+  app.get("/offers", async (c) => {
+    const offers = await bookings.liveOffers().catch((error: unknown) => {
+      console.error("offers not readable", error);
+      return [];
+    });
+    c.header("Cache-Control", "public, max-age=60");
+    return c.json({ ok: true, offers } satisfies LiveOffersResponse);
   });
 
   app.route("/account", accountRoutes(env, fetcher));

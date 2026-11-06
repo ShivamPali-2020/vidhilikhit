@@ -5,13 +5,14 @@ import { Container } from "@/components/common/Container";
 import { Eyebrow } from "@/components/common/Eyebrow";
 import { LocalizedLink } from "@/components/common/LocalizedLink";
 import { Logo } from "@/components/common/logo/Logo";
+import { OfferPrice } from "@/components/common/offers/OfferPrice";
+import { SaleBookLink } from "@/components/common/offers/SaleBookLink";
 import { Reveal } from "@/components/common/motion/Reveal";
 import { StaggerGroup, StaggerItem } from "@/components/common/motion/Stagger";
 import { ServiceIcon } from "@/components/common/ServiceIcon";
 import { StarField } from "@/components/common/StarField";
 import { isFeatureOn } from "@/config/features.config";
 import { formatDuration, serviceBookingHref, serviceBookingLabel } from "@/lib/booking";
-import { formatInr } from "@/lib/format";
 import type { Breadcrumbs as BreadcrumbsData, Locale, Service, ServicesCatalog, UiDictionary } from "@/types";
 
 type ServiceDetailProps = {
@@ -31,9 +32,18 @@ type ServiceDetailProps = {
  * (journey, FAQ, call to action) follow from `service.config.ts`.
  */
 export function ServiceDetail({ service, related, categories, breadcrumbs, locale, dict }: ServiceDetailProps) {
-  const price = formatInr(service.priceInr, locale);
   const duration = formatDuration(service.durationMinutes, dict);
   const bookHref = serviceBookingHref(service, locale, dict);
+  // While a sale runs, "Book on WhatsApp" asks for its price.
+  const sale = {
+    slug: service.slug,
+    priceInr: service.priceInr,
+    service: service.name,
+    duration,
+    template: dict.booking.whatsappOffer,
+    free: dict.offers.free,
+    locale,
+  };
   // Booking online stays on the site; WhatsApp opens elsewhere.
   const BookIcon = isFeatureOn("booking") ? ArrowRight : ArrowUpRight;
 
@@ -61,7 +71,15 @@ export function ServiceDetail({ service, related, categories, breadcrumbs, local
               <dl className="mt-8 flex flex-wrap gap-3 motion-safe:animate-rise motion-safe:[animation-delay:240ms]">
                 <div className="rounded-2xl border border-border bg-surface px-4 py-3">
                   <dt className="text-xs text-muted">{dict.services.price}</dt>
-                  <dd className="font-display text-2xl font-semibold text-fg">{price}</dd>
+                  <dd>
+                    <OfferPrice
+                      slug={service.slug}
+                      priceInr={service.priceInr}
+                      locale={locale}
+                      labels={dict.offers}
+                      className="font-display text-2xl font-semibold text-fg"
+                    />
+                  </dd>
                 </div>
                 <div className="rounded-2xl border border-border bg-surface px-4 py-3">
                   <dt className="text-xs text-muted">{dict.services.length}</dt>
@@ -79,10 +97,10 @@ export function ServiceDetail({ service, related, categories, breadcrumbs, local
                 </div>
               </dl>
               <div className="mt-8 flex flex-col gap-3 motion-safe:animate-rise motion-safe:[animation-delay:300ms] sm:flex-row">
-                <ButtonLink href={bookHref} locale={locale} size="lg">
+                <SaleBookLink href={bookHref} locale={locale} size="lg" sale={sale}>
                   {serviceBookingLabel(dict)}
                   <BookIcon className="size-4" aria-hidden />
-                </ButtonLink>
+                </SaleBookLink>
                 <ButtonLink href="/services/" locale={locale} size="lg" variant="secondary">
                   {dict.services.allConsultations}
                 </ButtonLink>
@@ -134,14 +152,20 @@ export function ServiceDetail({ service, related, categories, breadcrumbs, local
                 ))}
               </ul>
               <div className="mt-8 flex items-center justify-between gap-4 border-t border-border pt-6">
-                <p>
-                  <span className="block font-display text-3xl font-semibold text-fg">{price}</span>
+                <p className="flex min-w-0 flex-col items-start">
+                  <OfferPrice
+                    slug={service.slug}
+                    priceInr={service.priceInr}
+                    locale={locale}
+                    labels={dict.offers}
+                    className="block font-display text-3xl font-semibold text-fg"
+                  />
                   <span className="text-sm text-muted">{duration}</span>
                 </p>
-                <ButtonLink href={bookHref} locale={locale}>
+                <SaleBookLink href={bookHref} locale={locale} sale={sale}>
                   {dict.services.bookShort}
                   <BookIcon className="size-4" aria-hidden />
-                </ButtonLink>
+                </SaleBookLink>
               </div>
             </div>
           </Reveal>
@@ -168,7 +192,8 @@ export function ServiceDetail({ service, related, categories, breadcrumbs, local
                     <span className="min-w-0 flex-1">
                       <span className="block font-semibold text-fg">{item.name}</span>
                       <span className="text-sm text-muted">
-                        {formatInr(item.priceInr, locale)} · {formatDuration(item.durationMinutes, dict)}
+                        <OfferPrice slug={item.slug} priceInr={item.priceInr} locale={locale} labels={dict.offers} layout="inline" /> ·{" "}
+                        {formatDuration(item.durationMinutes, dict)}
                       </span>
                     </span>
                     <ArrowRight className="size-4 shrink-0 text-accent-ink transition-transform group-hover:translate-x-1" aria-hidden />

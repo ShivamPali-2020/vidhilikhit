@@ -189,6 +189,75 @@ describe("booking with Cashfree", () => {
     expect(bookingRow(created.bookingId).status).toBe("held");
   });
 
+  it("keeps what the client paid when a Cashfree offer took some off, and refunds exactly that", async () => {
+    const created = await book();
+    const raw = JSON.stringify({
+      data: {
+        order: { order_id: created.checkout.orderId, order_amount: 3299 },
+        payment: { cf_payment_id: 5114915012, payment_status: "SUCCESS", payment_amount: 2799, payment_group: "upi" },
+        payment_offers: [
+          {
+            offer_id: "1228d334-f",
+            offer_type: "DISCOUNT",
+            offer_meta: { offer_title: "Diwali Offer", offer_code: "DIWALI" },
+            offer_redemption: { redemption_status: "SUCCESS", discount_amount: 500, cashback_amount: 0 },
+          },
+        ],
+      },
+      type: "PAYMENT_SUCCESS_WEBHOOK",
+    });
+    expect((await webhook(raw)).status).toBe(200);
+    expect(paymentRow(created.bookingId)).toMatchObject({ status: "captured", amount_paise: 279_900, order_paise: 329_900, gateway_offer: "Diwali Offer" });
+    expect(bookingRow(created.bookingId)).toMatchObject({ status: "awaiting_approval", amount_paise: 279_900, gateway_discount_paise: 50_000, gateway_offer: "Diwali Offer" });
+    expect(history(created.bookingId)).toContain("gateway_offer");
+    const details = { provider: "cashfree", id: "1228d334-f", code: "DIWALI", title: "Diwali Offer", description: null, type: "DISCOUNT", discountPaise: 50_000, cashbackPaise: 0 };
+    expect(paymentRow(created.bookingId).gateway_offer_details).toEqual(details);
+    expect(bookingRow(created.bookingId).gateway_offer_details).toEqual(details);
+    expect(world.emails.find((email) => email.key === `received-${created.bookingId}`)?.text).toContain("2,799");
+
+    await post(`/admin/bookings/${created.bookingId}/decline`, { note: "" }, "owner-token");
+    expect(world.cashfree.at(-1)).toMatchObject({ path: `/pg/orders/${created.checkout.orderId}/refunds`, body: { refund_amount: 2799 } });
+  });
+
+  it("keeps a cashback offer, which takes nothing off what was paid", async () => {
+    const created = await book();
+    const raw = JSON.stringify({
+      data: {
+        order: { order_id: created.checkout.orderId },
+        payment: { cf_payment_id: 9, payment_status: "SUCCESS", payment_amount: 3299, payment_group: "credit_card" },
+        payment_offers: [
+          {
+            offer_id: "cb-77",
+            offer_type: "CASHBACK",
+            offer_meta: { offer_title: "HDFC cashback", offer_description: "₹150 back on HDFC cards", offer_code: "HDFCCB" },
+            offer_redemption: { redemption_status: "SUCCESS", discount_amount: 0, cashback_amount: "150.00" },
+          },
+        ],
+      },
+      type: "PAYMENT_SUCCESS_WEBHOOK",
+    });
+    await webhook(raw);
+    expect(bookingRow(created.bookingId)).toMatchObject({
+      amount_paise: 329_900,
+      gateway_discount_paise: 0,
+      gateway_offer: "HDFC cashback",
+      gateway_offer_details: { provider: "cashfree", id: "cb-77", code: "HDFCCB", title: "HDFC cashback", description: "₹150 back on HDFC cards", type: "CASHBACK", discountPaise: 0, cashbackPaise: 15_000 },
+    });
+    expect(paymentRow(created.bookingId)).toMatchObject({ amount_paise: 329_900, gateway_offer: "HDFC cashback" });
+    expect(history(created.bookingId)).toContain("gateway_cashback");
+  });
+
+  it("reads the amount from Cashfree when the payment window reports it, too", async () => {
+    const created = await book();
+    world.settings.cashfreePayments[created.checkout.orderId] = [{ cf_payment_id: 7, payment_status: "SUCCESS", payment_amount: 2969.0, payment_group: "upi" }];
+    await post("/bookings/verify", { bookingId: created.bookingId, result: { order_id: created.checkout.orderId } });
+    expect(bookingRow(created.bookingId)).toMatchObject({ amount_paise: 296_900, gateway_discount_paise: 33_000, gateway_offer: null });
+    // The webhook arriving after changes nothing.
+    const raw = JSON.stringify({ data: { order: { order_id: created.checkout.orderId }, payment: { cf_payment_id: 7, payment_status: "SUCCESS", payment_amount: 2969 } }, type: "PAYMENT_SUCCESS_WEBHOOK" });
+    await webhook(raw);
+    expect(paymentRow(created.bookingId)).toMatchObject({ amount_paise: 296_900, order_paise: 329_900 });
+  });
+
   it("confirms without charging again (Cashfree charged it already)", async () => {
     const created = await bookAndPay();
     const response = await post(`/admin/bookings/${created.bookingId}/confirm`, {}, "owner-token");

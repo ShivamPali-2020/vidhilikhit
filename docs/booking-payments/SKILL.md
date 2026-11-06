@@ -64,6 +64,10 @@ Built in Phase 4. Design notes: `docs/PLAN.md` §8. The backend side is in `docs
 9. **Review request** (`claim_review_requests()`): 3 hours after a completed session, sent only between 9:00 and 20:00 IST (so an evening session's goes the next morning), for sessions in the last 7 days. The button opens the review page with the first name, consultation and reference filled in. A client who has reviewed (that booking or under their email) isn't asked, and nobody is asked more than once in 60 days (`bookings.review_asked_at`).
    - Both are claimed in the database (so overlapping sweeps can't send twice), recorded in the booking's history once sent ("Reminder emailed", "Review request emailed"), and given back for the next sweep when the email fails. Timings: `sessionEmails` in `booking.config.ts`.
 
+## Prices and offers
+
+The backend prices every booking: the consultation's price less the best offer for the client (a sale, their own offer, or their code), quoted at the pay step and checked again with the order (`price_changed` when it moved). An offer can make it free: the request then goes to Siddhesh without paying. What a gateway actually charged (its own offer may take some off) is what `payments.amount_paise` holds; refunds and Razorpay's charge follow it. Everything about offers: `docs/offers/SKILL.md`.
+
 ## Rules (`src/config/booking.config.ts`)
 
 Siddhesh changes the hours, gap, start times, notice and booking window on the dashboard's **Availability** page (`public.availability`, `docs/dashboard/SKILL.md`); the backend lays them over this file each time it works out open times, so the booking page follows at once. The values below apply until something is saved there. The payment, confirmation and refund rules stay in the file only, because the refund policy's words depend on them.

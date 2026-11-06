@@ -110,12 +110,15 @@ describe("email marketing", () => {
 
     await t.asOwner();
     await t.db.query("update public.email_campaigns set status = 'sent' where id = $1", [id]);
-    await t.db.query("insert into public.email_campaign_sends (campaign_id, email, status) values ($1, 'meera@example.com', 'sent')", [id]);
+    await t.db.query("insert into public.email_campaign_sends (campaign_id, email, status, name, locale) values ($1, 'meera@example.com', 'sent', 'Meera', 'mr')", [id]);
 
     await t.asUser(owner);
     expect((await t.db.query("update public.email_campaigns set subject = 'Changed' where id = $1 returning id", [id])).rows).toEqual([]);
     expect((await t.db.query("delete from public.email_campaigns where id = $1 returning id", [id])).rows).toEqual([]);
-    expect((await t.db.query("select email, status from public.email_campaign_sends")).rows).toEqual([{ email: "meera@example.com", status: "sent" }]);
+    // Who it went to stays (20261107110000_campaign_recipients.sql), with what made their copy theirs.
+    expect((await t.db.query("select email, status, name, locale, picked from public.email_campaign_sends")).rows).toEqual([
+      { email: "meera@example.com", status: "sent", name: "Meera", locale: "mr", picked: false },
+    ]);
 
     await t.asUser(team);
     expect((await t.db.query("select id from public.email_campaigns")).rows).toEqual([]);

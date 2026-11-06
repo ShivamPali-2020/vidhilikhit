@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, Plus, RotateCw, Search } from "lucide-react";
+import { ChevronRight, Plus, RotateCw, Search, Tag } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useEffectEvent, useState } from "react";
 import { Button, buttonClasses } from "@/components/common/Button";
@@ -38,14 +38,16 @@ const sorted = (bookings: DashboardBooking[], tab: Tab) =>
         : b.startsAt.localeCompare(a.startsAt),
   );
 
-/** Whether a booking matches the search (name, email, phone digits or reference). */
+/** Whether a booking matches the search (name, email, phone digits, reference, or a coupon's name or code). */
 const matches = (booking: DashboardBooking, query: string) => {
   const q = query.trim().toLowerCase();
   const digits = q.replace(/\D/g, "");
+  const coupons = [booking.offerLabel, booking.gatewayOffer, booking.price?.gatewayOffer?.code].filter((text): text is string => Boolean(text));
   return (
     booking.contactName.toLowerCase().includes(q) ||
     booking.contactEmail.toLowerCase().includes(q) ||
     booking.reference.toLowerCase().includes(q) ||
+    coupons.some((coupon) => coupon.toLowerCase().includes(q)) ||
     (digits.length >= 3 && booking.contactPhone.replace(/\D/g, "").includes(digits))
   );
 };
@@ -179,6 +181,12 @@ export function BookingsList({ serviceNames }: { serviceNames: Record<string, st
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <span className="truncate font-semibold text-fg">{booking.contactName}</span>
                       <StatusPill status={booking.status} labels={content.booking.statuses} />
+                      {booking.offerLabel || booking.gatewayOffer ? (
+                        <span className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-full bg-emerald-600/10 px-2 py-0.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
+                          <Tag className="size-3 shrink-0" aria-hidden />
+                          <span className="truncate">{[booking.offerLabel, booking.gatewayOffer].filter(Boolean).join(" + ")}</span>
+                        </span>
+                      ) : null}
                     </div>
                     <p className="mt-0.5 text-sm text-fg">{formatWeekdayDateTime(booking.startsAt, "en", IST)}</p>
                     <p className="truncate text-sm text-muted">

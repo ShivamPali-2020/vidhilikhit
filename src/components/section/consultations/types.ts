@@ -1,4 +1,4 @@
-import type { ServiceCategory, ServiceIconName } from "@/types";
+import type { OfferLabels, ServiceCategory, ServiceIconName } from "@/types";
 
 /** Everything a consultation card shows, already formatted (safe to send to the browser). */
 export type ConsultationCardData = {
@@ -9,6 +9,8 @@ export type ConsultationCardData = {
   icon: ServiceIconName;
   categories: readonly ServiceCategory[];
   featured: boolean;
+  /** The regular price (a running sale shows beside it, `OfferPrice`). */
+  priceInr: number;
   price: string;
   duration: string;
   bookHref: string;
@@ -25,4 +27,7 @@ export type ConsultationLabels = {
   book: string;
   bookShort: string;
   featured: string;
+  offers: OfferLabels;
+  /** The WhatsApp message while a sale runs (`ui.json` → `booking.whatsappOffer`). */
+  whatsappOffer: string;
 };

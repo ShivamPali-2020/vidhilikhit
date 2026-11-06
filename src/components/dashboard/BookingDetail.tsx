@@ -13,6 +13,7 @@ import type { BookingHistoryEntry, DashboardBooking, DashboardRefund, RequestSta
 import { BookingActions, type ActionResult } from "./BookingActions";
 import { BookingHistory } from "./BookingHistory";
 import { MeetingCard } from "./MeetingCard";
+import { OffersUsed } from "./offers/OffersUsed";
 import { PaymentLinkCard } from "./PaymentLinkCard";
 import type { DashboardContent } from "./dashboard.schema";
 import { useDashboard } from "./DashboardShell";
@@ -190,6 +191,8 @@ export function BookingDetail({ serviceNames }: { serviceNames: Record<string, s
   const changedAt = history.findLast((entry) => entry.kind === "details_changed")?.createdAt ?? null;
   const isRequest = booking.status === "awaiting_approval";
   const amount = amountLabel(booking, b.payment.free);
+  // An offer (ours or the gateway's) took some off: the price before it shows, and what was paid.
+  const offered = Boolean(booking.price?.offerDiscountPaise || booking.price?.gatewayDiscountPaise);
   const status = isOwner ? paymentStatus(booking, b.payment) : teamPaymentStatus(booking, b.payment);
   // An unpaid booking whose last attempt failed (owners see why).
   const lastFailure = (booking.status === "held" || booking.status === "expired") && booking.payment?.status === "failed" ? booking.payment : null;
@@ -277,9 +280,34 @@ export function BookingDetail({ serviceNames }: { serviceNames: Record<string, s
           </Card>
           <Card title={b.payment.title}>
             <dl className="space-y-1.5 text-sm">
+              {/* What offers took off: the names for everyone, the amounts for owners. */}
+              {offered && booking.price?.listPaise != null ? (
+                <div className="flex justify-between gap-3">
+                  <dt className="text-muted">{b.payment.price}</dt>
+                  <dd className="text-muted line-through">{formatPaise(booking.price.listPaise, "en")}</dd>
+                </div>
+              ) : null}
+              {booking.offerLabel ? (
+                <div className="flex justify-between gap-3">
+                  <dt className="text-muted">{b.payment.offer}</dt>
+                  <dd className="text-right text-emerald-800 dark:text-emerald-300">
+                    {booking.offerLabel}
+                    {booking.price?.offerDiscountPaise ? ` · −${formatPaise(booking.price.offerDiscountPaise, "en")}` : ""}
+                  </dd>
+                </div>
+              ) : null}
+              {booking.gatewayOffer || booking.price?.gatewayDiscountPaise ? (
+                <div className="flex justify-between gap-3">
+                  <dt className="text-muted">{b.payment.gatewayOffer}</dt>
+                  <dd className="text-right text-emerald-800 [overflow-wrap:anywhere] dark:text-emerald-300">
+                    {booking.gatewayOffer ?? b.payment.gatewayOfferUnnamed}
+                    {booking.price?.gatewayDiscountPaise ? ` · −${formatPaise(booking.price.gatewayDiscountPaise, "en")}` : ""}
+                  </dd>
+                </div>
+              ) : null}
               {amount ? (
                 <div className="flex justify-between gap-3">
-                  <dt className="text-muted">{b.payment.amount}</dt>
+                  <dt className="text-muted">{offered ? b.payment.paid : b.payment.amount}</dt>
                   <dd className="font-semibold text-fg">{amount}</dd>
                 </div>
               ) : null}
@@ -302,6 +330,7 @@ export function BookingDetail({ serviceNames }: { serviceNames: Record<string, s
                 </div>
               ) : null}
             </dl>
+            {isOwner ? <OffersUsed booking={booking} labels={b.payment.used} /> : null}
             {lastFailure ? (
               <p className="mt-3 rounded-2xl bg-rose-600/10 px-3 py-2 text-sm text-rose-800 dark:text-rose-200">
                 {lastFailure.failureReason ? fillTemplate(b.payment.lastFailed, { reason: lastFailure.failureReason }) : b.payment.lastFailedPlain}

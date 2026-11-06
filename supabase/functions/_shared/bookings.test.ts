@@ -307,6 +307,41 @@ describe("the owner", () => {
     expect(world.emails.at(-1)?.html).toContain("https://meet.google.com/abc-defg-hij");
   });
 
+  it("charges exactly what the client authorized when a bank's instant discount took some off", async () => {
+    world.settings.razorpayPayments.pay_TESTOFFER1 = { amount: 299_900, offers: { entity: "collection", count: 1, items: [{ id: "offer_HDFC10" }] } };
+    const id = await bookAndPay(undefined, {}, "pay_TESTOFFER1");
+    expect(world.razorpay.some((call) => call.path === "/v1/payments/pay_TESTOFFER1")).toBe(true);
+    expect(paymentRow(id)).toMatchObject({ status: "authorized", amount_paise: 299_900, order_paise: 329_900, gateway_offer: "offer_HDFC10" });
+    expect(bookingRow(id)).toMatchObject({
+      amount_paise: 299_900,
+      gateway_discount_paise: 30_000,
+      gateway_offer: "offer_HDFC10",
+      gateway_offer_details: { provider: "razorpay", id: "offer_HDFC10", code: null, title: null, discountPaise: 30_000, cashbackPaise: 0 },
+    });
+    await post(`/admin/bookings/${id}/confirm`, {}, "owner-token");
+    expect(world.razorpay.at(-1)).toEqual({ path: "/v1/payments/pay_TESTOFFER1/capture", body: { amount: 299_900, currency: "INR" } });
+  });
+
+  it("takes the authorized amount from Razorpay's webhook when Checkout's handler never arrived", async () => {
+    const created = (await (await post("/bookings/order", order())).json()) as CreateOrderResponse;
+    const event = JSON.stringify({ event: "payment.authorized", payload: { payment: { entity: { id: "pay_TESTOFFER2", order_id: created.checkout.orderId, amount: 309_900, method: "card" } } } });
+    await post("/webhooks/razorpay", event, undefined, { "X-Razorpay-Signature": await hmacHex("webhook-secret", event) });
+    expect(bookingRow(created.bookingId)).toMatchObject({ status: "awaiting_approval", amount_paise: 309_900, gateway_discount_paise: 20_000, gateway_offer: null });
+    expect(historyOf(created.bookingId).map(([kind]) => kind)).toEqual(["payment_authorized", "gateway_offer"]);
+  });
+
+  it("names Razorpay's offer when Checkout's result arrives after the webhook", async () => {
+    const created = (await (await post("/bookings/order", order())).json()) as CreateOrderResponse;
+    const event = JSON.stringify({ event: "payment.authorized", payload: { payment: { entity: { id: "pay_TESTOFFER3", order_id: created.checkout.orderId, amount: 299_900, method: "card" } } } });
+    await post("/webhooks/razorpay", event, undefined, { "X-Razorpay-Signature": await hmacHex("webhook-secret", event) });
+    expect(bookingRow(created.bookingId)).toMatchObject({ gateway_offer: null, gateway_offer_details: { id: null, discountPaise: 30_000 } });
+
+    world.settings.razorpayPayments.pay_TESTOFFER3 = { amount: 299_900, offers: { entity: "collection", count: 1, items: [{ id: "offer_SBI5" }] } };
+    const signature = await hmacHex("razorpay-secret", `${created.checkout.orderId}|pay_TESTOFFER3`);
+    await post("/bookings/verify", { bookingId: created.bookingId, result: { razorpay_order_id: created.checkout.orderId, razorpay_payment_id: "pay_TESTOFFER3", razorpay_signature: signature } });
+    expect(bookingRow(created.bookingId)).toMatchObject({ amount_paise: 299_900, gateway_offer: "offer_SBI5", gateway_offer_details: { id: "offer_SBI5", discountPaise: 30_000 } });
+  });
+
   it("notes the payment received once in the history, even when Razorpay's webhook says so too", async () => {
     const id = await bookAndPay();
     await post(`/admin/bookings/${id}/confirm`, {}, "owner-token");

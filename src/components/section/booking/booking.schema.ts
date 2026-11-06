@@ -108,7 +108,43 @@ export const bookingSchema = z.object({
     expired: text,
     preparing: text,
     verifying: text,
-    errors: z.object({ slotTaken: text, payment: text, checkout: text, network: text, notConfigured: text, missing: text }),
+    errors: z.object({
+      slotTaken: text,
+      payment: text,
+      checkout: text,
+      network: text,
+      notConfigured: text,
+      missing: text,
+      /** An offer ended or ran out between the quote and paying. */
+      priceChanged: text,
+      /** A free request of theirs is already waiting. */
+      freeWaiting: text,
+    }),
+    /** The offer code box: "{code} applied", and why a code didn't apply. */
+    code: z.object({
+      toggle: text,
+      label: text,
+      placeholder: text,
+      apply: text,
+      remove: text,
+      checking: text,
+      applied: text,
+      statuses: z.object({
+        unknown: text,
+        ended: text,
+        not_started: text,
+        paused: text,
+        not_for_this: text,
+        not_for_you: text,
+        used_up: text,
+        already_used: text,
+        better_offer_applied: text,
+      }),
+    }),
+    /** The price lines above the button: price, the offer's line ("for you" on personal offers), total. */
+    lines: z.object({ price: text, total: text, save: text, forYou: text, free: text }),
+    /** An offer made it free: "Send request" instead of paying; "{offer}" in the points. */
+    free: z.object({ button: text, sending: text, sent: text, points: z.array(text).min(1), agree: text }),
     /** Shown in Razorpay's window: "{service} · {date}". */
     checkoutDescription: text,
     /**
@@ -153,7 +189,21 @@ export const bookingSchema = z.object({
     /** A payment link Siddhesh sent: "{amount}" in `text` and `button`, "{deadline}", and the Razorpay window's line ("{service}", "{date}"). */
     payLink: z.object({ title: text, text: text, deadline: text, button: text, paying: text, failed: text, checkout: text }),
     timeline: z.object({ paid: text, confirm: text, session: text }),
-    payment: z.object({ held: text, charged: text, refunded: text, refunding: text, released: text, failed: text, pending: text, outside: text, free: text }),
+    payment: z.object({
+      held: text,
+      charged: text,
+      refunded: text,
+      refunding: text,
+      released: text,
+      failed: text,
+      pending: text,
+      outside: text,
+      free: text,
+      /** "{offer} saved you {amount}"; an offer at the gateway; "Free with {offer}". */
+      offer: text,
+      gatewayOffer: text,
+      freeOffer: text,
+    }),
     join: text,
     addToCalendar: text,
     account: text,

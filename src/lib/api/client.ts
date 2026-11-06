@@ -16,6 +16,10 @@ import type {
   CancelBookingResponse,
   CreateOrderRequest,
   CreateOrderResponse,
+  FreeRequestResponse,
+  LiveOffersResponse,
+  QuoteRequest,
+  QuoteResponse,
   CreateOwnerBookingRequest,
   CreateOwnerBookingResponse,
   GoogleConnectResponse,
@@ -87,8 +91,16 @@ export const api = {
 
   /** Open times for a consultation, from today to the end of the booking window. */
   availability: (service: string) => request<AvailabilityResponse>(`/bookings/availability?service=${encodeURIComponent(service)}`),
-  /** Holds the chosen time and creates the Razorpay order; signed in, the booking goes into the account. */
-  createOrder: (body: CreateOrderRequest, token?: string) => post<CreateOrderResponse>("/bookings/order", body, token),
+  /** The sales running now (and codes in the banner), with each consultation's price with them. */
+  liveOffers: () => request<LiveOffersResponse>("/offers"),
+  /** A consultation's price for this client: the best offer for them, and their code's status. */
+  quote: (body: QuoteRequest) => post<QuoteResponse>("/bookings/quote", body),
+  /**
+   * Holds the chosen time and creates the gateway's order for the quoted
+   * price; free (an offer), the request goes to Siddhesh without paying.
+   * Signed in, the booking goes into the account.
+   */
+  createOrder: (body: CreateOrderRequest, token?: string) => post<CreateOrderResponse | FreeRequestResponse>("/bookings/order", body, token),
   /** Hands Checkout's result to the backend, which checks its signature. */
   verifyPayment: (body: VerifyPaymentRequest) => post<BookingResponse>("/bookings/verify", body),
   /** A booking for its status page. */

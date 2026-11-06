@@ -1,7 +1,7 @@
 import { hmacHex, safeEqual } from "../crypto.ts";
 import type { BackendEnv } from "../env.ts";
 import type { Fetch } from "../http.ts";
-import { PaymentError, type PaymentAttempt, type PaymentEvent, type PaymentProvider, type ProviderRefund } from "./provider.ts";
+import { PaymentError, type Charged, type PaymentAttempt, type PaymentEvent, type PaymentProvider, type ProviderRefund } from "./provider.ts";
 
 const API = "https://api.razorpay.com/v1";
 
@@ -18,7 +18,18 @@ export const checkoutSignatureOk = async (secret: string, orderId: string, payme
 export const webhookSignatureOk = async (secret: string, body: string, signature: string) =>
   safeEqual(await hmacHex(secret, body), signature);
 
-type RazorpayPayment = { id: string; order_id?: string; status: string; method?: string; error_description?: string | null; created_at: number };
+type RazorpayPayment = {
+  id: string;
+  order_id?: string;
+  /** In paise: what the client authorized (less than the order's when a bank's instant discount applied). */
+  amount?: number;
+  status: string;
+  method?: string;
+  error_description?: string | null;
+  created_at: number;
+  /** Only when asked for with `expand[]=offers`. */
+  offers?: { items?: { id?: string }[] } | null;
+};
 type RazorpayRefund = { id: string; payment_id: string; amount: number; status: string };
 type RazorpayEvent = {
   event: string;
@@ -26,6 +37,19 @@ type RazorpayEvent = {
 };
 
 const STATUSES: PaymentAttempt["status"][] = ["created", "authorized", "captured", "failed", "refunded"];
+
+/**
+ * The amount and offer a payment carries (webhooks name no offer; fetching
+ * the payment with its offers does, by its id only: the id finds it in
+ * Razorpay's dashboard, under Offers).
+ */
+const chargedOf = (payment: RazorpayPayment): Charged => {
+  const id = payment.offers?.items?.[0]?.id?.trim().slice(0, 120) || null;
+  return {
+    amountPaise: typeof payment.amount === "number" ? payment.amount : null,
+    offer: id ? { id, code: null, title: null, description: null, type: null, cashbackPaise: null } : null,
+  };
+};
 
 const toRefund = (refund: RazorpayRefund): ProviderRefund => ({
   id: refund.id,
@@ -99,6 +123,7 @@ export const createRazorpay = (env: BackendEnv, fetcher: Fetch): PaymentProvider
         method: item.method ?? null,
         failureReason: item.error_description ?? null,
         createdAt: item.created_at * 1000,
+        ...chargedOf(item),
       }));
     },
 
@@ -109,7 +134,13 @@ export const createRazorpay = (env: BackendEnv, fetcher: Fetch): PaymentProvider
       const paymentId = result.razorpay_payment_id ?? "";
       const signature = result.razorpay_signature ?? "";
       if (!ORDER_ID.test(orderId) || !PAYMENT_ID.test(paymentId) || !SIGNATURE.test(signature)) return null;
-      return (await checkoutSignatureOk(env.razorpayKeySecret, orderId, paymentId, signature)) ? { orderId, paymentId } : null;
+      if (!(await checkoutSignatureOk(env.razorpayKeySecret, orderId, paymentId, signature))) return null;
+      // What was authorized, and any offer that took some off: the charge later must be for exactly that.
+      const payment = await call<RazorpayPayment>(`${paymentPath(paymentId)}?expand[]=offers`).catch((error: unknown) => {
+        console.error("razorpay payment not readable", error);
+        return null;
+      });
+      return { orderId, paymentId, ...(payment ? { method: payment.method ?? null, ...chargedOf(payment) } : {}) };
     },
 
     parseWebhook: async (raw, header) => {
@@ -122,11 +153,11 @@ export const createRazorpay = (env: BackendEnv, fetcher: Fetch): PaymentProvider
       const events: PaymentEvent[] = [];
       switch (event.event) {
         case "payment.authorized":
-          if (payment) events.push({ kind: "authorized", orderId, paymentId: payment.id, method: payment.method ?? null });
+          if (payment) events.push({ kind: "authorized", orderId, paymentId: payment.id, method: payment.method ?? null, ...chargedOf(payment) });
           break;
         case "payment.captured":
         case "order.paid":
-          if (payment) events.push({ kind: "captured", orderId, paymentId: payment.id, method: payment.method ?? null });
+          if (payment) events.push({ kind: "captured", orderId, paymentId: payment.id, method: payment.method ?? null, ...chargedOf(payment) });
           break;
         case "payment.failed":
           if (payment) events.push({ kind: "failed", orderId, paymentId: payment.id, reason: payment.error_description ?? null });

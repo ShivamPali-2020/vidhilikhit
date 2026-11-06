@@ -56,7 +56,10 @@ export default async function LanguageLayout({ children, params }: LayoutProps<"
             {dict.a11y.skipToContent}
           </a>
           <Header locale={lang} dict={dict} rashiNames={names.rashis.map((rashi) => rashi.name)} />
-          <main id="main">{children}</main>
+          {/* Moves down by the offer banner's height while one shows (set by `OfferBanner`). */}
+          <main id="main" className="pt-[var(--offer-banner,0px)] transition-[padding] duration-300">
+            {children}
+          </main>
           <Footer locale={lang} dict={dict} />
           <WhatsAppButton label={dict.a11y.whatsapp} message={dict.booking.general} aboveTabBar={hasMobileTabBar()} />
           <MobileTabBar locale={lang} dict={dict} />

@@ -1,7 +1,7 @@
 import { hmacBase64, safeEqual, sha256Hex } from "../crypto.ts";
 import type { BackendEnv } from "../env.ts";
 import type { Fetch } from "../http.ts";
-import { PaymentError, type PaymentAttempt, type PaymentEvent, type PaymentProvider, type ProviderRefund } from "./provider.ts";
+import { PaymentError, type Charged, type PaymentAttempt, type PaymentEvent, type PaymentProvider, type ProviderRefund } from "./provider.ts";
 
 /** The API version every call asks for (and the one to choose for webhooks in Cashfree's dashboard). */
 export const CASHFREE_VERSION = "2025-01-01";
@@ -35,9 +35,21 @@ export const cashfreePhone = (phone: string): string => {
 export const webhookSignature = (secret: string, timestamp: string, body: string) => hmacBase64(secret, `${timestamp}${body}`);
 
 type CashfreeOrder = { order_id: string; payment_session_id: string; order_status: string };
+/** An offer Cashfree applied to a payment (set up in its dashboard: Offers). */
+type CashfreeOffer = {
+  offer_id?: string | null;
+  /** DISCOUNT, CASHBACK, DISCOUNT_AND_CASHBACK or NO_COST_EMI. */
+  offer_type?: string | null;
+  offer_meta?: { offer_title?: string | null; offer_description?: string | null; offer_code?: string | null } | null;
+  /** In rupees. */
+  offer_redemption?: { redemption_status?: string | null; discount_amount?: number | string | null; cashback_amount?: number | string | null } | null;
+};
 type CashfreePayment = {
   cf_payment_id: string | number;
   payment_status: string;
+  /** In rupees: what the client paid (less than the order's when a Cashfree offer applied). */
+  payment_amount?: number | string | null;
+  payment_offers?: CashfreeOffer[] | null;
   payment_group?: string | null;
   payment_message?: string | null;
   payment_time?: string | null;
@@ -51,6 +63,7 @@ type CashfreeEvent = {
     order?: { order_id?: string };
     payment?: CashfreePayment;
     error_details?: { error_description?: string | null } | null;
+    payment_offers?: CashfreeOffer[] | null;
     refund?: CashfreeRefund;
     auto_refund?: CashfreeRefund;
   };
@@ -80,6 +93,31 @@ const methodOf = (group: string | null | undefined): string | null => {
 const reasonOf = (payment: CashfreePayment, errors?: CashfreePayment["error_details"]) =>
   (errors ?? payment.error_details)?.error_description?.trim() || payment.payment_message?.trim() || null;
 
+/** Rupees as Cashfree sends them (a number or a string), in paise; null when it sent none. */
+const paiseOf = (amount: number | string | null | undefined) =>
+  amount === undefined || amount === null || amount === "" || !Number.isFinite(Number(amount)) ? null : toPaise(amount);
+
+/** A field Cashfree may leave empty, trimmed and kept short. */
+const textOf = (value: string | null | undefined, max = 120) => value?.trim().slice(0, max) || null;
+
+/** What the client paid and the offer that took some off or gives cashback (a webhook sends its offers beside the payment). */
+const chargedOf = (payment: CashfreePayment, offers?: CashfreeOffer[] | null): Charged => {
+  const offer = (offers ?? payment.payment_offers ?? []).find((item) => (item.offer_redemption?.redemption_status ?? "SUCCESS") === "SUCCESS");
+  return {
+    amountPaise: paiseOf(payment.payment_amount),
+    offer: offer
+      ? {
+          id: textOf(offer.offer_id),
+          code: textOf(offer.offer_meta?.offer_code, 60),
+          title: textOf(offer.offer_meta?.offer_title),
+          description: textOf(offer.offer_meta?.offer_description, 300),
+          type: textOf(offer.offer_type, 40),
+          cashbackPaise: paiseOf(offer.offer_redemption?.cashback_amount),
+        }
+      : null,
+  };
+};
+
 const toAttempt = (payment: CashfreePayment): PaymentAttempt => {
   const status = ATTEMPT[payment.payment_status] ?? "created";
   return {
@@ -88,6 +126,7 @@ const toAttempt = (payment: CashfreePayment): PaymentAttempt => {
     method: methodOf(payment.payment_group),
     failureReason: status === "failed" ? reasonOf(payment) : null,
     createdAt: Date.parse(payment.payment_completion_time ?? payment.payment_time ?? "") || 0,
+    ...chargedOf(payment),
   };
 };
 
@@ -220,7 +259,7 @@ export const createCashfree = (env: BackendEnv, fetcher: Fetch, now: () => numbe
       const orderId = result.order_id ?? "";
       if (!ORDER_ID.test(orderId)) return null;
       const paid = (await attempts(orderId)).find((attempt) => attempt.status === "captured");
-      return paid ? { orderId, paymentId: paid.id, method: paid.method, captured: true } : null;
+      return paid ? { orderId, paymentId: paid.id, method: paid.method, captured: true, amountPaise: paid.amountPaise, offer: paid.offer } : null;
     },
 
     parseWebhook: async (raw, header) => {
@@ -241,7 +280,9 @@ export const createCashfree = (env: BackendEnv, fetcher: Fetch, now: () => numbe
       const events: PaymentEvent[] = [];
       switch (event.type) {
         case "PAYMENT_SUCCESS_WEBHOOK":
-          if (payment && orderId) events.push({ kind: "captured", orderId, paymentId: String(payment.cf_payment_id), method: methodOf(payment.payment_group) });
+          if (payment && orderId) {
+            events.push({ kind: "captured", orderId, paymentId: String(payment.cf_payment_id), method: methodOf(payment.payment_group), ...chargedOf(payment, event.data?.payment_offers) });
+          }
           break;
         case "PAYMENT_FAILED_WEBHOOK":
         case "PAYMENT_USER_DROPPED_WEBHOOK":

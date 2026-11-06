@@ -14,16 +14,18 @@ const TIME_NOTES = new Set(["confirmed_new_time", "rescheduled"]);
 const QUIET_NOTES = new Set(["payment_authorized", "payment_received", "refund_processed", "refund_failed"]);
 /** Kinds whose note is why something failed. */
 const REASON_NOTES = new Set(["payment_failed", "capture_failed"]);
+/** Kinds whose note is an offer's name (shown in the line itself). */
+const OFFER_NOTES = new Set(["offer_applied", "gateway_offer", "gateway_cashback"]);
 
-/** One step: what happened, with the earlier time where it helps. */
+/** One step: what happened, with the earlier time or the offer where it helps. */
 const stepLine = (entry: BookingHistoryEntry, labels: Labels) => {
   const from = entry.note && TIME_NOTES.has(entry.kind) && !Number.isNaN(Date.parse(entry.note)) ? formatWeekdayDateTime(entry.note, "en", IST) : "";
-  return fillTemplate(labels.kinds[entry.kind] ?? labels.other, { from });
+  return fillTemplate(labels.kinds[entry.kind] ?? labels.other, { from, offer: entry.note ?? labels.unnamedOffer });
 };
 
 /** A step's note under its line: the reason for a failure, a note someone wrote, or nothing. */
 const stepNote = (entry: BookingHistoryEntry, labels: Labels) => {
-  if (!entry.note || TIME_NOTES.has(entry.kind) || QUIET_NOTES.has(entry.kind)) return null;
+  if (!entry.note || TIME_NOTES.has(entry.kind) || QUIET_NOTES.has(entry.kind) || OFFER_NOTES.has(entry.kind)) return null;
   return REASON_NOTES.has(entry.kind) ? fillTemplate(labels.reason, { reason: entry.note }) : fillTemplate(labels.note, { note: entry.note });
 };
 

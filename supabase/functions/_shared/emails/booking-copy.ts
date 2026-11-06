@@ -21,8 +21,28 @@ export type BookingEmailCopy = {
     confirmBy: string;
     /** The amount line of a free session. */
     free: string;
+    /** What an offer took off ("Diwali offer · DIWALI (−₹500)"). */
+    offer: string;
+    /** An offer at the payment gateway that didn't give its name. */
+    gatewayOffer: string;
   };
-  received: { subject: string; preview: string; badge: string; title: string; intro: string; held: string; ifNot: string; button: string };
+  received: {
+    subject: string;
+    preview: string;
+    badge: string;
+    title: string;
+    intro: string;
+    /** Held until Siddhesh confirms (Razorpay). */
+    held: string;
+    ifNot: string;
+    /** Charged when paid (Cashfree): all of it comes back if he can't take it. */
+    charged: string;
+    ifNotCharged: string;
+    /** An offer made it free: nothing to pay. */
+    free: string;
+    ifNotFree: string;
+    button: string;
+  };
   confirmed: {
     subject: string;
     preview: string;
@@ -131,6 +151,10 @@ export type BookingEmailCopy = {
     badge: string;
     title: string;
     intro: string;
+    /** What happens when it isn't confirmed in time: the hold released, a refund in full, or nothing (free). */
+    lapseHeld: string;
+    lapseCharged: string;
+    lapseFree: string;
     button: string;
     /** Link to the dashboard in the cancellation notice. */
     open: string;
@@ -173,6 +197,8 @@ export const BOOKING_COPY = {
       question: "Question",
       confirmBy: "Confirm by",
       free: "Free",
+      offer: "Offer",
+      gatewayOffer: "Payment offer",
     },
     received: {
       subject: "Booking received: {service}",
@@ -182,6 +208,10 @@ export const BOOKING_COPY = {
       intro: "Thank you, {name}. Your request is in, and Siddhesh will confirm your time soon.",
       held: "Your payment of {amount} is held, not charged. You're charged only when Siddhesh confirms, by {deadline}.",
       ifNot: "If this time doesn't suit him, he'll get in touch to agree another. Or, if he can't take it, the hold is released by itself and the money goes back to you.",
+      charged: "You've paid {amount}, and Siddhesh will confirm by {deadline}.",
+      ifNotCharged: "If this time doesn't suit him, he'll get in touch to agree another. Or, if he can't take it, all your money comes back to you.",
+      free: "It's free with {offer}: there's nothing to pay. Siddhesh will confirm by {deadline}.",
+      ifNotFree: "If this time doesn't suit him, he'll get in touch to agree another.",
       button: "See your booking",
     },
     confirmed: {
@@ -306,8 +336,10 @@ export const BOOKING_COPY = {
       preview: "Confirm by {deadline}.",
       badge: "To confirm",
       title: "New booking request",
-      intro:
-        "{name} asked for {service} at the time below. Please confirm it, at this time or another you agree with them, or decline by {deadline}. After that it's declined by itself and the client's money is released.",
+      intro: "{name} asked for {service} at the time below. Please confirm it, at this time or another you agree with them, or decline by {deadline}.",
+      lapseHeld: "After that it's declined by itself and the client's money is released.",
+      lapseCharged: "After that it's declined by itself and the client is refunded in full.",
+      lapseFree: "After that it's declined by itself. It's free with {offer}, so nothing was paid.",
       button: "Open the request",
       open: "Open the dashboard",
       taken: "This time is already confirmed for another session. Call the client to agree another time and confirm it at that time, or decline.",
@@ -342,6 +374,8 @@ export const BOOKING_COPY = {
       question: "प्रश्न",
       confirmBy: "पुष्टि की समय-सीमा",
       free: "निःशुल्क",
+      offer: "ऑफ़र",
+      gatewayOffer: "भुगतान ऑफ़र",
     },
     received: {
       subject: "बुकिंग मिल गई: {service}",
@@ -351,6 +385,10 @@ export const BOOKING_COPY = {
       intro: "धन्यवाद, {name}। आपका अनुरोध मिल गया है, और सिद्धेश जल्द ही आपके समय की पुष्टि करेंगे।",
       held: "आपका {amount} का भुगतान रोका गया है, काटा नहीं गया। राशि तभी कटेगी जब सिद्धेश पुष्टि करेंगे, {deadline} तक।",
       ifNot: "अगर यह समय उनके लिए ठीक न हो, तो वे दूसरा समय तय करने के लिए आपसे संपर्क करेंगे। और अगर वे इसे नहीं ले पाते, तो रोक अपने-आप हट जाएगी और पैसा आपको लौट जाएगा।",
+      charged: "आपने {amount} का भुगतान कर दिया है, और सिद्धेश {deadline} तक पुष्टि करेंगे।",
+      ifNotCharged: "अगर यह समय उनके लिए ठीक न हो, तो वे दूसरा समय तय करने के लिए आपसे संपर्क करेंगे। और अगर वे इसे नहीं ले पाते, तो आपका पूरा पैसा आपको लौटा दिया जाएगा।",
+      free: "{offer} के साथ यह निःशुल्क है: कुछ भी भुगतान नहीं करना है। सिद्धेश {deadline} तक पुष्टि करेंगे।",
+      ifNotFree: "अगर यह समय उनके लिए ठीक न हो, तो वे दूसरा समय तय करने के लिए आपसे संपर्क करेंगे।",
       button: "अपनी बुकिंग देखें",
     },
     confirmed: {
@@ -476,8 +514,10 @@ export const BOOKING_COPY = {
       preview: "{deadline} तक पुष्टि करें।",
       badge: "पुष्टि करनी है",
       title: "नया बुकिंग अनुरोध",
-      intro:
-        "{name} ने नीचे दिए समय पर {service} माँगा है। कृपया {deadline} तक पुष्टि करें, इसी समय पर या क्लाइंट के साथ तय किए दूसरे समय पर, या मना करें। उसके बाद यह अपने-आप रद्द हो जाएगा और क्लाइंट का पैसा छूट जाएगा।",
+      intro: "{name} ने नीचे दिए समय पर {service} माँगा है। कृपया {deadline} तक पुष्टि करें, इसी समय पर या क्लाइंट के साथ तय किए दूसरे समय पर, या मना करें।",
+      lapseHeld: "उसके बाद यह अपने-आप रद्द हो जाएगा और क्लाइंट का पैसा छूट जाएगा।",
+      lapseCharged: "उसके बाद यह अपने-आप रद्द हो जाएगा और क्लाइंट को पूरा पैसा लौटा दिया जाएगा।",
+      lapseFree: "उसके बाद यह अपने-आप रद्द हो जाएगा। {offer} के साथ यह निःशुल्क है, इसलिए कोई भुगतान नहीं हुआ।",
       button: "अनुरोध खोलें",
       open: "डैशबोर्ड खोलें",
       taken: "यह समय पहले से किसी दूसरे सत्र के लिए पक्का है। क्लाइंट को फ़ोन करके दूसरा समय तय करें और उसी समय पर पुष्टि करें, या मना करें।",
@@ -512,6 +552,8 @@ export const BOOKING_COPY = {
       question: "प्रश्न",
       confirmBy: "पुष्टीची अंतिम वेळ",
       free: "मोफत",
+      offer: "ऑफर",
+      gatewayOffer: "पेमेंट ऑफर",
     },
     received: {
       subject: "बुकिंग मिळाले: {service}",
@@ -521,6 +563,10 @@ export const BOOKING_COPY = {
       intro: "धन्यवाद, {name}. तुमची विनंती मिळाली आहे, आणि सिद्धेश लवकरच तुमच्या वेळेची पुष्टी करतील.",
       held: "तुमचे {amount} चे पेमेंट राखून ठेवले आहे, कापलेले नाही. सिद्धेश पुष्टी करतील तेव्हाच रक्कम कापली जाईल, {deadline} पर्यंत.",
       ifNot: "ही वेळ त्यांना सोयीची नसेल, तर दुसरी वेळ ठरवण्यासाठी ते तुमच्याशी संपर्क साधतील. आणि त्यांना ती जमणार नसेल, तर राखीव रक्कम आपोआप मोकळी होईल आणि पैसे तुम्हाला परत मिळतील.",
+      charged: "तुम्ही {amount} भरले आहेत, आणि सिद्धेश {deadline} पर्यंत पुष्टी करतील.",
+      ifNotCharged: "ही वेळ त्यांना सोयीची नसेल, तर दुसरी वेळ ठरवण्यासाठी ते तुमच्याशी संपर्क साधतील. आणि त्यांना ती जमणार नसेल, तर तुमचे सर्व पैसे तुम्हाला परत मिळतील.",
+      free: "{offer} मुळे हे मोफत आहे: काहीही भरायचे नाही. सिद्धेश {deadline} पर्यंत पुष्टी करतील.",
+      ifNotFree: "ही वेळ त्यांना सोयीची नसेल, तर दुसरी वेळ ठरवण्यासाठी ते तुमच्याशी संपर्क साधतील.",
       button: "तुमचे बुकिंग पाहा",
     },
     confirmed: {
@@ -646,8 +692,10 @@ export const BOOKING_COPY = {
       preview: "{deadline} पर्यंत पुष्टी करा.",
       badge: "पुष्टी करायची आहे",
       title: "नवी बुकिंग विनंती",
-      intro:
-        "{name} यांनी खाली दिलेल्या वेळी {service} मागितला आहे. कृपया {deadline} पर्यंत पुष्टी करा, याच वेळी किंवा क्लायंटशी ठरवलेल्या दुसऱ्या वेळी, किंवा नकार द्या. त्यानंतर ते आपोआप रद्द होईल आणि क्लायंटचे पैसे मोकळे होतील.",
+      intro: "{name} यांनी खाली दिलेल्या वेळी {service} मागितला आहे. कृपया {deadline} पर्यंत पुष्टी करा, याच वेळी किंवा क्लायंटशी ठरवलेल्या दुसऱ्या वेळी, किंवा नकार द्या.",
+      lapseHeld: "त्यानंतर ते आपोआप रद्द होईल आणि क्लायंटचे पैसे मोकळे होतील.",
+      lapseCharged: "त्यानंतर ते आपोआप रद्द होईल आणि क्लायंटला सर्व पैसे परत केले जातील.",
+      lapseFree: "त्यानंतर ते आपोआप रद्द होईल. {offer} मुळे हे मोफत आहे, त्यामुळे काहीही भरलेले नाही.",
       button: "विनंती उघडा",
       open: "डॅशबोर्ड उघडा",
       taken: "ही वेळ आधीच दुसऱ्या सत्रासाठी पक्की आहे. क्लायंटला फोन करून दुसरी वेळ ठरवा आणि त्या वेळी पुष्टी करा, किंवा नकार द्या.",

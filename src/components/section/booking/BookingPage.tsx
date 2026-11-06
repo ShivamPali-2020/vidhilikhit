@@ -2,6 +2,7 @@ import { Clock, ShieldCheck, Video } from "lucide-react";
 import { Breadcrumbs } from "@/components/common/Breadcrumbs";
 import { Container } from "@/components/common/Container";
 import { Eyebrow } from "@/components/common/Eyebrow";
+import { OfferPrice } from "@/components/common/offers/OfferPrice";
 import { ServiceIcon } from "@/components/common/ServiceIcon";
 import { StarField } from "@/components/common/StarField";
 import { formatDuration, whatsappHref } from "@/lib/booking";
@@ -56,7 +57,7 @@ export function BookingPage({ service, content, breadcrumbs, locale, dict }: Boo
             </p>
             <ul className="mt-5 flex flex-wrap gap-2 text-sm motion-safe:animate-rise motion-safe:[animation-delay:240ms]">
               <li className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1.5 font-semibold text-fg">
-                {price}
+                <OfferPrice slug={service.slug} priceInr={service.priceInr} locale={locale} labels={dict.offers} layout="inline" />
               </li>
               <li className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1.5 text-fg">
                 <Clock className="size-4 text-accent-ink" aria-hidden />
@@ -88,6 +89,7 @@ export function BookingPage({ service, content, breadcrumbs, locale, dict }: Boo
             phoneLabels={dict.phone}
             durationLabel={duration}
             helpHref={help}
+            offerLabels={dict.offers}
             locale={locale}
           />
         </div>

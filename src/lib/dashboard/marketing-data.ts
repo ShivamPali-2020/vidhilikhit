@@ -1,5 +1,6 @@
 import { getSupabase } from "@/lib/supabase/client";
-import type { Campaign, CampaignFile, CampaignKind, Subscriber } from "@/types";
+import { isLocale } from "@/config/i18n.config";
+import type { Campaign, CampaignFile, CampaignKind, CampaignSend, ClientCampaign, Subscriber } from "@/types";
 import { removeCampaignStorage } from "./campaign-media";
 
 /**
@@ -96,6 +97,58 @@ export const loadCampaigns = async (): Promise<Campaign[]> => {
   const { data, error } = await supabase.from("email_campaigns").select(CAMPAIGN_COLUMNS).order("created_at", { ascending: false }).limit(500);
   if (error) throw error;
   return (data as CampaignRow[]).map(campaignFrom);
+};
+
+const SEND_COLUMNS = "campaign_id, email, status, error, sent_at, name, locale, picked";
+
+type SendRow = {
+  campaign_id: string;
+  email: string;
+  status: CampaignSend["status"];
+  error: string | null;
+  sent_at: string | null;
+  name: string | null;
+  locale: string | null;
+  picked: boolean | null;
+};
+
+const sendFrom = (row: SendRow): CampaignSend => ({
+  campaignId: row.campaign_id,
+  email: row.email,
+  status: row.status,
+  error: row.error,
+  sentAt: row.sent_at,
+  name: row.name?.trim() || null,
+  locale: row.locale && isLocale(row.locale) ? row.locale : null,
+  picked: row.picked === true,
+});
+
+/** Who a campaign went to (or is going to), in the order they went. Kept from November 2026; earlier campaigns' lists were cleared. */
+export const loadCampaignSends = async (campaignId: string): Promise<CampaignSend[]> => {
+  const supabase = await getSupabase();
+  const { data, error } = await supabase.from("email_campaign_sends").select(SEND_COLUMNS).eq("campaign_id", campaignId).limit(5000);
+  if (error) throw error;
+  return (data as SendRow[]).map(sendFrom).sort((a, b) => (a.sentAt ?? "\uffff").localeCompare(b.sentAt ?? "\uffff") || a.email.localeCompare(b.email));
+};
+
+/** The campaigns one client got (or was due to), newest first. */
+export const loadClientCampaigns = async (email: string): Promise<ClientCampaign[]> => {
+  const supabase = await getSupabase();
+  const sends = await supabase.from("email_campaign_sends").select(SEND_COLUMNS).eq("email", email.toLowerCase()).limit(200);
+  if (sends.error) throw sends.error;
+  const rows = (sends.data as SendRow[]).map(sendFrom);
+  if (rows.length === 0) return [];
+  const campaigns = await supabase.from("email_campaigns").select("id, kind, subject, status, started_at, finished_at").in("id", [...new Set(rows.map((row) => row.campaignId))]);
+  if (campaigns.error) throw campaigns.error;
+  const byId = new Map(
+    (campaigns.data ?? []).map((row) => [row.id, { id: row.id, kind: row.kind as CampaignKind, subject: row.subject, status: row.status, startedAt: row.started_at, finishedAt: row.finished_at }]),
+  );
+  return rows
+    .flatMap((send) => {
+      const campaign = byId.get(send.campaignId);
+      return campaign ? [{ send, campaign }] : [];
+    })
+    .sort((a, b) => (b.send.sentAt ?? b.campaign.startedAt ?? "").localeCompare(a.send.sentAt ?? a.campaign.startedAt ?? ""));
 };
 
 /** One campaign, or null. */

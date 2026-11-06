@@ -142,8 +142,24 @@
     "related": "ये भी देखें",
     "allConsultations": "सभी परामर्श"
   },
+  "offers": {
+    "regular": "सामान्य शुल्क",
+    "now": "ऑफ़र शुल्क",
+    "ends": "{date} तक",
+    "percentOff": "{percent}% छूट",
+    "flatOff": "{amount} की छूट",
+    "upTo": "(अधिकतम {amount})",
+    "free": "निःशुल्क",
+    "every": "सभी परामर्शों पर",
+    "some": "चुने हुए परामर्शों पर",
+    "banner": "{offer}: {scope} {discount}",
+    "code": "भुगतान करते समय कोड {code} डालें",
+    "see": "परामर्श देखें",
+    "close": "यह ऑफ़र छिपाएँ"
+  },
   "booking": {
     "whatsappMessage": "नमस्ते सिद्धेश जी, मुझे {service} ({duration}, {price}) बुक करना है। कृपया उपलब्ध समय बताएँ।",
+    "whatsappOffer": "नमस्ते सिद्धेश जी, मुझे {offer} के साथ {service} ({duration}) बुक करना है: {was} की जगह {price}। कृपया उपलब्ध समय बताएँ।",
     "general": "नमस्ते सिद्धेश जी, मुझे परामर्श के बारे में जानकारी चाहिए।"
   },
   "reviews": {

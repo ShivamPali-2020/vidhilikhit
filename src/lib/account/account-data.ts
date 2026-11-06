@@ -20,7 +20,7 @@ export type AccountData = {
 };
 
 /** The amount isn't readable as a column; it comes from `booking_amounts()` (`loadAmounts`). */
-const BOOKING_COLUMNS = "id, reference, service_slug, starts_at, ends_at, status, meet_url, confirm_by, paid_by, made_by, hold_expires_at";
+const BOOKING_COLUMNS = "id, reference, service_slug, starts_at, ends_at, status, meet_url, confirm_by, paid_by, made_by, hold_expires_at, offer_label";
 
 type BookingRowLite = {
   id: string;
@@ -34,11 +34,13 @@ type BookingRowLite = {
   paid_by: AccountBooking["paidBy"];
   made_by: string | null;
   hold_expires_at: string | null;
+  offer_label: string | null;
 };
 
 type Payments = Map<string, { status: PaymentStatus; refundedPaise: number }>;
 
-type Amounts = Map<string, number>;
+/** What each booking cost, and what offers took off. */
+type Amounts = Map<string, { amountPaise: number; offerDiscountPaise: number; gatewayDiscountPaise: number }>;
 
 type Notes = Map<string, NonNullable<AccountBooking["notes"]>>;
 
@@ -49,11 +51,14 @@ const bookingFrom = (row: BookingRowLite, payments: Payments, amounts: Amounts, 
   startsAt: row.starts_at,
   endsAt: row.ends_at,
   status: row.status,
-  amountPaise: amounts.get(row.id) ?? 0,
+  amountPaise: amounts.get(row.id)?.amountPaise ?? 0,
   meetUrl: row.meet_url,
   confirmBy: row.confirm_by,
   payment: payments.get(row.id) ?? null,
   paidBy: row.paid_by,
+  ownBooking: row.made_by === null,
+  offer: row.offer_label && amounts.get(row.id)?.offerDiscountPaise ? { label: row.offer_label, discountPaise: amounts.get(row.id)?.offerDiscountPaise ?? 0 } : null,
+  gatewayDiscountPaise: amounts.get(row.id)?.gatewayDiscountPaise ?? 0,
   // Only a payment link Siddhesh sent can be paid from here (a client's own unfinished payment can't).
   payBy: row.status === "held" && row.made_by ? row.hold_expires_at : null,
   notes: notes.get(row.id) ?? null,
@@ -99,7 +104,9 @@ const loadAmounts = async (bookingIds: string[]): Promise<Amounts> => {
   const supabase = await getSupabase();
   const { data, error } = await supabase.rpc("booking_amounts", { p_ids: bookingIds });
   if (error) throw error;
-  return new Map((data ?? []).map((row) => [row.id, row.amount_paise]));
+  return new Map(
+    (data ?? []).map((row) => [row.id, { amountPaise: row.amount_paise, offerDiscountPaise: row.offer_discount_paise ?? 0, gatewayDiscountPaise: row.gateway_discount_paise ?? 0 }]),
+  );
 };
 
 const PROFILE_COLUMNS = "id, email, full_name, phone, locale, birth_details, gender";

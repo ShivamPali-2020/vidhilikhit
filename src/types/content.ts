@@ -63,3 +63,6 @@ export type PageKey =
 
 /** Words of the "Get the app" button, its install steps and the notifications switch (`ui.json` → `app`; the dashboard's in `dashboard.json`). */
 export type AppLabels = UiDictionary["app"];
+
+/** Words around offers: crossed-out prices, the banner, "15% off" (`ui.json` → `offers`). */
+export type OfferLabels = UiDictionary["offers"];

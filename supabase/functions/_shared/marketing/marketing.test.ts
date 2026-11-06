@@ -378,15 +378,18 @@ describe("campaigns with pictures and files", () => {
     expect([...world.storage.keys()].sort()).toEqual([`campaign-files/${live}/b.pdf`, `campaign-images/${finished}/sent.jpg`].sort());
   });
 
-  it("forget who they went to the day after they finish (the counts stay)", async () => {
+  it("keep who they went to, with what made each copy theirs (the name, the language)", async () => {
     const { id } = draft();
     await post(`/admin/campaigns/${id}/send`, {}, "owner-token");
-    expect(world.tables.email_campaign_sends!.filter((row) => row.campaign_id === id)).toHaveLength(2);
     await sweep();
-    expect(world.tables.email_campaign_sends!.filter((row) => row.campaign_id === id)).toHaveLength(2);
-    clock = Date.parse("2026-11-03T00:10:00+05:30");
+    clock = Date.parse("2026-11-20T10:00:00+05:30");
     await sweep();
-    expect(world.tables.email_campaign_sends!.filter((row) => row.campaign_id === id)).toEqual([]);
+    const sends = world.tables.email_campaign_sends!.filter((row) => row.campaign_id === id);
+    expect(sends).toHaveLength(2);
+    expect(sends.every((row) => row.status === "sent" && typeof row.sent_at === "string" && row.picked === false)).toBe(true);
+    expect(sends.map((row) => [row.email, row.locale]).sort()).toEqual(
+      sends.map((row) => [row.email, world.tables.email_subscribers!.find((item) => item.email === row.email)?.locale]).sort(),
+    );
     expect(campaign(id)).toMatchObject({ status: "sent", recipients: 2, sent: 2 });
   });
 
