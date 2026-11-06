@@ -11,16 +11,14 @@ import { ConsultationCard } from "@/components/section/consultations/Consultatio
 import type { ConsultationCardData, ConsultationLabels } from "@/components/section/consultations/types";
 import { getPublicEnv } from "@/config/env";
 import { isFeatureOn } from "@/config/features.config";
-import { loyalEmails } from "@/lib/clients/loyalty";
-import { loadClientTypes } from "@/lib/dashboard/client-types-data";
-import { loadBookings } from "@/lib/dashboard/dashboard-data";
+import { loadClientTypes, loadLoyalCount } from "@/lib/dashboard/client-types-data";
 import { istDate, istInstant, istTime } from "@/lib/dashboard/hours";
 import { archiveOffer, deleteOffer, fieldsOf, isTakenCode, loadOffer, loadOffers, loadOfferUses, saveOffer, type OfferFields, type OfferUse } from "@/lib/dashboard/offers-data";
 import { fillTemplate, formatDateTime, formatPaise } from "@/lib/format";
 import { coversService, discountFor, OFFER_CODE } from "@/lib/offers/pricing";
 import { cn } from "@/lib/utils/cn";
-import type { ClientTypes, DashboardBooking, Offer, OfferAudience, OfferDiscount } from "@/types";
-import { ClientPicker, type Person } from "../campaigns/ClientPicker";
+import type { ClientTypes, Offer, OfferAudience, OfferDiscount } from "@/types";
+import { ClientPicker } from "../campaigns/ClientPicker";
 import type { DashboardContent } from "../dashboard.schema";
 import { useDashboard } from "../DashboardShell";
 import { Ask } from "../ui/Ask";
@@ -37,7 +35,7 @@ type Load =
   | { status: "loading" }
   | { status: "missing" }
   | { status: "error" }
-  | { status: "ready"; offer: Offer | null; use: OfferUse; types: ClientTypes; people: Person[]; loyal: number; others: Offer[]; usedBy: DashboardBooking[] };
+  | { status: "ready"; offer: Offer | null; use: OfferUse; types: ClientTypes; loyal: number; others: Offer[] };
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
@@ -199,34 +197,18 @@ export function OfferEditor({ cards, cardLabels }: { cards: ConsultationCardData
   useEffect(() => {
     if (id === undefined) return;
     let active = true;
-    Promise.all([id ? loadOffer(id) : Promise.resolve(null), id ? loadOfferUses() : Promise.resolve(new Map<string, OfferUse>()), loadClientTypes(), loadBookings({ limit: 3000 }), loadOffers()]).then(
-      ([offer, uses, types, bookings, offers]) => {
+    Promise.all([id ? loadOffer(id) : Promise.resolve(null), id ? loadOfferUses() : Promise.resolve(new Map<string, OfferUse>()), loadClientTypes(), loadLoyalCount(), loadOffers()]).then(
+      ([offer, uses, types, loyal, offers]) => {
         if (!active) return;
         if (id && !offer) return setLoad({ status: "missing" });
-        // Everyone who booked (named as on their latest booking) and everyone in a tag, to tick.
-        const names = new Map<string, string>();
-        for (const booking of bookings) {
-          const email = booking.contactEmail.toLowerCase();
-          if (!names.has(email)) names.set(email, booking.contactName);
-        }
-        for (const email of types.members.keys()) if (!names.has(email)) names.set(email, "");
-        const people = [...names].map(([email, name]): Person => ({ email, name, answer: "notAsked" })).sort((a, b) => (a.name || a.email).localeCompare(b.name || b.email));
-        const loyal = loyalEmails(
-          bookings.map((booking) => ({ email: booking.contactEmail, status: booking.status, endsAt: booking.endsAt })),
-          types.loyalty,
-          Date.now(),
-        ).size;
         const fields = offer ? fieldsOf(offer) : blankOffer(Date.now());
         setLoad({
           status: "ready",
           offer,
           use: (offer && uses.get(offer.id)) || NO_USE,
           types,
-          people,
           loyal,
           others: offers.filter((item) => item.id !== offer?.id),
-          // Newest first: the bookings came soonest session first.
-          usedBy: offer ? bookings.filter((booking) => booking.offerId === offer.id).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)) : [],
         });
         setDraft(fields);
         setSaved(fields);
@@ -573,7 +555,6 @@ export function OfferEditor({ cards, cardLabels }: { cards: ConsultationCardData
             {draft.audience === "chosen" ? (
               <div className="mt-4">
                 <ClientPicker
-                  people={load.people}
                   picked={new Set(draft.chosen)}
                   onPick={(email, on) => set({ chosen: on ? [...draft.chosen, email] : draft.chosen.filter((item) => item !== email) })}
                   onPickMany={(emails, on) => set({ chosen: on ? [...new Set([...draft.chosen, ...emails])] : draft.chosen.filter((item) => !emails.includes(item)) })}
@@ -760,7 +741,7 @@ export function OfferEditor({ cards, cardLabels }: { cards: ConsultationCardData
                 ))}
               </dl>
               <h3 className="mt-5 text-sm font-semibold text-fg">{e.usedBy.title}</h3>
-              <OfferBookings bookings={load.usedBy} labels={e.usedBy} />
+              {load.offer ? <OfferBookings offerId={load.offer.id} labels={e.usedBy} /> : <p className="mt-3 text-sm text-muted">{e.usedBy.empty}</p>}
             </Panel>
           ) : (
             <p className="flex items-start gap-2 px-1 text-xs text-muted">

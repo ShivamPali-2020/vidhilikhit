@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
+import { pg_trgm } from "@electric-sql/pglite/contrib/pg_trgm";
 
 /**
  * A throwaway Postgres (PGlite, in memory) shaped like a Supabase project, so
@@ -12,7 +13,7 @@ import { PGlite } from "@electric-sql/pglite";
  * JWT `sub`, as Supabase does), Storage's buckets and objects (with
  * `storage.foldername()`), and Supabase's default grants, which give the
  * API roles everything on new tables — so the tests also prove the migrations
- * take those grants back.
+ * take those grants back. `pg_trgm` is loaded as on Supabase (the search indexes).
  */
 
 const SUPABASE_STUB = `
@@ -69,7 +70,7 @@ const MIGRATIONS = join(import.meta.dirname, "..", "migrations");
 
 /** A fresh database with every migration in `supabase/migrations/` applied, in order. */
 export const createTestDatabase = async () => {
-  const db = new PGlite();
+  const db = new PGlite({ extensions: { pg_trgm } });
   await db.exec(SUPABASE_STUB);
   for (const file of readdirSync(MIGRATIONS).filter((name) => name.endsWith(".sql")).sort()) {
     await db.exec(readFileSync(join(MIGRATIONS, file), "utf8"));

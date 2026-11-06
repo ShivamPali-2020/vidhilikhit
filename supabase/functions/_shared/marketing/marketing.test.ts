@@ -240,6 +240,16 @@ describe("campaigns", () => {
     expect(campaign(id)).toMatchObject({ status: "sent", sent: 2 });
   });
 
+  it("list everyone past the API's 1,000-row limit, and count them all", async () => {
+    app = createApp(envWith({ MARKETING_DAILY_LIMIT: "1" }), world.fetcher, () => clock);
+    for (let index = 0; index < 2500; index += 1) world.tables.email_subscribers!.push(subscriber(`reader${index}@example.com`));
+    const { id } = draft();
+    expect(await (await post(`/admin/campaigns/${id}/send`, {}, "owner-token")).json()).toMatchObject({ status: "sending", recipients: 2502 });
+    expect(world.tables.email_campaign_sends!.filter((row) => row.campaign_id === id)).toHaveLength(2502);
+    await sweep();
+    expect(campaign(id)).toMatchObject({ status: "sending", recipients: 2502, sent: 1 });
+  });
+
   it("can be stopped while going out", async () => {
     app = createApp(envWith({ MARKETING_DAILY_LIMIT: "1" }), world.fetcher, () => clock);
     const { id } = draft();

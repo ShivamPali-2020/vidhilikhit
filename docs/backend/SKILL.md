@@ -53,6 +53,7 @@ Those files must import only by relative path with `.ts` (no `@/`); Deno can't r
 3. Relative imports with the `.ts` extension (Deno needs it; tsconfig allows it).
 4. Settings arrive through `readEnv()`; never read the environment directly.
 5. Every route has a Vitest test in Node. If `npm test` passes, the backend runs in Node.
+6. `db.select` returns at most 1,000 rows (Supabase's API limit). For a list that could be longer, use `db.selectAll` (it reads 1,000 at a time and needs an `order`). Better still, ask the database for the answer (`db.rpc`): a count, or one array of emails. See `docs/supabase/SKILL.md` → Lists at scale. Campaigns get their audience from `campaign_audience_emails` and their counts from `campaign_send_counts`. Offers get their uses from `offer_use_counts` and Loyal from `client_is_loyal`, asked for one client only. A campaign's recipients are added 1,000 per request.
 
 ## Add a route
 

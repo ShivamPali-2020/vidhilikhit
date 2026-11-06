@@ -1,7 +1,8 @@
 import { birthFromJson } from "@/lib/account/birth-json";
 import { bookedOfferFrom, gatewayOfferFrom } from "@/lib/offers/details";
 import { getSupabase } from "@/lib/supabase/client";
-import type { AccountRole, BookingHistoryEntry, DashboardBooking, DashboardPayment, DashboardRefund, Json } from "@/types";
+import type { AccountRole, BookingHistoryEntry, DashboardBooking, DashboardPayment, DashboardRefund, Json, ListPage } from "@/types";
+import { PAGE_SIZE } from "./paging";
 
 /**
  * What the dashboard reads, straight from Supabase in the browser. Row-level
@@ -167,17 +168,87 @@ export const loadDesk = async (): Promise<{ requests: DashboardBooking[]; upcomi
 };
 
 /**
- * Every booking that was paid for, latest session first; one client's when
- * `email` is given. A client's unfinished payments are left out; the team's
- * payment links stay (waiting, or not paid in time).
+ * One client's bookings, latest session first (their page). A client's
+ * unfinished payments are left out; the team's payment links stay (waiting,
+ * or not paid in time).
  */
-export const loadBookings = async (options: { email?: string; limit?: number } = {}): Promise<DashboardBooking[]> => {
+export const loadBookings = async (options: { email: string; limit?: number }): Promise<DashboardBooking[]> => {
   const supabase = await getSupabase();
-  let query = supabase.from("bookings").select(COLUMNS).or("status.not.in.(held,expired),made_by.not.is.null");
-  if (options.email) query = query.eq("contact_email", options.email.toLowerCase());
-  const { data, error } = await query.order("starts_at", { ascending: false }).limit(options.limit ?? 500);
+  const { data, error } = await supabase
+    .from("bookings")
+    .select(COLUMNS)
+    .or("status.not.in.(held,expired),made_by.not.is.null")
+    .eq("contact_email", options.email.toLowerCase())
+    .order("starts_at", { ascending: false })
+    .limit(options.limit ?? 500);
   if (error) throw error;
   return withPayments(data ?? []);
+};
+
+/** A client's latest booking (what they last shared, for New booking), or null. */
+export const loadLatestBooking = async (email: string): Promise<DashboardBooking | null> => {
+  const supabase = await getSupabase();
+  const { data, error } = await supabase
+    .from("bookings")
+    .select(COLUMNS)
+    .or("status.not.in.(held,expired),made_by.not.is.null")
+    .eq("contact_email", email.toLowerCase())
+    .order("created_at", { ascending: false })
+    .limit(1);
+  if (error) throw error;
+  const [booking] = await withPayments(data ?? []);
+  return booking ?? null;
+};
+
+/** The Bookings page's tabs. */
+export type BookingsTab = "requests" | "upcoming" | "past" | "closed";
+
+/** Where the next page starts: after this row (its place in the order, and its id). */
+export type BookingsCursor = { at: string; id: string };
+
+/**
+ * One page of the Bookings page (`dashboard_bookings()`): a tab in its order
+ * (requests by deadline, upcoming soonest first, past and cancelled latest
+ * first), or a search through every tab, latest first. With amounts and
+ * payments for owners. `next` is null on the last page.
+ */
+export const loadBookingsPage = async (options: { tab: BookingsTab; query?: string; after?: BookingsCursor | null; limit?: number }): Promise<{ bookings: DashboardBooking[]; next: BookingsCursor | null }> => {
+  const supabase = await getSupabase();
+  const limit = options.limit ?? PAGE_SIZE;
+  const { data, error } = await supabase.rpc("dashboard_bookings", {
+    p_tab: options.tab,
+    p_query: options.query?.trim() || null,
+    p_after_at: options.after?.at ?? null,
+    p_after_id: options.after?.id ?? null,
+    p_limit: limit,
+  });
+  if (error) throw error;
+  const rows = data ?? [];
+  const last = rows.at(-1);
+  return { bookings: await withPayments(rows), next: rows.length === limit && last ? { at: last.sort_at, id: last.id } : null };
+};
+
+/** How many bookings each tab of the Bookings page holds. */
+export const loadBookingCounts = async (): Promise<Record<BookingsTab, number>> => {
+  const supabase = await getSupabase();
+  const { data, error } = await supabase.rpc("dashboard_booking_counts");
+  if (error) throw error;
+  const row = data?.[0];
+  return { requests: Number(row?.requests ?? 0), upcoming: Number(row?.upcoming ?? 0), past: Number(row?.past ?? 0), closed: Number(row?.closed ?? 0) };
+};
+
+/** A page of the bookings made with one offer, newest first, with how many there are (cancelled and declined ones too). */
+export const loadOfferBookings = async (offerId: string, offset = 0, limit = PAGE_SIZE): Promise<ListPage<DashboardBooking>> => {
+  const supabase = await getSupabase();
+  const { data, error, count } = await supabase
+    .from("bookings")
+    .select(COLUMNS, { count: "exact" })
+    .eq("offer_id", offerId)
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .range(offset, offset + limit - 1);
+  if (error) throw error;
+  return { rows: await withPayments(data ?? []), total: count ?? 0 };
 };
 
 /** One booking with its history and refunds, plus the confirmed sessions it could clash with; null when it doesn't exist. */

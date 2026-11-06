@@ -106,6 +106,28 @@ Sent once per account, right after the first sign-in (`POST /api/account/welcome
 
 The bookings migration enables `pg_cron` and `pg_net` and schedules **`booking-sweep`** every 5 minutes: a `POST` to `…/functions/v1/api/cron/sweep` with the header `x-cron-secret` read from the vault (`vault.decrypted_secrets`, name `cron_secret`). The backend compares it with its `CRON_SECRET`. The sweep frees lapsed holds, declines bookings past `confirm_by`, completes finished sessions, and keeps the free project from pausing. The test database has no pg_cron, so the block skips itself there. Check runs in Dashboard → Integrations → Cron (or `select * from cron.job_run_details order by start_time desc limit 5;`).
 
+### Lists at scale
+
+Supabase's API returns at most **1,000 rows per request** (`max_rows` in `supabase/config.toml`, the hosted default too). Past that, a plain read is silently cut short. So a list that can grow is never read whole (`20261107120000_lists_at_scale.sql`):
+
+- **The database pages, searches, filters, sorts and adds up**, and returns one page (50 rows) with its totals:
+  - `dashboard_bookings(tab, query, after…)`: a tab in its order, or a search through every tab. It pages by the last row's place (keyset), so new bookings never shift a page. `dashboard_booking_counts()` gives each tab's count.
+  - `dashboard_clients(query, sort, answer, type, limit, offset)`: everyone who booked, with sessions, paid (owners), Loyal, tags and their email answer (owners), and `total`. A search looks through every booking of theirs.
+  - `dashboard_people(…)` and `dashboard_people_emails(…)`: who can be picked for a campaign, an offer or a tag; owners only.
+  - `campaign_audience_summary(…)`: the editor's counts. `campaign_sends_page(…)` and `campaign_send_counts(…)`: a campaign's recipients and their counts. `subscribers_page(…)`: subscribers.
+  - `offer_usage()`, `loyal_count()` and `client_tag_sizes()`: totals.
+- **The backend's version (secret key only)**, one value or a few rows however many there are:
+  - `campaign_audience_emails(campaign)`: everyone a campaign goes to, as one array. It uses the same rules as the editor's count (`campaign_group()` / `campaign_getting()`, with `loyal_email_set()`).
+  - `offer_use_counts(ids, email)`: as `check_offer_limits()` counts.
+  - `client_is_loyal(email)`.
+- **Every dashboard function checks the caller** (`is_admin()`, or `is_owner()` where it touches emails or money) and gives the team no money or email answers, as the tables' own rules do. They are `security definer`, because a search touches columns the team can't read.
+- **Search**: `pg_trgm` trigram indexes make "contains" searches fast at any size:
+  - bookings: `booking_search_text(…)`, covering name, email, reference, our offer, the gateway's offer and code, and the phone's digits;
+  - subscribers: email and name.
+  - What's typed is matched literally (`contains_pattern()`). A phone typed with spaces or dashes matches its digits (`digits_pattern()`).
+- **Small lists** (campaigns, offers, reviews, tags) are read in full, 1,000 at a time (`readAll()` in `src/lib/dashboard/paging.ts`).
+- **Add a list?** Give it a paged function like these, never a plain `select` of a whole table. Add it to `supabase/tests/lists-at-scale.test.ts`, which seeds more than 1,000 of everything.
+
 ## Sign-in (website)
 
 The `/account/` page shows the sign-in card when signed out and the account when signed in (`docs/sections/account/SKILL.md`).

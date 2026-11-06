@@ -5,24 +5,46 @@ import type { ClientTag, ClientTypes } from "@/types";
  * Client types' reads and writes, straight to Supabase under row-level
  * security: everyone on the team reads them; only owners make tags, tag
  * clients and set Loyal (`set_loyalty()`). Who is Loyal by their sessions is
- * worked out from the bookings (`src/lib/clients/loyalty.ts`). Every function
- * throws on an error.
+ * worked out by the database (`dashboard_clients()`, `loyal_count()`; the
+ * rule is `src/lib/clients/loyalty.ts`). Every function throws on an error.
  */
 
-/** All tags (by name), who has which, and owners' Loyal choices. */
-export const loadClientTypes = async (): Promise<ClientTypes> => {
+/** Emails per request when reading some clients' tags (keeps the address short). */
+const EMAILS_PER_READ = 100;
+
+/**
+ * All tags (by name) with how many clients each holds, and for the clients
+ * given (none by default), their tags and owners' Loyal choices.
+ */
+export const loadClientTypes = async (emails: readonly string[] = []): Promise<ClientTypes> => {
   const supabase = await getSupabase();
-  const [tags, members, loyalty] = await Promise.all([
+  const wanted = [...new Set(emails.map((email) => email.toLowerCase()))];
+  const parts = Array.from({ length: Math.ceil(wanted.length / EMAILS_PER_READ) }, (_, index) => wanted.slice(index * EMAILS_PER_READ, (index + 1) * EMAILS_PER_READ));
+  const [tags, sizes, ...reads] = await Promise.all([
     supabase.from("client_tags").select("id, name").order("name"),
-    supabase.from("client_tag_members").select("tag_id, email").limit(20000),
-    supabase.from("client_loyalty").select("email, loyal").limit(5000),
+    supabase.rpc("client_tag_sizes"),
+    ...parts.flatMap((part) => [supabase.from("client_tag_members").select("tag_id, email").in("email", part), supabase.from("client_loyalty").select("email, loyal").in("email", part)]),
   ]);
   if (tags.error) throw tags.error;
-  if (members.error) throw members.error;
-  if (loyalty.error) throw loyalty.error;
-  const byEmail = new Map<string, string[]>();
-  for (const row of members.data) byEmail.set(row.email, [...(byEmail.get(row.email) ?? []), row.tag_id]);
-  return { tags: tags.data, members: byEmail, loyalty: new Map(loyalty.data.map((row) => [row.email, row.loyal])) };
+  if (sizes.error) throw sizes.error;
+  const members = new Map<string, string[]>();
+  const loyalty = new Map<string, boolean>();
+  for (const read of reads) {
+    if (read.error) throw read.error;
+    for (const row of (read.data ?? []) as ({ tag_id: string; email: string } | { email: string; loyal: boolean })[]) {
+      if ("tag_id" in row) members.set(row.email, [...(members.get(row.email) ?? []), row.tag_id]);
+      else loyalty.set(row.email, row.loyal);
+    }
+  }
+  return { tags: tags.data, sizes: new Map((sizes.data ?? []).map((row) => [row.tag_id, Number(row.members)])), members, loyalty };
+};
+
+/** How many clients are Loyal now. */
+export const loadLoyalCount = async (): Promise<number> => {
+  const supabase = await getSupabase();
+  const { data, error } = await supabase.rpc("loyal_count");
+  if (error) throw error;
+  return Number(data ?? 0);
 };
 
 /** A new tag. */

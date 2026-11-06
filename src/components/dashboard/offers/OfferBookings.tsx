@@ -2,26 +2,54 @@
 
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { loadOfferBookings } from "@/lib/dashboard/dashboard-data";
 import { fillTemplate, formatPaise, formatWeekdayDateTime } from "@/lib/format";
 import type { DashboardBooking } from "@/types";
 import type { DashboardContent } from "../dashboard.schema";
 import { useDashboard } from "../DashboardShell";
 import { IST, StatusPill } from "../parts";
+import { LoadMore } from "../ui/LoadMore";
 
-/** How many show before "Show all". */
+/** How many show first; **Load more** adds a page at a time. */
 const FIRST = 6;
 
 /**
  * The bookings made with one offer, newest first: who, when, where each
  * stands, what it took off and what they paid; each opens the booking.
- * Cancelled and declined ones show too (they gave their use back).
+ * Cancelled and declined ones show too (they gave their use back). Read from
+ * the database a few at a time (`loadOfferBookings`), however many there are.
  */
-export function OfferBookings({ bookings, labels }: { bookings: DashboardBooking[]; labels: DashboardContent["offers"]["editor"]["usedBy"] }) {
+export function OfferBookings({ offerId, labels }: { offerId: string; labels: DashboardContent["offers"]["editor"]["usedBy"] }) {
   const { content } = useDashboard();
-  const [all, setAll] = useState(false);
-  if (bookings.length === 0) return <p className="mt-3 text-sm text-muted">{labels.empty}</p>;
-  const shown = all ? bookings : bookings.slice(0, FIRST);
+  const [list, setList] = useState<{ offerId: string; bookings: DashboardBooking[]; total: number } | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    loadOfferBookings(offerId, 0, FIRST).then(
+      ({ rows, total }) => active && setList({ offerId, bookings: rows, total }),
+      () => active && setList({ offerId, bookings: [], total: 0 }),
+    );
+    return () => {
+      active = false;
+    };
+  }, [offerId]);
+
+  const more = async () => {
+    if (!list) return;
+    setLoadingMore(true);
+    try {
+      const page = await loadOfferBookings(offerId, list.bookings.length);
+      setList((latest) => (latest?.offerId === offerId ? { ...latest, bookings: [...latest.bookings, ...page.rows], total: page.total } : latest));
+    } finally {
+      setLoadingMore(false);
+    }
+  };
+
+  if (!list || list.offerId !== offerId) return null;
+  if (list.bookings.length === 0) return <p className="mt-3 text-sm text-muted">{labels.empty}</p>;
+  const shown = list.bookings;
   return (
     <div className="mt-3">
       <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border">
@@ -51,15 +79,7 @@ export function OfferBookings({ bookings, labels }: { bookings: DashboardBooking
           </li>
         ))}
       </ul>
-      {bookings.length > FIRST ? (
-        <button
-          type="button"
-          onClick={() => setAll((value) => !value)}
-          className="mt-2 rounded-full px-1 text-sm font-semibold text-accent-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-        >
-          {all ? labels.fewer : fillTemplate(labels.all, { count: bookings.length })}
-        </button>
-      ) : null}
+      <LoadMore shown={shown.length} total={list.total} more={shown.length < list.total} loading={loadingMore} onMore={() => void more()} />
     </div>
   );
 }

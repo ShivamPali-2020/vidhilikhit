@@ -12,20 +12,19 @@ import { siteConfig } from "@/config/site.config";
 import { ApiError, api } from "@/lib/api/client";
 import { PictureProblem, uploadCampaignPicture } from "@/lib/dashboard/campaign-media";
 import { istDate, istInstant, istTime } from "@/lib/dashboard/hours";
-import { loyalEmails } from "@/lib/clients/loyalty";
+import { useDebounced } from "@/hooks/use-debounced";
 import { loadClientTypes } from "@/lib/dashboard/client-types-data";
-import { loadBookings } from "@/lib/dashboard/dashboard-data";
-import { deleteCampaign, loadCampaign, loadSubscribers, saveCampaign, setSubscription, type CampaignFields } from "@/lib/dashboard/marketing-data";
+import { deleteCampaign, loadAudienceSummary, loadCampaign, saveCampaign, setSubscription, type CampaignFields } from "@/lib/dashboard/marketing-data";
 import { fillTemplate, formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
-import type { Campaign, CampaignKind, CampaignSend, Subscriber, TestCampaignResponse, WritingLanguage } from "@/types";
+import type { AudienceSummary, Campaign, CampaignKind, CampaignSend, ClientTypes, TestCampaignResponse, WritingLanguage } from "@/types";
 import type { DashboardContent } from "../dashboard.schema";
 import { useDashboard } from "../DashboardShell";
 import { NoteField } from "../notes/NoteField";
 import type { RichTools } from "../notes/NoteEditor";
 import { IST } from "../parts";
 import { ChoiceChips, Panel, Segmented } from "../ui/controls";
-import { audienceOf, CampaignAudience, type AudienceData } from "./CampaignAudience";
+import { CampaignAudience } from "./CampaignAudience";
 import { CampaignFiles } from "./CampaignFiles";
 import { CampaignPreview } from "./CampaignPreview";
 import { CampaignRecipients } from "./CampaignRecipients";
@@ -36,7 +35,7 @@ import { Ask } from "../ui/Ask";
 import { useToast } from "../ui/Toaster";
 import { CampaignStatus } from "./CampaignsPage";
 
-type Load = { status: "loading" } | { status: "missing" } | { status: "error" } | ({ status: "ready"; campaign: Campaign } & AudienceData);
+type Load = { status: "loading" } | { status: "missing" } | { status: "error" } | { status: "ready"; campaign: Campaign; types: ClientTypes };
 type Labels = DashboardContent["campaigns"]["editor"];
 
 const KINDS: readonly CampaignKind[] = ["offer", "greeting", "newsletter", "blog", "update"];
@@ -127,23 +126,11 @@ export function CampaignEditor() {
   useEffect(() => {
     if (!id) return;
     let active = true;
-    Promise.all([loadCampaign(id), loadSubscribers(), loadClientTypes(), loadBookings({ limit: 3000 })]).then(
-      ([campaign, subscribers, types, bookings]) => {
+    Promise.all([loadCampaign(id), loadClientTypes()]).then(
+      ([campaign, types]) => {
         if (!active) return;
         if (!campaign) return setLoad({ status: "missing" });
-        // Who is Loyal now; the backend works it out again when the campaign sends.
-        const loyal = loyalEmails(
-          bookings.map((booking) => ({ email: booking.contactEmail, status: booking.status, endsAt: booking.endsAt })),
-          types.loyalty,
-          Date.now(),
-        );
-        // Everyone who booked, by email, named as on their latest booking (bookings come newest first).
-        const clients = new Map<string, string>();
-        for (const booking of bookings) {
-          const email = booking.contactEmail.toLowerCase();
-          if (!clients.has(email)) clients.set(email, booking.contactName);
-        }
-        setLoad({ status: "ready", campaign, subscribers: new Map(subscribers.map((row: Subscriber) => [row.email, row])), clients, loyal, types });
+        setLoad({ status: "ready", campaign, types });
         setDraft(fieldsOf(campaign));
         setToday(istDate(Date.now()));
         setAt((current) => (current.date ? current : { date: istDate(Date.now() + 86_400_000), time: current.time }));
@@ -154,6 +141,24 @@ export function CampaignEditor() {
       active = false;
     };
   }, [id, attempt]);
+
+  // Who the draft's audience reaches, from the database (the rules it sends by), once the choice settles;
+  // asked again after a client agrees or a tag changes here.
+  const [summary, setSummary] = useState<{ key: string; value: AudienceSummary } | null>(null);
+  const [audienceVersion, setAudienceVersion] = useState(0);
+  const audienceKey = useDebounced(draft ? JSON.stringify([draft.audience, draft.tagId, draft.chosen, audienceVersion]) : "", 250);
+  useEffect(() => {
+    if (!audienceKey) return;
+    let active = true;
+    const [audience, tagId, chosen] = JSON.parse(audienceKey) as [Campaign["audience"], string | null, string[]];
+    loadAudienceSummary({ audience, tagId, chosen }).then(
+      (value) => active && setSummary({ key: audienceKey, value }),
+      () => undefined,
+    );
+    return () => {
+      active = false;
+    };
+  }, [audienceKey]);
 
   // The counts move while it goes out.
   const sending = load.status === "ready" && load.campaign.status === "sending";
@@ -197,9 +202,11 @@ export function CampaignEditor() {
   const editable = campaign.status === "draft";
   const saved = fieldsOf(campaign);
   const dirty = editable && !sameFields(saved, draft);
-  const audienceCount = audienceOf(draft, load).getting.length;
+  /** How many get it: the latest answer while a new one is asked; ready to send only once it's for this choice. */
+  const audienceCount = summary?.value.getting ?? 0;
+  const counted = summary !== null && summary.key === audienceKey && audienceKey === JSON.stringify([draft.audience, draft.tagId, draft.chosen, audienceVersion]);
   const empty = !draft.subject.trim() && !draft.body.trim();
-  const ready = draft.subject.trim() !== "" && draft.body.trim() !== "" && audienceCount > 0;
+  const ready = draft.subject.trim() !== "" && draft.body.trim() !== "" && counted && audienceCount > 0;
   const site = getPublicEnv().siteUrl;
   /** The editor's pictures (stored for this campaign) and buttons' quick links ("{lang}": each client's language). */
   const rich: RichTools = {
@@ -216,14 +223,12 @@ export function CampaignEditor() {
         tone: "error",
       }),
   };
-  /** A client agreed another way: subscribed now (by an owner), and counted at once. */
+  /** A client agreed another way: subscribed now (by an owner), and counted again. */
   const agreed = async (address: string) => {
     try {
       await setSubscription(address, true);
-      const name = load.clients.get(address) || address;
-      const subscribers = new Map(load.subscribers);
-      subscribers.set(address, { email: address, name, locale: "en", subscribed: true, changedBy: "team", changedAt: new Date().toISOString() });
-      setLoad({ ...load, subscribers });
+      const name = summary?.value.unasked.find((person) => person.email === address)?.name || address;
+      setAudienceVersion((version) => version + 1);
       toast({ text: fillTemplate(e.added, { name }) });
     } catch {
       toast({ text: content.common.error, tone: "error" });
@@ -321,7 +326,7 @@ export function CampaignEditor() {
   };
 
   // A recipient's name: as their email greeted them, else as they booked or subscribed.
-  const nameOf = (send: CampaignSend) => send.name ?? load.clients.get(send.email) ?? load.subscribers.get(send.email)?.name ?? "";
+  const nameOf = (send: CampaignSend) => send.name ?? "";
   const r = e.recipients;
   const see = (send: CampaignSend | null) => {
     setViewing(send);
@@ -494,8 +499,12 @@ export function CampaignEditor() {
             <CampaignAudience
               draft={draft}
               set={set}
-              data={load}
-              onTypes={(types) => setLoad({ ...load, types })}
+              types={load.types}
+              summary={summary?.value ?? null}
+              onTypes={(types) => {
+                setLoad({ ...load, types });
+                setAudienceVersion((version) => version + 1);
+              }}
               tagGone={campaign.audience === "tag" && campaign.tagId === null}
               onAgreed={agreed}
               labels={e}
@@ -532,7 +541,7 @@ export function CampaignEditor() {
               <div className="mt-5 flex flex-wrap gap-2">
                 <Button onClick={() => (when === "now" ? setAsking("send") : void send())} disabled={!ready || busy !== null || (when === "later" && !sendAt)}>
                   {busy === "send" ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Send className="size-4" aria-hidden />}
-                  {busy === "send" ? e.sending : when === "now" ? fillTemplate(e.send, { count: audienceCount }) : e.schedule}
+                  {busy === "send" ? e.sending : when === "now" ? fillTemplate(e.send, { count: audienceCount.toLocaleString("en-IN") }) : e.schedule}
                 </Button>
                 <Button variant="secondary" onClick={test} disabled={busy !== null || !draft.subject.trim() || !draft.body.trim()}>
                   {busy === "test" ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <TestTube2 className="size-4" aria-hidden />}
@@ -546,7 +555,7 @@ export function CampaignEditor() {
               <div className="mt-3 space-y-2">
                 <AnimatePresence>
                   {asking === "send" ? (
-                    <Ask text={fillTemplate(e.confirmSend, { subject: fillTemplate(draft.subject, sample), count: audienceCount })} yes={e.yesSend} no={e.notYet} onYes={send} onNo={() => setAsking(null)} />
+                    <Ask text={fillTemplate(e.confirmSend, { subject: fillTemplate(draft.subject, sample), count: audienceCount.toLocaleString("en-IN") })} yes={e.yesSend} no={e.notYet} onYes={send} onNo={() => setAsking(null)} />
                   ) : null}
                   {asking === "delete" ? <Ask text={e.deleteConfirm} yes={e.yesDelete} no={e.keep} onYes={remove} onNo={() => setAsking(null)} danger /> : null}
                 </AnimatePresence>

@@ -29,7 +29,7 @@ const nextId = (prefix = "") => `${prefix}${(++counter).toString(16).padStart(8,
 /** PostgREST filters from a query string, applied to rows. */
 const matches = (row: Row, params: URLSearchParams): boolean => {
   for (const [key, raw] of params) {
-    if (["select", "order", "limit", "on_conflict"].includes(key)) continue;
+    if (["select", "order", "limit", "offset", "on_conflict"].includes(key)) continue;
     const [op, ...rest] = raw.split(".");
     const value = rest.join(".");
     const field = row[key];
@@ -294,6 +294,47 @@ export const createWorld = (now: () => number) => {
       if (patch.gateway_offer_details && typeof patch.gateway_offer_details === "object") row.gateway_offer_details = patch.gateway_offer_details;
       return json([row]);
     }
+    // The database's audience, counts and Loyal (20261107120000_lists_at_scale.sql), worked out the same way here.
+    const subscribed = (email: string) => tables.email_subscribers!.find((row) => row.email === email)?.subscribed as boolean | null | undefined;
+    const isLoyal = (email: string) => {
+      const override = tables.client_loyalty!.find((row) => row.email === email)?.loyal;
+      if (override === true || override === false) return override;
+      const held = tables.bookings!.filter(
+        (row) => row.contact_email === email && (row.status === "completed" || (row.status === "confirmed" && Date.parse(String(row.ends_at)) <= now())),
+      ).length;
+      return held >= 10;
+    };
+    if (name === "client_is_loyal") return json(isLoyal(String(args.p_email).trim().toLowerCase()));
+    if (name === "campaign_audience_emails") {
+      const campaign = tables.email_campaigns!.find((row) => row.id === args.p_campaign);
+      if (!campaign) return json([]);
+      const everyone = [...new Set([...tables.bookings!.map((row) => String(row.contact_email)), ...tables.email_subscribers!.map((row) => String(row.email)), ...tables.client_loyalty!.map((row) => String(row.email))])];
+      const group =
+        campaign.audience === "all"
+          ? tables.email_subscribers!.map((row) => String(row.email))
+          : campaign.audience === "loyal"
+            ? everyone.filter(isLoyal)
+            : campaign.audience === "tag"
+              ? tables.client_tag_members!.filter((row) => row.tag_id === campaign.tag_id).map((row) => String(row.email))
+              : ((campaign.chosen as string[] | undefined) ?? []).map((email) => email.trim().toLowerCase()).filter((email) => email.includes("@"));
+      const handPicked = campaign.audience === "tag" || campaign.audience === "chosen";
+      return json([...new Set(group)].filter((email) => (handPicked ? subscribed(email) !== false : subscribed(email) === true)).sort());
+    }
+    if (name === "campaign_send_counts") {
+      const sends = tables.email_campaign_sends!.filter((row) => row.campaign_id === args.p_campaign);
+      const count = (status: string) => sends.filter((row) => row.status === status).length;
+      return json([{ queued: count("queued"), sending: count("sending"), sent: count("sent"), failed: count("failed"), skipped: count("skipped"), total: sends.length }]);
+    }
+    if (name === "offer_use_counts") {
+      const email = typeof args.p_email === "string" ? args.p_email.trim().toLowerCase() : null;
+      const using = tables.bookings!.filter(
+        (row) =>
+          (args.p_ids as string[]).includes(String(row.offer_id)) &&
+          (["awaiting_approval", "confirmed", "completed", "no_show"].includes(String(row.status)) || (row.status === "held" && Date.parse(String(row.hold_expires_at ?? "")) > now())),
+      );
+      const ids = [...new Set(using.map((row) => String(row.offer_id)))];
+      return json(ids.map((id) => ({ offer_id: id, total: using.filter((row) => row.offer_id === id).length, mine: using.filter((row) => row.offer_id === id && row.contact_email === email).length })));
+    }
     throw new Error(`unexpected rpc ${name}`);
   };
 
@@ -303,7 +344,12 @@ export const createWorld = (now: () => number) => {
     const rows = tables[table];
     if (!rows) throw new Error(`unexpected table ${table}`);
     const found = rows.filter((row) => matches(row, url.searchParams));
-    if (method === "GET") return json(found);
+    if (method === "GET") {
+      // A page, as `selectAll` asks for them (at most `limit` rows after `offset`).
+      const offset = Number(url.searchParams.get("offset") ?? 0);
+      const limit = url.searchParams.has("limit") ? Number(url.searchParams.get("limit")) : found.length;
+      return json(found.slice(offset, offset + limit));
+    }
     if (method === "POST") {
       if (table === "bookings") return insertBooking(body as Row);
       const key = url.searchParams.get("on_conflict")?.split(",") ?? KEYS[table] ?? ["id"];

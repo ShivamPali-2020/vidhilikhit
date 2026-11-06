@@ -3,16 +3,17 @@
 import { ArrowLeft, Check, Loader2, Search, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useEffectEvent, useId, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useEffectEvent, useId, useState, type FormEvent } from "react";
 import { BirthFields, completeBirth, emptyBirth, type BirthDraft } from "@/components/common/astro/BirthFields";
 import { Button } from "@/components/common/Button";
 import { PhoneField } from "@/components/common/form/PhoneField";
 import { fieldClass, hintClass, labelClass } from "@/components/common/form/styles";
 import { TimePicker } from "@/components/section/booking/TimePicker";
+import { useDebounced } from "@/hooks/use-debounced";
 import { looksLikeEmail } from "@/lib/account/auth";
 import { ApiError, api } from "@/lib/api/client";
-import { clientsFrom } from "@/lib/dashboard/clients";
-import { loadBookings } from "@/lib/dashboard/dashboard-data";
+import { loadClientsPage } from "@/lib/dashboard/clients-data";
+import { loadLatestBooking } from "@/lib/dashboard/dashboard-data";
 import { fillTemplate, formatInr, formatWeekdayDateTime } from "@/lib/format";
 import { completePhone, emptyPhone, phoneDraft } from "@/lib/phone/phone";
 import { cn } from "@/lib/utils/cn";
@@ -23,7 +24,6 @@ import type {
   BookableService,
   BookingDetailsInput,
   ClientSummary,
-  DashboardBooking,
   Locale,
   OwnerBookingPayment,
   PhoneDraft,
@@ -66,9 +66,6 @@ type Draft = {
 
 type Times = { status: "idle" } | { status: "loading" } | { status: "error" } | { status: "ready"; days: AvailabilityDay[] };
 
-/** Past clients for the search, with what they last shared (to fill the details). */
-type Known = { summary: ClientSummary; latest: DashboardBooking | undefined };
-
 const emptyDraft = (): Draft => ({
   name: "",
   email: "",
@@ -101,13 +98,6 @@ const birthJson = (birth: BirthDetails): BirthJson => ({
 /** A moment's date in IST, `YYYY-MM-DD` (the earliest a typed-in time can be on). */
 const istDate = (instant: number) => new Date(instant + 330 * MINUTE).toISOString().slice(0, 10);
 
-/** Whether a past client matches the search (name, email or phone digits). */
-const matches = (client: ClientSummary, query: string) => {
-  const q = query.trim().toLowerCase();
-  const digits = q.replace(/\D/g, "");
-  return client.name.toLowerCase().includes(q) || client.email.includes(q) || (digits.length >= 3 && client.phone.replace(/\D/g, "").includes(digits));
-};
-
 /**
  * A booking the team makes for a client who called or wrote
  * (`/dashboard/booking/new/`): who (a past client from the search, or a new
@@ -124,7 +114,6 @@ export function NewBooking({ services, formLabels }: { services: BookableService
   const toast = useToast();
   const ids = { search: useId(), name: useId(), email: useId(), phone: useId(), service: useId(), date: useId(), time: useId(), address: useId(), question: useId(), amount: useId(), hours: useId(), note: useId(), notify: useId() };
   const [draft, setDraft] = useState<Draft>(emptyDraft);
-  const [known, setKnown] = useState<Known[]>([]);
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<string | null>(null);
   const [times, setTimes] = useState<Times>({ status: "idle" });
@@ -151,46 +140,70 @@ export function NewBooking({ services, formLabels }: { services: BookableService
   };
   const service = services.find((item) => item.slug === draft.service);
 
-  const pick = (client: Known) => {
-    const latest = client.latest;
-    setPicked(client.summary.email);
+  /** A past client: their details now, and what they last shared once their latest booking comes. */
+  const pick = (client: ClientSummary) => {
+    setPicked(client.email);
     setQuery("");
     set({
-      name: client.summary.name,
-      email: client.summary.email,
-      phone: client.summary.phone ? phoneDraft(client.summary.phone) : emptyPhone(),
-      locale: LOCALES.find((locale) => locale === client.summary.locale) ?? "en",
-      birth: latest?.birth ? { ...latest.birth } : emptyBirth(),
-      partner: latest?.partner ? { ...latest.partner } : emptyBirth(),
-      address: latest?.address ?? "",
-      showDetails: Boolean(latest?.birth || latest?.address),
+      name: client.name,
+      email: client.email,
+      phone: client.phone ? phoneDraft(client.phone) : emptyPhone(),
+      locale: LOCALES.find((locale) => locale === client.locale) ?? "en",
+      birth: emptyBirth(),
+      partner: emptyBirth(),
+      address: "",
+      showDetails: false,
     });
+    loadLatestBooking(client.email).then(
+      (latest) =>
+        latest &&
+        setDraft((current) =>
+          current.email !== client.email
+            ? current
+            : {
+                ...current,
+                birth: latest.birth ? { ...latest.birth } : emptyBirth(),
+                partner: latest.partner ? { ...latest.partner } : emptyBirth(),
+                address: latest.address,
+                showDetails: Boolean(latest.birth || latest.address),
+              },
+        ),
+      () => undefined,
+    );
   };
 
-  // Past clients for the search; `?email=` (from a client's page) starts with that client.
-  const startWith = useEffectEvent((list: Known[]) => {
+  // `?email=` (from a client's page) starts with that client.
+  const startWith = useEffectEvent(() => {
     const email = new URLSearchParams(window.location.search).get("email")?.toLowerCase();
-    const found = email ? list.find((client) => client.summary.email === email) : undefined;
-    if (found) pick(found);
+    if (!email) return;
+    loadClientsPage({ query: email }, 0, 5).then(
+      ({ rows }) => {
+        const found = rows.find((client) => client.email === email);
+        if (found) pick(found);
+      },
+      () => undefined,
+    );
   });
   useEffect(() => {
+    const frame = requestAnimationFrame(() => startWith());
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  // Past clients matching the search, from the database (name, email, phone, a booking's reference).
+  const search = useDebounced(query.trim());
+  const [found, setFound] = useState<{ search: string; clients: ClientSummary[] } | null>(null);
+  useEffect(() => {
+    if (search.length < 2) return;
     let active = true;
-    loadBookings().then(
-      (bookings) => {
-        if (!active) return;
-        const list = clientsFrom(bookings, Date.now()).map((summary) => ({
-          summary,
-          latest: bookings.filter((booking) => booking.contactEmail.toLowerCase() === summary.email).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0],
-        }));
-        setKnown(list);
-        startWith(list);
-      },
+    loadClientsPage({ query: search }, 0, 6).then(
+      ({ rows }) => active && setFound({ search, clients: rows }),
       () => undefined,
     );
     return () => {
       active = false;
     };
-  }, []);
+  }, [search]);
+  const results = found && found.search === search && query.trim().length >= 2 ? found.clients : null;
 
   // Open times for the chosen consultation (as the owner: from now on, further ahead).
   useEffect(() => {
@@ -215,7 +228,6 @@ export function NewBooking({ services, formLabels }: { services: BookableService
     set({ service: slug, slot: null, amount: next ? String(next.priceInr) : "" });
   };
 
-  const results = useMemo(() => (query.trim().length >= 2 ? known.filter((client) => matches(client.summary, query)).slice(0, 6) : []), [known, query]);
 
   // What would be sent, and what's still missing.
   const startsAt = draft.other ? (draft.date && draft.time ? new Date(`${draft.date}T${draft.time}:00+05:30`).toISOString() : null) : draft.slot;
@@ -321,16 +333,16 @@ export function NewBooking({ services, formLabels }: { services: BookableService
                 <input id={ids.search} type="search" value={query} onChange={(event) => setQuery(event.target.value)} autoComplete="off" className={cn(fieldClass, "pl-10")} />
               </div>
               <p className={hintClass}>{t.client.searchHint}</p>
-              {query.trim().length >= 2 ? (
+              {results ? (
                 results.length === 0 ? (
                   <p className="mt-2 text-sm text-muted">{t.client.noMatch}</p>
                 ) : (
                   <ul className="mt-2 divide-y divide-border overflow-hidden rounded-2xl border border-border">
                     {results.map((client) => (
-                      <li key={client.summary.email}>
+                      <li key={client.email}>
                         <button type="button" onClick={() => pick(client)} className="w-full px-4 py-2.5 text-left transition-colors hover:bg-subtle focus-visible:bg-subtle focus-visible:outline-none">
-                          <span className="block font-medium text-fg">{client.summary.name}</span>
-                          <span className="block truncate text-xs text-muted">{[client.summary.email, client.summary.phone].filter(Boolean).join(" · ")}</span>
+                          <span className="block font-medium text-fg">{client.name}</span>
+                          <span className="block truncate text-xs text-muted">{[client.email, client.phone].filter(Boolean).join(" · ")}</span>
                         </button>
                       </li>
                     ))}

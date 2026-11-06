@@ -1,4 +1,3 @@
-import { loyalEmails } from "../../../../src/lib/clients/loyalty.ts";
 import type { CampaignActionResponse } from "../../../../src/types/api.ts";
 import { bookingLocale, type BookingLocale } from "../emails/booking-emails.ts";
 import { emailProvider, sendEmailWithReason, toBase64, type EmailAttachment } from "../emails/send.ts";
@@ -86,49 +85,17 @@ export const createMarketing = (env: BackendEnv, fetcher: Fetch, db: Db, now: ()
 
   const campaignById = async (id: string) => (await db.select<CampaignRow>(`email_campaigns?select=*&id=eq.${q(id)}`))[0] ?? null;
 
-  /** The Loyal clients now (docs/dashboard/SKILL.md → Client types): 10 sessions held, or an owner's choice. */
-  const loyal = async (): Promise<string[]> => {
-    const bookings = await db.select<{ contact_email: string; status: string; ends_at: string }>("bookings?select=contact_email,status,ends_at&status=in.(completed,confirmed)");
-    const overrides = await db.select<{ email: string; loyal: boolean }>("client_loyalty?select=email,loyal");
-    return [
-      ...loyalEmails(
-        bookings.map((row) => ({ email: row.contact_email, status: row.status, endsAt: row.ends_at })),
-        new Map(overrides.map((row) => [row.email, row.loyal])),
-        now(),
-      ),
-    ];
-  };
-
   /** Clients an owner picked by hand: they get it unless they said no (the others only when they said yes). */
   const handPicked = (campaign: CampaignRow) => campaign.audience === "chosen" || campaign.audience === "tag";
 
-  /** Everyone a campaign is meant for, before checking who is subscribed (null: everyone subscribed). */
-  const candidatesOf = async (campaign: CampaignRow): Promise<string[] | null> => {
-    if (campaign.audience === "all") return null;
-    if (campaign.audience === "loyal") return loyal();
-    if (campaign.audience === "tag") {
-      if (!campaign.tag_id) return [];
-      return (await db.select<{ email: string }>(`client_tag_members?select=email&tag_id=eq.${q(campaign.tag_id)}`)).map((row) => row.email);
-    }
-    return campaign.chosen;
-  };
-
   /**
-   * The emails a campaign goes to, worked out now (so it follows who is Loyal
-   * or tagged when it sends): those who said yes, or for clients picked by
-   * hand, everyone but those who said no.
+   * The emails a campaign goes to, worked out now by the database
+   * (`campaign_audience_emails()`, the same rules as the dashboard's count),
+   * so it follows who is Loyal or tagged when it sends: those who said yes,
+   * or for clients picked by hand, everyone but those who said no. One
+   * value, so no row limit cuts it short.
    */
-  const audienceOf = async (campaign: CampaignRow): Promise<string[]> => {
-    const candidates = await candidatesOf(campaign);
-    if (candidates === null) return (await db.select<{ email: string }>("email_subscribers?select=email&subscribed=eq.true")).map((row) => row.email);
-    const chosen = [...new Set(candidates.map((email) => email.trim().toLowerCase()).filter((email) => email.includes("@")))];
-    const answer = handPicked(campaign) ? "false" : "true";
-    const found = new Set<string>();
-    for (const part of chunks(chosen)) {
-      for (const row of await db.select<{ email: string }>(`email_subscribers?select=email&subscribed=eq.${answer}&email=in.(${list(part)})`)) found.add(row.email);
-    }
-    return handPicked(campaign) ? chosen.filter((email) => !found.has(email)) : chosen.filter((email) => found.has(email));
-  };
+  const audienceOf = async (campaign: CampaignRow): Promise<string[]> => (await db.rpc<string[] | null>("campaign_audience_emails", { p_campaign: campaign.id })) ?? [];
 
   /**
    * Hand-picked clients who never said yes or no get a row (subscribed null)
@@ -140,8 +107,8 @@ export const createMarketing = (env: BackendEnv, fetcher: Fetch, db: Db, now: ()
       const listed = new Set((await db.select<{ email: string }>(`email_subscribers?select=email&email=in.(${list(part)})`)).map((row) => row.email));
       const missing = part.filter((email) => !listed.has(email));
       if (missing.length === 0) continue;
-      const bookings = await db.select<{ contact_email: string; contact_name: string; locale: string }>(
-        `bookings?select=contact_email,contact_name,locale&contact_email=in.(${list(missing)})&order=created_at.desc`,
+      const bookings = await db.selectAll<{ contact_email: string; contact_name: string; locale: string }>(
+        `bookings?select=contact_email,contact_name,locale&contact_email=in.(${list(missing)})&order=created_at.desc,id`,
       );
       await db.insertMany(
         "email_subscribers",
@@ -195,7 +162,7 @@ export const createMarketing = (env: BackendEnv, fetcher: Fetch, db: Db, now: ()
    * be deleted). Runs with the sweep.
    */
   const cleanStorage = async () => {
-    const campaigns = await db.select<{ id: string; status: string }>("email_campaigns?select=id,status");
+    const campaigns = await db.selectAll<{ id: string; status: string }>("email_campaigns?select=id,status&order=id");
     const exists = new Set(campaigns.map((campaign) => campaign.id));
     const pending = new Set(campaigns.filter((campaign) => ["draft", "scheduled", "sending"].includes(campaign.status)).map((campaign) => campaign.id));
     for (const folder of (await db.storage.list(FILES_BUCKET, "")).filter((item) => item.folder && !pending.has(item.name))) await dropFiles(folder.name);
@@ -208,17 +175,16 @@ export const createMarketing = (env: BackendEnv, fetcher: Fetch, db: Db, now: ()
   /** Sends that counted against today's limit (India's day). */
   const sentToday = async () => {
     const midnight = Math.floor((now() + IST_OFFSET) / DAY) * DAY - IST_OFFSET;
-    return (await db.select<{ email: string }>(`email_campaign_sends?select=email&status=eq.sent&sent_at=gt.${q(iso(midnight))}`)).length;
+    return (await db.selectAll<{ email: string }>(`email_campaign_sends?select=email&status=eq.sent&sent_at=gt.${q(iso(midnight))}&order=campaign_id,email`)).length;
   };
 
-  /** A campaign's counts from its recipients' rows; done when none is waiting. */
+  /** A campaign's counts from its recipients' rows (counted by the database); done when none is waiting. */
   const recount = async (campaign: CampaignRow) => {
-    const rows = await db.select<SendRow>(`email_campaign_sends?select=status&campaign_id=eq.${q(campaign.id)}`);
-    const count = (status: SendRow["status"]) => rows.filter((row) => row.status === status).length;
-    const waiting = count("queued") + count("sending");
+    const [counts] = await db.rpc<{ queued: number; sending: number; sent: number; failed: number }[]>("campaign_send_counts", { p_campaign: campaign.id });
+    const waiting = Number(counts?.queued ?? 0) + Number(counts?.sending ?? 0);
     const [updated] = await db.update<CampaignRow>(`email_campaigns?id=eq.${q(campaign.id)}&status=eq.sending`, {
-      sent: count("sent"),
-      failed: count("failed"),
+      sent: Number(counts?.sent ?? 0),
+      failed: Number(counts?.failed ?? 0),
       ...(waiting === 0 ? { status: "sent", finished_at: iso(now()) } : {}),
     });
     // Gone out to everyone: its attached files aren't needed any more.
@@ -231,11 +197,14 @@ export const createMarketing = (env: BackendEnv, fetcher: Fetch, db: Db, now: ()
     if (!started) return;
     const emails = await audienceOf(started);
     if (handPicked(started)) await listUnasked(emails);
-    await db.insertMany(
-      "email_campaign_sends",
-      emails.map((email) => ({ campaign_id: started.id, email })),
-      "campaign_id,email",
-    );
+    // A thousand rows per request, so a big audience never makes one huge request.
+    for (let index = 0; index < emails.length; index += 1000) {
+      await db.insertMany(
+        "email_campaign_sends",
+        emails.slice(index, index + 1000).map((email) => ({ campaign_id: started.id, email })),
+        "campaign_id,email",
+      );
+    }
     await db.update(`email_campaigns?id=eq.${q(started.id)}`, { recipients: emails.length });
     if (emails.length === 0) await recount(started);
   };
@@ -324,8 +293,6 @@ export const createMarketing = (env: BackendEnv, fetcher: Fetch, db: Db, now: ()
 
   return {
     configured,
-
-    loyal,
 
     /** "Send me offers and festival greetings" ticked when booking: a fresh yes (even after unsubscribing before). */
     subscribeFromBooking: async (email: string, name: string, locale: string) => {

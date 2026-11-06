@@ -202,6 +202,19 @@ export type ClientSummary = {
   services: string[];
 };
 
+/** One row of the Clients page (`dashboard_clients()`): the sums, their Loyal and tags, and (owners) what they said about emails. */
+export type ClientRow = ClientSummary & {
+  /** Owners only; null for team members. */
+  answer: "yes" | "no" | "notAsked" | null;
+  loyal: boolean;
+  /** An owner decided (rather than the session count). */
+  loyalByOwner: boolean;
+  tagIds: string[];
+};
+
+/** One page of a list the database pages (`docs/supabase/SKILL.md` → Lists at scale), and how many match in all. */
+export type ListPage<T> = { rows: T[]; total: number };
+
 /** A private note from the team (`public.team_notes`). */
 export type TeamNote = {
   id: string;
@@ -224,6 +237,23 @@ export type Subscriber = {
   changedBy: "booking" | "account" | "team" | "link";
   changedAt: string;
 };
+
+/** Someone a campaign or offer could be picked for (`dashboard_people()`): their name and answer about emails, and whether they're in the tag asked about. */
+export type PickablePerson = { email: string; name: string; answer: "yes" | "no" | "notAsked"; inTag: boolean };
+
+/** Who a campaign would go to (`campaign_audience_summary()`): counts, the first who get it, and (everyone, Loyal) the first never asked. */
+export type AudienceSummary = {
+  group: number;
+  getting: number;
+  yes: number;
+  notAsked: number;
+  saidNo: number;
+  preview: { email: string; name: string }[];
+  unasked: { email: string; name: string }[];
+};
+
+/** A campaign's recipients by where each stands (`campaign_send_counts()`). */
+export type SendCounts = { queued: number; sending: number; sent: number; failed: number; skipped: number; total: number };
 
 /** What a campaign is: offers, greetings, newsletters, blog posts or business updates (for the list). */
 export type CampaignKind = "offer" | "greeting" | "newsletter" | "blog" | "update";
@@ -279,10 +309,16 @@ export type CampaignFile = { name: string; path: string; size: number; type: str
 /** A tag owners put clients in (`public.client_tags`). */
 export type ClientTag = { id: string; name: string };
 
-/** Everyone's tags and owners' Loyal choices, by email (`client_tag_members`, `client_loyalty`). */
+/**
+ * The tags (with how many clients each holds), and for the clients asked
+ * about, their tags and owners' Loyal choices (`client_tag_members`,
+ * `client_loyalty`; never everyone's at once).
+ */
 export type ClientTypes = {
   tags: ClientTag[];
-  /** Tag ids by email. */
+  /** How many clients each tag holds, by tag id. */
+  sizes: Map<string, number>;
+  /** Tag ids by email (the clients asked about). */
   members: Map<string, string[]>;
   /** An owner's choice about Loyal, by email (otherwise the session count decides). */
   loyalty: Map<string, boolean>;

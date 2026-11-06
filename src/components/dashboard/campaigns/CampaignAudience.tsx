@@ -9,75 +9,26 @@ import { NativeSelect } from "@/components/common/form/NativeSelect";
 import { createTag, isDuplicate, tagClient, untagClient } from "@/lib/dashboard/client-types-data";
 import { fillTemplate } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
-import type { ClientTypes, Subscriber } from "@/types";
+import type { AudienceSummary, ClientTypes } from "@/types";
 import type { CampaignFields } from "@/lib/dashboard/marketing-data";
 import type { DashboardContent } from "../dashboard.schema";
 import { useDashboard } from "../DashboardShell";
 import { ChoiceChips, Panel } from "../ui/controls";
 import { useToast } from "../ui/Toaster";
-import { ClientPicker, type Person } from "./ClientPicker";
+import { ClientPicker } from "./ClientPicker";
 
 type Labels = DashboardContent["campaigns"]["editor"];
 
-/** Names shown before "and N more". */
-const SHOWN = 12;
 /** The tag select's "New tag…" choice. */
 const NEW_TAG = "new";
-
-export type AudienceData = {
-  /** Everyone who said yes or no, by email. */
-  subscribers: Map<string, Subscriber>;
-  /** Everyone who booked: their name, by email. */
-  clients: Map<string, string>;
-  /** Who is Loyal now. */
-  loyal: Set<string>;
-  types: ClientTypes;
-};
-
-/** Everyone who could be picked (booked, said yes or no, or has a tag), by name. */
-export const peopleOf = (data: AudienceData): Person[] => {
-  const tagged = [...data.types.members].filter(([, ids]) => ids.length > 0).map(([email]) => email);
-  return [...new Set([...data.clients.keys(), ...data.subscribers.keys(), ...tagged])]
-    .map((email): Person => {
-      const row = data.subscribers.get(email);
-      return { email, name: data.clients.get(email) || row?.name || "", answer: row ? (row.subscribed ? "yes" : "no") : "notAsked" };
-    })
-    .sort((a, b) => (a.name || a.email).localeCompare(b.name || b.email));
-};
-
-/**
- * Who a campaign's group is, and who of them gets it: for everyone and the
- * Loyal clients, those who said yes; for clients picked by hand (chosen, or
- * a tag), everyone but those who said no. The backend works it out the same
- * way when it sends.
- */
-export const audienceOf = (draft: Pick<CampaignFields, "audience" | "chosen" | "tagId">, data: AudienceData) => {
-  const group =
-    draft.audience === "all"
-      ? new Set([...data.clients.keys(), ...data.subscribers.keys()])
-      : draft.audience === "loyal"
-        ? data.loyal
-        : draft.audience === "tag"
-          ? new Set([...data.types.members].filter(([, ids]) => draft.tagId !== null && ids.includes(draft.tagId)).map(([email]) => email))
-          : new Set(draft.chosen.map((email) => email.trim().toLowerCase()).filter((email) => email.includes("@")));
-  const everyone = [...group];
-  const handPicked = draft.audience === "chosen" || draft.audience === "tag";
-  const answer = (email: string) => data.subscribers.get(email)?.subscribed;
-  const yes = everyone.filter((email) => answer(email) === true);
-  return {
-    handPicked,
-    group: everyone,
-    getting: handPicked ? everyone.filter((email) => answer(email) !== false) : yes,
-    yes,
-    notAsked: everyone.filter((email) => answer(email) === undefined),
-    saidNo: everyone.filter((email) => answer(email) === false),
-  };
-};
 
 type CampaignAudienceProps = {
   draft: CampaignFields;
   set: (patch: Partial<CampaignFields>) => void;
-  data: AudienceData;
+  /** The tags, with how many clients each holds. */
+  types: ClientTypes;
+  /** Who it reaches now (the database's count, the same rules it sends by); null while it's first worked out. */
+  summary: AudienceSummary | null;
   /** Tags changed here (one made, someone put in or taken out): saved already. */
   onTypes: (types: ClientTypes) => void;
   /** The campaign's saved tag was removed. */
@@ -92,10 +43,11 @@ type CampaignAudienceProps = {
  * yes, a tag, or clients picked here. A tag and picked clients get it whether
  * or not they said yes (the owner chose each one), never those who
  * unsubscribed. A tag can be made here ("Family") and its clients ticked,
- * saved at once. Below: how many get it and who; for everyone and Loyal,
- * those who never said yes can be added when they agreed another way.
+ * saved at once. Below: how many get it and the first of them, counted by
+ * the database with the rules the backend sends by; for everyone and Loyal,
+ * the first who never said yes, to add when they agreed another way.
  */
-export function CampaignAudience({ draft, set, data, onTypes, tagGone, onAgreed, labels: e }: CampaignAudienceProps) {
+export function CampaignAudience({ draft, set, types, summary, onTypes, tagGone, onAgreed, labels: e }: CampaignAudienceProps) {
   const { content } = useDashboard();
   const toast = useToast();
   const tagNameId = useId();
@@ -106,15 +58,15 @@ export function CampaignAudience({ draft, set, data, onTypes, tagGone, onAgreed,
   const [making, setMaking] = useState(false);
   const [tagName, setTagName] = useState("");
   const [membersOpen, setMembersOpen] = useState(false);
-  const { handPicked, group, getting, yes, notAsked, saidNo } = audienceOf(draft, data);
-  const people = peopleOf(data);
-  const nameOf = (email: string) => data.clients.get(email) || data.subscribers.get(email)?.name || email;
-  const tag = data.types.tags.find((item) => item.id === draft.tagId) ?? null;
-  const tagMembers = new Set(tag ? [...data.types.members].filter(([, ids]) => ids.includes(tag.id)).map(([email]) => email) : []);
+  const handPicked = draft.audience === "chosen" || draft.audience === "tag";
+  const group = summary?.group ?? 0;
+  const getting = summary?.getting ?? 0;
+  const tag = types.tags.find((item) => item.id === draft.tagId) ?? null;
+  const tagSize = tag ? (types.sizes.get(tag.id) ?? 0) : 0;
   const chosen = new Set(draft.chosen.map((email) => email.trim().toLowerCase()));
-  const share = group.length === 0 ? 0 : Math.round((getting.length / group.length) * 100);
+  const share = group === 0 ? 0 : Math.round((getting / group) * 100);
   const hint = { all: e.allHint, loyal: e.loyalHint, tag: e.tagHint, chosen: e.chosenHint }[draft.audience];
-  const makingTag = making || (draft.audience === "tag" && data.types.tags.length === 0);
+  const makingTag = making || (draft.audience === "tag" && types.tags.length === 0);
 
   const agree = async (email: string) => {
     setAdding(email);
@@ -135,7 +87,7 @@ export function CampaignAudience({ draft, set, data, onTypes, tagGone, onAgreed,
   const makeTag = async () => {
     const name = tagName.trim();
     if (!name) return;
-    const existing = data.types.tags.find((item) => item.name.toLowerCase() === name.toLowerCase());
+    const existing = types.tags.find((item) => item.name.toLowerCase() === name.toLowerCase());
     const done = (id: string) => {
       set({ tagId: id });
       setMaking(false);
@@ -146,7 +98,7 @@ export function CampaignAudience({ draft, set, data, onTypes, tagGone, onAgreed,
     setSaving("tag");
     try {
       const made = await createTag(name);
-      onTypes({ ...data.types, tags: [...data.types.tags, made].sort((a, b) => a.name.localeCompare(b.name)) });
+      onTypes({ ...types, tags: [...types.tags, made].sort((a, b) => a.name.localeCompare(b.name)) });
       done(made.id);
       toast({ text: fillTemplate(e.tagMade, { tag: made.name }) });
     } catch (error) {
@@ -156,17 +108,18 @@ export function CampaignAudience({ draft, set, data, onTypes, tagGone, onAgreed,
     }
   };
 
-  /** Puts a client in the campaign's tag or takes them out, saved at once. */
-  const pickMember = async (email: string, on: boolean) => {
-    if (!tag) return;
+  /** Puts a client in the campaign's tag or takes them out, saved at once; false when it didn't save. */
+  const pickMember = async (email: string, on: boolean): Promise<boolean> => {
+    if (!tag) return false;
     setSaving(email);
     try {
       if (on) await tagClient(tag.id, email);
       else await untagClient(tag.id, email);
-      const ids = data.types.members.get(email) ?? [];
-      onTypes({ ...data.types, members: new Map(data.types.members).set(email, on ? [...ids, tag.id] : ids.filter((id) => id !== tag.id)) });
+      onTypes({ ...types, sizes: new Map(types.sizes).set(tag.id, Math.max(0, tagSize + (on ? 1 : -1))) });
+      return true;
     } catch {
       toast({ text: content.common.error, tone: "error" });
+      return false;
     } finally {
       setSaving(null);
     }
@@ -203,7 +156,7 @@ export function CampaignAudience({ draft, set, data, onTypes, tagGone, onAgreed,
               </label>
               <input
                 id={tagNameId}
-                autoFocus={data.types.tags.length > 0}
+                autoFocus={types.tags.length > 0}
                 value={tagName}
                 maxLength={40}
                 onChange={(event) => setTagName(event.target.value)}
@@ -214,7 +167,7 @@ export function CampaignAudience({ draft, set, data, onTypes, tagGone, onAgreed,
                 {saving === "tag" ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Plus className="size-4" aria-hidden />}
                 {e.tagCreate}
               </Button>
-              {data.types.tags.length > 0 ? (
+              {types.tags.length > 0 ? (
                 <Button variant="ghost" className="h-10 px-3" onClick={() => setMaking(false)}>
                   {e.tagCancel}
                 </Button>
@@ -225,16 +178,16 @@ export function CampaignAudience({ draft, set, data, onTypes, tagGone, onAgreed,
               label={e.tagPick}
               placeholder={e.tagNone}
               value={tag?.id ?? ""}
-              options={[...data.types.tags.map((item) => ({ value: item.id, label: item.name })), { value: NEW_TAG, label: e.tagNew }]}
+              options={[...types.tags.map((item) => ({ value: item.id, label: item.name })), { value: NEW_TAG, label: e.tagNew }]}
               onChange={(value) => (value === NEW_TAG ? setMaking(true) : set({ tagId: value || null }))}
               className="max-w-64"
             />
           )}
-          {data.types.tags.length === 0 ? <p className="text-xs text-muted">{e.noTags}</p> : null}
+          {types.tags.length === 0 ? <p className="text-xs text-muted">{e.noTags}</p> : null}
           {!tag && tagGone && !makingTag ? <p className="text-sm text-rose-700 dark:text-rose-300">{e.tagGone}</p> : null}
           {tag ? (
             <div>
-              {tagMembers.size > 0 ? (
+              {tagSize > 0 ? (
                 <button
                   type="button"
                   onClick={() => setMembersOpen(!membersOpen)}
@@ -242,15 +195,15 @@ export function CampaignAudience({ draft, set, data, onTypes, tagGone, onAgreed,
                   className="inline-flex items-center gap-1.5 text-sm font-semibold text-accent-ink hover:underline"
                 >
                   <Users className="size-4" aria-hidden />
-                  {fillTemplate(e.tagMembers, { tag: tag.name, count: tagMembers.size })}
+                  {fillTemplate(e.tagMembers, { tag: tag.name, count: tagSize.toLocaleString("en-IN") })}
                   <ChevronDown className={cn("size-4 transition-transform", membersOpen && "rotate-180")} aria-hidden />
                 </button>
               ) : (
                 <p className="text-sm font-semibold text-fg">{fillTemplate(e.tagEmpty, { tag: tag.name })}</p>
               )}
-              {membersOpen || tagMembers.size === 0 ? (
+              {membersOpen || tagSize === 0 ? (
                 <div className="mt-2">
-                  <ClientPicker people={people} picked={tagMembers} onPick={(email, on) => void pickMember(email, on)} blockSaidNo={false} saving={saving} labels={e.picker} />
+                  <ClientPicker tag={tag.id} onPick={pickMember} blockSaidNo={false} saving={saving} labels={e.picker} />
                   <p className="mt-1.5 text-xs text-muted">{e.tagSavesAtOnce}</p>
                 </div>
               ) : null}
@@ -262,7 +215,6 @@ export function CampaignAudience({ draft, set, data, onTypes, tagGone, onAgreed,
       {draft.audience === "chosen" ? (
         <div className="mt-3">
           <ClientPicker
-            people={people}
             picked={chosen}
             onPick={(email, on) => pickChosen([email], on)}
             onPickMany={pickChosen}
@@ -277,18 +229,18 @@ export function CampaignAudience({ draft, set, data, onTypes, tagGone, onAgreed,
         <div className="flex items-baseline gap-3">
           <AnimatePresence mode="popLayout" initial={false}>
             <m.span
-              key={getting.length}
+              key={getting}
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
               transition={{ duration: 0.2 }}
               className="font-display text-3xl font-semibold tabular-nums text-fg"
             >
-              {getting.length}
+              {getting.toLocaleString("en-IN")}
             </m.span>
           </AnimatePresence>
           <p className="text-sm font-medium text-fg">
-            {getting.length === 0 ? e.goesToNobody : getting.length === 1 ? e.goesToOne : fillTemplate(e.goesTo, { count: getting.length })}
+            {getting === 0 ? e.goesToNobody : getting === 1 ? e.goesToOne : fillTemplate(e.goesTo, { count: getting.toLocaleString("en-IN") })}
           </p>
         </div>
         <div className="mt-3 h-2 overflow-hidden rounded-full bg-border/70" role="presentation">
@@ -296,29 +248,29 @@ export function CampaignAudience({ draft, set, data, onTypes, tagGone, onAgreed,
         </div>
         <p className="mt-2 text-xs text-muted">
           {handPicked
-            ? group.length === 0
+            ? group === 0
               ? e.pickedNone
-              : fillTemplate(e.pickedSplit, { yes: yes.length, notAsked: notAsked.length })
-            : fillTemplate(e.inGroup, { subscribed: getting.length, count: group.length })}
+              : fillTemplate(e.pickedSplit, { yes: (summary?.yes ?? 0).toLocaleString("en-IN"), notAsked: (summary?.notAsked ?? 0).toLocaleString("en-IN") })
+            : fillTemplate(e.inGroup, { subscribed: getting.toLocaleString("en-IN"), count: group.toLocaleString("en-IN") })}
         </p>
-        {getting.length > 0 ? (
+        {summary && summary.preview.length > 0 ? (
           <div className="mt-3">
             <p className="text-xs font-semibold uppercase tracking-wide text-muted">{e.whoGets}</p>
             <ul className="mt-2 flex flex-wrap gap-1.5">
-              {getting.slice(0, SHOWN).map((email) => (
-                <li key={email} title={email} className="inline-flex items-center gap-1 rounded-full bg-surface px-2.5 py-1 text-xs font-medium text-fg">
+              {summary.preview.map((person) => (
+                <li key={person.email} title={person.email} className="inline-flex items-center gap-1 rounded-full bg-surface px-2.5 py-1 text-xs font-medium text-fg">
                   <Check className="size-3 text-emerald-700 dark:text-emerald-300" aria-hidden />
-                  {nameOf(email)}
+                  {person.name || person.email}
                 </li>
               ))}
-              {getting.length > SHOWN ? <li className="px-1 py-1 text-xs text-muted">{fillTemplate(e.andMore, { count: getting.length - SHOWN })}</li> : null}
+              {getting > summary.preview.length ? <li className="px-1 py-1 text-xs text-muted">{fillTemplate(e.andMore, { count: (getting - summary.preview.length).toLocaleString("en-IN") })}</li> : null}
             </ul>
           </div>
         ) : null}
-        {handPicked && notAsked.length > 0 ? <p className="mt-3 text-xs text-muted">{e.pickedNotAsked}</p> : null}
+        {handPicked && (summary?.notAsked ?? 0) > 0 ? <p className="mt-3 text-xs text-muted">{e.pickedNotAsked}</p> : null}
       </div>
 
-      {!handPicked && notAsked.length > 0 ? (
+      {!handPicked && summary && summary.notAsked > 0 ? (
         <div className="mt-3 rounded-2xl border border-border">
           <button
             type="button"
@@ -326,7 +278,7 @@ export function CampaignAudience({ draft, set, data, onTypes, tagGone, onAgreed,
             aria-expanded={open}
             className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm font-medium text-fg"
           >
-            {notAsked.length === 1 ? e.notAskedOne : fillTemplate(e.notAsked, { count: notAsked.length })}
+            {summary.notAsked === 1 ? e.notAskedOne : fillTemplate(e.notAsked, { count: summary.notAsked.toLocaleString("en-IN") })}
             <ChevronDown className={cn("size-4 shrink-0 text-muted transition-transform", open && "rotate-180")} aria-hidden />
           </button>
           <AnimatePresence initial={false}>
@@ -334,10 +286,10 @@ export function CampaignAudience({ draft, set, data, onTypes, tagGone, onAgreed,
               <m.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
                 <p className="px-4 text-xs text-muted">{e.notAskedText}</p>
                 <ul className="mt-2 max-h-72 divide-y divide-border overflow-y-auto px-4 pb-2">
-                  {notAsked.map((email) => (
+                  {summary.unasked.map(({ email, name }) => (
                     <li key={email} className="flex items-center gap-3 py-2">
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm text-fg">{nameOf(email)}</p>
+                        <p className="truncate text-sm text-fg">{name || email}</p>
                         <p className="truncate text-xs text-muted">{email}</p>
                       </div>
                       <button
@@ -351,13 +303,16 @@ export function CampaignAudience({ draft, set, data, onTypes, tagGone, onAgreed,
                       </button>
                     </li>
                   ))}
+                  {summary.notAsked > summary.unasked.length ? (
+                    <li className="py-2 text-xs text-muted">{fillTemplate(e.andMore, { count: (summary.notAsked - summary.unasked.length).toLocaleString("en-IN") })}</li>
+                  ) : null}
                 </ul>
               </m.div>
             ) : null}
           </AnimatePresence>
         </div>
       ) : null}
-      {saidNo.length > 0 ? <p className="mt-3 text-xs text-muted">{fillTemplate(e.saidNo, { count: saidNo.length })}</p> : null}
+      {summary && summary.saidNo > 0 ? <p className="mt-3 text-xs text-muted">{fillTemplate(e.saidNo, { count: summary.saidNo.toLocaleString("en-IN") })}</p> : null}
     </Panel>
   );
 }

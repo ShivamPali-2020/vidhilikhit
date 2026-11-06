@@ -9,15 +9,13 @@ import { createTag, deleteTag, isDuplicate, renameTag, tagClient, untagClient } 
 import { fillTemplate } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
 import type { ClientTag, ClientTypes } from "@/types";
-import { ClientPicker, type Person } from "../campaigns/ClientPicker";
+import { ClientPicker } from "../campaigns/ClientPicker";
 import { useDashboard } from "../DashboardShell";
 import { useToast } from "../ui/Toaster";
 
 type TagsManagerProps = {
   types: ClientTypes;
   onChange: (next: ClientTypes) => void;
-  /** Everyone who can be put in a tag, with what they said about marketing emails. */
-  people: readonly Person[];
 };
 
 /**
@@ -27,7 +25,7 @@ type TagsManagerProps = {
  * comes off every client, and campaigns to it go to nobody). Tags can also
  * be added on a client's page and in a campaign.
  */
-export function TagsManager({ types, onChange, people }: TagsManagerProps) {
+export function TagsManager({ types, onChange }: TagsManagerProps) {
   const { content } = useDashboard();
   const t = content.clients.types;
   const toast = useToast();
@@ -41,7 +39,7 @@ export function TagsManager({ types, onChange, people }: TagsManagerProps) {
   const [members, setMembers] = useState<string | null>(null);
   const [saving, setSaving] = useState<string | null>(null);
 
-  const emailsIn = (tag: ClientTag) => new Set([...types.members].filter(([, ids]) => ids.includes(tag.id)).map(([email]) => email));
+  const sizeOf = (tag: ClientTag) => types.sizes.get(tag.id) ?? 0;
 
   const create = async () => {
     const name = newName.trim();
@@ -60,16 +58,22 @@ export function TagsManager({ types, onChange, people }: TagsManagerProps) {
     }
   };
 
-  /** Puts a client in a tag or takes them out, saved at once. */
-  const pick = async (tag: ClientTag, email: string, on: boolean) => {
+  /** Puts a client in a tag or takes them out, saved at once; false when it didn't save. */
+  const pick = async (tag: ClientTag, email: string, on: boolean): Promise<boolean> => {
     setSaving(email);
     try {
       if (on) await tagClient(tag.id, email);
       else await untagClient(tag.id, email);
       const ids = types.members.get(email) ?? [];
-      onChange({ ...types, members: new Map(types.members).set(email, on ? [...ids, tag.id] : ids.filter((id) => id !== tag.id)) });
+      onChange({
+        ...types,
+        sizes: new Map(types.sizes).set(tag.id, Math.max(0, sizeOf(tag) + (on ? 1 : -1))),
+        members: new Map(types.members).set(email, on ? [...ids, tag.id] : ids.filter((id) => id !== tag.id)),
+      });
+      return true;
     } catch {
       toast({ text: content.common.error, tone: "error" });
+      return false;
     } finally {
       setSaving(null);
     }
@@ -147,7 +151,7 @@ export function TagsManager({ types, onChange, people }: TagsManagerProps) {
             </form>
             <ul className="mt-3 divide-y divide-border">
               {types.tags.map((tag) => {
-                const inTag = emailsIn(tag);
+                const size = sizeOf(tag);
                 const shown = members === tag.id;
                 return (
                   <li key={tag.id} className="py-2.5">
@@ -179,13 +183,13 @@ export function TagsManager({ types, onChange, people }: TagsManagerProps) {
                       <div className="flex items-center gap-2">
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm font-semibold text-fg">{tag.name}</span>
-                          <span className="block text-xs text-muted">{inTag.size === 1 ? t.membersOne : fillTemplate(t.members, { count: inTag.size })}</span>
+                          <span className="block text-xs text-muted">{size === 1 ? t.membersOne : fillTemplate(t.members, { count: size.toLocaleString("en-IN") })}</span>
                         </span>
                         <button
                           type="button"
                           onClick={() => setMembers(shown ? null : tag.id)}
                           aria-expanded={shown}
-                          aria-label={fillTemplate(t.whoIn, { tag: tag.name, count: inTag.size })}
+                          aria-label={fillTemplate(t.whoIn, { tag: tag.name, count: size.toLocaleString("en-IN") })}
                           className={cn("grid size-9 place-items-center rounded-full hover:bg-subtle hover:text-fg", shown ? "bg-subtle text-fg" : "text-muted")}
                         >
                           <Users className="size-4" aria-hidden />
@@ -211,10 +215,10 @@ export function TagsManager({ types, onChange, people }: TagsManagerProps) {
                     {shown ? (
                       <div className="mt-2">
                         <button type="button" onClick={() => setMembers(null)} className="mb-2 inline-flex items-center gap-1.5 text-sm font-semibold text-accent-ink hover:underline">
-                          {fillTemplate(t.whoIn, { tag: tag.name, count: inTag.size })}
+                          {fillTemplate(t.whoIn, { tag: tag.name, count: size.toLocaleString("en-IN") })}
                           <ChevronDown className="size-4 rotate-180" aria-hidden />
                         </button>
-                        <ClientPicker people={people} picked={inTag} onPick={(email, on) => void pick(tag, email, on)} blockSaidNo={false} saving={saving} labels={content.campaigns.editor.picker} />
+                        <ClientPicker tag={tag.id} onPick={(email, on) => pick(tag, email, on)} blockSaidNo={false} saving={saving} labels={content.campaigns.editor.picker} />
                         <p className="mt-1.5 text-xs text-muted">{t.savesAtOnce}</p>
                       </div>
                     ) : null}

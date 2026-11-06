@@ -1,4 +1,5 @@
 import { getSupabase } from "@/lib/supabase/client";
+import { readAll } from "./paging";
 import type { Offer, OfferAudience, OfferKind, OfferRow } from "@/types";
 
 /**
@@ -102,9 +103,8 @@ const rowOf = (fields: OfferFields) => ({
 /** Every offer, newest first (archived ones too: the list shows them under Ended). */
 export const loadOffers = async (): Promise<Offer[]> => {
   const supabase = await getSupabase();
-  const { data, error } = await supabase.from("offers").select(COLUMNS).order("created_at", { ascending: false }).limit(500);
-  if (error) throw error;
-  return (data as OfferRow[]).map(offerFrom);
+  const rows = await readAll((from, to) => supabase.from("offers").select(COLUMNS).order("created_at", { ascending: false }).order("id").range(from, to));
+  return (rows as OfferRow[]).map(offerFrom);
 };
 
 /** One offer, or null when there's none with this id. */
@@ -142,28 +142,12 @@ export const deleteOffer = async (id: string): Promise<boolean> => {
 /** How an offer did: bookings that used it (held times and requests that didn't go ahead aren't counted), what it took off and what they paid. */
 export type OfferUse = { uses: number; discountPaise: number; paidPaise: number };
 
-const COUNTED = ["awaiting_approval", "confirmed", "completed", "no_show"] as const;
-
-/** Each offer's uses so far, by offer id. */
+/** Each offer's uses so far, by offer id, added up by the database (`offer_usage()`, owners). */
 export const loadOfferUses = async (): Promise<Map<string, OfferUse>> => {
   const supabase = await getSupabase();
-  const { data, error } = await supabase.from("bookings").select("id, offer_id").not("offer_id", "is", null).in("status", COUNTED).limit(5000);
+  const { data, error } = await supabase.rpc("offer_usage");
   if (error) throw error;
-  const rows = data.filter((row): row is { id: string; offer_id: string } => row.offer_id !== null);
-  const uses = new Map<string, OfferUse>();
-  if (rows.length === 0) return uses;
-  const amounts = await supabase.rpc("booking_amounts", { p_ids: rows.map((row) => row.id) });
-  if (amounts.error) throw amounts.error;
-  const byId = new Map((amounts.data ?? []).map((row) => [row.id, row]));
-  for (const row of rows) {
-    const amount = byId.get(row.id);
-    const entry = uses.get(row.offer_id) ?? { uses: 0, discountPaise: 0, paidPaise: 0 };
-    entry.uses += 1;
-    entry.discountPaise += amount?.offer_discount_paise ?? 0;
-    entry.paidPaise += amount?.amount_paise ?? 0;
-    uses.set(row.offer_id, entry);
-  }
-  return uses;
+  return new Map((data ?? []).map((row) => [row.offer_id, { uses: Number(row.uses), discountPaise: Number(row.discount_paise), paidPaise: Number(row.paid_paise) }]));
 };
 
 /** True when a save failed because the code belongs to another offer. */

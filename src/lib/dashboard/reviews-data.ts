@@ -1,4 +1,5 @@
 import { getSupabase } from "@/lib/supabase/client";
+import { readAll } from "./paging";
 import type { DashboardReview, ReviewStatus } from "@/types";
 
 /**
@@ -57,9 +58,8 @@ export const websiteOrder = (a: DashboardReview, b: DashboardReview): number =>
 /** Every review (newest first; the page sorts each tab). */
 export const loadReviews = async (): Promise<DashboardReview[]> => {
   const supabase = await getSupabase();
-  const { data, error } = await supabase.from("reviews").select(COLUMNS).order("created_at", { ascending: false }).limit(1000);
-  if (error) throw error;
-  return (data ?? []).map(reviewFrom);
+  const rows = await readAll((from, to) => supabase.from("reviews").select(COLUMNS).order("created_at", { ascending: false }).order("id").range(from, to));
+  return rows.map(reviewFrom);
 };
 
 /** The fields the team may change. */

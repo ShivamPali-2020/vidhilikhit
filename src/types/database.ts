@@ -482,6 +482,100 @@ export type Database = {
       release_welcome: { Args: Record<string, never>; Returns: undefined };
       team: { Args: Record<string, never>; Returns: TeamRow[] };
       set_owner: { Args: { p_email: string; p_owner: boolean }; Returns: undefined };
+      dashboard_bookings: {
+        Args: { p_tab?: string; p_query?: string | null; p_after_at?: string | null; p_after_id?: string | null; p_limit?: number };
+        Returns: (Pick<
+          BookingRow,
+          | "id"
+          | "reference"
+          | "user_id"
+          | "service_slug"
+          | "starts_at"
+          | "ends_at"
+          | "busy_until"
+          | "status"
+          | "meet_url"
+          | "confirm_by"
+          | "created_at"
+          | "locale"
+          | "contact_name"
+          | "contact_email"
+          | "contact_phone"
+          | "details"
+          | "made_by"
+          | "paid_by"
+          | "hold_expires_at"
+          | "offer_id"
+          | "offer_label"
+          | "gateway_offer"
+        > & { sort_at: string })[];
+      };
+      dashboard_booking_counts: { Args: Record<string, never>; Returns: { requests: number; upcoming: number; past: number; closed: number }[] };
+      dashboard_clients: {
+        Args: { p_query?: string | null; p_sort?: string; p_answer?: string; p_type?: string | null; p_limit?: number; p_offset?: number };
+        Returns: {
+          email: string;
+          name: string;
+          phone: string;
+          locale: string;
+          bookings: number;
+          sessions: number;
+          upcoming: string | null;
+          last_session: string | null;
+          first_booked: string;
+          paid_paise: number | null;
+          services: string[];
+          answer: "yes" | "no" | "notAsked" | null;
+          loyal: boolean;
+          loyal_by_owner: boolean;
+          tag_ids: string[];
+          total: number;
+        }[];
+      };
+      dashboard_people: {
+        Args: { p_query?: string | null; p_only?: string[] | null; p_tag?: string | null; p_in_tag_only?: boolean; p_limit?: number; p_offset?: number };
+        Returns: { email: string; name: string; answer: "yes" | "no" | "notAsked"; in_tag: boolean; total: number; everyone: number; tag_size: number }[];
+      };
+      dashboard_people_emails: { Args: { p_query?: string | null; p_skip_said_no?: boolean }; Returns: string[] };
+      client_tag_sizes: { Args: Record<string, never>; Returns: { tag_id: string; members: number }[] };
+      loyal_count: { Args: Record<string, never>; Returns: number };
+      campaign_audience_summary: {
+        Args: { p_audience: string; p_tag_id?: string | null; p_chosen?: string[]; p_preview?: number; p_unasked?: number };
+        Returns: Json;
+      };
+      campaign_send_counts: {
+        Args: { p_campaign: string };
+        Returns: { queued: number; sending: number; sent: number; failed: number; skipped: number; total: number }[];
+      };
+      campaign_sends_page: {
+        Args: { p_campaign: string; p_status?: string | null; p_query?: string | null; p_limit?: number; p_offset?: number };
+        Returns: {
+          campaign_id: string;
+          email: string;
+          status: "queued" | "sending" | "sent" | "failed" | "skipped";
+          error: string | null;
+          sent_at: string | null;
+          name: string | null;
+          locale: string | null;
+          picked: boolean | null;
+          total: number;
+        }[];
+      };
+      subscribers_page: {
+        Args: { p_query?: string | null; p_answer?: string; p_limit?: number; p_offset?: number };
+        Returns: {
+          email: string;
+          name: string;
+          locale: string;
+          subscribed: boolean;
+          changed_by: "booking" | "account" | "team" | "link";
+          changed_at: string;
+          total: number;
+          said_yes: number;
+          said_no: number;
+        }[];
+      };
+      offer_usage: { Args: Record<string, never>; Returns: { offer_id: string; uses: number; discount_paise: number; paid_paise: number }[] };
       booking_amounts: {
         Args: { p_ids: string[] };
         Returns: {

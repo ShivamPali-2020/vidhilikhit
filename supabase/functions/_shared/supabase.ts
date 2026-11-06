@@ -16,6 +16,9 @@ export class DbError extends Error {
 /** Postgres: an exclusion constraint refused the row (two live bookings at the same time). */
 export const OVERLAP = "23P01";
 
+/** The most rows Supabase's API returns for one request (`max_rows`). */
+const PAGE = 1000;
+
 /**
  * The backend's own database access through Supabase's REST API, with the
  * secret key (row-level security doesn't apply). Plain `fetch`, so it runs
@@ -42,8 +45,17 @@ export const createDb = (env: BackendEnv, fetcher: Fetch) => {
   };
 
   return {
-    /** Rows matching a PostgREST query, e.g. `bookings?select=*&id=eq.<id>`. */
+    /** Rows matching a PostgREST query, e.g. `bookings?select=*&id=eq.<id>`. At most 1,000 come back (the API's limit): use `selectAll` for a list that could be longer. */
     select: <T>(query: string) => call<T[]>(query),
+    /** Every row matching a query, read 1,000 at a time; the query needs an `order` so the pages don't overlap. */
+    selectAll: async <T>(query: string): Promise<T[]> => {
+      const rows: T[] = [];
+      for (let offset = 0; ; offset += PAGE) {
+        const page = await call<T[]>(`${query}&limit=${PAGE}&offset=${offset}`);
+        rows.push(...page);
+        if (page.length < PAGE) return rows;
+      }
+    },
     /** Inserts one row and returns it. */
     insert: async <T>(table: string, row: object): Promise<T> => {
       const [created] = await call<T[]>(table, { method: "POST", body: row, prefer: "return=representation" });

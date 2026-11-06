@@ -3,98 +3,106 @@
 import { CalendarClock, ChevronDown, ChevronRight, Loader2, MailPlus, RotateCw, Search } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useDeferredValue, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/common/Button";
-import { clientsFrom } from "@/lib/dashboard/clients";
-import { loyaltyOf } from "@/lib/clients/loyalty";
-import { loadClientTypes } from "@/lib/dashboard/client-types-data";
-import { loadBookings } from "@/lib/dashboard/dashboard-data";
-import { createCampaign, loadSubscribers } from "@/lib/dashboard/marketing-data";
 import { selectClass } from "@/components/common/form/styles";
+import { useDebounced } from "@/hooks/use-debounced";
+import { loadClientsPage, type ClientAnswerFilter, type ClientSort } from "@/lib/dashboard/clients-data";
+import { loadClientTypes } from "@/lib/dashboard/client-types-data";
+import { createCampaign } from "@/lib/dashboard/marketing-data";
 import { fillTemplate, formatDateTime, formatPaise } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
-import type { ClientSummary, ClientTypes } from "@/types";
+import type { ClientRow, ClientTypes } from "@/types";
 import { useDashboard } from "../DashboardShell";
 import { IST } from "../parts";
 import { ChoiceChips } from "../ui/controls";
-import type { Person } from "../campaigns/ClientPicker";
+import { LoadMore } from "../ui/LoadMore";
 import { ClientTypeBadges } from "./ClientTypes";
 import { TagsManager } from "./TagsManager";
 import { useToast } from "../ui/Toaster";
 
-type Load = { status: "loading" } | { status: "error" } | { status: "ready"; clients: ClientSummary[]; now: number; subscribed: Set<string>; saidNo: Set<string>; types: ClientTypes };
-type Sort = "recent" | "paid" | "sessions";
-type Emails = "all" | "subscribed" | "unsubscribed";
+/** The list as loaded for one set of filters (`key`). */
+type Load = { key: string; status: "error" } | { key: string; status: "ready"; clients: ClientRow[]; total: number };
 
-const SORTS: Record<Sort, (a: ClientSummary, b: ClientSummary) => number> = {
-  recent: () => 0,
-  paid: (a, b) => (b.paidPaise ?? 0) - (a.paidPaise ?? 0),
-  sessions: (a, b) => b.sessions - a.sessions || b.bookings - a.bookings,
-};
+const NO_TYPES: ClientTypes = { tags: [], sizes: new Map(), members: new Map(), loyalty: new Map() };
 
 /**
  * Clients (`/dashboard/clients/`): everyone who booked, by email — sessions,
  * what they paid (owners only), their next or last session — searchable and
- * sortable. Each opens the client's page. Owners also see who gets marketing
- * emails (a filter and a label), and can choose clients (subscribed or not;
- * never anyone who unsubscribed) to write them a campaign. Everyone sees each client's type (Loyal, tags) and can
- * filter by it; owners manage the tags (`TagsManager`).
+ * sortable. The database searches, filters, sorts and adds up, and sends 50
+ * at a time (**Load more**), so it stays quick with any number of clients.
+ * Each opens the client's page. Owners also see who gets marketing emails (a
+ * filter and a label), and can choose clients (subscribed or not; never
+ * anyone who unsubscribed) to write them a campaign. Everyone sees each
+ * client's type (Loyal, tags) and can filter by it; owners manage the tags
+ * (`TagsManager`).
  */
 export function ClientsPage() {
   const { content, isOwner } = useDashboard();
   const c = content.clients;
-  const [load, setLoad] = useState<Load>({ status: "loading" });
+  const [load, setLoad] = useState<Load | null>(null);
+  const [types, setTypes] = useState<ClientTypes>(NO_TYPES);
   const [attempt, setAttempt] = useState(0);
   const [query, setQuery] = useState("");
-  const [sort, setSort] = useState<Sort>("recent");
-  const [emails, setEmails] = useState<Emails>("all");
+  const [sort, setSort] = useState<ClientSort>("recent");
+  const [emails, setEmails] = useState<ClientAnswerFilter>("all");
   const [choosing, setChoosing] = useState(false);
   const [chosen, setChosen] = useState<Set<string>>(new Set());
   const [opening, setOpening] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   /** "" = all types, "loyal", or a tag id. */
   const [type, setType] = useState("");
-  const search = useDeferredValue(query.trim().toLowerCase());
+  const search = useDebounced(query.trim());
   const router = useRouter();
   const toast = useToast();
   const m = c.marketing;
+  const answer: ClientAnswerFilter = isOwner ? emails : "all";
+  const filters = { query: search, sort, answer, type };
+  const key = [search, sort, answer, type, attempt].join("|");
 
   useEffect(() => {
     let active = true;
-    const now = Date.now();
-    // Only owners see marketing emails (the database shows the team none).
-    Promise.all([loadBookings({ limit: 3000 }), isOwner ? loadSubscribers() : Promise.resolve([]), loadClientTypes()]).then(
-      ([bookings, subscribers, types]) =>
-        active &&
-        setLoad({
-          status: "ready",
-          clients: clientsFrom(bookings, now),
-          now,
-          subscribed: new Set(subscribers.filter((row) => row.subscribed).map((row) => row.email)),
-          saidNo: new Set(subscribers.filter((row) => !row.subscribed).map((row) => row.email)),
-          types,
-        }),
-      () => active && setLoad({ status: "error" }),
+    loadClientsPage({ query: search, sort, answer, type }).then(
+      (page) => active && setLoad({ key, status: "ready", clients: page.rows, total: page.total }),
+      () => active && setLoad({ key, status: "error" }),
     );
     return () => {
       active = false;
     };
-  }, [attempt, isOwner]);
+  }, [key, search, sort, answer, type]);
 
-  const isSubscribed = (client: ClientSummary) => load.status === "ready" && load.subscribed.has(client.email);
+  // The tags (names and sizes), for the filter, the badges and the tags manager.
+  useEffect(() => {
+    let active = true;
+    loadClientTypes().then(
+      (next) => active && setTypes(next),
+      () => undefined,
+    );
+    return () => {
+      active = false;
+    };
+  }, [attempt]);
+
+  const current = load?.key === key ? load : null;
+  const clients = current?.status === "ready" ? current.clients : [];
+  const isSubscribed = (client: ClientRow) => client.answer === "yes";
   /** Unsubscribed: can't be chosen for a campaign. */
-  const saidNo = (client: ClientSummary) => load.status === "ready" && load.saidNo.has(client.email);
-  const isLoyal = (client: ClientSummary) => load.status === "ready" && loyaltyOf(client.sessions, load.types.loyalty.get(client.email)).loyal;
-  const tagsOf = (client: ClientSummary) => (load.status === "ready" ? load.types.tags.filter((tag) => load.types.members.get(client.email)?.includes(tag.id)) : []);
-  const ofType = (client: ClientSummary) => !type || (type === "loyal" ? isLoyal(client) : tagsOf(client).some((tag) => tag.id === type));
-  const clients =
-    load.status === "ready"
-      ? load.clients
-          .filter((client) => !search || [client.name, client.email, client.phone].some((field) => field.toLowerCase().includes(search)))
-          .filter((client) => emails === "all" || (emails === "subscribed") === isSubscribed(client))
-          .filter(ofType)
-          .sort(SORTS[sort])
-      : [];
+  const saidNo = (client: ClientRow) => client.answer === "no";
+  const tagsOf = (client: ClientRow) => types.tags.filter((tag) => client.tagIds.includes(tag.id));
   const choosable = clients.filter((client) => !saidNo(client));
+
+  const more = async () => {
+    if (current?.status !== "ready") return;
+    setLoadingMore(true);
+    try {
+      const page = await loadClientsPage(filters, current.clients.length);
+      setLoad((latest) => (latest?.key === key && latest.status === "ready" ? { ...latest, clients: [...latest.clients, ...page.rows], total: page.total } : latest));
+    } catch {
+      toast({ text: content.common.error, tone: "error" });
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   const pick = (email: string, on: boolean) => {
     const next = new Set(chosen);
@@ -143,12 +151,12 @@ export function ClientsPage() {
             { value: "sessions", label: c.sort.sessions },
           ]}
         />
-        {load.status === "ready" ? (
+        {types.tags.length > 0 ? (
           <span className="relative min-w-0">
             <select value={type} onChange={(event) => setType(event.target.value)} aria-label={c.types.filter} className={cn(selectClass, "h-10 w-auto max-w-56 rounded-full pl-4 pr-9 font-medium sm:text-sm")}>
               <option value="">{c.types.all}</option>
               <option value="loyal">{c.types.loyal}</option>
-              {load.types.tags.map((tag) => (
+              {types.tags.map((tag) => (
                 <option key={tag.id} value={tag.id}>
                   {tag.name}
                 </option>
@@ -171,17 +179,9 @@ export function ClientsPage() {
         ) : null}
       </div>
 
-      {isOwner && load.status === "ready" ? (
-        <TagsManager
-          types={load.types}
-          onChange={(types) => setLoad({ ...load, types })}
-          people={load.clients
-            .map((client): Person => ({ email: client.email, name: client.name, answer: load.subscribed.has(client.email) ? "yes" : load.saidNo.has(client.email) ? "no" : "notAsked" }))
-            .sort((a, b) => a.name.localeCompare(b.name))}
-        />
-      ) : null}
+      {isOwner ? <TagsManager types={types} onChange={setTypes} /> : null}
 
-      {isOwner && load.status === "ready" && load.clients.length > 0 ? (
+      {isOwner && clients.length > 0 ? (
         <div className="flex flex-wrap items-center gap-2 rounded-3xl border border-border bg-surface p-3 pl-4">
           {choosing ? (
             <>
@@ -211,11 +211,11 @@ export function ClientsPage() {
         </div>
       ) : null}
 
-      {load.status === "loading" ? (
+      {!current ? (
         <p role="status" className="py-16 text-center text-muted">
           {c.loading}
         </p>
-      ) : load.status === "error" ? (
+      ) : current.status === "error" ? (
         <div role="alert" className="rounded-3xl border border-border bg-surface p-6 text-center">
           <p className="text-fg">{content.gate.error}</p>
           <Button variant="secondary" className="mt-4" onClick={() => setAttempt((count) => count + 1)}>
@@ -224,10 +224,10 @@ export function ClientsPage() {
           </Button>
         </div>
       ) : clients.length === 0 ? (
-        <p className="rounded-3xl border border-dashed border-border px-5 py-12 text-center text-muted">{search ? fillTemplate(c.noMatch, { query }) : c.empty}</p>
+        <p className="rounded-3xl border border-dashed border-border px-5 py-12 text-center text-muted">{search ? fillTemplate(c.noMatch, { query: search }) : c.empty}</p>
       ) : (
         <div>
-          <p className="mb-2 text-sm text-muted">{fillTemplate(c.count, { count: clients.length })}</p>
+          <p className="mb-2 text-sm text-muted">{fillTemplate(c.count, { count: current.total.toLocaleString("en-IN") })}</p>
           <ul className="divide-y divide-border overflow-hidden rounded-3xl border border-border bg-surface">
             {clients.map((client) => (
               <li key={client.email} className="flex items-center">
@@ -254,7 +254,7 @@ export function ClientsPage() {
                     <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                       <span className="truncate font-semibold text-fg">{client.name}</span>
                       {isSubscribed(client) ? <span className="shrink-0 rounded-full bg-emerald-600/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 dark:text-emerald-200">{m.subscribed}</span> : null}
-                      <ClientTypeBadges loyal={isLoyal(client)} tags={tagsOf(client)} labels={c.types} />
+                      <ClientTypeBadges loyal={client.loyal} tags={tagsOf(client)} labels={c.types} />
                     </span>
                     <span className="block truncate text-sm text-muted">{client.email}</span>
                     <span className="block text-xs tabular-nums text-muted sm:hidden">
@@ -286,6 +286,7 @@ export function ClientsPage() {
               </li>
             ))}
           </ul>
+          <LoadMore shown={clients.length} total={current.total} more={clients.length < current.total} loading={loadingMore} onMore={() => void more()} />
         </div>
       )}
     </div>

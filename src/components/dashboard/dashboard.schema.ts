@@ -95,6 +95,10 @@ export const dashboardSchema = z.object({
     retry: text,
     /** Asked before leaving a page with unsaved changes. */
     leave: text,
+    /** A long list's next page (`ui/LoadMore.tsx`); "{shown}", "{total}" in `showing`. */
+    loadMore: text,
+    loadingMore: text,
+    showing: text,
   }),
   /** Signed out, not an admin, or loading. "{email}" in `notAllowedText`. */
   gate: z.object({
@@ -541,7 +545,7 @@ export const dashboardSchema = z.object({
     editedAt: text,
     stats: z.object({ recipients: text, sent: text, failed: text, unsubscribed: text }),
     limit: text,
-    subscribers: z.object({ title: text, count: text, search: text, empty: text, noMatch: text, more: text, how: z.object({ booking: text, account: text, team: text, link: text }) }),
+    subscribers: z.object({ title: text, count: text, search: text, empty: text, noMatch: text, how: z.object({ booking: text, account: text, team: text, link: text }) }),
     editor: z.object({
       back: text,
       loading: text,
@@ -584,13 +588,13 @@ export const dashboardSchema = z.object({
         /** "{count}" in these. */
         everyone: text,
         chosen: text,
+        /** Ticks everyone matching the search (up to 5,000). */
         chooseAll: text,
         clear: text,
         none: text,
         noneChosen: text,
         /** "{query}". */
         noMatch: text,
-        more: text,
         /** "{name}". */
         pick: text,
         noHint: text,
@@ -852,7 +856,7 @@ export const dashboardSchema = z.object({
       stats: text,
       statLabels: z.object({ uses: text, off: text, paid: text }),
       /** The bookings made with it (`OfferBookings`). */
-      usedBy: z.object({ title: text, empty: text, paid: text, free: text, all: text, fewer: text }),
+      usedBy: z.object({ title: text, empty: text, paid: text, free: text }),
       save: text,
       saved: text,
       archive: text,

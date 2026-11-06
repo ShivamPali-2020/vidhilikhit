@@ -206,10 +206,24 @@ The time picker is the booking page's `TimePicker`, with labels from `dashboard.
   - **Team members** (`my_role()` = `admin`) run bookings — confirm, confirm at another time, move, decline requests, book sessions (all payment kinds), meeting links, notes, Availability — and the website — consultation words, reviews, which pages and sections show, Publish. They never see money (amounts, paid totals, refunds or Razorpay details; the database returns no payments, refunds or amounts to them, so their `amountPaise` is null and the screens leave money out), nor Campaigns or who is subscribed, and they can't refund, cancel a confirmed session, edit a client's details, change prices or which consultations show, edit Settings, connect Google Calendar, or see or change the team.
 - Owners and team members see an **Open dashboard** button on their account page, and a **Dashboard** link in the website's header (computers) and menu (phones): the account page and the dashboard note `staff` in the device's sign-in note (`rememberProfile`, `rememberStaff` in `src/lib/account/me.ts`). It only shows the link; the dashboard checks the role itself.
 
+## Long lists
+
+Every list that grows (bookings, clients, subscribers, a campaign's recipients, an offer's bookings, the client pickers) comes from the database **50 at a time**. The database does the searching, filtering, sorting and totals (`docs/supabase/SKILL.md` → Lists at scale), so it stays quick with tens of thousands of clients, and nothing is cut off at the API's 1,000 rows.
+
+- **Load more** (`ui/LoadMore.tsx`) sits under the list with "Showing 50 of 1,240". A search through bookings shows no total, because it pages by position.
+- **Searches** wait until typing pauses (`useDebounced`, 300 ms), then ask the database.
+- **Counts on tabs and filters** come from the database too: the Bookings tabs, a campaign's Sent / Failed / Waiting, subscribers, tag sizes, Loyal.
+- **Client pickers** (`campaigns/ClientPicker.tsx`) page and search too:
+  - "Tick everyone matching" ticks up to 5,000, the most a campaign or offer holds.
+  - For a tag, the ticks come from the database and save at once.
+- **A campaign's "Who gets it"** is the database's count (`campaign_audience_summary()`), using the same rules the backend sends by. It is asked again when the choice settles, after "They agreed" and after a tag changes. It shows the first 12 names and the first 50 never asked.
+- **Pages that need only some clients' tags** read just those (`loadClientTypes(emails)`), never everyone's.
+
 ## Rules
 
 - English only, one content file; no copy in components (the content test checks every booking-history kind has a line).
 - Times are always India time (`IST` in `parts.tsx`, helpers in `hours.ts`).
+- A list that can grow is paged by the database (Long lists); never read a whole table into the browser.
 - Reads go straight to Supabase. Settings the team may change (availability, time off, content drafts; the team list and `site` / `services` drafts are owners only) are written straight to Supabase under row-level security; anything with money, Google, email, clients' details or rebuilding the site goes through the backend (`api.confirmBooking`, `rescheduleBooking`, `declineBooking`, `refundBooking`, `updateClient`, `ownerTimes`, `google*`, `publish`).
 - Money on screen goes through `amountLabel()` / `dotted()` (`parts.tsx`): a null amount (team members) is simply left out.
 - The dashboard loads Framer Motion's layout features (`LazyMotion` with `domMax` in the shell), so lists can reorder smoothly (`m.li layout`).

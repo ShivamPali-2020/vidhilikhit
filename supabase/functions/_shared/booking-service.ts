@@ -226,7 +226,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
   const content = createContent(db);
   const push = createPush(env, fetcher, db, now);
   const marketing = createMarketing(env, fetcher, db, now);
-  const offers = createOffers(db, { now, loyal: marketing.loyal });
+  const offers = createOffers(db, { now });
 
   /** The app's notifications, next to the emails (`push/push.ts`; nothing without VAPID keys). */
   const notifyClient = (booking: BookingRow, kind: ClientPushKind) => push.toClient(booking, kind, content.serviceNames);

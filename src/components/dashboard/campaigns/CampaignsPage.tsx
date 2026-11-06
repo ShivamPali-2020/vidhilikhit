@@ -3,9 +3,10 @@
 import { ChevronRight, Loader2, Megaphone, Plus, RotateCw, Search } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useDeferredValue, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/common/Button";
-import { createCampaign, loadCampaigns, loadSubscribers, setSubscription } from "@/lib/dashboard/marketing-data";
+import { useDebounced } from "@/hooks/use-debounced";
+import { createCampaign, loadCampaigns, loadSubscribersPage, setSubscription } from "@/lib/dashboard/marketing-data";
 import { fillTemplate, formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
 import type { Campaign, Subscriber } from "@/types";
@@ -13,13 +14,11 @@ import type { DashboardContent } from "../dashboard.schema";
 import { useDashboard } from "../DashboardShell";
 import { IST } from "../parts";
 import { Panel, Switch } from "../ui/controls";
+import { LoadMore } from "../ui/LoadMore";
 import { useToast } from "../ui/Toaster";
 
-type Load = { status: "loading" } | { status: "error" } | { status: "ready"; campaigns: Campaign[]; subscribers: Subscriber[] };
+type Load = { status: "loading" } | { status: "error" } | { status: "ready"; campaigns: Campaign[] };
 type Labels = DashboardContent["campaigns"];
-
-/** Subscribers shown before "Show all". */
-const FIRST = 30;
 
 const STATUS_CLASS: Record<Campaign["status"], string> = {
   draft: "bg-subtle text-muted",
@@ -42,25 +41,65 @@ const whenLine = (campaign: Campaign, labels: Labels) =>
       ? fillTemplate(labels.sentAt, { time: formatDateTime(campaign.finishedAt ?? campaign.startedAt ?? "", "en", IST) })
       : fillTemplate(labels.editedAt, { time: formatDateTime(campaign.updatedAt, "en", IST) });
 
-/** The list of everyone who said yes (or later no), each with a switch. */
-function Subscribers({ subscribers, onChange, labels }: { subscribers: Subscriber[]; onChange: (next: Subscriber[]) => void; labels: Labels }) {
+/** The list as loaded for one search (`key`). */
+type SubscriberList = { key: string; rows: Subscriber[]; total: number; yes: number; no: number };
+
+/**
+ * Everyone who said yes (or later no), each with a switch, most recent
+ * change first: searched by the database and read 50 at a time.
+ */
+function Subscribers({ labels }: { labels: Labels }) {
   const { content } = useDashboard();
   const toast = useToast();
   const m = content.clients.marketing;
   const s = labels.subscribers;
   const [query, setQuery] = useState("");
-  const [all, setAll] = useState(false);
+  const [list, setList] = useState<SubscriberList | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
-  const search = useDeferredValue(query.trim().toLowerCase());
-  const subscribed = subscribers.filter((row) => row.subscribed).length;
-  const found = subscribers.filter((row) => !search || row.email.includes(search) || row.name.toLowerCase().includes(search));
-  const shown = all || search ? found : found.slice(0, FIRST);
+  const search = useDebounced(query.trim());
+
+  useEffect(() => {
+    let active = true;
+    loadSubscribersPage({ query: search }).then(
+      (page) => active && setList({ key: search, ...page }),
+      () => undefined,
+    );
+    return () => {
+      active = false;
+    };
+  }, [search]);
+
+  const current = list?.key === search ? list : null;
+
+  const more = async () => {
+    if (!current) return;
+    setLoadingMore(true);
+    try {
+      const page = await loadSubscribersPage({ query: search }, current.rows.length);
+      setList((latest) => (latest?.key === search ? { ...latest, rows: [...latest.rows, ...page.rows] } : latest));
+    } catch {
+      toast({ text: content.common.error, tone: "error" });
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   const toggle = async (row: Subscriber, on: boolean) => {
     setBusy(row.email);
     try {
       await setSubscription(row.email, on);
-      onChange(subscribers.map((item) => (item.email === row.email ? { ...item, subscribed: on, changedBy: "team", changedAt: new Date().toISOString() } : item)));
+      const change = on ? 1 : -1;
+      setList((latest) =>
+        latest
+          ? {
+              ...latest,
+              yes: latest.yes + change,
+              no: latest.no - change,
+              rows: latest.rows.map((item) => (item.email === row.email ? { ...item, subscribed: on, changedBy: "team", changedAt: new Date().toISOString() } : item)),
+            }
+          : latest,
+      );
       toast({ text: fillTemplate(on ? m.savedOn : m.savedOff, { name: row.name || row.email }) });
     } catch {
       toast({ text: content.common.error, tone: "error" });
@@ -69,9 +108,12 @@ function Subscribers({ subscribers, onChange, labels }: { subscribers: Subscribe
     }
   };
 
+  if (!list) return null;
+  const everyone = list.yes + list.no;
+
   return (
-    <Panel title={s.title} text={fillTemplate(s.count, { subscribed, unsubscribed: subscribers.length - subscribed })}>
-      {subscribers.length === 0 ? (
+    <Panel title={s.title} text={fillTemplate(s.count, { subscribed: list.yes.toLocaleString("en-IN"), unsubscribed: list.no.toLocaleString("en-IN") })}>
+      {everyone === 0 ? (
         <p className="mt-3 text-sm text-muted">{s.empty}</p>
       ) : (
         <>
@@ -86,9 +128,9 @@ function Subscribers({ subscribers, onChange, labels }: { subscribers: Subscribe
               className="h-11 w-full rounded-full border border-border bg-bg pl-10 pr-4 text-base text-fg placeholder:text-muted/70 focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent/40"
             />
           </label>
-          {found.length === 0 ? <p className="mt-3 text-sm text-muted">{fillTemplate(s.noMatch, { query })}</p> : null}
+          {current && current.rows.length === 0 ? <p className="mt-3 text-sm text-muted">{fillTemplate(s.noMatch, { query: search })}</p> : null}
           <ul className="mt-2 divide-y divide-border">
-            {shown.map((row) => (
+            {(current?.rows ?? []).map((row) => (
               <li key={row.email} className="flex items-center gap-3 py-2.5">
                 <span className="min-w-0 flex-1">
                   <Link href={`/dashboard/client/?email=${encodeURIComponent(row.email)}`} className="block truncate text-sm font-semibold text-fg hover:text-accent-ink">
@@ -103,11 +145,7 @@ function Subscribers({ subscribers, onChange, labels }: { subscribers: Subscribe
               </li>
             ))}
           </ul>
-          {!all && !search && found.length > FIRST ? (
-            <Button variant="ghost" className="mt-2" onClick={() => setAll(true)}>
-              {fillTemplate(s.more, { count: found.length })}
-            </Button>
-          ) : null}
+          {current ? <LoadMore shown={current.rows.length} total={current.total} more={current.rows.length < current.total} loading={loadingMore} onMore={() => void more()} /> : null}
         </>
       )}
     </Panel>
@@ -130,8 +168,8 @@ export function CampaignsPage() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([loadCampaigns(), loadSubscribers()]).then(
-      ([campaigns, subscribers]) => active && setLoad({ status: "ready", campaigns, subscribers }),
+    loadCampaigns().then(
+      (campaigns) => active && setLoad({ status: "ready", campaigns }),
       () => active && setLoad({ status: "error" }),
     );
     return () => {
@@ -214,7 +252,7 @@ export function CampaignsPage() {
             )}
             <p className="px-1 text-xs text-muted">{c.limit}</p>
           </div>
-          <Subscribers subscribers={load.subscribers} onChange={(subscribers) => setLoad({ ...load, subscribers })} labels={c} />
+          <Subscribers labels={c} />
         </div>
       )}
     </div>

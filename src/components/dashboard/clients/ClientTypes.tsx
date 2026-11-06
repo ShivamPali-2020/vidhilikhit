@@ -56,9 +56,10 @@ export function ClientTypes({ email, name, sessions }: { email: string; name: st
 
   useEffect(() => {
     let active = true;
-    loadClientTypes().then(
+    // The tags, and this client's own (never everyone's).
+    loadClientTypes([email]).then(
       (found) => active && setTypes(found),
-      () => active && setTypes({ tags: [], members: new Map(), loyalty: new Map() }),
+      () => active && setTypes({ tags: [], sizes: new Map(), members: new Map(), loyalty: new Map() }),
     );
     return () => {
       active = false;

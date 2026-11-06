@@ -13,7 +13,7 @@ Built November 2026. Booking and payments: `docs/booking-payments/SKILL.md`; the
 - **One offer per booking: the one that takes most off** (a typed code wins a tie). A code that's valid but beaten says so ("a better offer already applies").
 - **The price is locked on the booking** with a snapshot of the offer (`offer_label`: "Diwali offer · DIWALI", and the whole of it in `offer_details`: name, kind, code, audience, terms, what it took off, `BookedOffer`); later edits to the offer change nothing already booked.
 - **Never a price the client didn't see.** The order carries the total shown (`expectPaise`); if it changed meanwhile (the offer ended or ran out), the backend answers `price_changed` and the pay step shows the new total first.
-- **Limits are held by the database** (`check_offer_limits()`, locking the offer's row): total uses (`max_uses`) and uses per client (`per_client`, by email). A booking uses its offer while held (hold not run out), waiting, confirmed, done or a no-show; declined, expired, cancelled and refunded ones give it back.
+- **Limits are held by the database** (`check_offer_limits()`, locking the offer's row): total uses (`max_uses`) and uses per client (`per_client`, by email). A booking uses its offer while held (hold not run out), waiting, confirmed, done or a no-show; declined, expired, cancelled and refunded ones give it back. The quote counts uses the same way in the database (`offer_use_counts()`; any number of them, `docs/supabase/SKILL.md` → Lists at scale).
 - **Refunds come from what was paid.** `payments.amount_paise` is what the gateway charged; every refund, the late-cancellation share and the "Refund" panel follow it.
 - Prices are whole rupees; a percentage rounds to the rupee, then its cap ("at most ₹600") applies. What's left is free or at least ₹1 (`src/lib/offers/pricing.ts`, shared by the backend, the website and the dashboard).
 
@@ -25,7 +25,7 @@ Built November 2026. Booking and payments: `docs/booking-payments/SKILL.md`; the
 | **Code** (`kind = code`) | The client types it at the pay step (any case; spaces dropped), or a link fills it in (`?code=DIWALI` on any page: kept for the visit). Default one use per client. |
 | Everyone (`all`) | Anyone. Only these can show in the banner. |
 | New clients (`new`) | No earlier booking with that email that went through (waiting, confirmed, done, no-show; paid, free or paid to Siddhesh). |
-| Loyal (`loyal`) | `loyalEmails` (`src/lib/clients/loyalty.ts`), with owners' choices. |
+| Loyal (`loyal`) | 10 sessions held or an owner's choice (`src/lib/clients/loyalty.ts`); the quote asks the database for this one client (`client_is_loyal()`). |
 | A tag (`tag`) | `client_tag_members` (e.g. Family). |
 | Hand-picked (`chosen`) | The emails ticked. |
 
@@ -62,11 +62,11 @@ When it's less than the order asked, `payments.amount_paise` becomes what was ch
 
 ## Dashboard (owners)
 
-**Offers** (`/dashboard/offers/`, under Bookings after Campaigns): Running (paused too), Coming up, Ended (used up and archived too); each with its discount, consultations, who, until when, uses ("3 of 50 used") and money ("₹1,500 off · ₹8,397 paid").
+**Offers** (`/dashboard/offers/`, under Bookings after Campaigns): Running (paused too), Coming up, Ended (used up and archived too); each with its discount, consultations, who, until when, uses ("3 of 50 used") and money ("₹1,500 off · ₹8,397 paid"), added up by the database (`offer_usage()`).
 
 **One offer** (`/dashboard/offer/?id=…`, `?new=1`): name; Sale or Code (Make one: from the name, e.g. "DIWALIOFFER-7K2Q"); percentage (optional cap) or amount, with every consultation's new price ("Free" when it reaches ₹0); every consultation or some; who; start and optional end (India time); limits; the banner (everyone only); Paused. Beside it: the website's own card with the sale, the link to share (Copy, WhatsApp) for codes, and how it did. A used offer is **ended and archived** (its code is free again); an unused one deleted. Saved with the save bar. A note warns when another sale overlaps (the bigger applies) and about gateways' own offers.
 
-Booking pages show Price / Offer / Offer when paying / Paid to owners, then **Coupons used** (`offers/OffersUsed.tsx`): our offer in full (the code typed, with Copy, or how it applied by itself; its terms and who it was for; what it took off; Open the offer) and the gateway's (its title, kind, description, code, what it took off or the cashback, its id there with Copy, where to find it). The team sees the offers' names only. The bookings list shows a coupon chip and finds bookings by a coupon's name or code; an offer's page lists **Who used it** (`OfferBookings.tsx`). Offers are straight to Supabase under row-level security (owners only, `src/lib/dashboard/offers-data.ts`).
+Booking pages show Price / Offer / Offer when paying / Paid to owners, then **Coupons used** (`offers/OffersUsed.tsx`): our offer in full (the code typed, with Copy, or how it applied by itself; its terms and who it was for; what it took off; Open the offer) and the gateway's (its title, kind, description, code, what it took off or the cashback, its id there with Copy, where to find it). The team sees the offers' names only. The bookings list shows a coupon chip and finds bookings by a coupon's name or code; an offer's page lists **Who used it** (`OfferBookings.tsx`, six first, then a page at a time). Offers are straight to Supabase under row-level security (owners only, `src/lib/dashboard/offers-data.ts`).
 
 ## Tests
 

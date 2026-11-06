@@ -103,7 +103,10 @@
     "dismiss": "Dismiss",
     "error": "That didn't work. Please try again.",
     "retry": "Try again",
-    "leave": "You have unsaved changes. Leave without saving them?"
+    "leave": "You have unsaved changes. Leave without saving them?",
+    "loadMore": "Load more",
+    "loadingMore": "Loading…",
+    "showing": "Showing {shown} of {total}"
   },
   "gate": {
     "checking": "Checking your access…",
@@ -732,7 +735,6 @@
       "search": "Search subscribers",
       "empty": "Nobody has said yes yet. Clients can tick the box when they book, or on their account page.",
       "noMatch": "No subscribers match “{query}”.",
-      "more": "Show all {count}",
       "how": {
         "booking": "Said yes when booking",
         "account": "Changed on their account page",
@@ -778,13 +780,12 @@
         "show": "Show",
         "everyone": "Everyone ({count})",
         "chosen": "Ticked ({count})",
-        "chooseAll": "Tick all {count} shown",
+        "chooseAll": "Tick everyone matching",
         "clear": "Untick all",
         "none": "No clients yet.",
         "noneChosen": "Nobody ticked yet.",
         "noMatch": "No clients match “{query}”.",
-        "more": "{count} more. Search to find them.",
-        "pick": "Choose {name}",
+          "pick": "Choose {name}",
         "noHint": "Unsubscribed, so they can't be emailed",
         "answers": {
           "yes": "Said yes",
@@ -1158,9 +1159,7 @@
         "title": "Who used it",
         "empty": "No bookings with it yet.",
         "paid": "paid {amount}",
-        "free": "free",
-        "all": "Show all {count}",
-        "fewer": "Show fewer"
+        "free": "free"
       },
       "save": "Save offer",
       "saved": "Offer saved. The website shows it within a minute.",
