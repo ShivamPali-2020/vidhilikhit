@@ -1,9 +1,9 @@
 "use client";
 
 import { Loader2, MapPin } from "lucide-react";
-import { useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { fillTemplate } from "@/lib/format";
-import { loadPlaces, placeTimeZones, searchPlaces, type PlaceMatch } from "@/lib/astro/places";
+import { loadPlaces, mergeMatches, placeTimeZones, searchPlaces, searchVillages, villageFileFor, type PlaceMatch } from "@/lib/astro/places";
 import { cn } from "@/lib/utils/cn";
 import type { GeoPlace, UiDictionary } from "@/types";
 import { fieldClass, hintClass, labelClass } from "../form/styles";
@@ -33,8 +33,10 @@ const browserZones = (): string[] => {
 };
 
 /**
- * Birth-place field: a combobox over the bundled city list, with a fallback
- * to typing coordinates and a time zone. The list downloads on first focus.
+ * Birth-place field: a combobox over the bundled place lists, with a fallback
+ * to typing coordinates and a time zone. The main list (towns and cities)
+ * downloads on first focus; India's villages come in from a small file once
+ * three letters are typed.
  * Keyboard: ↑/↓ move, Enter chooses, Escape closes.
  */
 export function PlaceSearch({ id, value, onChange, labels, invalid, label }: PlaceSearchProps) {
@@ -61,7 +63,23 @@ export function PlaceSearch({ id, value, onChange, labels, invalid, label }: Pla
       .catch(() => setStatus("error"));
   };
 
-  const matches: PlaceMatch[] = useMemo(() => (file && !value ? searchPlaces(file, query) : []), [file, query, value]);
+  const towns = useMemo(() => (file && !value ? searchPlaces(file, query) : []), [file, query, value]);
+  // Villages for what's typed now (their file loads in the background; a failed one just adds none).
+  const [villages, setVillages] = useState<{ query: string; matches: PlaceMatch[] | null }>({ query: "", matches: [] });
+  const villageKey = file && !value ? villageFileFor(file.shards, query) : null;
+  useEffect(() => {
+    if (!file || !villageKey) return;
+    let active = true;
+    searchVillages(file, query).then(
+      (found) => active && setVillages({ query, matches: found }),
+      () => active && setVillages({ query, matches: [] }),
+    );
+    return () => {
+      active = false;
+    };
+  }, [file, query, villageKey]);
+  const villagesNow = villageKey && villages.query === query ? villages.matches : villageKey ? null : [];
+  const matches: PlaceMatch[] = mergeMatches(towns, villagesNow ?? []);
 
   const choose = (match: PlaceMatch) => {
     onChange({ name: match.name, latitude: match.latitude, longitude: match.longitude, timeZone: match.timeZone });
@@ -117,7 +135,7 @@ export function PlaceSearch({ id, value, onChange, labels, invalid, label }: Pla
   const message =
     status === "error"
       ? labels.placeError
-      : status === "loading" && query.trim().length >= 2
+      : (status === "loading" || (villagesNow === null && matches.length === 0)) && query.trim().length >= 2
         ? labels.placeLoading
         : showList && status === "ready" && matches.length === 0
           ? labels.placeEmpty
@@ -256,7 +274,10 @@ export function PlaceSearch({ id, value, onChange, labels, invalid, label }: Pla
                 onMouseEnter={() => setActive(index)}
                 className="cursor-pointer rounded-xl px-3 py-2.5 aria-selected:bg-subtle"
               >
-                <span className="block font-medium text-fg">{match.city}</span>
+                <span className="block font-medium text-fg">
+                  {match.city}
+                  {match.also ? <span className="font-normal text-muted"> ({match.also})</span> : null}
+                </span>
                 <span className="block text-xs text-muted">{match.region}</span>
               </li>
             ))}

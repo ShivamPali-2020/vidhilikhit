@@ -35,7 +35,7 @@ Browser ──► Cloudflare (static files from `out/`)
 | `src/types/` | Every shared TypeScript type, one file per domain, re-exported from `src/types/index.ts`. |
 | `supabase/functions/` | The backend (`api/index.ts` entry + `_shared/` code). |
 | `supabase/migrations/`, `supabase/tests/` | Database schema and its row-level security tests (PGlite, in `npm test`). See `docs/supabase/SKILL.md`. |
-| `public/` | Static files copied as-is: `sw.js` (the app's service worker), `app/` (app icons), `brand/` (logo sprite), `images/` (pre-optimised photos), `og/` (share image), `data/places-v1.json` (birth places), `_headers`, `_redirects` (old Wix URLs). |
+| `public/` | Static files copied as-is: `sw.js` (the app's service worker), `app/` (app icons), `brand/` (logo sprite), `images/` (pre-optimised photos), `og/` (share image), `data/places-v2.json` and `data/places-v2/` (birth places: the main list and India's village files, `scripts/build-places.mjs`), `_headers`, `_redirects` (old Wix URLs). |
 | `scripts/` | `content.mjs` (fetches the published content before builds; npm runs it) and one-off scripts run by hand (`build-places.mjs`, `build-phone-countries.mjs`, `build-app-icons.mjs`, `vapid-keys.mjs`). |
 | `src/generated/` | Git-ignored output of `scripts/content.mjs`: `published.json` (every published document; server code only, via `src/lib/content/published.ts`) and `site.json` (business details; `site.config.ts` imports it). Empty `{}` when building from the seed. |
 | `docs/` | These skills + `PLAN.md`. |

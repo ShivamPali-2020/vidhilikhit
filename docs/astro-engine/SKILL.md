@@ -32,7 +32,7 @@ Pure TypeScript in `src/lib/astro/`, built on `astronomy-engine` (MIT). Runs in 
 | `rashifal.ts`, `rashifal-periods.ts`, `rashifal-words.ts` | Generator (below) |
 | `rashifal-build.ts` / `rashifal-live.ts` | Build-time readings (cached per period and language) / in-browser refresh |
 | `rashi-finder.ts` | `findMoonRashi(date, time \| null, timeZone)`: the Moon sign (rashi) at birth; without a time, the whole day: one rashi, or both and the minute the Moon changed sign (bisection). "Find my rashi" on the Rashifal page |
-| `places.ts` | Birth-place search over `public/data/places-v1.json` |
+| `places.ts` | Birth-place search over `public/data/places-v2.json` and India's village files (`places-v2/`) |
 | `birth-link.ts` | Birth details ↔ URL hash (`n d t p la lo z`, with a prefix for two people) |
 | `names.ts` | Tithi/paksha/month display names |
 
@@ -60,7 +60,11 @@ Pages bake the build day's readings; `useLiveRashifal` recalculates in the brows
 
 ## Birth places
 
-`scripts/build-places.mjs` turns GeoNames dumps (CC BY 4.0, credited in the footer) into `public/data/places-v1.json`: every Indian place over 1,000 people, neighbouring-country towns over 15,000, world cities over 100,000 (≈ 13,400 places, ~157 KB compressed). Fields: name, Devanagari name (search alias), region, lat/lon (2 decimals), IANA zone. Downloaded on first focus of a place field; Indian places rank first. Manual latitude/longitude/time-zone entry is the fallback.
+`scripts/build-places.mjs` turns GeoNames dumps (CC BY 4.0, credited in the footer; `IN.zip`, `cities1000.zip`, admin codes; rebuilt 2026-11-07) into:
+- `public/data/places-v2.json`, the main list (≈ 22,300 rows, ~310 KB compressed), downloaded on first focus of a place field: every Indian town with a known population, every seat (state, district, taluka towns) and every taluka (GeoNames has some towns, like Aundha Nagnath, only as their taluka), neighbouring-country towns over 15,000 and world cities over 100,000, by population. Indian towns of 10,000+ are also listed under their other English names (`own` names the place: "Chandrapur (Chanda)", "Bombay (Mumbai)", Chhatrapati Sambhajinagar for Aurangabad). Fields: name, Devanagari name (search alias), region (district, state, country for India), lat/lon (2 decimals), IANA zone, the place's own name for another name; `shards` lists the village files.
+- `public/data/places-v2/<letters>.json`: India's other ≈ 459,000 villages and localities, one file per first two letters (up to four where a file would pass 4,000 places; ≈ 1,260 files, the largest ~72 KB compressed), fetched once a search has three letters (`villageFileFor`).
+
+The search shows towns that start with the query (or have a word that does), then villages that start with it, then towns that only contain it (`mergeMatches`); Indian places rank first, and a district equal to the town's name is left out of the region line. Manual latitude/longitude/time-zone entry is the fallback.
 
 ## Tool building blocks (`src/components/common/astro/`)
 

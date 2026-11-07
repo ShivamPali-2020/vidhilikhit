@@ -28,7 +28,7 @@
 /og/*
   Cache-Control: public, max-age=86400
 
-# Birth-place list for the free tools; versioned in its name (places-v1), so a week is safe.
+# Birth-place lists for the free tools (places-v2.json and the village files in places-v2/); versioned in their names, so a week is safe.
 /data/*
   Cache-Control: public, max-age=604800
 
