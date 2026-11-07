@@ -67,8 +67,9 @@ export function TimeRangeFields({
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-[1.3fr_1fr_1fr]">
-        <div className="col-span-2 sm:col-span-1">
+      {/* The date on its own row: the browser's date and time fields don't shrink much, and the sheet is narrow. */}
+      <div className="grid grid-cols-2 gap-3">
+        <div className="col-span-2 min-w-0">
           <label htmlFor={`${id}-date`} className={labelClass}>
             {labels.date}
           </label>
@@ -79,10 +80,10 @@ export function TimeRangeFields({
             disabled={keepStart}
             value={value.date}
             onChange={(event) => onChange({ ...value, date: event.target.value })}
-            className={cn(fieldClass, "mt-1.5 disabled:opacity-60 dark:[color-scheme:dark]")}
+            className={cn(fieldClass, "min-w-0 disabled:opacity-60 dark:[color-scheme:dark]")}
           />
         </div>
-        <div>
+        <div className="min-w-0">
           <label htmlFor={`${id}-start`} className={labelClass}>
             {labels.start}
           </label>
@@ -98,10 +99,10 @@ export function TimeRangeFields({
               const after = rangeFromFields(value.date, event.target.value, value.end);
               onChange(before && after ? { ...value, start: event.target.value, end: clockOf(after.start + (before.end - before.start)) } : { ...value, start: event.target.value });
             }}
-            className={cn(fieldClass, "mt-1.5 disabled:opacity-60 dark:[color-scheme:dark]")}
+            className={cn(fieldClass, "min-w-0 disabled:opacity-60 dark:[color-scheme:dark]")}
           />
         </div>
-        <div>
+        <div className="min-w-0">
           <label htmlFor={`${id}-end`} className={labelClass}>
             {labels.end}
           </label>
@@ -111,7 +112,7 @@ export function TimeRangeFields({
             step={300}
             value={value.end}
             onChange={(event) => onChange({ ...value, end: event.target.value })}
-            className={cn(fieldClass, "mt-1.5 dark:[color-scheme:dark]")}
+            className={cn(fieldClass, "min-w-0 dark:[color-scheme:dark]")}
           />
         </div>
       </div>

@@ -298,7 +298,7 @@ export const dashboardSchema = z.object({
       busyEventText: text,
       busyNeedsGoogle: text,
       for: text,
-      durations: z.object({ "30": text, "60": text, "120": text, rest: text, day: text }),
+      durations: z.object({ "30": text, "60": text, "120": text, rest: text, day: text, custom: text }),
       what: text,
       whatPlaceholder: text,
       note: text,

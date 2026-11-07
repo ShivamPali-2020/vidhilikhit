@@ -85,7 +85,7 @@ export function CalendarSheet({
       aria-label={title}
       className="fixed inset-x-0 bottom-0 top-auto m-0 max-h-none w-full max-w-none border-0 bg-transparent p-0 text-fg backdrop:bg-brand-indigo/45 backdrop:backdrop-blur-[3px] sm:inset-0 sm:m-auto sm:h-fit sm:max-w-md"
     >
-      <div className="max-h-[88dvh] overflow-y-auto rounded-t-[1.75rem] border-t border-border bg-bg px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-30px_80px_-40px_rgb(var(--c-primary)/0.6)] motion-safe:animate-sheet-up sm:rounded-[1.75rem] sm:border sm:p-6 sm:motion-safe:animate-rise">
+      <div className="max-h-[88dvh] overflow-y-auto overflow-x-hidden rounded-t-[1.75rem] border-t border-border bg-bg px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-30px_80px_-40px_rgb(var(--c-primary)/0.6)] motion-safe:animate-sheet-up sm:rounded-[1.75rem] sm:border sm:p-6 sm:motion-safe:animate-rise">
         <span aria-hidden className="mx-auto block h-1.5 w-10 rounded-full bg-border sm:hidden" />
         <div className="mt-3 flex items-start gap-3 sm:mt-0">
           <span className={cn("grid size-11 shrink-0 place-items-center rounded-2xl bg-brand-indigo text-brand-gold", iconClass)}>

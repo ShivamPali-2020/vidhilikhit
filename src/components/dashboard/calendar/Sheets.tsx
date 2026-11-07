@@ -293,12 +293,13 @@ export function StackSheet({
 }
 
 type SlotChoice = "menu" | "off" | "busy";
-type Duration = "30" | "60" | "120" | "rest" | "day";
+type Duration = "30" | "60" | "120" | "rest" | "day" | "custom";
 
 /**
  * An empty time tapped: how it stands (inside the hours, free, busy in
  * Google), then New booking (that time filled in), Time off, or a busy event
- * saved to Google Calendar.
+ * saved to Google Calendar: for a quick length, or Custom (any date, start
+ * and end, up to a day).
  */
 export function SlotSheet({
   date,
@@ -331,17 +332,28 @@ export function SlotSheet({
   const start = instantAt(date, minutes);
   const startsAt = new Date(start).toISOString();
   const dayEnd = instantAt(addDays(date, 1), 0);
-  const end = duration === "rest" || duration === "day" ? dayEnd : Math.min(dayEnd, start + Number(duration) * 60_000);
+  const quickEnd = duration === "rest" || duration === "day" || duration === "custom" ? dayEnd : Math.min(dayEnd, start + Number(duration) * 60_000);
+  const [now] = useState(() => Date.now());
+  const [draft, setDraft] = useState<RangeDraft>(() => draftOf(start, start + 60 * 60_000));
+  const custom = duration === "custom" ? rangeFromFields(draft.date, draft.start, draft.end) : null;
+  const from = custom ? custom.start : duration === "day" ? instantAt(date, 0) : start;
+  const end = custom ? custom.end : quickEnd;
+  const trouble = custom ? rangeProblem(custom, now, labels.edit, { keepStart: true, maxMinutes: 24 * 60 }) : null;
+  const pick = (next: Duration) => {
+    // Custom starts from what was picked, to adjust from there.
+    if (next === "custom" && duration !== "custom") setDraft(draftOf(from, end));
+    setDuration(next);
+  };
 
   const save = async () => {
     setSaving(true);
     try {
       if (choice === "off") {
         const allDay = duration === "day";
-        await addTimeOff({ startsAt: new Date(allDay ? instantAt(date, 0) : start).toISOString(), endsAt: new Date(end).toISOString(), allDay, note: title.trim() });
+        await addTimeOff({ startsAt: new Date(from).toISOString(), endsAt: new Date(end).toISOString(), allDay, note: title.trim() });
         toast({ text: sl.timeOffAdded });
       } else {
-        await api.addBusyEvent({ title: title.trim(), startsAt: new Date(duration === "day" ? instantAt(date, 0) : start).toISOString(), endsAt: new Date(end).toISOString() }, token);
+        await api.addBusyEvent({ title: title.trim(), startsAt: new Date(from).toISOString(), endsAt: new Date(end).toISOString() }, token);
         toast({ text: sl.busyAdded });
       }
       onChanged();
@@ -409,10 +421,20 @@ export function SlotSheet({
               className="mt-2"
               label={sl.for}
               value={duration}
-              onChange={setDuration}
-              choices={(["30", "60", "120", "rest", "day"] as const).map((value) => ({ value, label: sl.durations[value] }))}
+              onChange={pick}
+              choices={(["30", "60", "120", "rest", "day", "custom"] as const).map((value) => ({ value, label: sl.durations[value] }))}
             />
           </div>
+          {duration === "custom" ? (
+            <div className="space-y-2">
+              <TimeRangeFields value={draft} onChange={setDraft} labels={labels.edit} />
+              {trouble ? (
+                <p role="alert" className="text-sm font-medium text-rose-700 dark:text-rose-300">
+                  {trouble}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
           <div>
             <label htmlFor="slot-title" className={labelClass}>
               {choice === "busy" ? sl.what : sl.note}
@@ -420,14 +442,14 @@ export function SlotSheet({
             <input id="slot-title" value={title} onChange={(event) => setTitle(event.target.value)} maxLength={choice === "busy" ? 120 : 200} placeholder={choice === "busy" ? sl.whatPlaceholder : ""} className={cn(fieldClass, "mt-1.5")} />
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Button type="submit" disabled={saving || (choice === "busy" && !title.trim())}>
+            <Button type="submit" disabled={saving || (choice === "busy" && !title.trim()) || (duration === "custom" && (!custom || Boolean(trouble)))}>
               {saving ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Check className="size-4" aria-hidden />}
               {sl.save}
             </Button>
             <Button type="button" variant="ghost" onClick={() => setChoice("menu")}>
               {sl.back}
             </Button>
-            <span className="text-xs text-muted">{rangeLabel(duration === "day" ? instantAt(date, 0) : start, end)}</span>
+            {duration === "custom" ? null : <span className="text-xs text-muted">{rangeLabel(from, end)}</span>}
           </div>
         </form>
       )}

@@ -329,7 +329,8 @@
         "60": "1 hour",
         "120": "2 hours",
         "rest": "Rest of the day",
-        "day": "Whole day"
+        "day": "Whole day",
+        "custom": "Custom"
       },
       "what": "What is it?",
       "whatPlaceholder": "Puja at the temple",
