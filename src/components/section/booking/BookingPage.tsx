@@ -1,11 +1,11 @@
-import { Clock, ShieldCheck, Video } from "lucide-react";
+import { Clock, Layers, ShieldCheck, Video } from "lucide-react";
 import { Breadcrumbs } from "@/components/common/Breadcrumbs";
 import { Container } from "@/components/common/Container";
 import { Eyebrow } from "@/components/common/Eyebrow";
 import { OfferPrice } from "@/components/common/offers/OfferPrice";
 import { ServiceIcon } from "@/components/common/ServiceIcon";
 import { StarField } from "@/components/common/StarField";
-import { formatDuration, whatsappHref } from "@/lib/booking";
+import { comboChecklist, formatDuration, whatsappHref } from "@/lib/booking";
 import { fillTemplate, formatInr } from "@/lib/format";
 import type { Breadcrumbs as BreadcrumbsData, Locale, Service, UiDictionary } from "@/types";
 import type { BookingContent } from "./booking.schema";
@@ -28,7 +28,7 @@ export function BookingPage({ service, content, breadcrumbs, locale, dict }: Boo
   const price = formatInr(service.priceInr, locale);
   const duration = formatDuration(service.durationMinutes, dict);
   const help = whatsappHref(
-    fillTemplate(dict.booking.whatsappMessage, { service: service.name, duration, price }),
+    [fillTemplate(dict.booking.whatsappMessage, { service: service.name, duration, price }), comboChecklist(service, locale, dict)].filter(Boolean).join(" "),
   );
 
   return (
@@ -63,6 +63,12 @@ export function BookingPage({ service, content, breadcrumbs, locale, dict }: Boo
                 <Clock className="size-4 text-accent-ink" aria-hidden />
                 {duration}
               </li>
+              {service.combo ? (
+                <li className="inline-flex items-center gap-1.5 rounded-full bg-brand-indigo px-3 py-1.5 font-semibold text-brand-gold">
+                  <Layers className="size-4" aria-hidden />
+                  {dict.services.combo.badge} · {fillTemplate(dict.services.combo.consultations, { count: service.combo.consultations })}
+                </li>
+              ) : null}
               <li className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1.5 text-fg">
                 <Video className="size-4 text-accent-ink" aria-hidden />
                 {content.summary.online}
@@ -83,6 +89,7 @@ export function BookingPage({ service, content, breadcrumbs, locale, dict }: Boo
               durationMinutes: service.durationMinutes,
               priceInr: service.priceInr,
               asks: service.asks,
+              ...(service.combo ? { combo: service.combo } : {}),
             }}
             content={content}
             formLabels={dict.tools.form}

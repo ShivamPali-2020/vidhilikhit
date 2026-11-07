@@ -13,7 +13,7 @@ type SaleBookLinkProps = ComponentProps<typeof ButtonLink> & {
    * runs the message names the offer and its price (`ui.json` →
    * `booking.whatsappOffer`).
    */
-  sale: { slug: string; priceInr: number; service: string; duration: string; template: string; free: string; locale: Locale };
+  sale: { slug: string; priceInr: number; service: string; duration: string; template: string; free: string; locale: Locale; extra?: string };
 };
 
 /** A consultation's Book button; on WhatsApp during a sale, its message asks for the offer price. */
@@ -29,5 +29,6 @@ export function SaleBookLink({ sale: info, href, ...props }: SaleBookLinkProps) 
           was: formatInr(info.priceInr, info.locale),
         })
       : null;
-  return <ButtonLink href={message ? whatsappHref(message) : href} {...props} />;
+  // A combo's message ends with the details to send.
+  return <ButtonLink href={message ? whatsappHref(info.extra ? `${message} ${info.extra}` : message) : href} {...props} />;
 }

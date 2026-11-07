@@ -1,4 +1,4 @@
-import type { OfferLabels, ServiceCategory, ServiceIconName } from "@/types";
+import type { OfferLabels, ServiceCategory, ServiceIconName, UiDictionary } from "@/types";
 
 /** Everything a consultation card shows, already formatted (safe to send to the browser). */
 export type ConsultationCardData = {
@@ -14,7 +14,23 @@ export type ConsultationCardData = {
   price: string;
   duration: string;
   bookHref: string;
-  detailHref: string;
+  /** Its own page; null for a combo (everything is on the card). */
+  detailHref: string | null;
+  /** A combo: how many consultations, "Worth"/"Save" and its ribbon, already in words. */
+  combo?: ComboCardInfo;
+  /** Added to the WhatsApp booking message: a combo's "Details to send: …". */
+  whatsappExtra?: string;
+};
+
+/** What a combo's card shows besides a consultation's, already formatted. */
+export type ComboCardInfo = {
+  /** "3 consultations". */
+  consultations: string;
+  /** "Worth ₹12,497" and "Save ₹2,498", when its Worth is above the price (hidden while a sale shows). */
+  worth: string | null;
+  save: string | null;
+  /** A short ribbon ("Most loved"). */
+  ribbon: string | null;
 };
 
 /** Labels the interactive part needs, from `ui.json` → `services` and `services.json` → `categories`. */
@@ -30,4 +46,6 @@ export type ConsultationLabels = {
   offers: OfferLabels;
   /** The WhatsApp message while a sale runs (`ui.json` → `booking.whatsappOffer`). */
   whatsappOffer: string;
+  /** Combos' badge, "What's included" and their filter chip (`ui.json` → `services.combo`). */
+  combo: Pick<UiDictionary["services"]["combo"], "badge" | "included" | "filter">;
 };

@@ -33,6 +33,7 @@ const booking = (id: string, time: string, status: DashboardBooking["status"] = 
     partner: null,
     address: "",
     question: "",
+    combo: null,
     payment: null,
   };
 };

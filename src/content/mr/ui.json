@@ -140,7 +140,15 @@
     "filter": "जीवनाच्या क्षेत्रानुसार सल्ला निवडा",
     "about": "या सल्ल्याविषयी",
     "related": "हेही पाहा",
-    "allConsultations": "सर्व सल्ला सेवा"
+    "allConsultations": "सर्व सल्ला सेवा",
+    "combo": {
+      "badge": "कॉम्बो",
+      "consultations": "{count} सल्ले",
+      "worth": "एकूण मूल्य {worth}",
+      "save": "{amount} ची बचत",
+      "included": "यात काय समाविष्ट आहे",
+      "filter": "कॉम्बो"
+    }
   },
   "offers": {
     "regular": "नेहमीचे शुल्क",
@@ -161,7 +169,8 @@
   "booking": {
     "whatsappMessage": "नमस्कार सिद्धेशजी, मला {service} ({duration}, {price}) बुक करायचे आहे. कृपया उपलब्ध वेळ कळवा.",
     "whatsappOffer": "नमस्कार सिद्धेशजी, मला {offer} सह {service} ({duration}) बुक करायचे आहे: {was} ऐवजी {price}. कृपया उपलब्ध वेळ कळवा.",
-    "general": "नमस्कार सिद्धेशजी, मला सल्ल्याबद्दल माहिती हवी आहे."
+    "general": "नमस्कार सिद्धेशजी, मला सल्ल्याबद्दल माहिती हवी आहे.",
+    "whatsappChecklist": "पाठवायचे तपशील: {fields}."
   },
   "reviews": {
     "sample": "नमुना",

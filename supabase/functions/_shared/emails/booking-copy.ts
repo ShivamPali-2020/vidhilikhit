@@ -18,6 +18,9 @@ export type BookingEmailCopy = {
     partner: string;
     property: string;
     question: string;
+    /** A combo booking: the label, and "{count} consultations in one sitting". */
+    combo: string;
+    comboCount: string;
     confirmBy: string;
     /** The amount line of a free session. */
     free: string;
@@ -195,6 +198,8 @@ export const BOOKING_COPY = {
       partner: "Partner's birth details",
       property: "Property address",
       question: "Question",
+      combo: "Combo",
+      comboCount: "{count} consultations in one sitting",
       confirmBy: "Confirm by",
       free: "Free",
       offer: "Offer",
@@ -372,6 +377,8 @@ export const BOOKING_COPY = {
       partner: "साथी का जन्म विवरण",
       property: "संपत्ति का पता",
       question: "प्रश्न",
+      combo: "कॉम्बो",
+      comboCount: "एक ही बैठक में {count} परामर्श",
       confirmBy: "पुष्टि की समय-सीमा",
       free: "निःशुल्क",
       offer: "ऑफ़र",
@@ -550,6 +557,8 @@ export const BOOKING_COPY = {
       partner: "जोडीदाराचा जन्म तपशील",
       property: "मालमत्तेचा पत्ता",
       question: "प्रश्न",
+      combo: "कॉम्बो",
+      comboCount: "एकाच बैठकीत {count} सल्ले",
       confirmBy: "पुष्टीची अंतिम वेळ",
       free: "मोफत",
       offer: "ऑफर",

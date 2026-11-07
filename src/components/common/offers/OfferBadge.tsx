@@ -10,6 +10,8 @@ import type { SaleView } from "./OfferPrice";
 
 type OfferBadgeProps = {
   slug: string;
+  /** A combo (a code for combos only shows on combos, one for single consultations only not). */
+  combo?: boolean;
   priceInr: number;
   locale: Locale;
   labels: OfferLabels;
@@ -24,7 +26,7 @@ type OfferBadgeProps = {
  * filled pill with a light crossing it now and then; nothing when no offer
  * applies. Like `OfferPrice`, it appears once the page has loaded.
  */
-export function OfferBadge({ slug, priceInr, locale, labels, className, sale: given }: OfferBadgeProps) {
+export function OfferBadge({ slug, combo = false, priceInr, locale, labels, className, sale: given }: OfferBadgeProps) {
   const offers = useLiveOffers();
   const regular = priceInr * 100;
   const live = given === undefined ? saleOf(offers, slug) : null;
@@ -33,7 +35,7 @@ export function OfferBadge({ slug, priceInr, locale, labels, className, sale: gi
       ? given && savingWords(regular, given.pricePaise, null, labels, locale)
       : live
         ? savingWords(regular, live.pricePaise, live.offer.discount, labels, locale)
-        : codeWords(offers, slug, regular, labels, locale);
+        : codeWords(offers, slug, regular, labels, locale, combo);
   if (!words) return null;
 
   return (

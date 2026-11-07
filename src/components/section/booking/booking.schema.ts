@@ -73,6 +73,12 @@ export const bookingSchema = z.object({
     notePlaceholder: text,
     required: text,
     fromSaved: text,
+    /** A combo's form (Siddhesh's own questions). */
+    comboHint: text,
+    optional: text,
+    /** An accordion section's progress: "{done} of {total} filled". */
+    filled: text,
+    comboEmpty: text,
   }),
   contact: z.object({
     title: text,

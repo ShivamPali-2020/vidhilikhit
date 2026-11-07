@@ -1,10 +1,12 @@
 import { bookingAsks, serviceCategories, serviceIcons } from "../../config/services.config.ts";
-import type { BookingAsks, ServiceCategory, ServiceConfig, ServiceIconName } from "../../types/service.ts";
+import type { BookingAsks, ComboConfig, ServiceCategory, ServiceConfig, ServiceIconName } from "../../types/service.ts";
+import { cleanCombo } from "../combos/combo.ts";
 
 /**
  * Consultation changes from the dashboard (content store key `services`) laid
  * over `services.config.ts`: prices, lengths, order, visibility, featured,
- * life areas, what the form asks for, and new consultations. Every field is
+ * life areas, what the form asks for, and new consultations and combos
+ * (`combo`: only on ones added here, never on the seed's). Every field is
  * checked; anything that doesn't make sense is ignored, so a bad edit can't
  * break the site or the price the backend charges.
  *
@@ -22,6 +24,8 @@ export type ServiceOverride = {
   asks?: BookingAsks;
   /** Hidden from the site and not bookable (bookings already made stay). */
   hidden?: boolean;
+  /** A combo (only on consultations added in the dashboard). */
+  combo?: ComboConfig;
 };
 
 /** The `services` document. */
@@ -59,6 +63,8 @@ const cleanOverride = (raw: unknown): ServiceOverride => {
   if (typeof raw.featured === "boolean") override.featured = raw.featured;
   if (oneOf(bookingAsks, raw.asks)) override.asks = raw.asks;
   if (typeof raw.hidden === "boolean") override.hidden = raw.hidden;
+  const combo = cleanCombo(raw.combo);
+  if (combo) override.combo = combo;
   return override;
 };
 
@@ -77,19 +83,22 @@ export const cleanServicesDoc = (raw: unknown): ServicesDoc => {
   return doc;
 };
 
-/** A new consultation has every field it needs. */
-const complete = (slug: string, override: ServiceOverride): ServiceConfig | null =>
-  override.durationMinutes !== undefined && override.priceInr !== undefined && override.categories && override.icon && override.asks
+/** A new consultation has every field it needs (a combo's form type is its own form, so `asks` doesn't matter for it). */
+const complete = (slug: string, override: ServiceOverride): ServiceConfig | null => {
+  const asks = override.asks ?? (override.combo ? "question" : undefined);
+  return override.durationMinutes !== undefined && override.priceInr !== undefined && override.categories && override.icon && asks
     ? {
         slug,
         durationMinutes: override.durationMinutes,
         priceInr: override.priceInr,
         categories: override.categories,
         icon: override.icon,
-        asks: override.asks,
+        asks,
         ...(override.featured ? { featured: true } : {}),
+        ...(override.combo ? { combo: override.combo } : {}),
       }
     : null;
+};
 
 /**
  * Every consultation with the changes applied, in display order, hidden ones
@@ -100,6 +109,8 @@ export const applyServiceChanges = (base: readonly ServiceConfig[], raw: unknown
   const items = doc.items ?? {};
   const known = base.map((service): LiveService => {
     const { hidden = false, ...change } = items[service.slug] ?? {};
+    // The seed's consultations are never combos.
+    delete change.combo;
     return { ...service, ...change, hidden };
   });
   const added = Object.entries(items)

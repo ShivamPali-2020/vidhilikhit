@@ -4,10 +4,12 @@ import { Check, Loader2 } from "lucide-react";
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { BirthFields, completeBirth, emptyBirth, type BirthDraft } from "@/components/common/astro/BirthFields";
 import { Button } from "@/components/common/Button";
+import { answersFrom, ComboFields, type ComboDraft } from "@/components/common/combo/ComboFields";
 import { PhoneField } from "@/components/common/form/PhoneField";
 import { fieldClass, hintClass, labelClass } from "@/components/common/form/styles";
 import { loadBookingDetails } from "@/lib/account/account-data";
 import { api } from "@/lib/api/client";
+import { checkAnswers, type ComboSnapshot } from "@/lib/combos/combo";
 import { completePhone, emptyPhone, phoneDraft } from "@/lib/phone/phone";
 import { cn } from "@/lib/utils/cn";
 import type { AccountContent, BookingAsks, BookingDetailsInput, Locale, PhoneDraft, PublicBooking, UiDictionary } from "@/types";
@@ -23,7 +25,17 @@ type EditBookingDetailsProps = {
   onClose: () => void;
 };
 
-type Draft = { asks: BookingAsks; birth: BirthDraft; partner: BirthDraft; address: string; question: string; phone: PhoneDraft };
+type Draft = {
+  asks: BookingAsks;
+  birth: BirthDraft;
+  partner: BirthDraft;
+  address: string;
+  question: string;
+  phone: PhoneDraft;
+  /** A combo: its form as booked, and the answers. */
+  combo: ComboSnapshot | null;
+  answers: ComboDraft;
+};
 
 const errorClass = "mt-1.5 text-xs text-red-700 dark:text-red-300";
 const textareaClass = cn(fieldClass, "min-h-24 resize-y leading-relaxed");
@@ -32,17 +44,23 @@ const textareaClass = cn(fieldClass, "min-h-24 resize-y leading-relaxed");
 const asksOf = (details: BookingDetailsInput): BookingAsks =>
   details.partner ? "couple" : details.birth ? "birth" : details.address ? "property" : "question";
 
-const draftOf = (details: BookingDetailsInput, phone: string): Draft => ({
+const draftOf = (details: BookingDetailsInput, phone: string, combo: ComboSnapshot | null): Draft => ({
   asks: asksOf(details),
   birth: details.birth ? { ...details.birth } : emptyBirth(),
   partner: details.partner ? { ...details.partner } : emptyBirth(),
   address: details.address ?? "",
   question: details.question ?? "",
   phone: phone ? phoneDraft(phone) : emptyPhone(),
+  combo,
+  answers: combo ? ((details.answers ?? {}) as ComboDraft) : {},
 });
 
 /** The draft as the booking's details, or null while something it needs is missing. */
 const detailsOf = (draft: Draft): BookingDetailsInput | null => {
+  if (draft.combo) {
+    const checked = checkAnswers(draft.combo.form, answersFrom(draft.answers));
+    return checked.ok ? { answers: checked.answers } : null;
+  }
   const birth = completeBirth(draft.birth);
   const partner = completeBirth(draft.partner);
   const note = draft.question.trim() || undefined;
@@ -61,7 +79,8 @@ const detailsOf = (draft: Draft): BookingDetailsInput | null => {
 /**
  * Changing a booking's details before the session, on the account page:
  * what the form asked for (birth details, both people's, the property or the
- * question), anything else for Siddhesh, and the WhatsApp number. Saving
+ * question; a combo's own questions), anything else for Siddhesh, and the
+ * WhatsApp number. Saving
  * tells Siddhesh (an email, and a note on the booking). The time changes
  * through WhatsApp, as before.
  */
@@ -76,7 +95,7 @@ export function EditBookingDetails({ bookingId, content, formLabels, phoneLabels
   useEffect(() => {
     let active = true;
     loadBookingDetails(bookingId).then(
-      ({ details, phone }) => active && setDraft(draftOf(details, phone)),
+      ({ details, phone, combo }) => active && setDraft(draftOf(details, phone, combo)),
       () => active && setFailed(true),
     );
     return () => {
@@ -140,7 +159,17 @@ export function EditBookingDetails({ bookingId, content, formLabels, phoneLabels
         <p className={hintClass}>{content.text}</p>
       </div>
 
-      {draft.asks === "birth" ? <BirthFields value={draft.birth} onChange={(birth) => set({ birth })} labels={formLabels} locale={locale} showErrors={tried} /> : null}
+      {draft.combo ? (
+        <ComboFields
+          form={draft.combo.form}
+          value={draft.answers}
+          onChange={(answers) => set({ answers })}
+          labels={{ form: formLabels, required: content.required, optional: content.optional, filled: content.filled }}
+          locale={locale}
+          showErrors={tried}
+        />
+      ) : null}
+      {draft.combo ? null : draft.asks === "birth" ? <BirthFields value={draft.birth} onChange={(birth) => set({ birth })} labels={formLabels} locale={locale} showErrors={tried} /> : null}
       {draft.asks === "couple"
         ? (
             [
@@ -155,7 +184,7 @@ export function EditBookingDetails({ bookingId, content, formLabels, phoneLabels
           ))
         : null}
       {draft.asks === "property" ? textField(ids.address, content.address, draft.address, (address) => set({ address }), true, 500) : null}
-      {textField(ids.question, draft.asks === "question" ? content.question : content.note, draft.question, (question) => set({ question }), draft.asks === "question", 1000)}
+      {draft.combo ? null : textField(ids.question, draft.asks === "question" ? content.question : content.note, draft.question, (question) => set({ question }), draft.asks === "question", 1000)}
 
       <div>
         <label htmlFor={ids.phone} className={labelClass}>

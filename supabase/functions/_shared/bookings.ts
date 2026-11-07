@@ -35,6 +35,11 @@ export const detailsSchema = z.object({
   partner: birth.optional(),
   address: z.string().trim().max(500).optional(),
   question: z.string().trim().max(1000).optional(),
+  // A combo's answers by field id; each is checked against the combo's own form (`checkAnswers`).
+  answers: z
+    .record(z.string().max(40), z.unknown())
+    .refine((answers) => Object.keys(answers).length <= 20 && JSON.stringify(answers).length <= 20_000)
+    .optional(),
 });
 
 /** A WhatsApp number in international form. */
@@ -75,7 +80,8 @@ const verifyBody = z.object({
 
 /**
  * Public booking routes (the booking and status pages):
- * - `GET /bookings/availability?service=<slug>`: open times, today to the end of the booking window.
+ * - `GET /bookings/availability?service=<slug>`: open times, today to the end of the booking window,
+ *   and a combo's form as published now (the page may be older than a form Siddhesh just changed).
  * - `POST /bookings/quote`: the price for this client with the best offer, and their code's status.
  * - `POST /bookings/order`: holds a time and makes the payment gateway's order, for
  *   the quoted price (or, made free by an offer, sends the request without
@@ -98,8 +104,8 @@ export const bookingRoutes = (env: BackendEnv, fetcher: Fetch, service: BookingS
 
   app.get("/availability", async (c) => {
     const slug = c.req.query("service") ?? "";
-    const days = await service.availability(slug);
-    return c.json({ ok: true, service: slug, days } satisfies AvailabilityResponse);
+    const [days, form] = await Promise.all([service.availability(slug), service.comboForm(slug)]);
+    return c.json({ ok: true, service: slug, days, ...(form ? { form } : {}) } satisfies AvailabilityResponse);
   });
 
   app.post("/quote", async (c) => {

@@ -84,6 +84,8 @@ type BookingRow = {
   /** The offer as it was when booked (`BookedOffer`), and a gateway's offer as it reported it (`GatewayOfferDetails`): through `booking_amounts()` too. */
   offer_details: Json | null;
   gateway_offer_details: Json | null;
+  /** A combo booking: `{ consultations, form }` as it was when booked (`ComboSnapshot`); its answers are in `details.answers`. */
+  combo: Json | null;
   created_at: string;
   updated_at: string;
 };
@@ -246,6 +248,8 @@ export type OfferRow = {
   max_discount_paise: number | null;
   flat_paise: number | null;
   services: string[] | null;
+  /** With no consultations picked: all, single consultations only, or combos only. */
+  applies_to: "all" | "singles" | "combos";
   audience: "all" | "new" | "loyal" | "tag" | "chosen";
   tag_id: string | null;
   chosen: string[];

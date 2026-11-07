@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Check, ChevronDown, Clock, MessageCircle } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, Clock, Layers, MessageCircle } from "lucide-react";
 import { AnimatePresence, m } from "motion/react";
 import { useId, useState } from "react";
 import { ButtonLink } from "@/components/common/Button";
@@ -10,6 +10,7 @@ import { OfferBadge } from "@/components/common/offers/OfferBadge";
 import { OfferPrice, type SaleView } from "@/components/common/offers/OfferPrice";
 import { SaleBookLink } from "@/components/common/offers/SaleBookLink";
 import { ServiceIcon } from "@/components/common/ServiceIcon";
+import { useSale } from "@/hooks/use-live-offers";
 import { cn } from "@/lib/utils/cn";
 import type { Locale } from "@/types";
 import type { ConsultationCardData, ConsultationLabels } from "./types";
@@ -26,26 +27,38 @@ type ConsultationCardProps = {
  * One consultation: icon, name, summary, length and price, an expandable
  * "What you get" list, and Details / Book buttons. Lifts on hover. While an
  * offer covers it, a badge on its top edge says what it saves (`OfferBadge`).
+ *
+ * A combo looks like a small stack of cards: a Combo badge (and its ribbon),
+ * how many consultations, "Worth ₹X · Save ₹Y" (not while a sale shows its
+ * own crossed-out price), "What's included", and Book only (no page of its own).
  */
 export function ConsultationCard({ card, labels, locale, sale }: ConsultationCardProps) {
   const [open, setOpen] = useState(false);
   const listId = useId();
+  const live = useSale(card.slug);
+  const onSale = (sale === undefined ? live : sale) !== null;
+  const combo = card.combo;
 
-  return (
+  const article = (
     <article
       className={cn(
         "group relative flex h-full flex-col rounded-3xl border bg-surface p-6 transition duration-500",
         "hover:-translate-y-1 hover:shadow-[0_24px_60px_-30px_rgb(var(--c-primary)/0.45)]",
-        card.featured ? "border-accent-ink/40" : "border-border",
+        card.featured || combo ? "border-accent-ink/40" : "border-border",
       )}
     >
-      {card.featured ? (
-        <span className="absolute -top-3 left-6 rounded-full bg-accent px-3 py-1 text-xs font-semibold text-on-accent">
-          {labels.featured}
+      {/* The top edge holds one badge (a combo's ribbon and "featured" sit above its name, where they can wrap). */}
+      {combo ? (
+        <span className="absolute -top-3 left-6 inline-flex items-center gap-1 rounded-full bg-brand-indigo px-3 py-1 text-xs font-semibold text-brand-gold">
+          <Layers className="size-3.5" aria-hidden />
+          {labels.combo.badge}
         </span>
+      ) : card.featured ? (
+        <span className="absolute -top-3 left-6 rounded-full bg-accent px-3 py-1 text-xs font-semibold text-on-accent">{labels.featured}</span>
       ) : null}
       <OfferBadge
         slug={card.slug}
+        combo={Boolean(card.combo)}
         priceInr={card.priceInr}
         locale={locale}
         labels={labels.offers}
@@ -71,18 +84,40 @@ export function ConsultationCard({ card, labels, locale, sale }: ConsultationCar
             <Clock className="size-3.5" aria-hidden />
             {card.duration}
           </span>
+          {combo ? (
+            <span className="mt-1 inline-flex items-center gap-1 text-sm font-medium text-accent-ink">
+              <Layers className="size-3.5" aria-hidden />
+              {combo.consultations}
+            </span>
+          ) : null}
         </p>
       </div>
 
-      <h3 className="mt-5 font-display text-2xl font-semibold leading-snug text-fg">
-        <LocalizedLink
-          href={card.detailHref}
-          locale={locale}
-          className="transition-colors hover:text-accent-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-        >
-          {card.name}
-        </LocalizedLink>
+      {combo && (combo.ribbon || card.featured) ? (
+        <p className="mt-5 flex flex-wrap gap-1.5">
+          {combo.ribbon ? <span className="max-w-full truncate rounded-full bg-accent px-3 py-1 text-xs font-semibold text-on-accent">{combo.ribbon}</span> : null}
+          {card.featured ? <span className="rounded-full bg-accent/15 px-3 py-1 text-xs font-semibold text-accent-ink">{labels.featured}</span> : null}
+        </p>
+      ) : null}
+      <h3 className={cn("font-display text-2xl font-semibold leading-snug text-fg", combo && (combo.ribbon || card.featured) ? "mt-2" : "mt-5")}>
+        {card.detailHref ? (
+          <LocalizedLink
+            href={card.detailHref}
+            locale={locale}
+            className="transition-colors hover:text-accent-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            {card.name}
+          </LocalizedLink>
+        ) : (
+          card.name
+        )}
       </h3>
+      {combo?.worth && combo.save && !onSale ? (
+        <p className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-muted">{combo.worth}</span>
+          <span className="rounded-full bg-emerald-600/15 px-2.5 py-0.5 text-xs font-semibold text-emerald-800 dark:text-emerald-200">{combo.save}</span>
+        </p>
+      ) : null}
       <p className="mt-2 text-pretty leading-relaxed text-muted">{card.summary}</p>
 
       <button
@@ -92,7 +127,7 @@ export function ConsultationCard({ card, labels, locale, sale }: ConsultationCar
         aria-controls={listId}
         className="mt-4 inline-flex items-center gap-1.5 self-start rounded-full text-sm font-semibold text-accent-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
       >
-        {open ? labels.showLess : labels.whatYouGet}
+        {open ? labels.showLess : combo ? labels.combo.included : labels.whatYouGet}
         <ChevronDown className={cn("size-4 transition-transform duration-300", open && "rotate-180")} aria-hidden />
       </button>
       <AnimatePresence initial={false}>
@@ -116,15 +151,26 @@ export function ConsultationCard({ card, labels, locale, sale }: ConsultationCar
       </AnimatePresence>
 
       <div className="mt-auto flex gap-2 pt-6">
-        <ButtonLink href={card.detailHref} locale={locale} variant="secondary" className="flex-1">
-          {labels.details}
-        </ButtonLink>
+        {card.detailHref ? (
+          <ButtonLink href={card.detailHref} locale={locale} variant="secondary" className="flex-1">
+            {labels.details}
+          </ButtonLink>
+        ) : null}
         <SaleBookLink
           href={card.bookHref}
           locale={locale}
           className="flex-1"
           aria-label={`${labels.book}: ${card.name}`}
-          sale={{ slug: card.slug, priceInr: card.priceInr, service: card.name, duration: card.duration, template: labels.whatsappOffer, free: labels.offers.free, locale }}
+          sale={{
+            slug: card.slug,
+            priceInr: card.priceInr,
+            service: card.name,
+            duration: card.duration,
+            template: labels.whatsappOffer,
+            free: labels.offers.free,
+            locale,
+            extra: card.whatsappExtra,
+          }}
         >
           {/* WhatsApp icon while booking happens there (Phase 1); an arrow once online booking is on. */}
           {card.bookHref.startsWith("https://") ? <MessageCircle className="size-4" aria-hidden /> : null}
@@ -133,5 +179,15 @@ export function ConsultationCard({ card, labels, locale, sale }: ConsultationCar
         </SaleBookLink>
       </div>
     </article>
+  );
+
+  if (!combo) return article;
+  // A combo: two cards peeking out below, like a small stack.
+  return (
+    <div className="relative h-full pb-3">
+      <span aria-hidden className="absolute inset-x-6 bottom-0 top-6 rounded-3xl border border-border bg-subtle/80" />
+      <span aria-hidden className="absolute inset-x-3 bottom-1.5 top-3 rounded-3xl border border-border bg-surface" />
+      {article}
+    </div>
   );
 }

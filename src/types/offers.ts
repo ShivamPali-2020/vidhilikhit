@@ -14,11 +14,16 @@ export type OfferDiscount =
   | { type: "percent"; percent: number; maxDiscountPaise: number | null }
   | { type: "flat"; flatPaise: number };
 
+/** With no consultations picked: all of them, single consultations only, or combos only. */
+export type OfferAppliesTo = "all" | "singles" | "combos";
+
 /** What pricing needs from an offer (the backend's rows and the dashboard's drafts both have it). */
 export type OfferRule = {
   discount: OfferDiscount;
-  /** The consultations (slugs) it's for; null: all of them. */
+  /** The consultations (slugs) it's for; null: all of them (as `appliesTo` says). */
   services: string[] | null;
+  /** Used when `services` is null. */
+  appliesTo: OfferAppliesTo;
   startsAt: string;
   /** Null: no end date. */
   endsAt: string | null;
@@ -55,8 +60,9 @@ export type PublicOffer = {
   /** Codes in the banner only. */
   code: string | null;
   discount: OfferDiscount;
-  /** Null: all consultations. */
+  /** Null: all consultations (as `appliesTo` says). */
   services: string[] | null;
+  appliesTo: OfferAppliesTo;
   endsAt: string | null;
   banner: boolean;
   /** Sales: each consultation's price with the offer, in paise, by slug. */

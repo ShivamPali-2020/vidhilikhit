@@ -140,7 +140,15 @@
     "filter": "Filter consultations by life area",
     "about": "About this consultation",
     "related": "You may also like",
-    "allConsultations": "All consultations"
+    "allConsultations": "All consultations",
+    "combo": {
+      "badge": "Combo",
+      "consultations": "{count} consultations",
+      "worth": "Worth {worth}",
+      "save": "Save {amount}",
+      "included": "What's included",
+      "filter": "Combos"
+    }
   },
   "offers": {
     "regular": "Regular price",
@@ -161,7 +169,8 @@
   "booking": {
     "whatsappMessage": "Namaste Siddhesh, I would like to book the {service} consultation ({duration}, {price}). Please let me know the available times.",
     "whatsappOffer": "Namaste Siddhesh, I would like to book the {service} consultation ({duration}) with the {offer}: {price} instead of {was}. Please let me know the available times.",
-    "general": "Namaste Siddhesh, I would like to ask about a consultation."
+    "general": "Namaste Siddhesh, I would like to ask about a consultation.",
+    "whatsappChecklist": "Details to send: {fields}."
   },
   "reviews": {
     "sample": "Sample",

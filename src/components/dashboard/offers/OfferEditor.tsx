@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, ArrowLeft, Copy, Gem, HandHeart, HeartHandshake, Info, Loader2, Megaphone, MessageCircle, PartyPopper, RotateCw, Sparkles, Trash2, TriangleAlert } from "lucide-react";
+import { Archive, ArrowLeft, Copy, Gem, HandHeart, HeartHandshake, Info, Layers, Loader2, Megaphone, MessageCircle, PartyPopper, RotateCw, Sparkles, Trash2, TriangleAlert } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -54,6 +54,7 @@ const blankOffer = (now: number): OfferFields => ({
   maxDiscountPaise: null,
   flatPaise: null,
   services: null,
+  appliesTo: "all",
   audience: "all",
   tagId: null,
   chosen: [],
@@ -258,7 +259,9 @@ export function OfferEditor({ cards, cardLabels }: { cards: ConsultationCardData
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
   const problems = problemsOf(draft, e);
   const discount = discountOf(draft);
-  const covered = cards.filter((card) => coversService(draft, card.slug));
+  const covered = cards.filter((card) => coversService(draft, card.slug, Boolean(card.combo)));
+  const hasCombos = cards.some((card) => card.combo);
+  const coversCombos = covered.some((card) => card.combo);
   const priced = covered.map((card) => {
     const off = discountFor(discount, card.priceInr * 100);
     return { card, off, pay: card.priceInr * 100 - off };
@@ -275,7 +278,7 @@ export function OfferEditor({ cards, cardLabels }: { cards: ConsultationCardData
             !other.paused &&
             (!other.endsAt || Date.parse(other.endsAt) > Math.max(now, Date.parse(draft.startsAt))) &&
             (!draft.endsAt || Date.parse(other.startsAt) < Date.parse(draft.endsAt)) &&
-            cards.some((card) => coversService(draft, card.slug) && coversService(other, card.slug)),
+            cards.some((card) => coversService(draft, card.slug, Boolean(card.combo)) && coversService(other, card.slug, Boolean(card.combo))),
         )
       : undefined;
   const state = offer ? offerState(offer, load.use.uses, now) : null;
@@ -491,15 +494,28 @@ export function OfferEditor({ cards, cardLabels }: { cards: ConsultationCardData
           </Panel>
 
           <Panel title={e.services}>
+            {/* With combos on the site: every consultation, the single ones, the combos, or picked ones. */}
             <Segmented
               label={e.services}
-              value={draft.services === null ? "all" : "some"}
-              onChange={(value) => set({ services: value === "all" ? null : (draft.services ?? []) })}
+              value={draft.services !== null ? "some" : hasCombos ? draft.appliesTo : "all"}
+              onChange={(value) => (value === "some" ? set({ services: draft.services ?? [] }) : set({ services: null, appliesTo: value }))}
               options={[
-                { value: "all", label: e.allServices },
-                { value: "some", label: e.someServices },
+                { value: "all" as const, label: e.allServices },
+                ...(hasCombos
+                  ? [
+                      { value: "singles" as const, label: e.singlesOnly },
+                      { value: "combos" as const, label: e.combosOnly },
+                    ]
+                  : []),
+                { value: "some" as const, label: e.someServices },
               ]}
             />
+            {coversCombos ? (
+              <p className="mt-3 flex items-start gap-2 text-xs text-accent-ink">
+                <Layers className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                {e.comboNote}
+              </p>
+            ) : null}
             {draft.services !== null ? (
               <ul className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {cards.map((card) => {
@@ -516,6 +532,12 @@ export function OfferEditor({ cards, cardLabels }: { cards: ConsultationCardData
                           className="size-5 shrink-0 accent-primary"
                         />
                         <span className="min-w-0 flex-1 truncate text-fg">{card.name}</span>
+                        {card.combo ? (
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand-indigo px-2 py-0.5 text-[11px] font-semibold text-brand-gold">
+                            <Layers className="size-3" aria-hidden />
+                            {cardLabels.combo.badge}
+                          </span>
+                        ) : null}
                         <span className="shrink-0 text-xs tabular-nums text-muted">{card.price}</span>
                       </label>
                     </li>

@@ -9,7 +9,8 @@ import { ConsultationCard } from "./ConsultationCard";
 import { ConsultationMenu } from "./ConsultationMenu";
 import type { ConsultationCardData, ConsultationLabels } from "./types";
 
-type Filter = ServiceCategory | "all";
+/** A life area, all of them, or the combos (a chip only while there are any). */
+type Filter = ServiceCategory | "all" | "combo";
 
 type ConsultationExplorerProps = {
   cards: ConsultationCardData[];
@@ -32,9 +33,11 @@ type ConsultationExplorerProps = {
  */
 export function ConsultationExplorer({ cards, labels, categories, layout, limit, locale, opening = false }: ConsultationExplorerProps) {
   const [filter, setFilter] = useState<Filter>("all");
-  const matching = filter === "all" ? cards : cards.filter((card) => card.categories.includes(filter));
+  const matches = (chip: Filter) => (card: ConsultationCardData) => (chip === "combo" ? Boolean(card.combo) : chip === "all" || card.categories.includes(chip));
+  const matching = cards.filter(matches(filter));
   const visible = filter === "all" ? cards.slice(0, limit ?? cards.length) : matching;
-  const chips: Filter[] = categories.length > 0 ? ["all", ...categories] : [];
+  const hasCombos = cards.some((card) => card.combo);
+  const chips: Filter[] = categories.length > 0 ? ["all", ...(hasCombos ? (["combo"] as const) : []), ...categories] : [];
 
   return (
     <div className={opening ? "mt-6 md:mt-8" : "mt-12"}>
@@ -50,7 +53,7 @@ export function ConsultationExplorer({ cards, labels, categories, layout, limit,
         >
           {chips.map((chip) => {
             const active = chip === filter;
-            const count = chip === "all" ? cards.length : cards.filter((card) => card.categories.includes(chip)).length;
+            const count = cards.filter(matches(chip)).length;
             return (
               <button
                 key={chip}
@@ -65,7 +68,7 @@ export function ConsultationExplorer({ cards, labels, categories, layout, limit,
                     : "border-border bg-surface text-muted hover:border-accent-ink/50 hover:text-fg",
                 )}
               >
-                {labels.categories[chip]}
+                {chip === "combo" ? labels.combo.filter : labels.categories[chip]}
                 <span className={cn("text-xs", active ? "opacity-80" : "opacity-60")}>{count}</span>
               </button>
             );

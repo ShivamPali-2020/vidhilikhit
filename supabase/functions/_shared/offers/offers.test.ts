@@ -43,6 +43,7 @@ const offer = (fields: Record<string, unknown> = {}) => {
     max_discount_paise: null,
     flat_paise: 50_000,
     services: null,
+    applies_to: "all",
     audience: "all",
     tag_id: null,
     chosen: [],
@@ -262,5 +263,37 @@ describe("a request an offer made free", () => {
     expect(cancel.status).toBe(200);
     expect(world.tables.bookings!.find((row) => row.id === sent.bookingId)?.status).toBe("cancelled");
     expect(world.emails.find((email) => email.key === `cancelled-${sent.bookingId}`)?.text).not.toMatch(/refund|released|held/i);
+  });
+});
+
+describe("offers and combos", () => {
+  beforeEach(() => {
+    world.tables.site_content!.push({
+      key: "services",
+      published: { items: { "family-pack": { priceInr: 9999, durationMinutes: 75, categories: ["life"], icon: "chart", combo: { consultations: 3, form: [] } } } },
+    });
+  });
+  const quoted = async (service: string) =>
+    ((await (await post("/bookings/quote", { service })).json()) as { discountPaise: number }).discountPaise;
+
+  it("covers combos too unless told otherwise", async () => {
+    offer();
+    expect(await quoted("family-pack")).toBe(50_000);
+    expect(await quoted("career-consultation")).toBe(50_000);
+  });
+
+  it("can leave combos out, or be for combos only", async () => {
+    const row = offer({ applies_to: "singles" });
+    expect(await quoted("family-pack")).toBe(0);
+    expect(await quoted("career-consultation")).toBe(50_000);
+    row.applies_to = "combos";
+    expect(await quoted("family-pack")).toBe(50_000);
+    expect(await quoted("career-consultation")).toBe(0);
+  });
+
+  it("shows a combos-only sale's price on combos alone", async () => {
+    offer({ applies_to: "combos" });
+    const { offers } = (await (await app.request("/api/offers")).json()) as LiveOffersResponse;
+    expect(offers[0]?.prices).toEqual({ "family-pack": 949_900 });
   });
 });

@@ -5,6 +5,7 @@ import { useId, useState } from "react";
 import { Button } from "@/components/common/Button";
 import { fieldClass, hintClass, labelClass } from "@/components/common/form/styles";
 import { ApiError, api } from "@/lib/api/client";
+import { comboRefund } from "@/lib/combos/combo";
 import { fillTemplate, formatPaise } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
 import type { DashboardBooking } from "@/types";
@@ -106,6 +107,36 @@ export function RefundPanel({
         <p className={labelClass}>{r.howMuch}</p>
         <ChoiceChips label={r.howMuch} value={choice} onChange={setChoice} choices={choices} className="mt-2" />
       </div>
+
+      {booking.combo && booking.combo.consultations > 1 ? (
+        // A combo: what was paid, split evenly by consultation, for the ones not done.
+        <div>
+          <p className={labelClass}>{r.comboSplit}</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {Array.from({ length: booking.combo.consultations - 1 }, (_, index) => index + 1).map((count) => {
+              const suggested = comboRefund(paidPaise, booking.combo?.consultations ?? 1, count, leftPaise);
+              const picked = choice === "part" && partPaise === suggested;
+              return suggested > 0 ? (
+                <button
+                  key={count}
+                  type="button"
+                  aria-pressed={picked}
+                  onClick={() => {
+                    setChoice("part");
+                    setAmount(String(suggested / 100));
+                  }}
+                  className={cn(
+                    "h-9 rounded-full border px-3 text-sm font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+                    picked ? "border-primary bg-primary text-on-primary" : "border-border bg-bg text-fg hover:border-accent-ink/50",
+                  )}
+                >
+                  {fillTemplate(r.comboChip, { count, amount: formatPaise(suggested, "en") })}
+                </button>
+              ) : null;
+            })}
+          </div>
+        </div>
+      ) : null}
 
       {choice === "part" ? (
         <div className="max-w-xs">

@@ -5,6 +5,7 @@ import { OfferEditor } from "@/components/dashboard/offers/OfferEditor";
 import type { ConsultationCardData, ConsultationLabels } from "@/components/section/consultations/types";
 import { formatDuration, serviceBookingHref, serviceBookingLabel } from "@/lib/booking";
 import { getServices, getServicesCatalog } from "@/lib/catalog/get-catalog";
+import { comboCardInfo } from "@/lib/combos/card";
 import { formatInr } from "@/lib/format";
 import { getDictionary } from "@/lib/i18n/dictionary";
 
@@ -25,7 +26,8 @@ export default async function DashboardOfferPage() {
     price: formatInr(service.priceInr, "en"),
     duration: formatDuration(service.durationMinutes, dict),
     bookHref: serviceBookingHref(service, "en", dict),
-    detailHref: `/services/${service.slug}/`,
+    detailHref: service.combo ? null : `/services/${service.slug}/`,
+    ...(service.combo ? { combo: comboCardInfo(service.combo, service.priceInr, "en", dict.services.combo) } : {}),
   }));
   const cardLabels: ConsultationLabels = {
     categories: getServicesCatalog("en").categories,
@@ -38,6 +40,7 @@ export default async function DashboardOfferPage() {
     featured: dict.services.featured,
     offers: dict.offers,
     whatsappOffer: dict.booking.whatsappOffer,
+    combo: dict.services.combo,
   };
   return (
     <OwnerOnly>

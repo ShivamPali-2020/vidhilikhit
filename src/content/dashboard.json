@@ -240,6 +240,7 @@
       "property": "Property",
       "question": "Question",
       "none": "No other details.",
+      "combo": "Combo · {count} consultations in one sitting",
       "updated": "Changed by the client · {time}"
     },
     "payment": {
@@ -320,6 +321,8 @@
       "none": "Nothing",
       "amount": "Amount (₹)",
       "amountHint": "Between ₹1 and {amount}.",
+      "comboSplit": "Consultations not done (what was paid, split evenly)",
+      "comboChip": "{count} not done · {amount}",
       "tooMuch": "That's more than the {amount} left to refund.",
       "tooLittle": "Enter at least ₹1.",
       "note": "Note for the client (optional)",
@@ -1045,6 +1048,8 @@
       "free": "Free"
     },
     "every": "every consultation",
+    "everySingle": "single consultations",
+    "everyCombo": "every combo",
     "some": "{count} consultations",
     "until": "until {date}",
     "noEnd": "no end date",
@@ -1084,7 +1089,10 @@
       "freeHint": "A free booking skips payment and comes to you as a request, like any other.",
       "services": "Consultations",
       "allServices": "Every consultation",
+      "singlesOnly": "Single consultations",
+      "combosOnly": "Combos only",
       "someServices": "Only some",
+      "comboNote": "Combos already cost less than their parts; this offer takes more off them too.",
       "audience": "Who it's for",
       "audiences": {
         "all": "Everyone",
@@ -1488,6 +1496,304 @@
       "previewText": "Its card on the website, in the language you're editing.",
       "saved": "Saved. Publish to show it on the website.",
       "invalid": "Some fields need fixing before you can save."
+    },
+    "addCombo": "New combo",
+    "comboBadge": "Combo",
+    "comboCount": "{count} consultations",
+    "combo": {
+      "back": "All consultations",
+      "newTitle": "New combo",
+      "loading": "Loading the combo…",
+      "notFound": "This combo doesn't exist.",
+      "teamNote": "The price, length, form and whether it shows are set by the owners. You can edit its words.",
+      "saved": "Saved. Publish to show it on the website.",
+      "invalid": "Some things need fixing before you can save.",
+      "ideas": {
+        "title": "Start from an idea",
+        "text": "One tap fills in a name, the words and a ready-made form. Change anything after.",
+        "blank": "Start blank",
+        "blankText": "An empty combo: you write everything.",
+        "again": "Start from an idea instead",
+        "consultations": "{count} consultations · {minutes} min · {fields} questions",
+        "list": [
+          {
+            "key": "family",
+            "emoji": "👨‍👩‍👧",
+            "title": "Family pack",
+            "blurb": "Three birth charts in one sitting, a section for each person.",
+            "name": "Family Birth Chart Pack",
+            "summary": "Birth chart readings for three family members in one sitting: each person's strengths, timing and remedies.",
+            "includes": ["3 × Birth chart reading", "One sitting for the whole family", "Remedies for each person"],
+            "ribbon": "Family",
+            "consultations": 3,
+            "durationMinutes": 75,
+            "form": [
+              {
+                "section": "Person 1",
+                "accordion": false,
+                "fields": [
+                  ["text", "Name", true],
+                  ["date", "Date of birth", true],
+                  ["time", "Time of birth", true],
+                  ["location", "Birth place", true]
+                ]
+              },
+              {
+                "section": "Person 2",
+                "accordion": true,
+                "fields": [
+                  ["text", "Name", true],
+                  ["date", "Date of birth", true],
+                  ["time", "Time of birth", true],
+                  ["location", "Birth place", true]
+                ]
+              },
+              {
+                "section": "Person 3",
+                "accordion": true,
+                "fields": [
+                  ["text", "Name", true],
+                  ["date", "Date of birth", true],
+                  ["time", "Time of birth", true],
+                  ["location", "Birth place", true]
+                ]
+              }
+            ]
+          },
+          {
+            "key": "career",
+            "emoji": "💼",
+            "title": "Career + Birth chart",
+            "blurb": "A full reading, then a close look at work and timing.",
+            "name": "Birth Chart + Career Combo",
+            "summary": "Your complete birth chart reading followed by a focused career consultation: strengths, timing and the next right step.",
+            "includes": ["1 × Complete birth chart reading", "1 × Career consultation", "Timing for job changes and growth"],
+            "ribbon": "",
+            "consultations": 2,
+            "durationMinutes": 50,
+            "form": [
+              ["date", "Date of birth", true],
+              ["time", "Time of birth", true],
+              ["location", "Birth place", true],
+              ["textarea", "Your career question", false]
+            ]
+          },
+          {
+            "key": "marriage",
+            "emoji": "💍",
+            "title": "Marriage pack",
+            "blurb": "Both charts, read together, with a section for each person.",
+            "name": "Marriage Pack",
+            "summary": "Both partners' birth charts and their match, read together in one sitting, with guidance on timing and harmony.",
+            "includes": ["2 × Birth chart reading", "Kundli matching for the couple", "Good timing for marriage"],
+            "ribbon": "Most loved",
+            "consultations": 2,
+            "durationMinutes": 60,
+            "form": [
+              {
+                "section": "You",
+                "accordion": false,
+                "fields": [
+                  ["text", "Name", true],
+                  ["date", "Date of birth", true],
+                  ["time", "Time of birth", true],
+                  ["location", "Birth place", true]
+                ]
+              },
+              {
+                "section": "Partner",
+                "accordion": true,
+                "fields": [
+                  ["text", "Name", true],
+                  ["date", "Date of birth", true],
+                  ["time", "Time of birth", true],
+                  ["location", "Birth place", true]
+                ]
+              }
+            ]
+          },
+          {
+            "key": "business",
+            "emoji": "🏪",
+            "title": "Business pack",
+            "blurb": "The owner's chart and the business, in one sitting.",
+            "name": "Business Growth Pack",
+            "summary": "The owner's birth chart and the business read together: good periods, decisions to time well and simple remedies.",
+            "includes": ["1 × Birth chart reading", "1 × Business astrology consultation", "Good dates for big decisions"],
+            "ribbon": "",
+            "consultations": 2,
+            "durationMinutes": 45,
+            "form": [
+              ["date", "Date of birth", true],
+              ["time", "Time of birth", true],
+              ["location", "Birth place", true],
+              ["text", "Business name and city", true],
+              ["textarea", "What would you like to ask?", false]
+            ]
+          }
+        ]
+      },
+      "summary": {
+        "draft": "Give it a name and a price to see how it reads.",
+        "lead": "Clients get {count} consultations in one {minutes}-minute sitting for {price}.",
+        "saving": "That's {save} less than its worth.",
+        "form": "They'll answer {fields}.",
+        "formSections": "They'll answer {fields} in {sections}.",
+        "noForm": "No questions: they just pick a time.",
+        "oneField": "1 question",
+        "fields": "{count} questions",
+        "oneSection": "1 section",
+        "sections": "{count} sections"
+      },
+      "setup": {
+        "title": "The combo",
+        "consultations": "Consultations in this sitting",
+        "consultationsHint": "The card says “{count} consultations”, and a refund can be split by it.",
+        "fewer": "One fewer",
+        "more": "One more"
+      },
+      "price": {
+        "title": "Price",
+        "text": "What it's worth on its own, then what the combo costs.",
+        "worth": "Worth (optional)",
+        "worthHint": "What these consultations cost separately. The card shows “Worth ₹X · Save ₹Y”.",
+        "price": "Combo price",
+        "priceHint": "What the client pays.",
+        "quick": "Price it at",
+        "percentOff": "{percent}% off",
+        "round": "End in 99",
+        "saves": "Saves {percent}%",
+        "perConsultation": "{amount} per consultation",
+        "worthLow": "Worth isn't above the price, so the card won't show a saving.",
+        "needWorth": "Fill in Worth to use these."
+      },
+      "length": {
+        "title": "Length",
+        "text": "One sitting, the consultations back to back.",
+        "other": "Other",
+        "minutes": "{count} min",
+        "hint": "Between {min} and {max} minutes.",
+        "week": "Longest open stretch each day",
+        "fitsAll": "Fits on every open day.",
+        "fits": "Fits on {days} of your {open} open days.",
+        "fitsNone": "No day has an open stretch this long, so clients won't find a time. Shorten it, or change your hours.",
+        "closed": "Closed"
+      },
+      "form": {
+        "title": "Booking form",
+        "text": "What clients fill in when they book this combo. Questions can sit on their own or in sections.",
+        "count": "{count} of {max} questions",
+        "empty": "No questions yet. Clients will just pick a time.",
+        "add": "Add a question",
+        "addHere": "Add to this section",
+        "types": {
+          "date": "Date",
+          "time": "Time",
+          "text": "Text box",
+          "textarea": "Text area",
+          "location": "Location"
+        },
+        "typeHints": {
+          "date": "Day, month and year",
+          "time": "Hour and minute",
+          "text": "One line",
+          "textarea": "A few lines",
+          "location": "A town, from the list"
+        },
+        "newLabels": {
+          "date": "Date of birth",
+          "time": "Time of birth",
+          "text": "Your name",
+          "textarea": "Anything Siddhesh should know?",
+          "location": "Birth place"
+        },
+        "birth": "Birth details",
+        "birthHint": "Name, date, time and place, as a section",
+        "birthSection": "Person {n}",
+        "birthFields": {
+          "name": "Name",
+          "date": "Date of birth",
+          "time": "Time of birth",
+          "place": "Birth place"
+        },
+        "section": "Section",
+        "sectionHint": "A titled group",
+        "newSection": "Details",
+        "label": "Question",
+        "sectionTitle": "Section title",
+        "english": "English: {words}",
+        "required": "Required",
+        "optional": "Optional",
+        "accordion": "Show as accordion",
+        "accordionHint": "Closed until the client taps it.",
+        "moveUp": "Move up",
+        "moveDown": "Move down",
+        "moveTo": "Move to",
+        "noSection": "Not in a section",
+        "duplicate": "Duplicate",
+        "remove": "Remove",
+        "removed": "Removed “{name}”.",
+        "undo": "Undo",
+        "full": "A form holds up to 20 questions and 6 sections.",
+        "missingWords": "Every question and section needs its words in English."
+      },
+      "words": {
+        "title": "Words",
+        "text": "What the card says, in each language. Hindi and Marathi are optional: the website shows English where they're empty.",
+        "name": "Name",
+        "summary": "Short description",
+        "summaryHint": "One or two sentences on the card.",
+        "includes": "What's included",
+        "includesHint": "For example “2 × Birth chart reading”.",
+        "item": "Point {count}",
+        "addItem": "Add a point",
+        "ribbon": "Ribbon (optional)",
+        "ribbonHint": "A word or two on the card, like “Most loved”. Up to 20 characters.",
+        "copyEnglish": "Start from the English words",
+        "missing": "No {language} words yet: the website shows the English ones.",
+        "required": "Fill in the name, a short description and what's included.",
+        "notTranslated": "Not translated"
+      },
+      "look": {
+        "title": "On the website",
+        "slug": "Web address",
+        "slugHint": "Its booking page: /book/<address>/. Lowercase words and hyphens; it can't change once saved.",
+        "slugTaken": "Another consultation already uses this address.",
+        "slugInvalid": "Use lowercase letters, numbers and hyphens.",
+        "categories": "Life areas",
+        "categoriesHint": "Pick at least one: the website's filters use them.",
+        "icon": "Picture",
+        "shown": "Shown on the website",
+        "shownHint": "Hidden combos can't be booked; bookings already made stay.",
+        "featured": "Featured",
+        "featuredHint": "A badge on its card."
+      },
+      "preview": {
+        "title": "Preview",
+        "text": "Exactly what clients see. Try the form: nothing is sent.",
+        "card": "Card",
+        "form": "Form",
+        "clear": "Clear answers"
+      },
+      "ready": {
+        "title": "Ready to go live",
+        "words": "Name, description and what's included",
+        "price": "Price",
+        "length": "Length fits your hours",
+        "form": "At least one question",
+        "languages": "Hindi and Marathi (optional)",
+        "all": "All set. Save, then publish."
+      },
+      "share": {
+        "title": "Share",
+        "text": "Send the combo to clients once it's live.",
+        "copy": "Copy booking link",
+        "copied": "Link copied.",
+        "whatsapp": "Send on WhatsApp",
+        "message": "{name}: {count} consultations in one sitting for {price}. Book here: {link}",
+        "duplicate": "Make a copy",
+        "copyOf": "Copy of {name}"
+      }
     }
   },
   "pages": {

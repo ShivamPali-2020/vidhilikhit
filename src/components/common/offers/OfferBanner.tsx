@@ -66,7 +66,7 @@ export function OfferBanner({ labels, locale }: { labels: OfferLabels; locale: L
   const headline = fillTemplate(labels.banner, {
     offer: offer.name,
     discount: discountWords(offer.discount, labels, locale),
-    scope: offer.services === null ? labels.every : labels.some,
+    scope: offer.services === null && offer.appliesTo === "all" ? labels.every : labels.some,
   });
 
   return (

@@ -52,7 +52,8 @@ export default async function BookServicePage({ params }: PageProps<"/[lang]/boo
         items: [
           { label: dict.nav.home, href: "/" },
           { label: dict.nav.services, href: "/services/" },
-          { label: service.name, href: `/services/${service.slug}/` },
+          // A combo has no page of its own.
+          ...(service.combo ? [] : [{ label: service.name, href: `/services/${service.slug}/` }]),
           { label: page.meta.breadcrumb ?? page.meta.title },
         ],
       }}

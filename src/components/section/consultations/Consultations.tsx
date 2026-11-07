@@ -4,7 +4,8 @@ import { Eyebrow } from "@/components/common/Eyebrow";
 import { Reveal } from "@/components/common/motion/Reveal";
 import { SectionHeading } from "@/components/common/SectionHeading";
 import { serviceCategories } from "@/config/services.config";
-import { formatDuration, serviceBookingHref, serviceBookingLabel } from "@/lib/booking";
+import { comboChecklist, formatDuration, serviceBookingHref, serviceBookingLabel } from "@/lib/booking";
+import { comboCardInfo } from "@/lib/combos/card";
 import { getServices, getServicesCatalog } from "@/lib/catalog/get-catalog";
 import { formatInr } from "@/lib/format";
 import { getDictionary } from "@/lib/i18n/dictionary";
@@ -36,7 +37,11 @@ export async function Consultations({ id, content, variant, locale }: SectionPro
     price: formatInr(service.priceInr, locale),
     duration: formatDuration(service.durationMinutes, dict),
     bookHref: serviceBookingHref(service, locale, dict),
-    detailHref: `/services/${service.slug}/`,
+    // A combo has no page of its own: everything is on its card.
+    detailHref: service.combo ? null : `/services/${service.slug}/`,
+    ...(service.combo
+      ? { combo: comboCardInfo(service.combo, service.priceInr, locale, dict.services.combo), whatsappExtra: comboChecklist(service, locale, dict) || undefined }
+      : {}),
   }));
 
   const labels: ConsultationLabels = {
@@ -50,6 +55,7 @@ export async function Consultations({ id, content, variant, locale }: SectionPro
     featured: dict.services.featured,
     offers: dict.offers,
     whatsappOffer: dict.booking.whatsappOffer,
+    combo: dict.services.combo,
   };
 
   // Only offer chips for life areas that have at least one consultation.

@@ -1,5 +1,7 @@
 "use client";
 
+import { answersFrom, ComboFields, type ComboDraft, type ComboFieldLabels } from "@/components/common/combo/ComboFields";
+import { checkAnswers } from "@/lib/combos/combo";
 import { ArrowLeft, Check, Loader2, Search, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -107,13 +109,15 @@ const istDate = (instant: number) => new Date(instant + 330 * MINUTE).toISOStrin
  * deadline. Paid or free bookings are confirmed at once; a link confirms
  * itself when paid. The backend checks it all again.
  */
-export function NewBooking({ services, formLabels }: { services: BookableService[]; formLabels: UiDictionary["tools"]["form"] }) {
+export function NewBooking({ services, formLabels, comboLabels }: { services: BookableService[]; formLabels: UiDictionary["tools"]["form"]; comboLabels: ComboFieldLabels }) {
   const { token, content } = useDashboard();
   const t = content.newBooking;
   const router = useRouter();
   const toast = useToast();
   const ids = { search: useId(), name: useId(), email: useId(), phone: useId(), service: useId(), date: useId(), time: useId(), address: useId(), question: useId(), amount: useId(), hours: useId(), note: useId(), notify: useId() };
   const [draft, setDraft] = useState<Draft>(emptyDraft);
+  // A combo's answers (its own form; all optional here: the client can add the rest later).
+  const [answers, setAnswers] = useState<ComboDraft>({});
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<string | null>(null);
   const [times, setTimes] = useState<Times>({ status: "idle" });
@@ -249,6 +253,7 @@ export function NewBooking({ services, formLabels }: { services: BookableService
 
   const detailsOf = (): BookingDetailsInput => {
     if (!draft.showDetails || !service) return {};
+    if (service.comboForm) return { answers: checkAnswers(service.comboForm, answersFrom(answers), { requireAll: false }).answers };
     const birth = completeBirth(draft.birth);
     const partner = completeBirth(draft.partner);
     const question = draft.question.trim();
@@ -484,7 +489,11 @@ export function NewBooking({ services, formLabels }: { services: BookableService
             </Button>
           }
         >
-          {draft.showDetails ? (
+          {draft.showDetails && service.comboForm ? (
+            <div className="mt-4">
+              <ComboFields form={service.comboForm} value={answers} onChange={setAnswers} labels={comboLabels} locale="en" allOptional />
+            </div>
+          ) : draft.showDetails ? (
             <div className="mt-4 space-y-5">
               {service.asks === "birth" ? <BirthFields value={draft.birth} onChange={(birth) => set({ birth })} labels={formLabels} locale="en" /> : null}
               {service.asks === "couple"

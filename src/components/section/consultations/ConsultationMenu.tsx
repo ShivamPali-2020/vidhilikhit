@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Check, ChevronDown, Clock, MessageCircle } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, Clock, Layers, MessageCircle } from "lucide-react";
 import { AnimatePresence, m } from "motion/react";
 import { useId, useState } from "react";
 import { ButtonLink } from "@/components/common/Button";
@@ -34,7 +34,7 @@ function ConsultationRow({ card, labels, locale, open, onToggle }: RowProps) {
         "rounded-2xl border bg-surface transition-[border-color,box-shadow] duration-300",
         open
           ? "border-primary/40 shadow-[0_18px_40px_-28px_rgb(var(--c-primary)/0.6)]"
-          : card.featured
+          : card.featured || card.combo
             ? "border-accent-ink/40"
             : "border-border",
       )}
@@ -79,10 +79,16 @@ function ConsultationRow({ card, labels, locale, open, onToggle }: RowProps) {
                 <Clock className="size-3.5" aria-hidden />
                 {card.duration}
               </span>
+              {card.combo ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-brand-indigo px-2 py-0.5 text-[11px] font-semibold text-brand-gold">
+                  <Layers className="size-3" aria-hidden />
+                  {labels.combo.badge} · {card.combo.consultations}
+                </span>
+              ) : null}
               {card.featured ? (
                 <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-on-accent">{labels.featured}</span>
               ) : null}
-              <OfferBadge slug={card.slug} priceInr={card.priceInr} locale={locale} labels={labels.offers} className="px-2 py-0.5 text-[11px]" />
+              <OfferBadge slug={card.slug} combo={Boolean(card.combo)} priceInr={card.priceInr} locale={locale} labels={labels.offers} className="px-2 py-0.5 text-[11px]" />
             </p>
             <ChevronDown
               className={cn("size-4 shrink-0 text-accent-ink transition-transform duration-300", open && "rotate-180")}
@@ -104,7 +110,13 @@ function ConsultationRow({ card, labels, locale, open, onToggle }: RowProps) {
             className="overflow-hidden"
           >
             <div className="px-3.5 pb-4">
-              <p className="pl-14 text-sm font-semibold text-fg">{labels.whatYouGet}</p>
+              {card.combo?.worth && card.combo.save ? (
+                <p className="mb-2 flex flex-wrap items-center gap-2 pl-14 text-sm">
+                  <span className="text-muted">{card.combo.worth}</span>
+                  <span className="rounded-full bg-emerald-600/15 px-2.5 py-0.5 text-xs font-semibold text-emerald-800 dark:text-emerald-200">{card.combo.save}</span>
+                </p>
+              ) : null}
+              <p className="pl-14 text-sm font-semibold text-fg">{card.combo ? labels.combo.included : labels.whatYouGet}</p>
               <ul className="pl-14">
                 {card.includes.map((item) => (
                   <li key={item} className="mt-2 flex gap-2 text-sm text-fg">
@@ -114,15 +126,26 @@ function ConsultationRow({ card, labels, locale, open, onToggle }: RowProps) {
                 ))}
               </ul>
               <div className="mt-4 flex gap-2">
-                <ButtonLink href={card.detailHref} locale={locale} variant="secondary" className="flex-1">
-                  {labels.details}
-                </ButtonLink>
+                {card.detailHref ? (
+                  <ButtonLink href={card.detailHref} locale={locale} variant="secondary" className="flex-1">
+                    {labels.details}
+                  </ButtonLink>
+                ) : null}
                 <SaleBookLink
                   href={card.bookHref}
                   locale={locale}
                   className="flex-1"
                   aria-label={`${labels.book}: ${card.name}`}
-                  sale={{ slug: card.slug, priceInr: card.priceInr, service: card.name, duration: card.duration, template: labels.whatsappOffer, free: labels.offers.free, locale }}
+                  sale={{
+                    slug: card.slug,
+                    priceInr: card.priceInr,
+                    service: card.name,
+                    duration: card.duration,
+                    template: labels.whatsappOffer,
+                    free: labels.offers.free,
+                    locale,
+                    extra: card.whatsappExtra,
+                  }}
                 >
                   {/* WhatsApp icon while booking happens there (Phase 1); an arrow once online booking is on. */}
                   {card.bookHref.startsWith("https://") ? <MessageCircle className="size-4" aria-hidden /> : null}

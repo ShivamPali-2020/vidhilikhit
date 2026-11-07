@@ -20,8 +20,9 @@ const absolute = (path: string): string => `${getPublicEnv().siteUrl}${path}`;
 const businessId = () => absolute("/#business");
 const personId = () => absolute("/#siddhesh");
 
+// The consultations' own prices (combos have no page, so they stay out of search data).
 const prices = getServiceConfigs()
-  .filter((service) => !service.hidden)
+  .filter((service) => !service.hidden && !service.combo)
   .map((service) => service.priceInr);
 
 /** The practice itself: contact details, address and price range. */

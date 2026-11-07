@@ -140,7 +140,15 @@
     "filter": "जीवन के क्षेत्र के अनुसार परामर्श चुनें",
     "about": "इस परामर्श के बारे में",
     "related": "ये भी देखें",
-    "allConsultations": "सभी परामर्श"
+    "allConsultations": "सभी परामर्श",
+    "combo": {
+      "badge": "कॉम्बो",
+      "consultations": "{count} परामर्श",
+      "worth": "कुल मूल्य {worth}",
+      "save": "{amount} की बचत",
+      "included": "इसमें क्या शामिल है",
+      "filter": "कॉम्बो"
+    }
   },
   "offers": {
     "regular": "सामान्य शुल्क",
@@ -161,7 +169,8 @@
   "booking": {
     "whatsappMessage": "नमस्ते सिद्धेश जी, मुझे {service} ({duration}, {price}) बुक करना है। कृपया उपलब्ध समय बताएँ।",
     "whatsappOffer": "नमस्ते सिद्धेश जी, मुझे {offer} के साथ {service} ({duration}) बुक करना है: {was} की जगह {price}। कृपया उपलब्ध समय बताएँ।",
-    "general": "नमस्ते सिद्धेश जी, मुझे परामर्श के बारे में जानकारी चाहिए।"
+    "general": "नमस्ते सिद्धेश जी, मुझे परामर्श के बारे में जानकारी चाहिए।",
+    "whatsappChecklist": "भेजने के लिए विवरण: {fields}।"
   },
   "reviews": {
     "sample": "नमूना",

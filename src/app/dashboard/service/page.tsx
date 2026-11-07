@@ -27,6 +27,7 @@ const previewLabels = async (): Promise<Record<Locale, CardPreviewLabels>> =>
             featured: dict.services.featured,
             offers: dict.offers,
             whatsappOffer: dict.booking.whatsappOffer,
+            combo: dict.services.combo,
           },
           duration: dict.services.duration,
         };

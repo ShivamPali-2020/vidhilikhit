@@ -130,6 +130,9 @@ export const accountSchema = z.object({
         note: text,
         phone: text,
         required: text,
+        /** A combo's form: optional questions, and an accordion's progress ("{done} of {total} filled"). */
+        optional: text,
+        filled: text,
         save: text,
         saving: text,
         close: text,

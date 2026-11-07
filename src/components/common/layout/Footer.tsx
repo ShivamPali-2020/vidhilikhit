@@ -4,7 +4,7 @@ import { rashiSlugs } from "@/config/horoscope.config";
 import { navigationConfig } from "@/config/navigation.config";
 import { siteConfig } from "@/config/site.config";
 import { whatsappHref } from "@/lib/booking";
-import { getServices } from "@/lib/catalog/get-catalog";
+import { getSingleServices } from "@/lib/catalog/get-catalog";
 import { getAstroNames } from "@/lib/content/get-astro-content";
 import { visibleNavItems } from "@/lib/navigation";
 import { at } from "@/lib/utils/at";
@@ -59,7 +59,7 @@ export async function Footer({ locale, dict }: FooterProps) {
       links:
         column.links === "services"
           ? isFeatureOn("services")
-            ? getServices(locale).map<FooterLink>((service) => ({
+            ? getSingleServices(locale).map<FooterLink>((service) => ({
                 label: service.name,
                 href: `/services/${service.slug}/`,
               }))

@@ -21,6 +21,15 @@ Several pages show the same consultations, remedies and reviews, so they live in
 - **A reviewer's social account** (optional, `src/lib/reviews/social.ts`): Instagram, Facebook, YouTube, X or LinkedIn and their username (an @username or a pasted profile link is cleaned, in the form and in the database). It shows on the review card ("Instagram · @asha.patil", a `nofollow ugc` link) only when the reviewer ticked "Show it with my review"; `approved_reviews()` gives it only then. The team always sees it, and can edit or remove it.
 - Remedies still come from the files.
 
+## Combos
+
+A **combo** is a consultation Siddhesh sets up in the dashboard (Consultations → **New combo**, `docs/dashboard/SKILL.md` → Combos): several consultations in **one sitting** (one time, one payment, one confirm and Meet, like any booking). None come with the site, and it shows nothing about combos until one is published and shown.
+- **Independent** of the single consultations: its words, price, length and form are its own; editing, hiding or removing a single never changes a combo.
+- Stored with the consultations: `combo` on its entry in the `services` document (`ComboConfig` in `src/types/service.ts`: `consultations` 2–10, optional `worthInr` and `ribbon`, and `form`), only on consultations added in the dashboard (the seed's never become combos). Its words in `services:<lang>`: name, summary and "What's included" (`includes`); no paragraphs or "Keep ready" (`comboTextSchema`). Rules for a combo and its answers: `src/lib/combos/combo.ts` (pure, shared with the backend, tested).
+- **Its form** (Siddhesh's own questions; the singles keep their four built-in forms): fields of type date, time, text, textarea or location (the Kundli tools' place search), each with a label (English required, Hindi and Marathi optional) and required or not; on their own or in sections (a title, shown open or as an accordion). At most 20 fields and 6 sections; field ids never change. Answers go in `bookings.details.answers` by field id; the booking keeps the form as it was (`bookings.combo`).
+- **On the website:** in the same list as the consultations, with a **Combo** badge (and its ribbon), "N consultations", "Worth ₹X · Save ₹Y" when Worth is above the price (not while a sale shows its own crossed-out price), "What's included", and Book only. A **Combos** filter chip while one exists. No page of its own (`getSingleServices()` leaves combos out of `/services/<slug>/`, the related list, the sitemap, the footer, the review form and the SEO prices); its booking page `/book/<slug>/` has no consultation crumb. Its WhatsApp message ends with the details to send ("Details to send: Date of birth, …", `comboChecklist()`).
+- **Offers** can be for every consultation, the single ones only, the combos only, or picked ones (`docs/offers/SKILL.md`).
+
 ## Booking links (until online booking)
 
 `serviceBookingHref(service, locale, dict)` in `src/lib/booking.ts`:

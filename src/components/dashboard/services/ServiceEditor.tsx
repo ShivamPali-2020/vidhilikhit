@@ -122,6 +122,8 @@ export function ServiceEditor({ previews }: { previews: Record<Locale, CardPrevi
         if (!active) return;
         const documents: Documents = Object.fromEntries(rows.map((row) => [row.key, row]));
         const found = address.slug ? draftFor(documents, address.slug) : null;
+        // A combo has its own editor.
+        if (found?.service.combo) return router.replace(`/dashboard/combo/?slug=${found.service.slug}`);
         if (!found && !address.isNew) return setLoad({ status: "missing" });
         const saved: Draft = found ?? { service: NEW_SERVICE, texts: { en: emptyText(), hi: null, mr: null }, slugEdited: false };
         setLoad({ status: "ready", documents, isNew: !found, saved });
@@ -133,7 +135,7 @@ export function ServiceEditor({ previews }: { previews: Record<Locale, CardPrevi
     return () => {
       active = false;
     };
-  }, [address, attempt]);
+  }, [address, attempt, router]);
 
   const back = (
     <Link href="/dashboard/services/" className="inline-flex items-center gap-1.5 text-sm font-medium text-muted transition-colors hover:text-fg">

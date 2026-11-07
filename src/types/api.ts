@@ -3,10 +3,11 @@
  *
  * The backend imports this file directly, so it must stay self-contained:
  * types only, no `@/` paths; the only imports are the (also self-contained)
- * database and offer types, by relative path.
+ * database, offer and service types, by relative path.
  */
 import type { BookingPaidBy, BookingStatus, PaymentStatus } from "./database.ts";
 import type { OfferQuote, PublicOffer } from "./offers.ts";
+import type { ComboFormItem } from "./service.ts";
 
 /** Response of `GET /api/health`. */
 export type HealthResponse = {
@@ -52,6 +53,8 @@ export type AvailabilityResponse = {
   ok: true;
   service: string;
   days: AvailabilityDay[];
+  /** A combo's form as published now (the booking page shows it, so it never sends answers to an older one). */
+  form?: ComboFormItem[];
 };
 
 /** Birth details as JSON, the same shape as `profiles.birth_details`. */
@@ -74,6 +77,8 @@ export type BookingDetailsInput = {
   partner?: BirthJson;
   address?: string;
   question?: string;
+  /** A combo's form: the answers by field id (dates "YYYY-MM-DD", times "HH:MM", text, or a place). */
+  answers?: Record<string, unknown>;
 };
 
 /** Body of `POST /api/bookings/order`: holds the time and creates the payment gateway's order. */
@@ -225,6 +230,8 @@ export type PublicBooking = {
   gatewayOffer: { label: string | null; discountPaise: number } | null;
   /** Siddhesh made it in the dashboard and it waits for the client to pay (`holdExpiresAt` is the deadline). */
   payLink: boolean;
+  /** A combo: how many consultations the sitting covers (null for a single consultation). */
+  consultations: number | null;
 };
 
 /** Response of `GET /api/bookings/:id/checkout`: the payment window for paying a payment link. */

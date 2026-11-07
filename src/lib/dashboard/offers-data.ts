@@ -1,6 +1,6 @@
 import { getSupabase } from "@/lib/supabase/client";
 import { readAll } from "./paging";
-import type { Offer, OfferAudience, OfferKind, OfferRow } from "@/types";
+import type { Offer, OfferAppliesTo, OfferAudience, OfferKind, OfferRow } from "@/types";
 
 /**
  * Offers' reads and writes (docs/offers/SKILL.md), straight to Supabase under
@@ -10,7 +10,7 @@ import type { Offer, OfferAudience, OfferKind, OfferRow } from "@/types";
  */
 
 const COLUMNS =
-  "id, name, kind, code, discount_type, percent, max_discount_paise, flat_paise, services, audience, tag_id, chosen, starts_at, ends_at, max_uses, per_client, banner, paused, archived_at, created_at, updated_at";
+  "id, name, kind, code, discount_type, percent, max_discount_paise, flat_paise, services, applies_to, audience, tag_id, chosen, starts_at, ends_at, max_uses, per_client, banner, paused, archived_at, created_at, updated_at";
 
 /** What the editor changes: the offer as a form. */
 export type OfferFields = {
@@ -23,8 +23,9 @@ export type OfferFields = {
   /** Percent offers: at most this much off (null: no cap). */
   maxDiscountPaise: number | null;
   flatPaise: number | null;
-  /** Null: every consultation. */
+  /** Null: every consultation (as `appliesTo` says). */
   services: string[] | null;
+  appliesTo: OfferAppliesTo;
   audience: OfferAudience;
   tagId: string | null;
   chosen: string[];
@@ -44,6 +45,7 @@ export const offerFrom = (row: OfferRow): Offer => ({
   discount:
     row.discount_type === "flat" ? { type: "flat", flatPaise: row.flat_paise ?? 0 } : { type: "percent", percent: row.percent ?? 0, maxDiscountPaise: row.max_discount_paise },
   services: row.services,
+  appliesTo: row.applies_to,
   audience: row.audience,
   tagId: row.tag_id,
   chosen: row.chosen,
@@ -68,6 +70,7 @@ export const fieldsOf = (offer: Offer): OfferFields => ({
   maxDiscountPaise: offer.discount.type === "percent" ? offer.discount.maxDiscountPaise : null,
   flatPaise: offer.discount.type === "flat" ? offer.discount.flatPaise : null,
   services: offer.services,
+  appliesTo: offer.appliesTo,
   audience: offer.audience,
   tagId: offer.tagId,
   chosen: offer.chosen,
@@ -88,6 +91,7 @@ const rowOf = (fields: OfferFields) => ({
   max_discount_paise: fields.discountType === "percent" ? fields.maxDiscountPaise : null,
   flat_paise: fields.discountType === "flat" ? fields.flatPaise : null,
   services: fields.services,
+  applies_to: fields.services === null ? fields.appliesTo : "all",
   audience: fields.audience,
   tag_id: fields.audience === "tag" ? fields.tagId : null,
   chosen: fields.audience === "chosen" ? fields.chosen.map((email) => email.trim().toLowerCase()) : [],

@@ -49,7 +49,11 @@
         "note": "Anything Siddhesh should know? (optional)",
         "notePlaceholder": "The two or three questions that matter most to you.",
         "required": "Please fill this in.",
-        "fromSaved": "Filled in from your saved details."
+        "fromSaved": "Filled in from your saved details.",
+        "comboHint": "Siddhesh asks for these details for this combo.",
+        "optional": "Optional",
+        "filled": "{done} of {total} filled",
+        "comboEmpty": "Nothing to fill in: Siddhesh will ask in the session."
       },
       "contact": {
         "title": "Your contact details",

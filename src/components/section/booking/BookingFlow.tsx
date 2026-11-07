@@ -7,6 +7,7 @@ import { BirthFields, completeBirth, emptyBirth, type BirthDraft } from "@/compo
 import { loadDrafts } from "@/components/common/astro/saved-birth";
 import { SAVED_KEYS, SELF } from "@/components/common/astro/use-saved-drafts";
 import { Button } from "@/components/common/Button";
+import { answersFrom, ComboFields, type ComboDraft } from "@/components/common/combo/ComboFields";
 import { PhoneField } from "@/components/common/form/PhoneField";
 import { fieldClass, hintClass, labelClass } from "@/components/common/form/styles";
 import { LocalizedLink } from "@/components/common/LocalizedLink";
@@ -14,6 +15,7 @@ import { useSession } from "@/hooks/use-session";
 import { loadProfile } from "@/lib/account/account-data";
 import { meSnapshot, parseMe } from "@/lib/account/me";
 import { ApiError, api } from "@/lib/api/client";
+import { answerRows, checkAnswers } from "@/lib/combos/combo";
 import { fillTemplate, formatFullDateTime, formatLongDate, formatPaise } from "@/lib/format";
 import { localizedHref } from "@/lib/i18n/paths";
 import { savedCode, saveCode } from "@/lib/offers/live";
@@ -22,7 +24,7 @@ import { openCheckout } from "@/lib/payments/checkout";
 import { completePhone, emptyPhone, phoneDraft } from "@/lib/phone/phone";
 import { siteConfig } from "@/config/site.config";
 import { cn } from "@/lib/utils/cn";
-import type { AvailabilityDay, BookingDetailsInput, CreateOrderResponse, Locale, OfferLabels, OfferQuote, PhoneDraft, Service, UiDictionary } from "@/types";
+import type { AvailabilityDay, BookingDetailsInput, ComboFormItem, CreateOrderResponse, Locale, OfferLabels, OfferQuote, PhoneDraft, Service, UiDictionary } from "@/types";
 import type { BookingContent } from "./booking.schema";
 import { BookingSummary } from "./BookingSummary";
 import { PaymentCheck } from "./PaymentCheck";
@@ -30,7 +32,7 @@ import { PayOffer } from "./PayOffer";
 import { TimePicker } from "./TimePicker";
 
 type BookingFlowProps = {
-  service: Pick<Service, "slug" | "name" | "durationMinutes" | "priceInr" | "asks">;
+  service: Pick<Service, "slug" | "name" | "durationMinutes" | "priceInr" | "asks" | "combo">;
   content: BookingContent;
   formLabels: UiDictionary["tools"]["form"];
   phoneLabels: UiDictionary["phone"];
@@ -126,6 +128,9 @@ export function BookingFlow({ service, content, formLabels, phoneLabels, duratio
   const [partner, setPartner] = useState<BirthDraft>(emptyBirth);
   const [address, setAddress] = useState("");
   const [question, setQuestion] = useState("");
+  // A combo's own form: as built, then as published now (from the open times' answer).
+  const [answers, setAnswers] = useState<ComboDraft>({});
+  const [liveForm, setLiveForm] = useState<ComboFormItem[] | null>(null);
   const [fromSaved, setFromSaved] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -146,9 +151,10 @@ export function BookingFlow({ service, content, formLabels, phoneLabels, duratio
   useEffect(() => {
     let active = true;
     api.availability(service.slug).then(
-      ({ days }) => {
+      ({ days, form }) => {
         if (!active) return;
         setOpenings({ status: "ready", days });
+        if (form) setLiveForm(form);
         setDate((current) =>
           current && days.some((day) => day.date === current && day.slots.length > 0)
             ? current
@@ -259,8 +265,11 @@ export function BookingFlow({ service, content, formLabels, phoneLabels, duratio
     setStep(index);
   };
 
+  const comboForm = service.combo ? (liveForm ?? service.combo.form) : null;
+
   // What each step needs before moving on.
   const detailsOk = (() => {
+    if (comboForm) return checkAnswers(comboForm, answersFrom(answers)).ok;
     switch (service.asks) {
       case "birth":
         return Boolean(completeBirth(birth));
@@ -316,6 +325,7 @@ export function BookingFlow({ service, content, formLabels, phoneLabels, duratio
   };
 
   const details = (): BookingDetailsInput => {
+    if (comboForm) return { answers: checkAnswers(comboForm, answersFrom(answers)).answers };
     const fallback = name.trim();
     const note = question.trim() || undefined;
     switch (service.asks) {
@@ -451,7 +461,12 @@ export function BookingFlow({ service, content, formLabels, phoneLabels, duratio
   const titles = [c.steps.time, c.steps.details, c.steps.contact, c.steps.pay];
   const summaries = [
     when ?? "",
-    service.asks === "birth" || service.asks === "couple"
+    comboForm
+      ? answerRows(comboForm, answersFrom(answers), locale)
+          .slice(0, 2)
+          .map((row) => row.value)
+          .join(" · ")
+      : service.asks === "birth" || service.asks === "couple"
       ? [completeBirth(birth), service.asks === "couple" ? completeBirth(partner) : null]
           .filter((value) => value !== null)
           .map((value) => `${value.name || name} · ${formatLongDate(value.date, locale)}`)
@@ -520,6 +535,23 @@ export function BookingFlow({ service, content, formLabels, phoneLabels, duratio
 
     if (index === 1) {
       const show = errorsFor === 1;
+      if (comboForm) {
+        return comboForm.length > 0 ? (
+          <div className="space-y-5">
+            <p className={hintClass}>{c.details.comboHint}</p>
+            <ComboFields
+              form={comboForm}
+              value={answers}
+              onChange={setAnswers}
+              labels={{ form: formLabels, required: c.details.required, optional: c.details.optional, filled: c.details.filled }}
+              locale={locale}
+              showErrors={show}
+            />
+          </div>
+        ) : (
+          <p className={hintClass}>{c.details.comboEmpty}</p>
+        );
+      }
       return (
         <div className="space-y-5">
           {fromSaved ? (

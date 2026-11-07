@@ -17,6 +17,8 @@ Built November 2026. Booking and payments: `docs/booking-payments/SKILL.md`; the
 - **Refunds come from what was paid.** `payments.amount_paise` is what the gateway charged; every refund, the late-cancellation share and the "Refund" panel follow it.
 - Prices are whole rupees; a percentage rounds to the rupee, then its cap ("at most ₹600") applies. What's left is free or at least ₹1 (`src/lib/offers/pricing.ts`, shared by the backend, the website and the dashboard).
 
+**Which consultations** (`offers.services`, `offers.applies_to`): picked ones, or with none picked every consultation (`all`), the single ones only (`singles`) or the combos only (`combos`). The editor offers Single consultations / Combos only while a combo exists, and notes that combos already cost less when an offer covers them. `coversService(rule, slug, combo)` in `src/lib/offers/pricing.ts` decides, everywhere.
+
 ## Kinds and audiences
 
 | | |

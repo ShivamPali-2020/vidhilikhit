@@ -106,6 +106,10 @@ Sent once per account, right after the first sign-in (`POST /api/account/welcome
 
 The bookings migration enables `pg_cron` and `pg_net` and schedules **`booking-sweep`** every 5 minutes: a `POST` to `…/functions/v1/api/cron/sweep` with the header `x-cron-secret` read from the vault (`vault.decrypted_secrets`, name `cron_secret`). The backend compares it with its `CRON_SECRET`. The sweep frees lapsed holds, declines bookings past `confirm_by`, completes finished sessions, and keeps the free project from pausing. The test database has no pg_cron, so the block skips itself there. Check runs in Dashboard → Integrations → Cron (or `select * from cron.job_run_details order by start_time desc limit 5;`).
 
+### Combos
+
+`20261108090000_combos.sql`: `bookings.combo` (a combo booking's `{ consultations, form }` as it was when booked; the answers are in `details.answers`), readable like the booking's other details (team and the booking's client too); `offers.applies_to` (`all` / `singles` / `combos`, used when no consultations are picked; owners write it). The combos themselves live in the `services` content document (`docs/catalogs/SKILL.md` → Combos). Tests: `supabase/tests/combos.test.ts`.
+
 ### Lists at scale
 
 Supabase's API returns at most **1,000 rows per request** (`max_rows` in `supabase/config.toml`, the hosted default too). Past that, a plain read is silently cut short. So a list that can grow is never read whole (`20261107120000_lists_at_scale.sql`; the Bookings page's page numbers: `20261107130000_bookings_page_numbers.sql`):

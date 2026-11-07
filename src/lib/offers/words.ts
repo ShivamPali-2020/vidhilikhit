@@ -47,9 +47,9 @@ export const savingWords = (
 };
 
 /** A code from the banner that would lower this consultation's price: "20% off with code DIWALI", or null. */
-export const codeWords = (offers: readonly PublicOffer[], slug: string, regularPaise: number, labels: OfferLabels, locale: Locale): string | null => {
+export const codeWords = (offers: readonly PublicOffer[], slug: string, regularPaise: number, labels: OfferLabels, locale: Locale, combo = false): string | null => {
   for (const offer of offers) {
-    if (offer.kind !== "code" || !offer.code || !coversService(offer, slug)) continue;
+    if (offer.kind !== "code" || !offer.code || !coversService(offer, slug, combo)) continue;
     const off = discountFor(offer.discount, regularPaise);
     const words = savingWords(regularPaise, regularPaise - off, offer.discount, labels, locale);
     if (words) return fillTemplate(labels.withCode, { discount: words, code: offer.code });

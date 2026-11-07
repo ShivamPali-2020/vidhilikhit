@@ -1,6 +1,7 @@
 import servicesEn from "../../../../src/content/en/services.json" with { type: "json" };
 import servicesHi from "../../../../src/content/hi/services.json" with { type: "json" };
 import servicesMr from "../../../../src/content/mr/services.json" with { type: "json" };
+import { answerRows, snapshotOf } from "../../../../src/lib/combos/combo.ts";
 import { parseNote } from "../../../../src/lib/notes/markdown.ts";
 import type { NoteBlock, NoteLine } from "../../../../src/types/notes.ts";
 import { BOOKING_COPY } from "./booking-copy.ts";
@@ -21,6 +22,8 @@ export type EmailBooking = {
   contact_phone: string;
   locale: string;
   details: Record<string, unknown>;
+  /** A combo booking's snapshot (`{ consultations, form }`); its answers are in `details.answers`. */
+  combo?: unknown;
   confirm_by: string | null;
   meet_url: string | null;
   /** online, outside (paid to Siddhesh directly) or free; online when not given. */
@@ -433,7 +436,7 @@ export const ownerDetailsChangedEmail = (context: Context & { locale: BookingLoc
       facts: [
         [f.client, booking.contact_name],
         [f.phone, booking.contact_phone],
-        ...sharedFacts(booking.details, locale),
+        ...sharedFacts(booking, locale),
         [f.when, formatWhen(booking.starts_at, locale)],
         [f.reference, booking.reference],
       ],
@@ -612,8 +615,16 @@ export const bookingCancelledEmail = (context: Context & { terms: { kind: "relea
 
 /** To the owner: a paid request to confirm, with everything the client gave; `taken` when the time is already confirmed for someone else. */
 /** What the client shared (birth details, partner, property, question), as fact rows. */
-const sharedFacts = (details: Record<string, unknown>, locale: BookingLocale): [string, string][] => {
+const sharedFacts = ({ details, combo }: Pick<EmailBooking, "details" | "combo">, locale: BookingLocale): [string, string][] => {
   const f = BOOKING_COPY[locale].facts;
+  // A combo: how many consultations, then each answer under its question (a section's name first).
+  const snapshot = snapshotOf(combo);
+  if (snapshot) {
+    return [
+      [f.combo, fill(f.comboCount, { count: String(snapshot.consultations) })],
+      ...answerRows(snapshot.form, details.answers, locale).map((row): [string, string] => [row.section ? `${row.section} · ${row.label}` : row.label, row.value]),
+    ];
+  }
   const rows: [string, string][] = [];
   const birth = birthLine(details.birth, locale);
   const partner = birthLine(details.partner, locale);
@@ -637,7 +648,7 @@ export const ownerNewBookingEmail = (context: Context & { locale: BookingLocale;
     [f.client, booking.contact_name],
     [f.phone, booking.contact_phone],
     [f.email, booking.contact_email],
-    ...sharedFacts(booking.details, locale),
+    ...sharedFacts(booking, locale),
   ];
   facts.push([f.reference, booking.reference], [f.amount, booking.paid_by === "free" ? f.free : v.amount], ...offerFacts(booking, locale));
   return render(

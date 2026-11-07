@@ -115,6 +115,8 @@
             "note": "Anything else for Siddhesh (optional)",
             "phone": "WhatsApp number",
             "required": "Please fill this in.",
+            "optional": "Optional",
+            "filled": "{done} of {total} filled",
             "save": "Save changes",
             "saving": "Saving…",
             "close": "Cancel",

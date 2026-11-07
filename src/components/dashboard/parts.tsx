@@ -1,5 +1,5 @@
 import { Mail, MessageCircle, Phone } from "lucide-react";
-import { formatLongDate, formatPaise } from "@/lib/format";
+import { fillTemplate, formatLongDate, formatPaise } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
 import type { BirthDetails, BookingStatus, DashboardBooking } from "@/types";
 import type { DashboardContent } from "./dashboard.schema";
@@ -66,6 +66,34 @@ const birthLine = (birth: BirthDetails) => [birth.name, formatLongDate(birth.dat
 
 /** What the client shared for the consultation: birth details, partner, property or question. */
 export function BookingFacts({ booking, labels }: { booking: DashboardBooking; labels: DashboardContent["booking"]["details"] }) {
+  // A combo: how many consultations, then its own questions, grouped by section.
+  if (booking.combo) {
+    const groups = booking.combo.answers.reduce<{ section: string | null; rows: { label: string; value: string }[] }[]>((list, row) => {
+      const last = list.at(-1);
+      if (last && last.section === row.section) last.rows.push(row);
+      else list.push({ section: row.section, rows: [row] });
+      return list;
+    }, []);
+    return (
+      <div className="space-y-3 text-sm">
+        <p className="inline-flex items-center gap-1.5 rounded-full bg-brand-indigo px-3 py-1 text-xs font-semibold text-brand-gold">{fillTemplate(labels.combo, { count: booking.combo.consultations })}</p>
+        {groups.length === 0 ? <p className="text-muted">{labels.none}</p> : null}
+        {groups.map((group, index) => (
+          <div key={`${group.section ?? ""}-${index}`} className={group.section ? "rounded-2xl border border-border p-3" : undefined}>
+            {group.section ? <p className="mb-1.5 font-semibold text-fg">{group.section}</p> : null}
+            <dl className="space-y-1.5">
+              {group.rows.map((row, inner) => (
+                <div key={`${row.label}-${inner}`} className="grid grid-cols-[minmax(5.5rem,40%)_minmax(0,1fr)] gap-2">
+                  <dt className="text-muted">{row.label}</dt>
+                  <dd className="whitespace-pre-line text-fg [overflow-wrap:anywhere]">{row.value}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        ))}
+      </div>
+    );
+  }
   const rows: [string, string][] = [];
   if (booking.birth) rows.push([labels.birth, birthLine(booking.birth)]);
   if (booking.partner) rows.push([labels.partner, birthLine(booking.partner)]);

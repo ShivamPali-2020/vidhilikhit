@@ -25,6 +25,7 @@ import type { BookingRules } from "../../../src/types/booking.ts";
 import type { BookedOffer, GatewayOfferDetails } from "../../../src/types/offers.ts";
 import type { BookingPaidBy, BookingStatus, PaymentStatus, SentFileRow } from "../../../src/types/database.ts";
 import type { ServiceConfig } from "../../../src/types/service.ts";
+import { checkAnswers, snapshotOf, type ComboSnapshot } from "../../../src/lib/combos/combo.ts";
 import { createContent } from "./content.ts";
 import {
   bookingCancelledEmail,
@@ -103,6 +104,8 @@ export type BookingRow = {
   gateway_discount_paise?: number;
   gateway_offer?: string | null;
   gateway_offer_details?: GatewayOfferDetails | null;
+  /** A combo booking: how many consultations, and its form as it was (`ComboSnapshot`); the answers are in `details.answers`. */
+  combo?: unknown;
   created_at: string;
 };
 
@@ -169,6 +172,28 @@ const detailsComplete = (asks: ServiceConfig["asks"], details: BookingDetailsInp
     case "question":
       return Boolean(details.question?.trim());
   }
+};
+
+/**
+ * What a booking keeps of what the client shared. A single consultation's
+ * details as sent (its form type checked when `requireAll`). A combo's
+ * answers checked against its form (only its own fields, each the right
+ * kind; the required ones when `requireAll`; Siddhesh's New booking takes
+ * what he has), with the form kept on the booking so later edits to it
+ * never garble this one.
+ */
+const sharedDetails = (
+  service: Pick<ServiceConfig, "asks" | "combo">,
+  input: BookingDetailsInput,
+  requireAll: boolean,
+): { details: BookingDetailsInput; combo: ComboSnapshot | null } => {
+  if (!service.combo) {
+    if (requireAll && !detailsComplete(service.asks, input)) throw new BookingProblem(400, "missing_details", "Some details are missing.");
+    return { details: input, combo: null };
+  }
+  const checked = checkAnswers(service.combo.form, input.answers, { requireAll });
+  if (!checked.ok) throw new BookingProblem(400, "missing_details", "Some details are missing.");
+  return { details: { answers: checked.answers }, combo: { consultations: service.combo.consultations, form: service.combo.form } };
 };
 
 /**
@@ -495,6 +520,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       : null,
     paidBy: booking.paid_by,
     payLink: payable(booking),
+    consultations: snapshotOf(booking.combo)?.consultations ?? null,
     pricePaise: booking.list_price_paise ?? booking.amount_paise + (booking.gateway_discount_paise ?? 0),
     offer: booking.offer_label && booking.offer_discount_paise ? { label: booking.offer_label, discountPaise: booking.offer_discount_paise } : null,
     gatewayOffer: booking.gateway_discount_paise ? { label: booking.gateway_offer ?? null, discountPaise: booking.gateway_discount_paise } : null,
@@ -826,6 +852,9 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       return openSlots({ rules, durationMinutes: service.durationMinutes, now: now(), busy: await busyTimes(rules) });
     },
 
+    /** A combo's form as published now (null for a single consultation). */
+    comboForm: async (slug: string) => (await serviceOf(slug))?.combo?.form ?? null,
+
     /** Records the request and creates the gateway's order the client pays against (the time stays open to others). */
     /**
      * A consultation's price for a client: the best offer running for them
@@ -836,7 +865,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
     quote: async (input: QuoteRequest): Promise<Omit<QuoteResponse, "ok">> => {
       const service = await serviceOf(input.service);
       if (!service) throw new BookingProblem(404, "unknown_service", "No such consultation.");
-      return (await offers.quote({ slug: service.slug, pricePaise: service.priceInr * 100, email: input.email, code: input.code })).quote;
+      return (await offers.quote({ slug: service.slug, pricePaise: service.priceInr * 100, combo: Boolean(service.combo), email: input.email, code: input.code })).quote;
     },
 
     /** The sales running now for everyone (and codes in the banner), with each consultation's price with them. */
@@ -853,14 +882,14 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       const service = await serviceOf(input.service);
       if (!service) throw new BookingProblem(404, "unknown_service", "No such consultation.");
       const email = input.contact.email.trim().toLowerCase();
-      const { quote, applied } = await offers.quote({ slug: service.slug, pricePaise: service.priceInr * 100, email, code: input.code });
+      const { quote, applied } = await offers.quote({ slug: service.slug, pricePaise: service.priceInr * 100, combo: Boolean(service.combo), email, code: input.code });
       if (input.expectPaise !== undefined && input.expectPaise !== quote.payPaise) {
         throw new BookingProblem(409, "price_changed", "The price changed. Please check it before paying.");
       }
       const free = quote.payPaise === 0;
       const { gateway } = await chosenGateway();
       if (!free && !gateway.configured) throw new BookingProblem(503, "not_configured", "Online booking isn't set up yet.");
-      if (!detailsComplete(service.asks, input.details)) throw new BookingProblem(400, "missing_details", "Some details are missing.");
+      const shared = sharedDetails(service, input.details, true);
       if (free && (await db.select<{ id: string }>(`bookings?select=id&contact_email=eq.${q(email)}&paid_by=eq.free&made_by=is.null&status=eq.awaiting_approval&limit=1`)).length > 0) {
         throw new BookingProblem(409, "free_waiting", "A free request of yours is already waiting for Siddhesh.");
       }
@@ -888,7 +917,8 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
           contact_email: email,
           contact_phone: input.contact.phone,
           locale: input.locale,
-          details: input.details,
+          details: shared.details,
+          combo: shared.combo,
           list_price_paise: quote.pricePaise,
           offer_id: applied?.id ?? null,
           offer_label: applied?.label ?? null,
@@ -1021,9 +1051,13 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       if ((booking.status !== "awaiting_approval" && booking.status !== "confirmed") || Date.parse(booking.starts_at) <= now()) {
         throw new BookingProblem(409, "cannot_edit", "These details can't be changed any more.");
       }
-      const service = (await content.services()).find((item) => item.slug === booking.service_slug);
-      if (service && !detailsComplete(service.asks, input.details)) throw new BookingProblem(400, "missing_details", "Some details are missing.");
-      const details = JSON.parse(JSON.stringify(input.details)) as Record<string, unknown>;
+      // A combo's answers are checked against the form it was booked with.
+      const snapshot = snapshotOf(booking.combo);
+      const service = snapshot
+        ? { asks: "question" as const, combo: { consultations: snapshot.consultations, form: snapshot.form } }
+        : (await content.services()).find((item) => item.slug === booking.service_slug);
+      const checked = service ? sharedDetails(service, input.details, true).details : input.details;
+      const details = JSON.parse(JSON.stringify(checked)) as Record<string, unknown>;
       if (JSON.stringify(details) === JSON.stringify(booking.details) && input.phone === booking.contact_phone) return publicById(booking.id);
 
       const [updated] = await db.update<BookingRow>(`bookings?id=eq.${q(booking.id)}&status=in.(awaiting_approval,confirmed)`, { details, contact_phone: input.phone });
@@ -1120,6 +1154,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
         throw new BookingProblem(400, "bad_deadline", "The time to pay by must be at least 10 minutes away, and before the session.");
       }
       const amountPaise = input.payment.kind === "free" ? 0 : input.payment.amountPaise;
+      const shared = sharedDetails(service, input.details, false);
       const email = input.contact.email.trim().toLowerCase();
       const [account] = await db.select<{ id: string }>(`profiles?select=id&email=eq.${q(email)}`);
 
@@ -1137,7 +1172,8 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
           contact_email: email,
           contact_phone: input.contact.phone,
           locale: input.locale,
-          details: input.details,
+          details: shared.details,
+          combo: shared.combo,
           amount_paise: amountPaise,
           made_by: adminId,
           paid_by: link ? "online" : input.payment.kind,

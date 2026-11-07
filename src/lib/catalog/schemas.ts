@@ -18,6 +18,15 @@ export const serviceTextSchema = z.object({
   keepReady: z.array(z.string().min(1)).min(1),
 });
 
+/**
+ * A combo's words: a name, a short description and what's included. Combos
+ * have no page of their own, so no paragraphs or "Keep ready".
+ */
+export const comboTextSchema = serviceTextSchema.extend({
+  description: z.array(z.string().min(1)).max(0),
+  keepReady: z.array(z.string().min(1)).max(0),
+});
+
 /** One `src/content/<lang>/services.json` file. */
 export const servicesCatalogSchema = z.object({
   /** Filter chip labels; every category plus "all" is required. */
@@ -31,7 +40,8 @@ export const servicesCatalogSchema = z.object({
     home: z.string().min(1),
     quick: z.string().min(1),
   }),
-  items: z.record(z.string(), serviceTextSchema),
+  // Combos (added in the dashboard) have no paragraphs or "Keep ready".
+  items: z.record(z.string(), z.union([serviceTextSchema, comboTextSchema])),
 });
 
 /** Text of one remedy in one language (`remedies.json` → `items.<id>`). */

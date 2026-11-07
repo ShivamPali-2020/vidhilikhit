@@ -38,5 +38,49 @@ export type ServiceConfig = {
   icon: ServiceIconName;
   /** Highlighted with a badge in listings. */
   featured?: boolean;
+  /** Combos ignore it (their own `combo.form` is the form). */
   asks: BookingAsks;
+  /** Set on combos only (`docs/catalogs/SKILL.md` → Combos). */
+  combo?: ComboConfig;
+};
+
+/** Words Siddhesh types for a combo's form, in English and optionally Hindi and Marathi (English shows where those are empty). */
+export type ComboWords = { en: string; hi?: string; mr?: string };
+
+/** What a combo's form field asks for: a date, a time, one line of text, a paragraph, or a place (the Kundli tools' search). */
+export type ComboFieldType = "date" | "time" | "text" | "textarea" | "location";
+
+/** One question on a combo's form. Its `id` never changes, so answers stay readable after edits. */
+export type ComboField = {
+  id: string;
+  type: ComboFieldType;
+  label: ComboWords;
+  required: boolean;
+};
+
+/** A titled group of fields ("Person 2 details"), shown open or as an accordion the client taps to open. */
+export type ComboSection = {
+  id: string;
+  type: "section";
+  title: ComboWords;
+  accordion: boolean;
+  fields: ComboField[];
+};
+
+/** A combo's form: fields on their own and sections, in order. */
+export type ComboFormItem = ComboField | ComboSection;
+
+/**
+ * What makes a consultation a combo: several consultations in one sitting,
+ * set up by Siddhesh in the dashboard (none come with the site). Independent
+ * of the single consultations: its words, price, length and form are its own.
+ */
+export type ComboConfig = {
+  /** How many consultations it covers (the card's "3 consultations"; refunds suggest the paid amount split by it). */
+  consultations: number;
+  /** What the parts would cost on their own, typed by Siddhesh: the card shows "Worth ₹X · Save ₹Y" when it's above the price. */
+  worthInr?: number;
+  /** A short ribbon on the card ("Most loved", "Family"). */
+  ribbon?: ComboWords;
+  form: ComboFormItem[];
 };

@@ -75,6 +75,13 @@ export const getServices = (locale: Locale): Service[] => {
     });
 };
 
+/**
+ * The single consultations shown on the site (combos left out): the ones with
+ * their own page, in the sitemap, the footer and the review form. A combo has
+ * everything on its card (docs/catalogs/SKILL.md → Combos).
+ */
+export const getSingleServices = (locale: Locale): Service[] => getServices(locale).filter((service) => !service.combo);
+
 /** One consultation, or `undefined` for an unknown slug. */
 export const getService = (locale: Locale, slug: string): Service | undefined =>
   getServices(locale).find((service) => service.slug === slug);

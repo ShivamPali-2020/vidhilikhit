@@ -1175,3 +1175,101 @@ describe("connecting Google Calendar", () => {
     expect(world.tables.google_connection).toHaveLength(0);
   });
 });
+
+describe("combos", () => {
+  // A combo Siddhesh published: three consultations in one 75-minute sitting, with its own form.
+  const familyPack = {
+    priceInr: 9999,
+    durationMinutes: 75,
+    categories: ["life"],
+    icon: "chart",
+    combo: {
+      consultations: 3,
+      worthInr: 12497,
+      form: [
+        { id: "dob", type: "date", label: { en: "Date of birth", hi: "जन्म तिथि" }, required: true },
+        { id: "tob", type: "time", label: { en: "Time of birth" }, required: false },
+        {
+          id: "person-2",
+          type: "section",
+          title: { en: "Person 2" },
+          accordion: true,
+          fields: [
+            { id: "p2-name", type: "text", label: { en: "Name" }, required: true },
+            { id: "p2-place", type: "location", label: { en: "Birth place" }, required: false },
+          ],
+        },
+      ],
+    },
+  };
+  const answers = { dob: "1990-05-12", tob: "14:30", "p2-name": "Ravi", "p2-place": birth.place, extra: "dropped" };
+  const comboOrder = (overrides: Partial<CreateOrderRequest> = {}) => order({ service: "family-pack", details: { answers }, ...overrides });
+
+  beforeEach(() => {
+    world.tables.site_content!.push({ key: "services", published: { items: { "family-pack": familyPack } } });
+  });
+
+  it("books its own length and price, and keeps its form with the answers", async () => {
+    const response = await post("/bookings/order", comboOrder());
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as CreateOrderResponse;
+    expect(body.amountPaise).toBe(999_900);
+    const booking = bookingRow(body.bookingId);
+    expect(Date.parse(String(booking.ends_at)) - Date.parse(String(booking.starts_at))).toBe(75 * 60_000);
+    // Only the form's own questions are kept.
+    expect(booking.details).toEqual({ answers: { dob: "1990-05-12", tob: "14:30", "p2-name": "Ravi", "p2-place": birth.place } });
+    expect(booking.combo).toEqual({ consultations: 3, form: familyPack.combo.form });
+  });
+
+  it("asks for the required questions, and checks each answer is the right kind", async () => {
+    expect(await errorCode(await post("/bookings/order", comboOrder({ details: { answers: { tob: "14:30" } } })))).toBe("missing_details");
+    expect(await errorCode(await post("/bookings/order", comboOrder({ details: { answers: { ...answers, dob: "1990-02-30" } } })))).toBe("missing_details");
+    // A single consultation's details don't make a combo booking.
+    expect((await post("/bookings/order", comboOrder({ details: { birth } }))).status).toBe(400);
+  });
+
+  it("sends the live form with the open times", async () => {
+    const body = (await (await app.request("/api/bookings/availability?service=family-pack")).json()) as AvailabilityResponse;
+    expect(body.form).toEqual(familyPack.combo.form);
+    expect(((await (await app.request("/api/bookings/availability?service=career-consultation")).json()) as AvailabilityResponse).form).toBeUndefined();
+  });
+
+  it("emails the answers under their questions, and how many consultations", async () => {
+    await bookAndPay(undefined, { service: "family-pack", details: { answers } });
+    const owner = world.emails.find((email) => email.to === "owner@example.com")!;
+    expect(owner.html).toContain("3 consultations in one sitting");
+    expect(owner.html).toContain("Person 2 · Name");
+    expect(owner.html).toContain("12 May 1990");
+    expect(owner.html).toContain("Pusad");
+  });
+
+  it("lets Siddhesh book it with only what he has", async () => {
+    const response = await post(
+      "/admin/bookings",
+      {
+        service: "family-pack",
+        startsAt: TUESDAY_10,
+        locale: "en",
+        contact: { name: "Asha Patil", email: "asha@example.com", phone: "+919876543210" },
+        details: { answers: { "p2-name": "Ravi" } },
+        payment: { kind: "free" },
+        notify: false,
+      } satisfies CreateOwnerBookingRequest,
+      "owner-token",
+    );
+    expect(response.status).toBe(200);
+    const { booking } = (await response.json()) as CreateOwnerBookingResponse;
+    expect(bookingRow(booking.id)).toMatchObject({ details: { answers: { "p2-name": "Ravi" } }, combo: { consultations: 3 } });
+    expect(booking.consultations).toBe(3);
+  });
+
+  it("checks a client's changes against the form it was booked with", async () => {
+    const id = await bookAndPay("client-token", { service: "family-pack", details: { answers } });
+    // Siddhesh changes the form afterwards: the booking keeps its own.
+    world.tables.site_content![world.tables.site_content!.length - 1]!.published = { items: { "family-pack": { ...familyPack, combo: { ...familyPack.combo, form: [] } } } };
+    const changed = await post(`/bookings/${id}/details`, { details: { answers: { ...answers, "p2-name": "Ravi Patil" } }, phone: "+919876543210" }, "client-token");
+    expect(changed.status).toBe(200);
+    expect((bookingRow(id).details as { answers: Record<string, unknown> }).answers["p2-name"]).toBe("Ravi Patil");
+    expect(await errorCode(await post(`/bookings/${id}/details`, { details: { answers: { tob: "10:00" } }, phone: "+919876543210" }, "client-token"))).toBe("missing_details");
+  });
+});

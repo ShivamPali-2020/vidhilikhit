@@ -11,6 +11,7 @@ const offer = (patch: Partial<PublicOffer>): PublicOffer => ({
   code: "DIWALI",
   discount: { type: "percent", percent: 20, maxDiscountPaise: null },
   services: null,
+  appliesTo: "all",
   endsAt: null,
   banner: true,
   prices: {},

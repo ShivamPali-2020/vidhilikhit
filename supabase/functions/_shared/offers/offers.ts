@@ -1,5 +1,5 @@
 import { bestOffer, coversService, discountFor, normalizeCode, notLiveReason } from "../../../../src/lib/offers/pricing.ts";
-import type { BookedOffer, OfferAudience, OfferCodeStatus, OfferDiscount, OfferKind, OfferQuote, OfferRule, PublicOffer } from "../../../../src/types/offers.ts";
+import type { BookedOffer, OfferAppliesTo, OfferAudience, OfferCodeStatus, OfferDiscount, OfferKind, OfferQuote, OfferRule, PublicOffer } from "../../../../src/types/offers.ts";
 import type { Db } from "../supabase.ts";
 
 const q = encodeURIComponent;
@@ -15,6 +15,7 @@ export type OfferRow = {
   max_discount_paise: number | null;
   flat_paise: number | null;
   services: string[] | null;
+  applies_to: OfferAppliesTo;
   audience: OfferAudience;
   tag_id: string | null;
   chosen: string[];
@@ -36,6 +37,7 @@ const discountOf = (row: OfferRow): OfferDiscount =>
 const ruleOf = (row: OfferRow): OfferRule => ({
   discount: discountOf(row),
   services: row.services,
+  appliesTo: row.applies_to,
   startsAt: row.starts_at,
   endsAt: row.ends_at,
   paused: row.paused,
@@ -118,7 +120,7 @@ export const createOffers = (db: Db, deps: { now: () => number }) => {
      * with them, and codes advertised in the banner: what the website shows
      * (`GET /offers`). Ones used up are left out.
      */
-    live: async (services: { slug: string; priceInr: number }[]): Promise<PublicOffer[]> => {
+    live: async (services: { slug: string; priceInr: number; combo?: unknown }[]): Promise<PublicOffer[]> => {
       const at = deps.now();
       const rows = (await current()).filter((row) => row.audience === "all" && (row.kind === "sale" || row.banner) && notLiveReason(ruleOf(row), at) === null);
       const uses = await usesOf(rows, null);
@@ -132,13 +134,14 @@ export const createOffers = (db: Db, deps: { now: () => number }) => {
           code: row.kind === "code" ? row.code : null,
           discount: discountOf(row),
           services: row.services,
+          appliesTo: row.applies_to,
           endsAt: row.ends_at,
           banner: row.banner,
           prices:
             row.kind === "sale"
               ? Object.fromEntries(
                   services
-                    .filter((service) => coversService(row, service.slug) && discountFor(discountOf(row), service.priceInr * 100) > 0)
+                    .filter((service) => coversService(ruleOf(row), service.slug, Boolean(service.combo)) && discountFor(discountOf(row), service.priceInr * 100) > 0)
                     .map((service) => [service.slug, service.priceInr * 100 - discountFor(discountOf(row), service.priceInr * 100)]),
                 )
               : {},
@@ -152,7 +155,7 @@ export const createOffers = (db: Db, deps: { now: () => number }) => {
      * applies (a typed code wins a tie). The code's own status says why it
      * didn't, when it didn't.
      */
-    quote: async (input: { slug: string; pricePaise: number; email?: string | null; code?: string | null }): Promise<{ quote: OfferQuote; applied: AppliedOffer | null }> => {
+    quote: async (input: { slug: string; pricePaise: number; combo?: boolean; email?: string | null; code?: string | null }): Promise<{ quote: OfferQuote; applied: AppliedOffer | null }> => {
       const at = deps.now();
       const email = input.email?.trim().toLowerCase() || null;
       const typed = input.code?.trim() ? normalizeCode(input.code) : null;
@@ -160,7 +163,7 @@ export const createOffers = (db: Db, deps: { now: () => number }) => {
       const forClient = audienceCheck(email);
 
       const typedRow = typed ? (rows.find((row) => row.code === typed && row.kind === "code") ?? null) : null;
-      const sales = rows.filter((row) => row.kind === "sale" && notLiveReason(ruleOf(row), at) === null && coversService(row, input.slug));
+      const sales = rows.filter((row) => row.kind === "sale" && notLiveReason(ruleOf(row), at) === null && coversService(ruleOf(row), input.slug, input.combo));
       const uses = await usesOf([...sales, ...(typedRow ? [typedRow] : [])], email);
 
       let codeStatus: OfferCodeStatus | null = null;
@@ -173,7 +176,7 @@ export const createOffers = (db: Db, deps: { now: () => number }) => {
         } else {
           codeStatus =
             notLiveReason(ruleOf(typedRow), at) ??
-            (!coversService(typedRow, input.slug) ? "not_for_this" : null) ??
+            (!coversService(ruleOf(typedRow), input.slug, input.combo) ? "not_for_this" : null) ??
             (!(await forClient(typedRow)) ? "not_for_you" : null) ??
             limitReached(typedRow, uses, email);
         }

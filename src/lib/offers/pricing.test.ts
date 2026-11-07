@@ -33,8 +33,18 @@ describe("offer pricing", () => {
   });
 
   it("covers all consultations or the ones chosen", () => {
-    expect(coversService({ services: null }, "career-consultation")).toBe(true);
-    expect(coversService({ services: ["match-making"] }, "career-consultation")).toBe(false);
+    expect(coversService({ services: null, appliesTo: "all" }, "career-consultation")).toBe(true);
+    expect(coversService({ services: ["match-making"], appliesTo: "all" }, "career-consultation")).toBe(false);
+  });
+
+  it("covers single consultations only, or combos only, when none are picked", () => {
+    expect(coversService({ services: null, appliesTo: "all" }, "family-pack", true)).toBe(true);
+    expect(coversService({ services: null, appliesTo: "singles" }, "career-consultation")).toBe(true);
+    expect(coversService({ services: null, appliesTo: "singles" }, "family-pack", true)).toBe(false);
+    expect(coversService({ services: null, appliesTo: "combos" }, "family-pack", true)).toBe(true);
+    expect(coversService({ services: null, appliesTo: "combos" }, "career-consultation")).toBe(false);
+    // Picked consultations win over the scope.
+    expect(coversService({ services: ["family-pack"], appliesTo: "singles" }, "family-pack", true)).toBe(true);
   });
 
   it("applies one offer: the one that takes most off, the first of equals", () => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, ChevronRight, EyeOff, Plus, RotateCw, Star } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronRight, EyeOff, Layers, Plus, RotateCw, Star } from "lucide-react";
 import { m } from "motion/react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -43,8 +43,8 @@ const unpublished = (documents: Record<string, ContentDocument | undefined>): Se
 };
 
 /**
- * Consultations (`/dashboard/services/`): every consultation in the order the
- * website shows them, with price, length and flags. Reorder, show or hide and
+ * Consultations (`/dashboard/services/`): every consultation (and combo) in
+ * the order the website shows them, with price, length and flags. Reorder, show or hide and
  * feature them here (saved together with the save bar); open one to edit its
  * details and words, or add a new one. Everything goes live with Publish.
  */
@@ -81,10 +81,16 @@ export function ServicesPage() {
         <p className="mt-1 max-w-2xl text-muted">{s.text}</p>
       </div>
       {isOwner ? (
-        <Link href="/dashboard/service/?new=1" className={buttonClasses()}>
-          <Plus className="size-4" aria-hidden />
-          {s.add}
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/dashboard/combo/?new=1" className={buttonClasses({ variant: "secondary" })}>
+            <Layers className="size-4" aria-hidden />
+            {s.addCombo}
+          </Link>
+          <Link href="/dashboard/service/?new=1" className={buttonClasses()}>
+            <Plus className="size-4" aria-hidden />
+            {s.add}
+          </Link>
+        </div>
       ) : null}
     </header>
   );
@@ -154,7 +160,7 @@ export function ServicesPage() {
                 transition={{ type: "spring", stiffness: 500, damping: 40 }}
                 className={cn(
                   "flex flex-wrap items-center gap-3 rounded-2xl border bg-bg p-3 sm:flex-nowrap",
-                  service.featured ? "border-accent-ink/40" : "border-border",
+                  service.featured || service.combo ? "border-accent-ink/40" : "border-border",
                 )}
               >
                 {/* Order, featuring and showing are the owners' (the `services` draft). */}
@@ -184,6 +190,12 @@ export function ServicesPage() {
                 <div className={cn("min-w-0 flex-1 transition-opacity", service.hidden && "opacity-60")}>
                   <p className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold text-fg">{name}</span>
+                    {service.combo ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-brand-indigo px-2 py-0.5 text-[11px] font-semibold text-brand-gold">
+                        <Layers className="size-3" aria-hidden />
+                        {s.comboBadge}
+                      </span>
+                    ) : null}
                     {service.hidden ? (
                       <span className="inline-flex items-center gap-1 rounded-full bg-subtle px-2 py-0.5 text-[11px] font-semibold text-muted">
                         <EyeOff className="size-3" aria-hidden />
@@ -194,6 +206,7 @@ export function ServicesPage() {
                   </p>
                   <p className="text-sm tabular-nums text-muted">
                     {formatInr(service.priceInr, "en")} · {fillTemplate(s.minutes, { count: service.durationMinutes })}
+                    {service.combo ? ` · ${fillTemplate(s.comboCount, { count: service.combo.consultations })}` : ""}
                   </p>
                 </div>
                 <div className="ml-auto flex items-center gap-1 sm:ml-0">
@@ -214,7 +227,7 @@ export function ServicesPage() {
                   </button>
                   <Switch checked={!service.hidden} onChange={(shown) => update(service.slug, { hidden: !shown })} label={fillTemplate(s.showName, { name })} disabled={!isOwner} className="mx-1" />
                   <Link
-                    href={`/dashboard/service/?slug=${service.slug}`}
+                    href={service.combo ? `/dashboard/combo/?slug=${service.slug}` : `/dashboard/service/?slug=${service.slug}`}
                     className="inline-flex h-10 items-center gap-0.5 rounded-full pl-3 pr-2 text-sm font-semibold text-accent-ink transition-colors hover:bg-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                   >
                     {s.edit}

@@ -45,6 +45,7 @@ export const servicesDoc = (list: LiveService[]): ServicesDoc => {
         asks: service.asks,
         ...(service.featured ? { featured: true } : {}),
         ...(service.hidden ? { hidden: true } : {}),
+        ...(service.combo ? { combo: service.combo } : {}),
       };
       continue;
     }
@@ -72,6 +73,9 @@ export const textsDoc = (locale: Locale, catalog: ServicesCatalog): Record<strin
 
 /** Empty words for a new consultation. */
 export const emptyText = (): ServiceText => ({ name: "", summary: "", description: [""], includes: [""], keepReady: [""] });
+
+/** Empty words for a new combo: a name, a short description and what's included (no page of its own, so no paragraphs or "Keep ready"). */
+export const emptyComboText = (): ServiceText => ({ name: "", summary: "", description: [], includes: [""], keepReady: [] });
 
 /** A web address from an English name: "Numerology Reading" → "numerology-reading". */
 export const slugFrom = (name: string): string =>

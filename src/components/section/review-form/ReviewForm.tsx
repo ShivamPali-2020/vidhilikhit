@@ -1,4 +1,4 @@
-import { getServices } from "@/lib/catalog/get-catalog";
+import { getSingleServices } from "@/lib/catalog/get-catalog";
 import type { ReviewFormContent, SectionProps } from "@/types";
 import { Container } from "@/components/common/Container";
 import { ReviewFormCard } from "./ReviewFormCard";
@@ -10,7 +10,7 @@ import { ReviewFormCard } from "./ReviewFormCard";
  * it's approved in the dashboard.
  */
 export function ReviewForm({ id, content, locale }: SectionProps<ReviewFormContent>) {
-  const services = getServices(locale).map((service) => ({ slug: service.slug, name: service.name }));
+  const services = getSingleServices(locale).map((service) => ({ slug: service.slug, name: service.name }));
   return (
     <section id={id} aria-label={content.title} className="pb-20 md:pb-24">
       <Container>

@@ -48,8 +48,12 @@ export const notLiveReason = (rule: Pick<OfferRule, "startsAt" | "endsAt" | "pau
 /** Whether an offer runs now (started, not ended, not paused or archived). */
 export const isLive = (rule: Pick<OfferRule, "startsAt" | "endsAt" | "paused" | "archivedAt">, now: number) => notLiveReason(rule, now) === null;
 
-/** Whether an offer is for a consultation (null: all of them). */
-export const coversService = (rule: Pick<OfferRule, "services">, slug: string) => rule.services === null || rule.services.includes(slug);
+/**
+ * Whether an offer is for a consultation: one it picked, or with none picked
+ * all of them, the single ones only, or the combos only (`appliesTo`).
+ */
+export const coversService = (rule: Pick<OfferRule, "services" | "appliesTo">, slug: string, combo = false) =>
+  rule.services !== null ? rule.services.includes(slug) : rule.appliesTo === "all" || rule.appliesTo === (combo ? "combos" : "singles");
 
 /** One offer per booking: the one that takes most off (the first of equals, so a typed code wins a tie). */
 export const bestOffer = <T extends { discountPaise: number }>(candidates: readonly T[]): T | null =>

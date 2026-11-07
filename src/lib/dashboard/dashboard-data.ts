@@ -1,3 +1,4 @@
+import { answerRows, snapshotOf } from "@/lib/combos/combo";
 import { birthFromJson } from "@/lib/account/birth-json";
 import { bookedOfferFrom, gatewayOfferFrom } from "@/lib/offers/details";
 import { getSupabase } from "@/lib/supabase/client";
@@ -14,7 +15,7 @@ import { PAGE_SIZE, totalOf } from "./paging";
 
 /** The amount isn't readable as a column; owners get it from `booking_amounts()`. */
 const COLUMNS =
-  "id, reference, user_id, service_slug, starts_at, ends_at, busy_until, status, meet_url, confirm_by, created_at, locale, contact_name, contact_email, contact_phone, details, made_by, paid_by, hold_expires_at, offer_id, offer_label, gateway_offer";
+  "id, reference, user_id, service_slug, starts_at, ends_at, busy_until, status, meet_url, confirm_by, created_at, locale, contact_name, contact_email, contact_phone, details, combo, made_by, paid_by, hold_expires_at, offer_id, offer_label, gateway_offer";
 
 type Row = {
   id: string;
@@ -33,6 +34,8 @@ type Row = {
   contact_email: string;
   contact_phone: string;
   details: Json;
+  /** Left out by the bookings list's search (`dashboard_bookings()`), which doesn't show answers. */
+  combo?: Json | null;
   made_by: string | null;
   paid_by: DashboardBooking["paidBy"];
   hold_expires_at: string | null;
@@ -48,6 +51,7 @@ const NO_MONEY: Money = { payments: new Map(), amounts: new Map() };
 
 const bookingFrom = (row: Row, money: Money): DashboardBooking => {
   const details = (row.details && typeof row.details === "object" && !Array.isArray(row.details) ? row.details : {}) as Record<string, Json | undefined>;
+  const combo = snapshotOf(row.combo);
   return {
     id: row.id,
     reference: row.reference,
@@ -76,6 +80,7 @@ const bookingFrom = (row: Row, money: Money): DashboardBooking => {
     partner: birthFromJson(details.partner),
     address: typeof details.address === "string" ? details.address : "",
     question: typeof details.question === "string" ? details.question : "",
+    combo: combo ? { consultations: combo.consultations, answers: answerRows(combo.form, details.answers, "en") } : null,
     payment: money.payments.get(row.id) ?? null,
   };
 };

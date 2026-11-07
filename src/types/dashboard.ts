@@ -8,7 +8,7 @@ import type { AvailabilitySettings } from "./booking";
 import type { BookingPaidBy, BookingStatus, PaymentStatus, ReviewStatus } from "./database";
 import type { Locale } from "./i18n";
 import type { BookedOffer, GatewayOfferDetails } from "./offers";
-import type { BookingAsks } from "./service";
+import type { BookingAsks, ComboFormItem } from "./service";
 
 /** A booking as the dashboard shows it: the time, everything the client gave, and its payment. */
 export type DashboardBooking = {
@@ -62,6 +62,8 @@ export type DashboardBooking = {
   partner: BirthDetails | null;
   address: string;
   question: string;
+  /** A combo: how many consultations, and the answers to its form (as it was when booked) in words. */
+  combo: { consultations: number; answers: { section: string | null; label: string; value: string }[] } | null;
   /** Null when there's none, or for team members (only owners see payments). */
   payment: DashboardPayment | null;
 };
@@ -74,6 +76,8 @@ export type BookableService = {
   durationMinutes: number;
   asks: BookingAsks;
   hidden: boolean;
+  /** A combo: its own form (asked instead of `asks`). */
+  comboForm?: ComboFormItem[];
 };
 
 /** A booking's online payment. */
