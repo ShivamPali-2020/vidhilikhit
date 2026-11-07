@@ -202,6 +202,24 @@ export function AccountBookings({ bookings, content, serviceNames, locale, now, 
                   </p>
                 ) : null}
 
+                {isUpcoming && (booking.status === "awaiting_approval" || booking.status === "confirmed") && !open ? (
+                  <p className="mt-2 flex items-start gap-2 rounded-xl bg-subtle px-3 py-2 text-xs leading-relaxed text-muted">
+                    <Info className="mt-px size-3.5 shrink-0 text-accent-ink" aria-hidden />
+                    <span>
+                      {content.changeTime}{" "}
+                      <a
+                        href={whatsappHref(fillTemplate(content.moveMessage, { reference: booking.reference }))}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 font-semibold text-accent-ink underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                      >
+                        <MessageCircle className="size-3.5" aria-hidden />
+                        {content.changeTimeLink}
+                      </a>
+                    </span>
+                  </p>
+                ) : null}
+
                 {booking.notes ? <SharedNotes notes={booking.notes} content={content} locale={locale} /> : null}
 
                 <div className="mt-3 flex flex-wrap items-center gap-2">

@@ -125,6 +125,8 @@
             "error": "Couldn't save. Please check the details and try again."
           },
           "confirmBy": "Siddhesh confirms by {deadline}",
+          "changeTime": "Need a different time? Message Siddhesh and he'll move it for you.",
+          "changeTimeLink": "Message on WhatsApp",
           "payBy": "Pay by {deadline} to confirm this time.",
           "pay": "Pay to confirm",
           "payment": {

@@ -142,6 +142,9 @@ export const accountSchema = z.object({
       }),
       /** "{deadline}". */
       confirmBy: text,
+      /** On a waiting or confirmed booking still to come: how to change its time (a WhatsApp message to Siddhesh, `moveMessage`). */
+      changeTime: text,
+      changeTimeLink: text,
       /** A payment link Siddhesh sent: "{deadline}" in `payBy`. */
       payBy: text,
       pay: text,
