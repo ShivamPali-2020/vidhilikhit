@@ -12,6 +12,13 @@ import type {
   ApiErrorBody,
   AvailabilityResponse,
   BookingCheckoutResponse,
+  CalendarEventRequest,
+  CalendarEventResponse,
+  CalendarFlagAction,
+  CalendarFlagResponse,
+  CalendarGoogleResponse,
+  CalendarSettingsRequest,
+  CalendarSettingsResponse,
   BookingResponse,
   CancelBookingResponse,
   CreateOrderRequest,
@@ -149,6 +156,19 @@ export const api = {
   googleConnect: (returnTo: string, token: string) => post<GoogleConnectResponse>("/admin/google/connect", { returnTo }, token),
   /** Owner: removes the Google Calendar connection. */
   googleDisconnect: (token: string) => post<GoogleStatusResponse>("/admin/google/disconnect", {}, token),
+  /** Admins: Google's events and busy times for the Calendar page's dates (titles for owners only). */
+  calendarGoogle: (from: string, to: string, token: string) =>
+    request<CalendarGoogleResponse>(`/admin/calendar?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, { headers: auth(token) }),
+  /** Owners: "Also invite" and the other calendars read for busy times. */
+  calendarSettings: (token: string) => request<CalendarSettingsResponse>("/admin/calendar/settings", { headers: auth(token) }),
+  saveCalendarSettings: (body: CalendarSettingsRequest, token: string) =>
+    request<CalendarSettingsResponse>("/admin/calendar/settings", { method: "PUT", headers: { ...auth(token), "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+  /** Owners: a busy event written to the booking Google Calendar. */
+  addBusyEvent: (body: CalendarEventRequest, token: string) => post<CalendarEventResponse>("/admin/calendar/events", body, token),
+  removeBusyEvent: (id: string, token: string) => request<{ ok: true }>(`/admin/calendar/events/${encodeURIComponent(id)}`, { method: "DELETE", headers: auth(token) }),
+  /** Admins: a session changed in Google Calendar: move it too, put the event back, or leave it. */
+  resolveCalendarFlag: (id: string, action: CalendarFlagAction, token: string) =>
+    post<CalendarFlagResponse>(`/admin/bookings/${encodeURIComponent(id)}/calendar`, { action }, token),
 
   /** Admins: whether publishing can rebuild the site (a deploy hook is set). */
   publishStatus: (token: string) => request<PublishStatusResponse>("/content/publish", { headers: auth(token) }),

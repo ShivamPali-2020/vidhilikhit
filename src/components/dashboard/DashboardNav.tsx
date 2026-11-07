@@ -3,6 +3,7 @@
 import {
   BadgePercent,
   CalendarDays,
+  CalendarRange,
   Clock3,
   Contact,
   ExternalLink,
@@ -29,7 +30,7 @@ import { fillTemplate } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
 import type { DashboardContent } from "./dashboard.schema";
 
-type NavKey = "home" | "bookings" | "clients" | "campaigns" | "offers" | "availability" | "services" | "pages" | "reviews" | "team" | "settings";
+type NavKey = "home" | "calendar" | "bookings" | "clients" | "campaigns" | "offers" | "availability" | "services" | "pages" | "reviews" | "team" | "settings";
 
 /** What the navigation counts: requests to confirm (on Bookings) and reviews waiting (on Reviews). */
 export type NavCounts = { bookings: number; reviews: number };
@@ -50,6 +51,7 @@ type NavItem = {
 /** Every page of the dashboard, in order; phones show the first three in the tab bar and the rest under More. */
 const NAV: readonly NavItem[] = [
   { key: "home", href: "/dashboard/", icon: House, group: "work", matches: (path) => path === "/dashboard" || path === "/dashboard/" },
+  { key: "calendar", href: "/dashboard/calendar/", icon: CalendarRange, group: "work", matches: (path) => path.startsWith("/dashboard/calendar") },
   { key: "bookings", href: "/dashboard/bookings/", icon: CalendarDays, group: "work", badge: "bookings", matches: (path) => path.startsWith("/dashboard/booking") },
   { key: "clients", href: "/dashboard/clients/", icon: Contact, group: "work", matches: (path) => path.startsWith("/dashboard/client") },
   { key: "campaigns", href: "/dashboard/campaigns/", icon: Megaphone, group: "work", ownerOnly: true, matches: (path) => path.startsWith("/dashboard/campaign") },

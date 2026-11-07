@@ -34,7 +34,9 @@ const matches = (row: Row, params: URLSearchParams): boolean => {
     const value = rest.join(".");
     const field = row[key];
     if (op === "eq" && String(field) !== value) return false;
+    if (op === "neq" && String(field) === value) return false;
     if (op === "is" && value === "null" && field != null) return false;
+    if (op === "not" && value === "is.null" && field == null) return false;
     if (op === "in") {
       const list = value.replace(/^\(|\)$/g, "").split(",").map((item) => item.replace(/^"|"$/g, ""));
       if (!list.includes(String(field))) return false;
@@ -79,6 +81,7 @@ export const createWorld = (now: () => number) => {
     client_tag_members: [],
     payment_settings: [],
     offers: [],
+    calendar_settings: [],
   };
   const emails: {
     to: string;
@@ -106,7 +109,15 @@ export const createWorld = (now: () => number) => {
     "team-token": { id: "user-team", email: "helper@example.com", admin: true },
   };
   const settings = {
+    /** Busy stretches in the booking calendar (each read back as an event). */
     calendarBusy: [] as { start: string; end: string }[],
+    /** The booking calendar's events (ours are added as they're made, and removed as they're deleted). */
+    calendarEvents: [] as Record<string, unknown>[],
+    /** Other calendars' busy times by id (`freeBusy`); one not listed can't be seen. */
+    otherBusy: {} as Record<string, { start: string; end: string }[]>,
+    /** What Google's change feed gives next (`events?syncToken=`), and whether the token has expired (410). */
+    calendarChanges: [] as Record<string, unknown>[],
+    syncExpired: false,
     razorpayDown: false,
     refundStatus: "processed",
     deployHookStatus: 200,
@@ -518,12 +529,41 @@ export const createWorld = (now: () => number) => {
 
     if (url.origin === "https://www.googleapis.com") {
       google.push({ url: url.toString(), body: rawBody ? JSON.parse(rawBody) : undefined });
-      if (url.pathname.endsWith("/freeBusy")) return json({ calendars: { primary: { busy: settings.calendarBusy } } });
-      if (method === "POST" && url.pathname.endsWith("/events")) {
-        return json({ id: "event-1", hangoutLink: "https://meet.google.com/abc-defg-hij" });
+      if (url.pathname.endsWith("/freeBusy")) {
+        const items = (JSON.parse(rawBody ?? "{}") as { items?: { id: string }[] }).items ?? [];
+        return json({
+          calendars: Object.fromEntries(items.map(({ id }) => [id, settings.otherBusy[id] ? { busy: settings.otherBusy[id] } : { errors: [{ domain: "global", reason: "notFound" }] }])),
+        });
       }
-      if (method === "PATCH" && url.pathname.includes("/events/")) return json({ id: url.pathname.split("/").at(-1) });
-      if (method === "DELETE") return new Response(null, { status: 204 });
+      if (method === "GET" && url.pathname.endsWith("/events")) {
+        if (url.searchParams.has("showDeleted")) {
+          if (settings.syncExpired && url.searchParams.has("syncToken")) return json({ error: { code: 410 } }, 410);
+          const items = settings.calendarChanges;
+          settings.calendarChanges = [];
+          return json({ items, nextSyncToken: `sync-${google.length}` });
+        }
+        const busy = settings.calendarBusy.map((interval, index) => ({ id: `busy-${index}`, summary: "Busy", start: { dateTime: interval.start }, end: { dateTime: interval.end } }));
+        return json({ items: [...busy, ...settings.calendarEvents] });
+      }
+      if (method === "POST" && url.pathname.endsWith("/events")) {
+        if (url.searchParams.has("conferenceDataVersion")) return json({ id: "event-1", hangoutLink: "https://meet.google.com/abc-defg-hij" });
+        const event = { ...(JSON.parse(rawBody ?? "{}") as Record<string, unknown>), id: `gcal-${google.length}`, htmlLink: `https://calendar.google.com/event?eid=${google.length}` };
+        settings.calendarEvents.push(event);
+        return json(event);
+      }
+      const eventId = decodeURIComponent(url.pathname.split("/").at(-1) ?? "");
+      if (method === "GET" && url.pathname.includes("/events/")) {
+        const event = settings.calendarEvents.find((item) => item.id === eventId);
+        return event ? json(event) : json({ error: { code: 404 } }, 404);
+      }
+      if (method === "PATCH" && url.pathname.includes("/events/")) {
+        // Adding a Meet to an event that has none.
+        return json(url.searchParams.has("conferenceDataVersion") ? { id: eventId, hangoutLink: "https://meet.google.com/new-meet-lnk" } : { id: eventId });
+      }
+      if (method === "DELETE") {
+        settings.calendarEvents = settings.calendarEvents.filter((item) => item.id !== eventId);
+        return new Response(null, { status: 204 });
+      }
     }
 
     throw new Error(`unexpected fetch ${method} ${url}`);

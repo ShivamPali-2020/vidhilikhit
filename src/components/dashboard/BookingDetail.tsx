@@ -12,6 +12,7 @@ import { gatewayName } from "@/lib/payments/names";
 import type { BookingHistoryEntry, DashboardBooking, DashboardRefund, RequestStanding } from "@/types";
 import { BookingActions, type ActionResult } from "./BookingActions";
 import { BookingHistory } from "./BookingHistory";
+import { CalendarFlagCard } from "./calendar/CalendarFlagCard";
 import { MeetingCard } from "./MeetingCard";
 import { OffersUsed } from "./offers/OffersUsed";
 import { PaymentLinkCard } from "./PaymentLinkCard";
@@ -229,6 +230,11 @@ export function BookingDetail({ serviceNames }: { serviceNames: Record<string, s
           </div>
         ) : null}
         {booking.status === "expired" && booking.madeByTeam ? <p className="mt-4 text-sm text-muted">{b.paymentLink.expired}</p> : null}
+        {booking.status === "confirmed" && booking.calendarFlag && Date.parse(booking.endsAt) > loadedAt ? (
+          <div className="mt-5">
+            <CalendarFlagCard booking={booking} onDone={acted} />
+          </div>
+        ) : null}
         {booking.status === "confirmed" && Date.parse(booking.endsAt) > loadedAt ? (
           <div className="mt-5">
             <MeetingCard key={booking.meetUrl ?? "none"} booking={booking} onDone={acted} />

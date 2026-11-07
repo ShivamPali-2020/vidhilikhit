@@ -461,6 +461,10 @@ export type SweepResponse = {
   expired: number;
   declined: number;
   completed: number;
+  /** Sessions newly flagged as moved or deleted in Google Calendar. */
+  calendarFlags: number;
+  /** Confirmed sessions that had no meeting link and got a Google Meet (the client emailed). */
+  meetLinks: number;
   /** Reminder emails sent before sessions. */
   reminded: number;
   /** Review requests sent after sessions. */

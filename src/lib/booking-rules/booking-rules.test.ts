@@ -58,6 +58,21 @@ describe("openSlots", () => {
     expect(isOpenSlot(query(), isoAt("2026-11-08", "10:00"))).toBe(false);
     expect(isOpenSlot(query(), isoAt("2026-11-02", "10:00"))).toBe(false);
   });
+
+  it("opens extra stretches (\"Available\" in Google Calendar) on top of the weekly hours", () => {
+    const sunday = { start: ist("2026-11-08", "10:00"), end: ist("2026-11-08", "11:00") };
+    const lateTuesday = { start: ist("2026-11-03", "12:45"), end: ist("2026-11-03", "14:00") };
+    const days = openSlots({ ...query(), open: [sunday, lateTuesday] });
+    // Sunday is closed in the weekly hours; the hour opens 10:00 and 10:30 (both end by 11:00).
+    expect(slotsOn("2026-11-08", days)).toEqual(["10:00", "10:30"]);
+    // Tuesday keeps its hours and gains starts stepped from 12:45, without repeating 12:30.
+    expect(slotsOn("2026-11-03", days)?.filter((time) => time < "17:00")).toEqual([
+      "10:00", "10:30", "11:00", "11:30", "12:00", "12:30", "12:45", "13:15",
+    ]);
+    // Busy time still wins over an open stretch.
+    const busy = { start: ist("2026-11-08", "10:20"), end: ist("2026-11-08", "10:40") };
+    expect(slotsOn("2026-11-08", openSlots({ ...query([busy]), open: [sunday] }))).toEqual([]);
+  });
 });
 
 describe("dates", () => {

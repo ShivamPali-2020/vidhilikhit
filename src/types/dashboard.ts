@@ -5,6 +5,7 @@
  */
 import type { BirthDetails } from "./astro";
 import type { AvailabilitySettings } from "./booking";
+import type { CalendarFlag } from "./calendar";
 import type { BookingPaidBy, BookingStatus, PaymentStatus, ReviewStatus } from "./database";
 import type { Locale } from "./i18n";
 import type { BookedOffer, GatewayOfferDetails } from "./offers";
@@ -64,6 +65,8 @@ export type DashboardBooking = {
   question: string;
   /** A combo: how many consultations, and the answers to its form (as it was when booked) in words. */
   combo: { consultations: number; answers: { section: string | null; label: string; value: string }[] } | null;
+  /** Its event was moved or deleted in Google Calendar (the booking's page asks what to do). */
+  calendarFlag?: CalendarFlag | null;
   /** Null when there's none, or for team members (only owners see payments). */
   payment: DashboardPayment | null;
 };

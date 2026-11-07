@@ -6,7 +6,7 @@ import type { AstroNames } from "@/types";
  */
 
 /** Tithi index 0–29 → its name with the paksha ("Shukla Panchami", "Purnima"). */
-export const tithiName = (index: number, names: AstroNames): string => {
+export const tithiName = (index: number, names: Pick<AstroNames, "tithis" | "purnima" | "amavasya" | "pakshas">): string => {
   const shukla = index < 15;
   const day = index % 15;
   if (day === 14) return shukla ? names.purnima : names.amavasya;

@@ -110,6 +110,10 @@ The bookings migration enables `pg_cron` and `pg_net` and schedules **`booking-s
 
 `20261108090000_combos.sql`: `bookings.combo` (a combo booking's `{ consultations, form }` as it was when booked; the answers are in `details.answers`), readable like the booking's other details (team and the booking's client too); `offers.applies_to` (`all` / `singles` / `combos`, used when no consultations are picked; owners write it). The combos themselves live in the `services` content document (`docs/catalogs/SKILL.md` → Combos). Tests: `supabase/tests/combos.test.ts`.
 
+### Calendar
+
+`20261109090000_calendar.sql`: `calendar_settings` (one row, backend only: "Also invite", other calendars read for busy times, Google's sync token and when it last read); `bookings.request_event_id` (a request's grey Google event, backend only) and `bookings.calendar_flag` (a session moved or deleted in Google Calendar, readable by the team); `dashboard_calendar(p_from, p_to)` (the Calendar page: at most 62 days, the Bookings page's rows left out, amounts for owners only); and live updates: triggers on `bookings` and `time_off` call `realtime.send()` with only the id and status on the private topic `dashboard:bookings`, which only the team may hear (a policy on `realtime.messages`). Tests: `supabase/tests/calendar.test.ts` (the test database stubs `realtime.send()` and `messages`).
+
 ### Lists at scale
 
 Supabase's API returns at most **1,000 rows per request** (`max_rows` in `supabase/config.toml`, the hosted default too). Past that, a plain read is silently cut short. So a list that can grow is never read whole (`20261107120000_lists_at_scale.sql`; the Bookings page's page numbers: `20261107130000_bookings_page_numbers.sql`):

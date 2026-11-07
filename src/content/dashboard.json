@@ -7,6 +7,7 @@
   "nav": {
     "label": "Dashboard sections",
     "home": "Home",
+    "calendar": "Calendar",
     "bookings": "Bookings",
     "clients": "Clients",
     "campaigns": "Campaigns",
@@ -173,7 +174,204 @@
       "denied": "Google access wasn't given.",
       "missing_scope": "Please allow both calendar permissions, then try again.",
       "failed": "Couldn't connect Google Calendar. Please try again."
-    }
+    },
+    "availableTip": "Tip: an event titled \"Available\" in this calendar opens those times for booking, even outside your weekly hours.",
+    "synced": "Changes in Google Calendar last read {time}.",
+    "syncError": "Couldn't read Google Calendar's changes: {error}",
+    "invite": {
+      "title": "Also invite",
+      "text": "Added to every confirmed session, so it shows in their calendars too (Siddhesh's personal Gmail, for example).",
+      "placeholder": "name@gmail.com",
+      "add": "Add",
+      "remove": "Remove {email}",
+      "empty": "Only the client is invited."
+    },
+    "others": {
+      "title": "Busy times from other calendars",
+      "text": "Calendars shared with {account} as \"See only free/busy\". Busy times there close booking times; their details stay private.",
+      "placeholder": "personal@gmail.com",
+      "add": "Add a calendar",
+      "remove": "Remove {email}",
+      "empty": "None yet.",
+      "access": {
+        "ok": "Can see it",
+        "no_access": "Can't see it yet: share it first",
+        "unknown": "Checking…"
+      },
+      "how": "To share: open Google Calendar on a computer → Settings → the calendar → Share with specific people → add {account} → \"See only free/busy\"."
+    },
+    "saved": "Saved.",
+    "invalid": "Check the email address."
+  },
+  "calendarPage": {
+    "title": "Calendar",
+    "today": "Today",
+    "previous": "Earlier",
+    "next": "Later",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "pickDate": "Pick a date",
+    "view": "View",
+    "views": {
+      "day": "Day",
+      "three": "3 days",
+      "week": "Week",
+      "month": "Month",
+      "schedule": "Schedule"
+    },
+    "show": "Show",
+    "layers": {
+      "closed": "Cancelled and declined",
+      "google": "Google Calendar",
+      "timeOff": "Time off",
+      "panchang": "Tithi and nakshatra",
+      "rahu": "Rahu Kaal"
+    },
+    "newBooking": "New booking",
+    "loading": "Loading the calendar…",
+    "error": "Couldn't load the calendar.",
+    "retry": "Try again",
+    "live": "Live",
+    "googleOff": "Google Calendar isn't connected, so only bookings show.",
+    "googleDown": "Google Calendar couldn't be reached, so only bookings show.",
+    "connect": "Connect it",
+    "strip": {
+      "sessionsOne": "1 session today",
+      "sessionsMany": "{count} sessions today",
+      "noSessions": "No sessions today",
+      "requestsOne": "1 request waiting",
+      "requestsMany": "{count} requests waiting",
+      "next": "Next: {name} at {time}",
+      "startsIn": "in {minutes} min",
+      "now": "Now: {name}",
+      "join": "Join Meet"
+    },
+    "allDay": "All day",
+    "busy": "Busy",
+    "available": "Available",
+    "timeOff": "Time off",
+    "rahuKaal": "Rahu Kaal",
+    "rahuRange": "Rahu Kaal {from}–{to}",
+    "own": "Your event",
+    "item": {
+      "request": "Request",
+      "confirmBy": "Confirm by {time}",
+      "paymentLink": "Payment link",
+      "completed": "Completed",
+      "closed": "Cancelled",
+      "flagMoved": "Moved in Google",
+      "flagRemoved": "Deleted in Google",
+      "consultations": "{count} consultations"
+    },
+    "stack": {
+      "count": "{count} requests",
+      "taken": "Time taken · {count} waiting",
+      "title": "Who gets {time}?",
+      "text": "{count} clients asked for this time. Confirm one; the others can then be confirmed at another time or declined.",
+      "takenText": "Already confirmed for {name}. Confirm these at another time, or decline them.",
+      "confirm": "Confirm {name}",
+      "declineOthers": "Decline the others",
+      "declineAll": "Decline them all",
+      "declineAsk": "Decline {count} requests? Each client's payment goes back to them.",
+      "declined": "Declined. The clients are emailed.",
+      "confirmed": "Confirmed {name}."
+    },
+    "sheet": {
+      "status": {
+        "held": "Waiting for payment",
+        "awaiting_approval": "Request",
+        "confirmed": "Confirmed",
+        "completed": "Completed",
+        "no_show": "Didn't join",
+        "declined": "Declined",
+        "refund_pending": "Cancelled · refund on its way",
+        "refunded": "Cancelled · refunded",
+        "expired": "Not paid in time",
+        "cancelled": "Cancelled"
+      },
+      "paid": "Paid {amount}",
+      "free": "Free",
+      "outside": "Paid directly",
+      "confirm": "Confirm",
+      "another": "Confirm at another time",
+      "decline": "Decline",
+      "declineAsk": "Decline {name}'s request? Their payment goes back to them.",
+      "declined": "Declined. The client is emailed.",
+      "confirmed": "Confirmed. The client is emailed the Meet link.",
+      "join": "Join Meet",
+      "call": "Call",
+      "open": "Open booking",
+      "openGoogle": "Open in Google Calendar",
+      "remove": "Remove from Google Calendar",
+      "removed": "Removed.",
+      "drag": "Drag it to another time to move it.",
+      "dragTouch": "Press and hold, then drag, to move it.",
+      "close": "Close"
+    },
+    "slot": {
+      "title": "{date} · {time}",
+      "inside": "Inside your hours",
+      "outside": "Outside your hours",
+      "free": "Nothing booked",
+      "clash": "Clashes with {name}",
+      "googleBusy": "Busy in Google Calendar",
+      "newBooking": "New booking",
+      "newBookingText": "For a client who called or wrote",
+      "timeOff": "Time off",
+      "timeOffText": "Close this time for bookings",
+      "busyEvent": "Busy event",
+      "busyEventText": "Saved to Google Calendar; it closes booking times",
+      "busyNeedsGoogle": "Connect Google Calendar to add busy events.",
+      "for": "How long?",
+      "durations": {
+        "30": "30 min",
+        "60": "1 hour",
+        "120": "2 hours",
+        "rest": "Rest of the day",
+        "day": "Whole day"
+      },
+      "what": "What is it?",
+      "whatPlaceholder": "Puja at the temple",
+      "note": "Note (only the team sees it)",
+      "save": "Save",
+      "timeOffAdded": "Time off added.",
+      "busyAdded": "Saved to Google Calendar.",
+      "back": "Back"
+    },
+    "move": {
+      "title": "Move {name} to {time}?",
+      "text": "The client is emailed the new time, and the calendar invitation updates. Agree it with them first.",
+      "confirm": "Move",
+      "cancel": "Keep it",
+      "moved": "Moved. The client is emailed the new time.",
+      "notOpen": "That isn't an open time. Try another.",
+      "finding": "Finding open times…"
+    },
+    "month": {
+      "more": "+{count} more",
+      "sessions": "{count} sessions",
+      "requests": "{count} requests"
+    },
+    "schedule": {
+      "empty": "Nothing booked in these two weeks.",
+      "later": "Show the next two weeks"
+    },
+    "failed": "Something went wrong. Please try again."
+  },
+  "calendarFlag": {
+    "movedTitle": "Moved in Google Calendar",
+    "movedText": "This session's event was moved to {time} in Google Calendar. The booking and the client's invitation still say {current}.",
+    "removedTitle": "Deleted from Google Calendar",
+    "removedText": "This session's event was deleted in Google Calendar. The session is still confirmed. To cancel it, use Cancel session below.",
+    "accept": "Move the session too",
+    "acceptHint": "The client is emailed the new time.",
+    "restoreMoved": "Put the event back",
+    "restoreRemoved": "Add it back",
+    "restoreRemovedHint": "A new Meet link is emailed to the client.",
+    "dismiss": "Leave it",
+    "accepted": "Moved. The client is emailed the new time.",
+    "restored": "The event is back in Google Calendar.",
+    "dismissed": "Left as it is."
   },
   "bookings": {
     "title": "Bookings",
@@ -377,7 +575,9 @@
         "contact_updated": "Client's contact details updated by an owner",
         "offer_applied": "Booked with an offer: {offer}",
         "gateway_offer": "Paid less with an offer at the payment gateway: {offer}",
-        "gateway_cashback": "Paid with a cashback offer at the payment gateway: {offer}"
+        "gateway_cashback": "Paid with a cashback offer at the payment gateway: {offer}",
+        "calendar_moved": "Moved in Google Calendar to {from}; the session wasn't changed",
+        "calendar_removed": "Deleted from Google Calendar; the session wasn't changed"
       },
       "unnamedOffer": "no name given",
       "other": "Status changed",
@@ -410,8 +610,8 @@
     },
     "done": {
       "confirmed": "Confirmed. The client is emailed the Google Meet link and invited in Google Calendar.",
-      "confirmedNoMeet": "Confirmed. Google Calendar isn't connected, so there's no Meet link yet: add one below and the client is emailed it.",
-      "confirmedCalendarFailed": "Confirmed, but the calendar event couldn't be made. Add a Meet link below and the client is emailed it.",
+      "confirmedNoMeet": "Confirmed. Google Calendar isn't connected, so there's no Meet link yet. Once it's connected, a Meet is added by itself and emailed to the client; or add one below.",
+      "confirmedCalendarFailed": "Confirmed, but Google Calendar didn't answer. A Meet link is tried again within 5 minutes and emailed to the client; or add one below now.",
       "moved": "Moved. The client has been emailed the new time.",
       "movedCalendarFailed": "Moved and the client emailed, but the calendar event couldn't be updated. Change it in Google Calendar too.",
       "declined": "Declined. The client's payment is released.",
@@ -425,7 +625,7 @@
       "whatsapp": "Send on WhatsApp",
       "shared": "The client has this link in their email and on their booking page.",
       "noneTitle": "No meeting link yet",
-      "noneText": "The client has no link to join yet. Add one and it's emailed to them at once.",
+      "noneText": "The client has no link to join yet. While Google Calendar is connected, a Meet is added by itself within 5 minutes and emailed to them; or add one now.",
       "add": "Add Google Meet",
       "adding": "Adding…",
       "paste": "Paste a link",
@@ -562,7 +762,7 @@
     },
     "done": {
       "confirmed": "Booked and confirmed. The client is emailed the Meet link.",
-      "confirmedNoMeet": "Booked and confirmed. Google Calendar isn't connected: add a Meet link on the booking.",
+      "confirmedNoMeet": "Booked and confirmed. Google Calendar isn't connected: a Meet link is added by itself once it is, or add one on the booking.",
       "link": "Booked. Send the client the payment link below."
     },
     "errors": {
@@ -1677,7 +1877,8 @@
         "fitsAll": "Fits on every open day.",
         "fits": "Fits on {days} of your {open} open days.",
         "fitsNone": "No day has an open stretch this long, so clients won't find a time. Shorten it, or change your hours.",
-        "closed": "Closed"
+        "closed": "Closed",
+        "meetLimit": "Free Google Meet ends calls with 3 or more people at 60 minutes. Keep this sitting to two people on the call, or use Google Workspace."
       },
       "form": {
         "title": "Booking form",

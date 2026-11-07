@@ -2,7 +2,7 @@ import { answerRows, snapshotOf } from "@/lib/combos/combo";
 import { birthFromJson } from "@/lib/account/birth-json";
 import { bookedOfferFrom, gatewayOfferFrom } from "@/lib/offers/details";
 import { getSupabase } from "@/lib/supabase/client";
-import type { AccountRole, BookingHistoryEntry, DashboardBooking, DashboardPayment, DashboardRefund, Json, ListPage } from "@/types";
+import type { AccountRole, BookingHistoryEntry, CalendarFlag, DashboardBooking, DashboardPayment, DashboardRefund, Json, ListPage } from "@/types";
 import { PAGE_SIZE, totalOf } from "./paging";
 
 /**
@@ -15,7 +15,7 @@ import { PAGE_SIZE, totalOf } from "./paging";
 
 /** The amount isn't readable as a column; owners get it from `booking_amounts()`. */
 const COLUMNS =
-  "id, reference, user_id, service_slug, starts_at, ends_at, busy_until, status, meet_url, confirm_by, created_at, locale, contact_name, contact_email, contact_phone, details, combo, made_by, paid_by, hold_expires_at, offer_id, offer_label, gateway_offer";
+  "id, reference, user_id, service_slug, starts_at, ends_at, busy_until, status, meet_url, confirm_by, created_at, locale, contact_name, contact_email, contact_phone, details, combo, made_by, paid_by, hold_expires_at, offer_id, offer_label, gateway_offer, calendar_flag";
 
 type Row = {
   id: string;
@@ -36,6 +36,8 @@ type Row = {
   details: Json;
   /** Left out by the bookings list's search (`dashboard_bookings()`), which doesn't show answers. */
   combo?: Json | null;
+  /** Also left out by the list's search: shown on the booking's page. */
+  calendar_flag?: Json | null;
   made_by: string | null;
   paid_by: DashboardBooking["paidBy"];
   hold_expires_at: string | null;
@@ -82,6 +84,7 @@ const bookingFrom = (row: Row, money: Money): DashboardBooking => {
     question: typeof details.question === "string" ? details.question : "",
     combo: combo ? { consultations: combo.consultations, answers: answerRows(combo.form, details.answers, "en") } : null,
     payment: money.payments.get(row.id) ?? null,
+    calendarFlag: (row.calendar_flag ?? null) as CalendarFlag | null,
   };
 };
 

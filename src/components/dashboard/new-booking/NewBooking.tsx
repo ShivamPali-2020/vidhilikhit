@@ -16,6 +16,7 @@ import { looksLikeEmail } from "@/lib/account/auth";
 import { ApiError, api } from "@/lib/api/client";
 import { loadClientsPage } from "@/lib/dashboard/clients-data";
 import { loadLatestBooking } from "@/lib/dashboard/dashboard-data";
+import { istTime } from "@/lib/dashboard/hours";
 import { fillTemplate, formatInr, formatWeekdayDateTime } from "@/lib/format";
 import { completePhone, emptyPhone, phoneDraft } from "@/lib/phone/phone";
 import { cn } from "@/lib/utils/cn";
@@ -176,9 +177,19 @@ export function NewBooking({ services, formLabels, comboLabels }: { services: Bo
     );
   };
 
+  // `?startsAt=` (a time tapped on the Calendar) starts at that time: one of the open times once a
+  // consultation is chosen and the time is open for it, else as "Another time".
+  const [wanted, setWanted] = useState<string | null>(null);
   // `?email=` (from a client's page) starts with that client.
   const startWith = useEffectEvent(() => {
-    const email = new URLSearchParams(window.location.search).get("email")?.toLowerCase();
+    const params = new URLSearchParams(window.location.search);
+    const at = params.get("startsAt");
+    if (at && !Number.isNaN(Date.parse(at))) {
+      const instant = new Date(Date.parse(at)).toISOString();
+      setWanted(instant);
+      set({ other: true, date: istDate(Date.parse(instant)), time: istTime(instant) });
+    }
+    const email = params.get("email")?.toLowerCase();
     if (!email) return;
     loadClientsPage({ query: email }, 0, 5).then(
       ({ rows }) => {
@@ -217,14 +228,20 @@ export function NewBooking({ services, formLabels, comboLabels }: { services: Bo
       ({ days }) => {
         if (!active) return;
         setTimes({ status: "ready", days });
-        setDay(days.find((item) => item.slots.length > 0)?.date ?? null);
+        const open = wanted ? days.find((item) => item.slots.includes(wanted)) : undefined;
+        if (open && wanted) {
+          setDay(open.date);
+          setDraft((current) => ({ ...current, other: false, slot: wanted }));
+        } else {
+          setDay(days.find((item) => item.slots.length > 0)?.date ?? null);
+        }
       },
       () => active && setTimes({ status: "error" }),
     );
     return () => {
       active = false;
     };
-  }, [draft.service, token, timesAttempt]);
+  }, [draft.service, token, timesAttempt, wanted]);
 
   const chooseService = (slug: string) => {
     const next = services.find((item) => item.slug === slug);

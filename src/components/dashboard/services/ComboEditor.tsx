@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Check, CircleDashed, Copy, CopyPlus, Layers, Link2, Minus, Plus, RotateCw, Sparkles, Wand2 } from "lucide-react";
+import { ArrowLeft, Check, CircleDashed, Copy, CopyPlus, Layers, Link2, Minus, Plus, RotateCw, Sparkles, Video, Wand2 } from "lucide-react";
 import { AnimatePresence, m } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -583,6 +583,13 @@ export function ComboEditor({ previews, shareBase, servicesUrl }: { previews: Re
                 ) : null}
                 {!lengthOk ? <p className="mt-1.5 text-xs text-rose-700 dark:text-rose-300">{fillTemplate(e.length.hint, { min: SERVICE_LIMITS.minMinutes, max: SERVICE_LIMITS.maxMinutes })}</p> : null}
                 {stretches && lengthOk ? <WeekFit stretches={stretches} minutes={service.durationMinutes} labels={e.length} /> : null}
+                {/* Free Google Meet ends calls with 3 or more people at an hour. */}
+                {service.durationMinutes > 60 ? (
+                  <p className="mt-3 flex items-start gap-2 rounded-2xl bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-900 dark:text-amber-100">
+                    <Video className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                    {e.length.meetLimit}
+                  </p>
+                ) : null}
               </Panel>
 
               <Panel title={e.form.title} text={e.form.text}>

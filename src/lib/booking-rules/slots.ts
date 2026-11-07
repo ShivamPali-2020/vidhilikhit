@@ -36,31 +36,43 @@ type SlotQuery = {
   durationMinutes: number;
   now: number;
   busy: readonly BusyInterval[];
+  /** Extra open stretches beyond the weekly hours ("Available" events in Google Calendar). */
+  open?: readonly BusyInterval[];
+};
+
+/** The stretches a day is open: its weekly hours, plus any extra open stretch within the day. */
+const openStretches = (date: string, rules: BookingRules, extra: readonly BusyInterval[]): BusyInterval[] => {
+  const dayStart = localTime(date, "00:00", rules);
+  const dayEnd = dayStart + 1440 * MINUTE;
+  return [
+    ...(rules.hours[new Date(`${date}T00:00:00Z`).getUTCDay()] ?? []).map(([open, close]) => ({ start: localTime(date, open, rules), end: localTime(date, close, rules) })),
+    ...extra.filter((stretch) => stretch.start < dayEnd && stretch.end > dayStart).map((stretch) => ({ start: Math.max(stretch.start, dayStart), end: Math.min(stretch.end, dayEnd) })),
+  ];
 };
 
 /**
  * Every open start time from today to `maxDaysAhead` days ahead, one entry per
- * day (closed days have no slots). A start is open when the session fits
- * before closing, it is at least `minNoticeMinutes` away, and the session
- * plus its gap touches nothing busy.
+ * day (closed days have no slots). A day is open in its weekly hours and in
+ * any extra open stretch; starts step from each stretch's start. A start is
+ * open when the session fits before the stretch closes, it is at least
+ * `minNoticeMinutes` away, and the session plus its gap touches nothing busy.
  */
-export const openSlots = ({ rules, durationMinutes, now, busy }: SlotQuery): DayOpenings[] => {
+export const openSlots = ({ rules, durationMinutes, now, busy, open = [] }: SlotQuery): DayOpenings[] => {
   const today = localDate(now, rules);
   const earliest = now + rules.minNoticeMinutes * MINUTE;
   const days: DayOpenings[] = [];
   for (let offset = 0; offset <= rules.maxDaysAhead; offset += 1) {
     const date = addDays(today, offset);
-    const slots: string[] = [];
-    for (const [open, close] of rules.hours[new Date(`${date}T00:00:00Z`).getUTCDay()] ?? []) {
-      const closing = localTime(date, close, rules);
-      for (let start = localTime(date, open, rules); start + durationMinutes * MINUTE <= closing; start += rules.stepMinutes * MINUTE) {
+    const starts = new Set<number>();
+    for (const stretch of openStretches(date, rules, open)) {
+      for (let start = stretch.start; start + durationMinutes * MINUTE <= stretch.end; start += rules.stepMinutes * MINUTE) {
         if (start < earliest) continue;
         const blockedUntil = start + (durationMinutes + rules.gapMinutes) * MINUTE;
         if (busy.some((interval) => interval.start < blockedUntil && interval.end > start)) continue;
-        slots.push(new Date(start).toISOString());
+        starts.add(start);
       }
     }
-    days.push({ date, slots });
+    days.push({ date, slots: [...starts].sort((a, b) => a - b).map((start) => new Date(start).toISOString()) });
   }
   return days;
 };

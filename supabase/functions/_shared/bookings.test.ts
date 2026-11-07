@@ -16,6 +16,7 @@ import type {
   ShareNotesResponse,
   SweepResponse,
 } from "../../../src/types/api.ts";
+import type { CalendarEventResponse, CalendarFlagResponse, CalendarGoogleResponse, CalendarSettingsResponse } from "../../../src/types/calendar.ts";
 import { createApp } from "./app.ts";
 import { encryptText, hmacHex } from "./crypto.ts";
 import { readEnv } from "./env.ts";
@@ -299,7 +300,7 @@ describe("the owner", () => {
     expect(body.booking).toMatchObject({ status: "confirmed", meetUrl: "https://meet.google.com/abc-defg-hij" });
     expect(world.razorpay.at(-1)).toEqual({ path: "/v1/payments/pay_TESTPAY01/capture", body: { amount: 329_900, currency: "INR" } });
     expect(paymentRow(id).status).toBe("captured");
-    const event = world.google.find((call) => call.url.includes("/events?"))!;
+    const event = world.google.find((call) => call.url.includes("/events?conferenceDataVersion"))!;
     expect(event.url).toContain("conferenceDataVersion=1");
     expect(event.url).toContain("sendUpdates=all");
     expect(event.body).toMatchObject({ attendees: [{ email: "asha@example.com" }], start: { dateTime: TUESDAY_10 } });
@@ -384,6 +385,41 @@ describe("the owner", () => {
     expect(world.tables.booking_events!.some((event) => event.booking_id === id && event.kind === "meet_added")).toBe(true);
     // Only once.
     expect(await errorCode(await post(`/admin/bookings/${id}/meet`, {}, "owner-token"))).toBe("has_meet");
+  });
+
+  it("gives a session confirmed before Google was connected a Meet by itself in the sweep, and emails the client", async () => {
+    const sweep = async () => (await (await post("/cron/sweep", {}, undefined, { "x-cron-secret": "cron-secret" })).json()) as SweepResponse;
+    const id = await bookAndPay();
+    await post(`/admin/bookings/${id}/confirm`, {}, "owner-token");
+    expect((await sweep()).meetLinks).toBe(0); // not connected: nothing to do
+    expect(bookingRow(id).meet_url).toBeNull();
+
+    await connectGoogle();
+    expect((await sweep()).meetLinks).toBe(1);
+    expect(bookingRow(id)).toMatchObject({ meet_url: "https://meet.google.com/abc-defg-hij", calendar_event_id: "event-1" });
+    expect(world.google.find((call) => call.url.includes("/events?conferenceDataVersion"))?.body).toMatchObject({ attendees: [{ email: "asha@example.com" }] });
+    expect(world.emails.at(-1)).toMatchObject({ to: "asha@example.com", key: `meet-${id}` });
+    expect(historyOf(id).at(-1)).toEqual(["meet_added", null]);
+    expect((await sweep()).meetLinks).toBe(0); // once
+  });
+
+  it("adds a Meet to an event Google made without one, and never replaces a pasted link", async () => {
+    const sweep = async () => (await (await post("/cron/sweep", {}, undefined, { "x-cron-secret": "cron-secret" })).json()) as SweepResponse;
+    await connectGoogle();
+    const id = await bookAndPay();
+    await post(`/admin/bookings/${id}/confirm`, {}, "owner-token");
+    // As if Google had given the event no Meet link.
+    Object.assign(bookingRow(id), { meet_url: null, calendar_event_id: "event-9" });
+    expect((await sweep()).meetLinks).toBe(1);
+    expect(world.google.some((call) => call.url.includes("/events/event-9?conferenceDataVersion=1"))).toBe(true);
+    expect(bookingRow(id)).toMatchObject({ meet_url: "https://meet.google.com/new-meet-lnk", calendar_event_id: "event-9" });
+
+    const pasted = await bookAndPay(undefined, { ...ravi, startsAt: "2026-11-03T06:30:00.000Z" }, "pay_TESTPAY02");
+    await post(`/admin/bookings/${pasted}/confirm`, {}, "owner-token");
+    Object.assign(bookingRow(pasted), { meet_url: "https://meet.google.com/xyz-abcd-efg" });
+    const calls = world.google.length;
+    expect((await sweep()).meetLinks).toBe(0);
+    expect(world.google.slice(calls).some((call) => call.url.includes("conferenceDataVersion"))).toBe(false);
   });
 
   it("takes a pasted Meet link (and nothing else) without touching the calendar", async () => {
@@ -479,9 +515,11 @@ describe("the owner", () => {
     const second = await bookAndPay(undefined, { ...ravi, startsAt: "2026-11-03T06:30:00.000Z" }, "pay_TESTPAY02");
     await post(`/admin/bookings/${asha}/confirm`, {}, "owner-token");
     await post(`/admin/bookings/${second}/confirm`, {}, "owner-token");
-    // Google reports both sessions as busy, plus 5–6 pm.
+    // Google has Asha's session as its event, Ravi's as busy, plus 5–6 pm.
+    world.settings.calendarEvents = [
+      { id: "event-1", summary: "Asha", start: { dateTime: "2026-11-03T04:30:00Z" }, end: { dateTime: "2026-11-03T04:55:00Z" }, extendedProperties: { private: { vidhilikhit: "session" } } },
+    ];
     world.settings.calendarBusy = [
-      { start: "2026-11-03T04:30:00Z", end: "2026-11-03T04:55:00Z" },
       { start: "2026-11-03T06:30:00Z", end: "2026-11-03T06:55:00Z" },
       { start: "2026-11-03T11:30:00Z", end: "2026-11-03T12:30:00Z" },
     ];
@@ -1271,5 +1309,209 @@ describe("combos", () => {
     expect(changed.status).toBe(200);
     expect((bookingRow(id).details as { answers: Record<string, unknown> }).answers["p2-name"]).toBe("Ravi Patil");
     expect(await errorCode(await post(`/bookings/${id}/details`, { details: { answers: { tob: "10:00" } }, phone: "+919876543210" }, "client-token"))).toBe("missing_details");
+  });
+});
+
+describe("Google Calendar sync", () => {
+  const get = (path: string, token = "owner-token") => app.request(`/api${path}`, { headers: { Authorization: `Bearer ${token}` } });
+  const put = (path: string, body: unknown, token = "owner-token") =>
+    app.request(`/api${path}`, { method: "PUT", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
+  const sweep = async () => (await (await post("/cron/sweep", {}, undefined, { "x-cron-secret": "cron-secret" })).json()) as SweepResponse;
+  type Marked = { id: string; extendedProperties?: { private?: { vidhilikhit?: string; bookingId?: string } } };
+  const ownEvents = (mark: string) => (world.settings.calendarEvents as Marked[]).filter((event) => event.extendedProperties?.private?.vidhilikhit === mark);
+  const settingsRow = (patch: Record<string, unknown> = {}) =>
+    world.tables.calendar_settings!.push({ id: true, also_invite: [], extra_calendars: [], sync_token: null, synced_at: null, sync_error: null, ...patch });
+
+  it("opens \"Available\" times beyond the weekly hours, and blocks busy times in the booking and other calendars", async () => {
+    await connectGoogle();
+    settingsRow({ extra_calendars: ["siddhesh@gmail.com", "hidden@gmail.com"] });
+    world.settings.calendarEvents = [
+      { id: "open-sunday", summary: "Available", start: { dateTime: "2026-11-08T10:00:00+05:30" }, end: { dateTime: "2026-11-08T11:00:00+05:30" }, transparency: "transparent" },
+      { id: "temple", summary: "Puja at temple", start: { dateTime: "2026-11-03T10:00:00+05:30" }, end: { dateTime: "2026-11-03T11:00:00+05:30" } },
+      { id: "lunch", summary: "Lunch", start: { dateTime: "2026-11-03T12:00:00+05:30" }, end: { dateTime: "2026-11-03T12:30:00+05:30" }, transparency: "transparent" },
+    ];
+    world.settings.otherBusy = { "siddhesh@gmail.com": [{ start: "2026-11-03T11:30:00Z", end: "2026-11-03T12:30:00Z" }] }; // 5–6 pm IST
+
+    // Sunday is closed; "Available" opens 10:00 and 10:30 (a 25-minute session ends by 11:00).
+    expect(await slotsOn("2026-11-08")).toEqual(["2026-11-08T04:30:00.000Z", "2026-11-08T05:00:00.000Z"]);
+    const tuesday = await slotsOn("2026-11-03");
+    expect(tuesday).not.toContain(TUESDAY_10); // the temple
+    expect(tuesday).toContain("2026-11-03T06:30:00.000Z"); // 12:00: lunch is marked free
+    expect(tuesday).not.toContain("2026-11-03T11:30:00.000Z"); // 5 pm: busy in his personal calendar
+    expect(tuesday).toContain("2026-11-03T13:00:00.000Z"); // 6:30 pm
+
+    const settings = (await (await get("/admin/calendar/settings")).json()) as CalendarSettingsResponse;
+    expect(settings.calendars).toEqual([
+      { id: "siddhesh@gmail.com", access: "ok" },
+      { id: "hidden@gmail.com", access: "no_access" },
+    ]);
+  });
+
+  it("lets a session move to an overlapping time though its invitation shows it busy in another calendar", async () => {
+    await connectGoogle();
+    settingsRow({ extra_calendars: ["siddhesh@gmail.com"] });
+    const id = await bookAndPay();
+    await post(`/admin/bookings/${id}/confirm`, {}, "owner-token");
+    // Siddhesh's own calendar has the invitation at exactly the session's time, and something else at 5 pm.
+    world.settings.otherBusy = {
+      "siddhesh@gmail.com": [
+        { start: "2026-11-03T04:30:00Z", end: "2026-11-03T04:55:00Z" },
+        { start: "2026-11-03T11:30:00Z", end: "2026-11-03T12:00:00Z" },
+      ],
+    };
+    const days = ((await (await get(`/admin/bookings/${id}/times`)).json()) as OwnerTimesResponse).days;
+    const tuesday = days.find((day) => day.date === "2026-11-03")!.slots;
+    expect(tuesday).toContain("2026-11-03T05:00:00.000Z"); // 10:30: overlaps only its own copy
+    expect(tuesday).not.toContain("2026-11-03T11:30:00.000Z"); // 5 pm: really busy
+  });
+
+  it("shows a request as a grey event until it's confirmed, and invites \"Also invite\" to the session", async () => {
+    await connectGoogle();
+    settingsRow({ also_invite: ["siddhesh@gmail.com", "asha@example.com"] });
+    const id = await bookAndPay();
+    const [grey] = ownEvents("request");
+    expect(grey).toMatchObject({ status: "tentative", transparency: "transparent", summary: "Requested · Career Consultation · Asha Patil" });
+    expect(grey?.extendedProperties?.private?.bookingId).toBe(id);
+    expect(bookingRow(id).request_event_id).toBe(grey?.id);
+    // It doesn't block the time.
+    expect(await slotsOn("2026-11-03")).toContain(TUESDAY_10);
+
+    await post(`/admin/bookings/${id}/confirm`, {}, "owner-token");
+    expect(ownEvents("request")).toEqual([]);
+    expect(bookingRow(id).request_event_id).toBeNull();
+    const session = world.google.find((call) => call.url.includes("/events?conferenceDataVersion"))!;
+    expect(session.body).toMatchObject({
+      attendees: [{ email: "asha@example.com" }, { email: "siddhesh@gmail.com" }],
+      extendedProperties: { private: { vidhilikhit: "session", bookingId: id } },
+    });
+  });
+
+  it("starts afresh when another Google account is connected", async () => {
+    world.tables.google_connection!.push({ id: true, email: "old@gmail.com", refresh_token: await encryptText(TOKEN_KEY, "refresh"), connected_at: "x" });
+    settingsRow({ sync_token: "old-account" });
+    const id = await bookAndPay();
+    expect(bookingRow(id).request_event_id).toBeTruthy();
+
+    const start = (await (await post("/admin/google/connect", { returnTo: "http://localhost:3000/dashboard/" }, "owner-token")).json()) as GoogleConnectResponse;
+    const state = new URL(start.url).searchParams.get("state") ?? "";
+    await app.request(`/api/google/callback?code=abc&state=${encodeURIComponent(state)}`);
+    expect(world.tables.google_connection![0]!.email).toBe("calendar@example.com");
+    expect(world.tables.calendar_settings![0]!.sync_token).toBeNull();
+    expect(bookingRow(id).request_event_id).toBeNull();
+
+    await sweep();
+    expect(bookingRow(id).request_event_id).toBeTruthy(); // made again in the new calendar
+    expect(world.tables.calendar_settings![0]!.sync_token).toMatch(/^sync-/);
+  });
+
+  it("adds missing grey events in the sweep and removes them when a request is declined", async () => {
+    const id = await bookAndPay(); // Google not connected yet
+    expect(bookingRow(id).request_event_id ?? null).toBeNull();
+    await connectGoogle();
+    await sweep();
+    expect(ownEvents("request")).toHaveLength(1);
+    await post(`/admin/bookings/${id}/decline`, {}, "owner-token");
+    expect(ownEvents("request")).toEqual([]);
+  });
+
+  it("flags a session moved in Google Calendar; moving it too emails the client the new time", async () => {
+    await connectGoogle();
+    const id = await bookAndPay();
+    await post(`/admin/bookings/${id}/confirm`, {}, "owner-token");
+    expect((await sweep()).calendarFlags).toBe(0); // the first read: nothing changed
+
+    world.settings.calendarChanges = [{ id: "event-1", status: "confirmed", start: { dateTime: "2026-11-03T11:00:00+05:30" }, end: { dateTime: "2026-11-03T11:25:00+05:30" } }];
+    expect((await sweep()).calendarFlags).toBe(1);
+    expect(bookingRow(id).calendar_flag).toEqual({ kind: "moved", startsAt: "2026-11-03T05:30:00.000Z", endsAt: "2026-11-03T05:55:00.000Z" });
+    expect(bookingRow(id).starts_at).toBe(TUESDAY_10); // nothing moved by itself
+    expect(historyOf(id).at(-1)).toEqual(["calendar_moved", "2026-11-03T05:30:00.000Z"]);
+    // The same change read again isn't flagged twice.
+    world.settings.calendarChanges = [{ id: "event-1", status: "confirmed", start: { dateTime: "2026-11-03T05:30:00Z" }, end: { dateTime: "2026-11-03T05:55:00Z" } }];
+    expect((await sweep()).calendarFlags).toBe(0);
+
+    const response = await post(`/admin/bookings/${id}/calendar`, { action: "accept" }, "team-token");
+    expect(((await response.json()) as CalendarFlagResponse).booking).toMatchObject({ startsAt: "2026-11-03T05:30:00.000Z", endsAt: "2026-11-03T05:55:00.000Z" });
+    expect(bookingRow(id).calendar_flag).toBeNull();
+    expect(world.emails.at(-1)).toMatchObject({ to: "asha@example.com", key: `moved-${id}-${Date.parse("2026-11-03T05:30:00Z")}` });
+    expect(await errorCode(await post(`/admin/bookings/${id}/calendar`, { action: "accept" }, "owner-token"))).toBe("no_flag");
+  });
+
+  it("puts a moved event back, or makes a deleted one again with a new Meet", async () => {
+    await connectGoogle();
+    const id = await bookAndPay();
+    await post(`/admin/bookings/${id}/confirm`, {}, "owner-token");
+    await sweep();
+
+    world.settings.calendarChanges = [{ id: "event-1", status: "confirmed", start: { dateTime: "2026-11-03T05:30:00Z" }, end: { dateTime: "2026-11-03T05:55:00Z" } }];
+    await sweep();
+    await post(`/admin/bookings/${id}/calendar`, { action: "restore" }, "owner-token");
+    expect(world.google.at(-1)).toMatchObject({ body: { start: { dateTime: TUESDAY_10 } } });
+    expect(bookingRow(id).calendar_flag).toBeNull();
+
+    world.settings.calendarChanges = [{ id: "event-1", status: "cancelled" }];
+    await sweep();
+    expect(bookingRow(id).calendar_flag).toEqual({ kind: "removed" });
+    expect(await errorCode(await post(`/admin/bookings/${id}/calendar`, { action: "accept" }, "owner-token"))).toBe("bad_request");
+    await post(`/admin/bookings/${id}/calendar`, { action: "restore" }, "owner-token");
+    expect(bookingRow(id).calendar_flag).toBeNull();
+    expect(world.google.filter((call) => call.url.includes("/events?conferenceDataVersion"))).toHaveLength(2);
+  });
+
+  it("starts the read again when Google says the sync token is too old", async () => {
+    await connectGoogle();
+    settingsRow({ sync_token: "old" });
+    world.settings.syncExpired = true;
+    await sweep();
+    expect(world.tables.calendar_settings![0]).toMatchObject({ sync_error: null });
+    expect(world.tables.calendar_settings![0]!.sync_token).toMatch(/^sync-/);
+  });
+
+  it("gives the Calendar page Google's events (no titles for the team), and lets owners add and remove busy events", async () => {
+    await connectGoogle();
+    settingsRow({ extra_calendars: ["siddhesh@gmail.com"] });
+    world.settings.calendarEvents = [
+      { id: "temple", summary: "Puja at temple", start: { dateTime: "2026-11-03T10:00:00+05:30" }, end: { dateTime: "2026-11-03T11:00:00+05:30" }, htmlLink: "https://calendar.google.com/x" },
+      { id: "open", summary: "Available", start: { date: "2026-11-08" }, end: { date: "2026-11-09" } },
+    ];
+    world.settings.otherBusy = { "siddhesh@gmail.com": [{ start: "2026-11-04T11:30:00Z", end: "2026-11-04T12:30:00Z" }] };
+    const id = await bookAndPay(undefined, { startsAt: "2026-11-03T06:30:00.000Z" }); // its grey event isn't drawn twice
+
+    const range = "?from=2026-11-02T00:00:00Z&to=2026-11-09T00:00:00Z";
+    const owner = (await (await get(`/admin/calendar${range}`)).json()) as CalendarGoogleResponse;
+    expect(owner.blocks.map((block) => [block.kind, block.title, block.source])).toEqual([
+      ["busy", "Puja at temple", "booking"],
+      ["available", "Available", "booking"],
+      ["busy", null, "other"],
+    ]);
+    expect(owner.blocks[1]).toMatchObject({ allDay: true, start: "2026-11-07T18:30:00.000Z" });
+    expect(owner.email).toBe("calendar@example.com");
+    const team = (await (await get(`/admin/calendar${range}`, "team-token")).json()) as CalendarGoogleResponse;
+    expect(team.blocks.map((block) => [block.title, block.link])).toEqual([
+      [null, null],
+      ["Available", null],
+      [null, null],
+    ]);
+    expect((await get("/admin/calendar?from=2026-11-01T00:00:00Z&to=2027-01-15T00:00:00Z")).status).toBe(400);
+    expect(bookingRow(id).request_event_id).toBeTruthy();
+
+    const event = { title: "Family function", startsAt: "2026-11-05T11:30:00Z", endsAt: "2026-11-05T12:30:00Z" }; // Thursday 5–6 pm
+    expect((await post("/admin/calendar/events", event, "team-token")).status).toBe(403);
+    const added = ((await (await post("/admin/calendar/events", event, "owner-token")).json()) as CalendarEventResponse).block;
+    expect(added).toMatchObject({ kind: "own", title: "Family function", start: "2026-11-05T11:30:00.000Z" });
+    const thursday = await slotsOn("2026-11-05");
+    expect(thursday).not.toContain("2026-11-05T11:30:00.000Z"); // 5 pm: the family function
+    expect(thursday).toContain("2026-11-05T12:30:00.000Z"); // 6 pm
+
+    const remove = (eventId: string) => app.request(`/api/admin/calendar/events/${eventId}`, { method: "DELETE", headers: { Authorization: "Bearer owner-token" } });
+    expect(await errorCode(await remove("temple"))).toBe("not_own"); // changed in Google, not here
+    expect((await remove(added.id)).status).toBe(200);
+    expect(ownEvents("busy")).toEqual([]);
+  });
+
+  it("keeps \"Also invite\" and the other calendars to the owners", async () => {
+    expect((await put("/admin/calendar/settings", { alsoInvite: ["Siddhesh@Gmail.com"], calendars: [] }, "team-token")).status).toBe(403);
+    expect((await put("/admin/calendar/settings", { alsoInvite: ["not an email"], calendars: [] })).status).toBe(400);
+    const saved = (await (await put("/admin/calendar/settings", { alsoInvite: ["Siddhesh@Gmail.com", "siddhesh@gmail.com"], calendars: ["siddhesh@gmail.com"] })).json()) as CalendarSettingsResponse;
+    expect(saved).toMatchObject({ alsoInvite: ["siddhesh@gmail.com"], calendars: [{ id: "siddhesh@gmail.com", access: "unknown" }] });
   });
 });

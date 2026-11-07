@@ -86,6 +86,9 @@ type BookingRow = {
   gateway_offer_details: Json | null;
   /** A combo booking: `{ consultations, form }` as it was when booked (`ComboSnapshot`); its answers are in `details.answers`. */
   combo: Json | null;
+  /** A waiting request's grey event in Google Calendar (backend only), and a session changed there (`CalendarFlag`). */
+  request_event_id: string | null;
+  calendar_flag: Json | null;
   created_at: string;
   updated_at: string;
 };
@@ -515,6 +518,30 @@ export type Database = {
         > & { total: number })[];
       };
       dashboard_booking_counts: { Args: Record<string, never>; Returns: { requests: number; upcoming: number; past: number; closed: number }[] };
+      dashboard_calendar: {
+        Args: { p_from: string; p_to: string };
+        Returns: (Pick<
+          BookingRow,
+          | "id"
+          | "reference"
+          | "service_slug"
+          | "starts_at"
+          | "ends_at"
+          | "busy_until"
+          | "status"
+          | "confirm_by"
+          | "hold_expires_at"
+          | "created_at"
+          | "contact_name"
+          | "contact_email"
+          | "contact_phone"
+          | "locale"
+          | "paid_by"
+          | "made_by"
+          | "meet_url"
+          | "calendar_flag"
+        > & { consultations: number | null; amount_paise: number | null })[];
+      };
       dashboard_clients: {
         Args: { p_query?: string | null; p_sort?: string; p_answer?: string; p_type?: string | null; p_limit?: number; p_offset?: number };
         Returns: {

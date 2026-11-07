@@ -22,6 +22,7 @@ import type {
   UpdateClientRequest,
 } from "../../../src/types/api.ts";
 import type { BookingRules } from "../../../src/types/booking.ts";
+import type { CalendarFlag, CalendarFlagAction, CalendarGoogleResponse, CalendarSettings, CalendarSettingsRequest, GoogleBlock } from "../../../src/types/calendar.ts";
 import type { BookedOffer, GatewayOfferDetails } from "../../../src/types/offers.ts";
 import type { BookingPaidBy, BookingStatus, PaymentStatus, SentFileRow } from "../../../src/types/database.ts";
 import type { ServiceConfig } from "../../../src/types/service.ts";
@@ -50,7 +51,7 @@ import {
 import { sendEmail, toBase64 } from "./emails/send.ts";
 import type { RenderedEmail } from "./emails/welcome-email.ts";
 import type { BackendEnv } from "./env.ts";
-import { createGoogle } from "./google.ts";
+import { blockOf, createGoogle, kindOf, SyncReset, type CalendarChanges, type GoogleEvent } from "./google.ts";
 import type { Fetch } from "./http.ts";
 import { createPaymentProvider, isProviderId, PaymentError, PROVIDER_IDS, providerById, type Charged, type PaymentProvider, type ProviderRefund } from "./payments/index.ts";
 import type { ClientPushKind, StaffPushKind } from "./push/push-copy.ts";
@@ -106,7 +107,19 @@ export type BookingRow = {
   gateway_offer_details?: GatewayOfferDetails | null;
   /** A combo booking: how many consultations, and its form as it was (`ComboSnapshot`); the answers are in `details.answers`. */
   combo?: unknown;
+  /** A waiting request's grey event in Google Calendar, and a session's event changed there (`CalendarFlag`). */
+  request_event_id?: string | null;
+  calendar_flag?: CalendarFlag | null;
   created_at: string;
+};
+
+/** The `calendar_settings` row (backend only). */
+type CalendarSettingsRow = {
+  also_invite: string[];
+  extra_calendars: string[];
+  sync_token: string | null;
+  synced_at: string | null;
+  sync_error: string | null;
 };
 
 /** A `payments` row. */
@@ -148,17 +161,6 @@ export class BookingProblem extends Error {
 
 const iso = (instant: number) => new Date(instant).toISOString();
 const q = encodeURIComponent;
-
-/** Busy intervals with one stretch cut out (a booking's own calendar event, when moving it). */
-const withoutStretch = (busy: BusyInterval[], start: number, end: number): BusyInterval[] =>
-  busy.flatMap((interval) =>
-    interval.end <= start || interval.start >= end
-      ? [interval]
-      : [
-          ...(interval.start < start ? [{ start: interval.start, end: start }] : []),
-          ...(interval.end > end ? [{ start: end, end: interval.end }] : []),
-        ],
-  );
 
 /** Whether the details match what the consultation asks for. */
 const detailsComplete = (asks: ServiceConfig["asks"], details: BookingDetailsInput): boolean => {
@@ -317,7 +319,10 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       p_note: options.note ?? null,
       p_patch: options.patch ?? {},
     });
-    return moved[0] ?? null;
+    const row = moved[0] ?? null;
+    // A request that stops waiting takes its grey calendar event with it.
+    if (row && to !== "awaiting_approval" && row.request_event_id) await dropRequestEvent(row);
+    return row;
   };
 
   /** A line in a booking's history for a step that doesn't change its status (a payment that failed, money received…). */
@@ -454,26 +459,63 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
     }
   };
 
+  /** The calendar settings (defaults while none are saved). */
+  const calendarSettings = async (): Promise<CalendarSettingsRow> =>
+    (await db.select<CalendarSettingsRow>("calendar_settings?select=also_invite,extra_calendars,sync_token,synced_at,sync_error"))[0] ?? {
+      also_invite: [],
+      extra_calendars: [],
+      sync_token: null,
+      synced_at: null,
+      sync_error: null,
+    };
+
   /**
-   * Confirmed sessions, time off and Google Calendar busy times, across the
-   * rules' booking window. When moving a booking, its own time and calendar
-   * event don't count. If Google can't be reached, times are offered without
-   * it (Siddhesh confirms each one).
+   * Google's side of booking times: busy events in the booking calendar and
+   * in the other calendars it reads (free/busy only), and its "Available"
+   * events, which open times beyond the weekly hours. When moving a booking,
+   * its own event doesn't count, nor its copy in another calendar (an "Also
+   * invite" calendar shows the session as busy at exactly its time). Nothing
+   * when Google isn't connected.
    */
-  const busyTimes = async (rules: BookingRules, moving?: BookingRow): Promise<BusyInterval[]> => {
+  const googleTimes = async (from: number, to: number, moving?: BookingRow): Promise<{ busy: BusyInterval[]; open: BusyInterval[] }> => {
+    if (!google.configured || !(await google.connected())) return { busy: [], open: [] };
+    const settings = await calendarSettings();
+    const [blocks, others] = await Promise.all([
+      google.events(from, to),
+      google.freeBusy(settings.extra_calendars, from, to).catch((error: unknown) => {
+        console.error("Google free/busy of other calendars failed", error);
+        return new Map<string, BusyInterval[] | null>();
+      }),
+    ]);
+    const stretch = (block: GoogleBlock) => ({ start: Date.parse(block.start), end: Date.parse(block.end) });
+    const ownCopy = (interval: BusyInterval) => Boolean(moving) && interval.start === Date.parse(moving?.starts_at ?? "") && interval.end === Date.parse(moving?.ends_at ?? "");
+    return {
+      busy: [
+        ...blocks.filter((block) => block.id !== moving?.calendar_event_id && (block.kind === "busy" || block.kind === "own" || block.kind === "session")).map(stretch),
+        ...[...others.values()].flatMap((busy) => busy ?? []).filter((interval) => !ownCopy(interval)),
+      ],
+      open: blocks.filter((block) => block.kind === "available").map(stretch),
+    };
+  };
+
+  /**
+   * What decides open times across the rules' booking window: confirmed
+   * sessions, time off and Google's busy times, and Google's "Available"
+   * stretches. When moving a booking, its own time and calendar event don't
+   * count. If Google can't be reached, times are offered without it
+   * (Siddhesh confirms each one).
+   */
+  const busyTimes = async (rules: BookingRules, moving?: BookingRow): Promise<{ busy: BusyInterval[]; open: BusyInterval[] }> => {
     const { from, to } = bookingWindow(rules, now());
     const [taken, away, calendar] = await Promise.all([
       takenTimes(from, to, moving?.id),
       timeOff(from, to),
-      google.configured
-        ? google.busy(from, to).catch((error: unknown) => {
-            console.error("Google free/busy failed; offering times without it", error);
-            return [];
-          })
-        : Promise.resolve([]),
+      googleTimes(from, to, moving).catch((error: unknown) => {
+        console.error("Google Calendar failed; offering times without it", error);
+        return { busy: [], open: [] };
+      }),
     ]);
-    const own = moving?.calendar_event_id ? withoutStretch(calendar, Date.parse(moving.starts_at), Date.parse(moving.ends_at)) : calendar;
-    return [...taken, ...away, ...own];
+    return { busy: [...taken, ...away, ...calendar.busy], open: calendar.open };
   };
 
   const durationOf = (booking: BookingRow) => Date.parse(booking.ends_at) - Date.parse(booking.starts_at);
@@ -481,7 +523,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
   /** Open times the owner can move a booking to (no minimum notice). */
   const ownerTimesFor = async (booking: BookingRow): Promise<AvailabilityDay[]> => {
     const rules = ownerRulesOf(await loadRules());
-    return openSlots({ rules, durationMinutes: durationOf(booking) / MINUTE, now: now(), busy: await busyTimes(rules, booking) });
+    return openSlots({ rules, durationMinutes: durationOf(booking) / MINUTE, now: now(), ...(await busyTimes(rules, booking)) });
   };
 
   /** The confirmed session (other than this booking) already in a stretch of time, gap included. */
@@ -594,19 +636,177 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
     await google.deleteEvent(booking.calendar_event_id).catch((error: unknown) => console.error("calendar event not removed", error));
   };
 
+  /**
+   * A Google Meet for a confirmed session that has no link: a calendar event
+   * with Meet (Google invites the client), or a Meet added to its event when
+   * Google made the event without one. The event is kept even when Google
+   * gives no link (`meet_url` null then).
+   */
+  const googleMeetFor = async (booking: BookingRow): Promise<{ meet_url: string | null; calendar_event_id: string }> => {
+    if (booking.calendar_event_id) {
+      return { meet_url: await google.addMeetToEvent(booking.calendar_event_id, `${booking.id}-meet`), calendar_event_id: booking.calendar_event_id };
+    }
+    const event = await meetEventFor(booking, Date.parse(booking.starts_at), Date.parse(booking.ends_at));
+    if (!event.meetUrl) await db.update(`bookings?id=eq.${q(booking.id)}`, { calendar_event_id: event.eventId });
+    return { meet_url: event.meetUrl, calendar_event_id: event.eventId };
+  };
+
+  /** A session's new meeting link: saved (once), noted in its history, emailed and sent to the client. Null if it changed meanwhile. */
+  const saveMeet = async (booking: BookingRow, patch: Record<string, string>): Promise<BookingRow | null> => {
+    const [updated] = await db.update<BookingRow>(`bookings?id=eq.${q(booking.id)}&status=eq.confirmed&meet_url=is.null`, patch);
+    if (!updated) return null;
+    await db.insert("booking_events", { booking_id: booking.id, kind: "meet_added", from_status: "confirmed", to_status: "confirmed" });
+    await send(updated.contact_email, meetLinkEmail(await context(updated)), `meet-${updated.id}`);
+    await notifyClient(updated, "meet");
+    return updated;
+  };
+
+  /**
+   * Every confirmed session still to come without a meeting link gets a
+   * Google Meet by itself (Google wasn't connected or failed when it was
+   * confirmed, or gave no link): the soonest first, a few per sweep. A link
+   * Siddhesh pasted is never replaced. Returns how many were added.
+   */
+  const fillMissingMeets = async (): Promise<number> => {
+    if (!google.configured || !(await google.connected())) return 0;
+    const missing = await db.select<BookingRow>(`bookings?select=*&status=eq.confirmed&meet_url=is.null&ends_at=gt.${q(iso(now()))}&order=starts_at.asc&limit=10`);
+    let added = 0;
+    for (const booking of missing) {
+      try {
+        const made = await googleMeetFor(booking);
+        if (made.meet_url && (await saveMeet(booking, { meet_url: made.meet_url, calendar_event_id: made.calendar_event_id }))) added += 1;
+      } catch (error) {
+        console.error(`Meet not added for ${booking.id}; trying again next sweep`, error);
+      }
+    }
+    return added;
+  };
+
+  /** Saves where reading Google's changes got to (keeps the other settings). */
+  const saveSync = (patch: Partial<CalendarSettingsRow>) => db.upsert("calendar_settings", { id: true, ...patch });
+
+  /** Whether two flags say the same thing (the database may give the keys in another order). */
+  const sameFlag = (a: CalendarFlag | null | undefined, b: CalendarFlag | null | undefined) =>
+    (a ?? null) === (b ?? null) ||
+    (a?.kind === "removed" && b?.kind === "removed") ||
+    (a?.kind === "moved" && b?.kind === "moved" && Date.parse(a.startsAt) === Date.parse(b.startsAt) && Date.parse(a.endsAt) === Date.parse(b.endsAt));
+
+  /**
+   * Google's changed events against the sessions they belong to (still to
+   * come): deleted there → "removed", at another time → "moved", back at the
+   * session's time → no flag. Nothing changes by itself; the history notes it
+   * and Siddhesh decides on the booking's page. Returns how many were newly flagged.
+   */
+  const flagChanges = async (events: readonly GoogleEvent[]): Promise<number> => {
+    const byId = new Map(events.map((event) => [event.id, event]));
+    const ids = [...byId.keys()];
+    let flagged = 0;
+    for (let index = 0; index < ids.length; index += 50) {
+      const list = ids.slice(index, index + 50).map((id) => `"${id.replace(/["\\]/g, "")}"`).join(",");
+      const sessions = await db.select<BookingRow>(`bookings?select=*&status=eq.confirmed&calendar_event_id=in.(${q(list)})`);
+      for (const booking of sessions) {
+        const event = byId.get(booking.calendar_event_id ?? "");
+        if (!event || Date.parse(booking.ends_at) <= now()) continue;
+        const block = blockOf(event);
+        const flag: CalendarFlag | null = !block
+          ? { kind: "removed" }
+          : Date.parse(block.start) !== Date.parse(booking.starts_at) || Date.parse(block.end) !== Date.parse(booking.ends_at)
+            ? { kind: "moved", startsAt: block.start, endsAt: block.end }
+            : null;
+        if (sameFlag(flag, booking.calendar_flag)) continue;
+        await db.update(`bookings?id=eq.${q(booking.id)}`, { calendar_flag: flag });
+        if (!flag) continue;
+        flagged += 1;
+        await noteOn(booking.id, flag.kind === "moved" ? "calendar_moved" : "calendar_removed", flag.kind === "moved" ? flag.startsAt : null);
+      }
+    }
+    return flagged;
+  };
+
+  /** Reads the booking calendar's changes since last time (all of it the first time, or when Google asks to start over). */
+  const syncCalendar = async (): Promise<number> => {
+    if (!google.configured || !(await google.connected())) return 0;
+    const settings = await calendarSettings();
+    let changes: CalendarChanges;
+    try {
+      changes = await google.changes(settings.sync_token).catch((error: unknown) => {
+        if (error instanceof SyncReset) return google.changes(null);
+        throw error;
+      });
+    } catch (error) {
+      console.error("Google Calendar changes not read", error);
+      await saveSync({ sync_error: (error instanceof Error ? error.message : "Google Calendar couldn't be read.").slice(0, 300) });
+      return 0;
+    }
+    const flagged = await flagChanges(changes.events);
+    await saveSync({ sync_token: changes.nextSyncToken ?? settings.sync_token, synced_at: iso(now()), sync_error: null });
+    return flagged;
+  };
+
+  /** Keeps the requests' grey events: adds missing ones (Google was down, or connected later) and removes ones left behind. */
+  const syncRequestEvents = async () => {
+    if (!google.configured || !(await google.connected())) return;
+    const waiting = await db.select<BookingRow>(
+      `bookings?select=*&status=eq.awaiting_approval&request_event_id=is.null&starts_at=gt.${q(iso(now()))}&order=starts_at.asc&limit=20`,
+    );
+    for (const booking of waiting) await addRequestEvent(booking);
+    const left = await db.select<Pick<BookingRow, "id" | "request_event_id">>("bookings?select=id,request_event_id&status=neq.awaiting_approval&request_event_id=not.is.null&limit=20");
+    for (const booking of left) await dropRequestEvent(booking);
+  };
+
   /** What every email needs: the booking, the site's address and the consultations' live names. */
   const context = async (booking: BookingRow) => ({ booking, siteUrl: env.siteUrl, names: await content.serviceNames() });
 
   /** The session in the connected Google Calendar, with a Meet link (Google invites the client). */
-  const meetEventFor = async (booking: BookingRow, start: number, end: number) =>
-    google.createMeetEvent({
-      requestId: booking.id,
+  const meetEventFor = async (booking: BookingRow, start: number, end: number, requestId = booking.id) => {
+    const client = booking.contact_email.toLowerCase();
+    const others = (await calendarSettings().catch(() => null))?.also_invite ?? [];
+    return google.createMeetEvent({
+      requestId,
       summary: `${serviceName(booking.service_slug, bookingLocale(booking.locale), await content.serviceNames())} · ${booking.contact_name}`,
       description: [`Vidhilikhit · ${booking.reference}`, booking.contact_phone].filter(Boolean).join("\n"),
       start: iso(start),
       end: iso(end),
-      attendee: booking.contact_email,
+      attendees: [client, ...others.filter((email) => email !== client)],
+      bookingId: booking.id,
     });
+  };
+
+  /** A waiting request's grey "Requested" event in Google Calendar (never throws; nothing when not connected). */
+  const addRequestEvent = async (booking: BookingRow) => {
+    if (!google.configured || booking.status !== "awaiting_approval" || booking.request_event_id) return;
+    try {
+      if (!(await google.connected())) return;
+      const name = serviceName(booking.service_slug, "en", await content.serviceNames());
+      const eventId = await google.createRequestEvent({
+        bookingId: booking.id,
+        summary: `Requested · ${name} · ${booking.contact_name}`,
+        description: [
+          `Vidhilikhit · ${booking.reference}`,
+          "A request: this time isn't booked until it's confirmed in the dashboard.",
+          `${env.siteUrl}/dashboard/booking/?id=${booking.id}`,
+        ].join("\n"),
+        start: booking.starts_at,
+        end: booking.ends_at,
+      });
+      const [kept] = await db.update(`bookings?id=eq.${q(booking.id)}&status=eq.awaiting_approval&request_event_id=is.null`, { request_event_id: eventId });
+      // It stopped waiting meanwhile (confirmed, declined): the event goes again.
+      if (!kept) await google.deleteEvent(eventId, false).catch(() => undefined);
+    } catch (error) {
+      console.error("request event not added", error);
+    }
+  };
+
+  /** Removes a request's grey event once it stops waiting (never throws). */
+  const dropRequestEvent = async (booking: Pick<BookingRow, "id" | "request_event_id">) => {
+    if (!booking.request_event_id) return;
+    try {
+      await google.deleteEvent(booking.request_event_id, false);
+      await db.update(`bookings?id=eq.${q(booking.id)}&request_event_id=eq.${q(booking.request_event_id)}`, { request_event_id: null });
+    } catch (error) {
+      console.error("request event not removed", error);
+    }
+  };
 
   /** The calendar event with Meet for a session about to be confirmed, when Google is connected (never throws). */
   const calendarFor = async (booking: BookingRow, start: number, end: number): Promise<{ calendar: "added" | "not_connected" | "failed"; patch: Record<string, string | null> }> => {
@@ -784,6 +984,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
         await send(moved.contact_email, bookingReceivedEmail({ ...ctx, paid }), `received-${moved.id}`);
         await emailOwners((locale) => ownerNewBookingEmail({ ...ctx, locale, taken, paid }), `owner-new-${moved.id}`);
         await notifyStaff(moved, "request");
+        await addRequestEvent(moved);
         return toPublic(moved, await shownPaymentOf(moved.id));
       }
     }
@@ -849,7 +1050,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       const service = await serviceOf(slug);
       if (!service) throw new BookingProblem(404, "unknown_service", "No such consultation.");
       const rules = await loadRules();
-      return openSlots({ rules, durationMinutes: service.durationMinutes, now: now(), busy: await busyTimes(rules) });
+      return openSlots({ rules, durationMinutes: service.durationMinutes, now: now(), ...(await busyTimes(rules)) });
     },
 
     /** A combo's form as published now (null for a single consultation). */
@@ -896,7 +1097,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
 
       await db.rpc("expire_stale_holds");
       const rules = await loadRules();
-      if (!isOpenSlot({ rules, durationMinutes: service.durationMinutes, now: now(), busy: await busyTimes(rules) }, input.startsAt)) {
+      if (!isOpenSlot({ rules, durationMinutes: service.durationMinutes, now: now(), ...(await busyTimes(rules)) }, input.startsAt)) {
         throw new BookingProblem(409, "slot_taken", "That time is no longer available.");
       }
 
@@ -942,6 +1143,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
         await send(booking.contact_email, bookingReceivedEmail(ctx), `received-${booking.id}`);
         await emailOwners((locale) => ownerNewBookingEmail({ ...ctx, locale, taken }), `owner-new-${booking.id}`);
         await notifyStaff(booking, "request");
+        await addRequestEvent(booking);
         return { ok: true, free: true, bookingId: booking.id, reference: booking.reference, amountPaise: 0 };
       }
 
@@ -1123,7 +1325,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       const service = (await content.services()).find((item) => item.slug === slug);
       if (!service) throw new BookingProblem(404, "unknown_service", "No such consultation.");
       const rules = ownerRulesOf(await loadRules());
-      return openSlots({ rules, durationMinutes: service.durationMinutes, now: now(), busy: await busyTimes(rules) });
+      return openSlots({ rules, durationMinutes: service.durationMinutes, now: now(), ...(await busyTimes(rules)) });
     },
 
     /**
@@ -1343,31 +1545,22 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       if (pasted) {
         patch = { meet_url: pasted };
       } else {
-        if (booking.calendar_event_id) {
-          throw new BookingProblem(409, "meet_missing", "This session is in the calendar without a Meet link. Paste a link instead.");
-        }
         if (!google.configured || !(await google.status()).connected) {
           throw new BookingProblem(409, "not_connected", "Connect Google Calendar first, or paste a link.");
         }
-        let event: Awaited<ReturnType<typeof meetEventFor>>;
+        let made: Awaited<ReturnType<typeof googleMeetFor>>;
         try {
-          event = await meetEventFor(booking, Date.parse(booking.starts_at), Date.parse(booking.ends_at));
+          made = await googleMeetFor(booking);
         } catch (error) {
           console.error("calendar event failed", error);
           throw new BookingProblem(502, "calendar_failed", "Google Calendar couldn't make the event. Try again, or paste a link.");
         }
-        if (!event.meetUrl) {
-          await db.update(`bookings?id=eq.${q(booking.id)}`, { calendar_event_id: event.eventId });
-          throw new BookingProblem(502, "meet_missing", "The event is in the calendar, but Google gave no Meet link. Paste a link instead.");
-        }
-        patch = { meet_url: event.meetUrl, calendar_event_id: event.eventId };
+        if (!made.meet_url) throw new BookingProblem(502, "meet_missing", "The event is in the calendar, but Google gave no Meet link. Paste a link instead.");
+        patch = { meet_url: made.meet_url, calendar_event_id: made.calendar_event_id };
       }
 
-      const [updated] = await db.update<BookingRow>(`bookings?id=eq.${q(booking.id)}&status=eq.confirmed&meet_url=is.null`, patch);
+      const updated = await saveMeet(booking, patch);
       if (!updated) throw new BookingProblem(409, "not_confirmed", "This booking just changed. Please reload.");
-      await db.insert("booking_events", { booking_id: booking.id, kind: "meet_added", from_status: "confirmed", to_status: "confirmed" });
-      await send(updated.contact_email, meetLinkEmail(await context(updated)), `meet-${updated.id}`);
-      await notifyClient(updated, "meet");
       return { booking: toPublic(updated, await shownPaymentOf(updated.id)), calendar: pasted ? "pasted" : "added" };
     },
 
@@ -1589,10 +1782,177 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
     },
 
     /**
+     * Google's side of the dates the Calendar page shows: the booking
+     * calendar's own events (busy, "Available", busy events made in the
+     * dashboard; sessions and requests are drawn from the bookings), and the
+     * other calendars' busy times. The team sees "Busy" without titles or links.
+     */
+    calendarLayer: async (from: number, to: number, owner: boolean): Promise<CalendarGoogleResponse> => {
+      const none = { ok: true as const, connected: false, email: null, blocks: [], unavailable: false, syncedAt: null };
+      if (!google.configured) return none;
+      const status = await google.status();
+      if (!status.connected) return none;
+      const settings = await calendarSettings();
+      try {
+        const [events, others] = await Promise.all([
+          google.events(from, to),
+          google.freeBusy(settings.extra_calendars, from, to).catch(() => new Map<string, BusyInterval[] | null>()),
+        ]);
+        const blocks: GoogleBlock[] = [
+          ...events.filter((block) => block.kind !== "session" && block.kind !== "request"),
+          ...[...others.values()].flatMap((busy, index) =>
+            (busy ?? []).map((interval, n) => ({
+              id: `other-${index}-${n}`,
+              title: null,
+              start: iso(interval.start),
+              end: iso(interval.end),
+              allDay: false,
+              kind: "busy" as const,
+              bookingId: null,
+              link: null,
+              source: "other" as const,
+            })),
+          ),
+        ];
+        return {
+          ok: true,
+          connected: true,
+          email: owner ? status.email : null,
+          blocks: owner ? blocks : blocks.map((block) => ({ ...block, title: block.kind === "available" ? block.title : null, link: null })),
+          unavailable: false,
+          syncedAt: settings.synced_at,
+        };
+      } catch (error) {
+        console.error("Google Calendar not read for the calendar page", error);
+        return { ...none, connected: true, email: owner ? status.email : null, unavailable: true, syncedAt: settings.synced_at };
+      }
+    },
+
+    /** The calendar settings, with whether the booking account can see each other calendar. */
+    calendarSettings: async (): Promise<CalendarSettings> => {
+      const settings = await calendarSettings();
+      let access = new Map<string, BusyInterval[] | null>();
+      if (settings.extra_calendars.length > 0 && google.configured && (await google.connected())) {
+        access = await google.freeBusy(settings.extra_calendars, now(), now() + 1440 * MINUTE).catch(() => new Map());
+      }
+      return {
+        alsoInvite: settings.also_invite,
+        calendars: settings.extra_calendars.map((id) => ({ id, access: !access.has(id) ? "unknown" : access.get(id) ? "ok" : "no_access" })),
+        syncedAt: settings.synced_at,
+        syncError: settings.sync_error,
+      };
+    },
+
+    /** Saves who else is invited to every session, and which other calendars are read for busy times. */
+    saveCalendarSettings: async (input: CalendarSettingsRequest) => {
+      const clean = (list: string[]) => [...new Set(list.map((item) => item.trim().toLowerCase()).filter(Boolean))];
+      await db.upsert("calendar_settings", { id: true, also_invite: clean(input.alsoInvite), extra_calendars: clean(input.calendars), updated_at: iso(now()) });
+    },
+
+    /** A busy event made from the dashboard's calendar, written to the booking Google Calendar. */
+    addBusyEvent: async (title: string, startsAt: string, endsAt: string): Promise<GoogleBlock> => {
+      if (!google.configured || !(await google.connected())) throw new BookingProblem(409, "not_connected", "Connect Google Calendar first.");
+      try {
+        return await google.createBusyEvent({ summary: title, start: startsAt, end: endsAt });
+      } catch (error) {
+        console.error("busy event failed", error);
+        throw new BookingProblem(502, "calendar_failed", "Google Calendar couldn't save the event. Try again.");
+      }
+    },
+
+    /** Removes a busy event made from the dashboard (only those: other events are changed in Google Calendar). */
+    removeBusyEvent: async (eventId: string) => {
+      if (!google.configured || !(await google.connected())) throw new BookingProblem(409, "not_connected", "Connect Google Calendar first.");
+      const event = await google.event(eventId);
+      if (!event || event.status === "cancelled") return;
+      if (kindOf(event) !== "own") throw new BookingProblem(403, "not_own", "Change this event in Google Calendar.");
+      await google.deleteEvent(eventId, false);
+    },
+
+    /**
+     * What Siddhesh chose for a session changed in Google Calendar:
+     * - `accept` (moved there): the session moves to that time (checked
+     *   against confirmed sessions); the client is emailed the new time;
+     * - `restore`: the event goes back to the session's time, or is made
+     *   again with a new Meet (the client is emailed the new link);
+     * - `dismiss`: the flag goes, nothing else changes.
+     */
+    resolveCalendarFlag: async (bookingId: string, action: CalendarFlagAction): Promise<PublicBooking> => {
+      const booking = await bookingById(bookingId);
+      if (!booking) throw new BookingProblem(404, "not_found", "No such booking.");
+      const flag = booking.calendar_flag;
+      if (!flag) throw new BookingProblem(409, "no_flag", "This session wasn't changed in Google Calendar.");
+      const clear = () => db.update<BookingRow>(`bookings?id=eq.${q(booking.id)}`, { calendar_flag: null });
+      if (action === "dismiss") {
+        await clear();
+        return publicById(booking.id);
+      }
+      if (booking.status !== "confirmed") throw new BookingProblem(409, "not_confirmed", "Only a confirmed session can be changed.");
+
+      if (action === "accept") {
+        if (flag.kind !== "moved") throw new BookingProblem(400, "bad_request", "The event was deleted; there's no new time to move to.");
+        const start = Date.parse(flag.startsAt);
+        const end = start + durationOf(booking);
+        if (start <= now()) throw new BookingProblem(409, "in_past", "That time has passed.");
+        if (await confirmedIn(booking.id, start, end + gapOf(booking))) {
+          throw new BookingProblem(409, "time_taken", "Another session is already confirmed at this time.");
+        }
+        let moved: BookingRow | null;
+        try {
+          moved = await move(booking, ["confirmed"], "confirmed", "rescheduled", { note: booking.starts_at, patch: { starts_at: iso(start), ends_at: iso(end) } });
+        } catch (error) {
+          if (error instanceof DbError && error.code === OVERLAP) throw new BookingProblem(409, "time_taken", "Another session was just confirmed at this time.");
+          throw error;
+        }
+        if (!moved) throw new BookingProblem(409, "not_confirmed", "This booking just changed. Please reload.");
+        // The event keeps the session's length (it may have been stretched in Google).
+        if (booking.calendar_event_id && Date.parse(flag.endsAt) !== end) {
+          await google.moveEvent(booking.calendar_event_id, iso(start), iso(end)).catch((error: unknown) => console.error("calendar event not resized", error));
+        }
+        await clear();
+        await send(moved.contact_email, bookingMovedEmail({ ...(await context(moved)), previous: booking.starts_at }), `moved-${moved.id}-${start}`);
+        await notifyClient(moved, "moved");
+        return publicById(moved.id);
+      }
+
+      if (flag.kind === "moved" && booking.calendar_event_id) {
+        try {
+          await google.moveEvent(booking.calendar_event_id, booking.starts_at, booking.ends_at);
+        } catch (error) {
+          console.error("calendar event not put back", error);
+          throw new BookingProblem(502, "calendar_failed", "Google Calendar couldn't move the event back. Try again.");
+        }
+        await clear();
+        return publicById(booking.id);
+      }
+      // Deleted in Google: made again (with a new Meet; Google invites everyone again).
+      let event: Awaited<ReturnType<typeof meetEventFor>>;
+      try {
+        event = await meetEventFor(booking, Date.parse(booking.starts_at), Date.parse(booking.ends_at), `${booking.id}-${now()}`);
+      } catch (error) {
+        console.error("calendar event not made again", error);
+        throw new BookingProblem(502, "calendar_failed", "Google Calendar couldn't make the event. Try again.");
+      }
+      const [updated] = await db.update<BookingRow>(`bookings?id=eq.${q(booking.id)}`, {
+        calendar_event_id: event.eventId,
+        calendar_flag: null,
+        ...(event.meetUrl ? { meet_url: event.meetUrl } : {}),
+      });
+      if (updated && event.meetUrl && event.meetUrl !== booking.meet_url) {
+        await noteOn(booking.id, "meet_added");
+        await send(updated.contact_email, meetLinkEmail(await context(updated)), `meet-${updated.id}-${now()}`);
+        await notifyClient(updated, "meet");
+      }
+      return publicById(booking.id);
+    },
+
+    /**
      * The scheduled sweep: frees lapsed holds, declines bookings not confirmed
      * in time (their payments are released), completes finished sessions,
-     * then emails reminders and review requests, and the next batch of any
-     * campaign going out.
+     * reads Google Calendar's changes (flags sessions moved or deleted there,
+     * keeps the requests' grey events), gives sessions without a meeting link
+     * a Google Meet (the client is emailed it), then emails reminders and review
+     * requests, and the next batch of any campaign going out.
      */
     sweep: async (): Promise<SweepResponse> => {
       const expired = await db.rpc<number>("expire_stale_holds");
@@ -1607,10 +1967,13 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
         await notifyClient(booking, "declined");
       }
       const completed = await db.rpc<number>("complete_past_bookings");
+      const calendarFlags = await syncCalendar();
+      await syncRequestEvents();
+      const meetLinks = await fillMissingMeets();
       const reminded = await sendReminders();
       const reviewsAsked = await askForReviews();
       const campaignEmails = await marketing.sendDue();
-      return { ok: true, expired, declined, completed, reminded, reviewsAsked, campaignEmails };
+      return { ok: true, expired, declined, completed, calendarFlags, meetLinks, reminded, reviewsAsked, campaignEmails };
     },
   };
 };

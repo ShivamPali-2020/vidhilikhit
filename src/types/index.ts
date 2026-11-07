@@ -5,6 +5,7 @@ export type * from "./account";
 export type * from "./api";
 export type * from "./astro";
 export type * from "./booking";
+export type * from "./calendar";
 export type * from "./catalog";
 export type * from "./config";
 export type * from "./content";

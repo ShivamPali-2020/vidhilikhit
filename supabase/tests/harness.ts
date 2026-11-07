@@ -11,7 +11,7 @@ import { pg_trgm } from "@electric-sql/pglite/contrib/pg_trgm";
  * It recreates only what the migrations rely on: the `anon`, `authenticated`
  * and `service_role` roles, `auth.users`, `auth.uid()` (read from the request's
  * JWT `sub`, as Supabase does), Storage's buckets and objects (with
- * `storage.foldername()`), and Supabase's default grants, which give the
+ * `storage.foldername()`), Realtime's `send()` and `messages`, and Supabase's default grants, which give the
  * API roles everything on new tables — so the tests also prove the migrations
  * take those grants back. `pg_trgm` is loaded as on Supabase (the search indexes).
  */
@@ -59,6 +59,28 @@ const SUPABASE_STUB = `
   grant select, insert, update, delete on storage.objects to anon, authenticated, service_role;
   grant select on storage.buckets to anon, authenticated, service_role;
   grant execute on function storage.foldername(text) to anon, authenticated, service_role;
+
+  -- Realtime's broadcast from the database: send() stores a message; who may hear a private topic is row-level security on messages.
+  create schema realtime;
+  create table realtime.messages (
+    id bigserial primary key,
+    topic text not null,
+    extension text not null default 'broadcast',
+    payload jsonb,
+    event text,
+    private boolean default true,
+    inserted_at timestamptz not null default now()
+  );
+  alter table realtime.messages enable row level security;
+  create function realtime.topic() returns text language sql stable as $$
+    select nullif(current_setting('realtime.topic', true), '')
+  $$;
+  create function realtime.send(payload jsonb, event text, topic text, private boolean default true) returns void language sql as $$
+    insert into realtime.messages (payload, event, topic, private) values (payload, event, topic, private)
+  $$;
+  grant usage on schema realtime to anon, authenticated, service_role;
+  grant select on realtime.messages to anon, authenticated;
+  grant execute on function realtime.topic() to anon, authenticated, service_role;
 
   grant usage on schema public to anon, authenticated, service_role;
   alter default privileges in schema public grant all on tables to anon, authenticated, service_role;

@@ -23,6 +23,15 @@ import type {
   UpdateClientRequest,
   UpdateClientResponse,
 } from "../../../src/types/api.ts";
+import type {
+  CalendarEventRequest,
+  CalendarEventResponse,
+  CalendarFlagRequest,
+  CalendarFlagResponse,
+  CalendarGoogleResponse,
+  CalendarSettingsRequest,
+  CalendarSettingsResponse,
+} from "../../../src/types/calendar.ts";
 import type { BookingService } from "./booking-service.ts";
 import { detailsSchema, PHONE } from "./bookings.ts";
 import { emailDelivery, MESSAGE_ID } from "./emails/send.ts";
@@ -52,6 +61,17 @@ const clientBody = z.object({
   locale: z.enum(["en", "hi", "mr"]),
   newEmail: z.email().max(254).optional(),
 }) satisfies z.ZodType<UpdateClientRequest>;
+
+const calendarSettingsBody = z.object({
+  alsoInvite: z.array(z.email().max(254)).max(10),
+  calendars: z.array(z.email().max(254)).max(5),
+}) satisfies z.ZodType<CalendarSettingsRequest>;
+const calendarEventBody = z
+  .object({ title: z.string().trim().min(1).max(120), startsAt: z.iso.datetime(), endsAt: z.iso.datetime() })
+  .refine((event) => Date.parse(event.endsAt) > Date.parse(event.startsAt) && Date.parse(event.endsAt) - Date.parse(event.startsAt) <= 24 * 3_600_000) satisfies z.ZodType<CalendarEventRequest>;
+const calendarFlagBody = z.object({ action: z.enum(["accept", "restore", "dismiss"]) }) satisfies z.ZodType<CalendarFlagRequest>;
+/** The Calendar page asks for at most this many days of Google's events at once. */
+const CALENDAR_DAYS = 62;
 
 /** ₹1 (Razorpay's least) to ₹1,00,000. */
 const amountPaise = z.number().int().min(100).max(10_000_000);
@@ -100,6 +120,10 @@ const allowedReturn = (env: BackendEnv, returnTo: string): string | null => {
  * - `POST /admin/bookings/:id/meet` (optionally `{ url }`): a meeting link for a confirmed session without one
  * - `POST /admin/bookings/:id/notes/share` (a form with `files`): emails the client their session notes with the files attached (never stored)
  * - `GET /admin/google`, `POST /admin/google/connect`, `POST /admin/google/disconnect` (connecting: owners only)
+ * - `GET /admin/calendar?from=&to=`: Google's events and busy times for the Calendar page (titles: owners only)
+ * - `GET`/`PUT /admin/calendar/settings` (owners): "Also invite" and the other calendars read for busy times
+ * - `POST /admin/calendar/events`, `DELETE /admin/calendar/events/:id` (owners): busy events written to Google Calendar
+ * - `POST /admin/bookings/:id/calendar` (`{ action }`): a session moved or deleted in Google Calendar: move it too, put the event back, or leave it
  * - `POST /admin/campaigns/:id/send` (owners; optionally `{ at }`), `/cancel` (unschedule or stop), `/test` (to the owner)
  */
 export const ownerRoutes = (env: BackendEnv, fetcher: Fetch, service: BookingService) => {
@@ -256,6 +280,52 @@ export const ownerRoutes = (env: BackendEnv, fetcher: Fetch, service: BookingSer
     const attachments = await Promise.all(files.map(async (file) => ({ name: attachmentName(file.name), bytes: new Uint8Array(await file.arrayBuffer()) })));
     const { sharedAt, files: sent } = await service.shareNotes(id, attachments);
     return c.json({ ok: true, sharedAt, files: sent } satisfies ShareNotesResponse);
+  });
+
+  app.get("/calendar", async (c) => {
+    const from = Date.parse(c.req.query("from") ?? "");
+    const to = Date.parse(c.req.query("to") ?? "");
+    if (!Number.isFinite(from) || !Number.isFinite(to) || to <= from || to - from > CALENDAR_DAYS * 86_400_000) {
+      return c.json(failure("bad_request", "Pick at most 62 days."), 400);
+    }
+    return c.json((await service.calendarLayer(from, to, c.get("owner"))) satisfies CalendarGoogleResponse);
+  });
+
+  app.get("/calendar/settings", async (c) => {
+    if (!c.get("owner")) return c.json(ownersOnly(), 403);
+    return c.json({ ok: true, ...(await service.calendarSettings()) } satisfies CalendarSettingsResponse);
+  });
+
+  app.put("/calendar/settings", async (c) => {
+    if (!c.get("owner")) return c.json(ownersOnly(), 403);
+    const body = calendarSettingsBody.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json(failure("bad_request", "Check the email addresses."), 400);
+    await service.saveCalendarSettings(body.data);
+    return c.json({ ok: true, ...(await service.calendarSettings()) } satisfies CalendarSettingsResponse);
+  });
+
+  app.post("/calendar/events", async (c) => {
+    if (!c.get("owner")) return c.json(ownersOnly(), 403);
+    const body = calendarEventBody.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json(failure("bad_request", "Give it a title, and an end after the start (at most a day)."), 400);
+    const block = await service.addBusyEvent(body.data.title, body.data.startsAt, body.data.endsAt);
+    return c.json({ ok: true, block } satisfies CalendarEventResponse);
+  });
+
+  app.delete("/calendar/events/:id", async (c) => {
+    if (!c.get("owner")) return c.json(ownersOnly(), 403);
+    const id = c.req.param("id");
+    if (!/^[\w-]{1,200}$/.test(id)) return c.json(failure("not_found", "No such event."), 404);
+    await service.removeBusyEvent(id);
+    return c.json({ ok: true });
+  });
+
+  app.post("/bookings/:id/calendar", async (c) => {
+    const id = c.req.param("id");
+    if (!UUID.test(id)) return c.json(failure("not_found", "No such booking."), 404);
+    const body = calendarFlagBody.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json(failure("bad_request", "Choose what to do."), 400);
+    return c.json({ ok: true, booking: await service.resolveCalendarFlag(id, body.data.action) } satisfies CalendarFlagResponse);
   });
 
   app.get("/google", async (c) => {
