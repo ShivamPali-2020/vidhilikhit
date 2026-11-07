@@ -112,11 +112,6 @@ const config: Config = {
           "60%": { opacity: "1", transform: "scale(1.08) rotate(12deg)" },
           "100%": { opacity: "1", transform: "scale(1) rotate(0deg)" },
         },
-        // The soft gold glow behind the header logo's mandala, breathing.
-        glow: {
-          "0%, 100%": { opacity: "0.45", transform: "scale(0.85)" },
-          "50%": { opacity: "1", transform: "scale(1.05)" },
-        },
         // The logo's name rising into place from below its own line (SVG user units).
         "logo-name": {
           from: { transform: "translateY(480px)" },
@@ -158,7 +153,6 @@ const config: Config = {
         "orbit-outer": "orbit 170s linear infinite reverse",
         "scroll-cue": "scroll-cue 2.2s ease-in-out infinite",
         bloom: "bloom 1.6s cubic-bezier(0.22, 1, 0.36, 1) both",
-        glow: "glow 5s ease-in-out infinite",
         // The header logo's mandala, turning all the while: slow, but clearly moving.
         "logo-turn": "orbit 24s linear infinite",
         "logo-name": "logo-name 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.35s both",

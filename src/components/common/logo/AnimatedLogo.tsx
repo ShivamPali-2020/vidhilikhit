@@ -10,8 +10,7 @@ const WORD_X = LOCKUP.height + LOCKUP.gap;
 const WORD_Y = (LOCKUP.height - WORDMARK.height) / 2;
 /** Where "VIDHILIKHIT" ends and "by Nakshatra Astrology" begins, in the wordmark's units (the gap between the lines). */
 const NAME_BOTTOM = 440;
-/** The mandala's centre; the `[transform-origin:380px_380px]` classes below are this point. */
-const CENTRE = LOCKUP.height / 2;
+// The `[transform-origin:380px_380px]` classes below are the mandala's centre (half of `LOCKUP.height`).
 
 type AnimatedLogoProps = {
   /** Accessible name. Omit for decorative use (the logo is then hidden from screen readers). */
@@ -20,11 +19,11 @@ type AnimatedLogoProps = {
 };
 
 /**
- * The header's logo, alive. When the page opens, the mandala blooms open
- * within a soft gold glow, the name rises into place from below its line and
+ * The header's logo, alive. When the page opens, the mandala blooms open,
+ * the name rises into place from below its line and
  * the tagline slides in after it. Then a band of gold light crosses the name
  * every few seconds while the mandala keeps turning (a full turn every 24 s,
- * on phones and computers alike) and its glow breathes. On
+ * on phones and computers alike). On
  * hover (the parent link is a `group`) the mandala turns a third further and
  * the light crosses at once.
  *
@@ -46,10 +45,6 @@ export function AnimatedLogo({ title, className }: AnimatedLogoProps) {
     <svg xmlns="http://www.w3.org/2000/svg" viewBox={`0 0 ${WIDTH} ${LOCKUP.height}`} className={cn("shrink-0 overflow-visible", className)} {...a11y}>
       {title ? <title>{title}</title> : null}
       <defs>
-        <radialGradient id={ref("glow")} className="text-brand-gold">
-          <stop offset="0" stopColor="currentColor" stopOpacity="0.32" />
-          <stop offset="1" stopColor="currentColor" stopOpacity="0" />
-        </radialGradient>
         <linearGradient id={ref("light")} className="text-brand-gold">
           <stop offset="0" stopColor="currentColor" stopOpacity="0" />
           <stop offset="0.5" stopColor="currentColor" stopOpacity="0.95" />
@@ -67,8 +62,7 @@ export function AnimatedLogo({ title, className }: AnimatedLogoProps) {
         </mask>
       </defs>
 
-      {/* The mandala: its glow breathing; it blooms open, turns further on hover, and keeps turning all the while. */}
-      <circle cx={CENTRE} cy={CENTRE} r={CENTRE} fill={`url(#${ref("glow")})`} className="[transform-origin:380px_380px] motion-safe:animate-glow" />
+      {/* The mandala: it blooms open, turns further on hover, and keeps turning all the while. */}
       <g className="[transform-origin:380px_380px] motion-safe:animate-bloom">
         <g className="transition-transform duration-1000 ease-out [transform-origin:380px_380px] motion-safe:group-hover:rotate-[120deg]">
           <g className="[transform-origin:380px_380px] motion-safe:animate-logo-turn">
