@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useEffectEvent, useState } from "react";
 import { fillTemplate } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
@@ -95,19 +95,21 @@ export function Pager({ page, size, total, onPage, onSize, className }: PagerPro
     <nav aria-label={c.pages} className={cn("mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 text-sm", className)}>
       <div className="flex items-center gap-3">
         <label className="flex items-center gap-2 text-muted">
-          <span className="hidden sm:inline">{c.rowsPerPage}</span>
-          <select
-            value={size}
-            onChange={(event) => onSize(Number(event.target.value) as PageSize)}
-            aria-label={c.rowsPerPage}
-            className="h-9 rounded-full border border-border bg-surface pl-3 pr-8 text-sm font-medium text-fg focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent/40"
-          >
-            {PAGE_SIZES.map((option) => (
-              <option key={option} value={option}>
-                {option}
-              </option>
-            ))}
-          </select>
+          <span>{c.rowsPerPage}</span>
+          <span className="relative inline-flex">
+            <select
+              value={size}
+              onChange={(event) => onSize(Number(event.target.value) as PageSize)}
+              className="h-9 cursor-pointer appearance-none rounded-full border border-border bg-surface pl-3 pr-7 text-base font-medium tabular-nums text-fg transition-colors hover:border-accent-ink/50 focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent/40 sm:text-sm dark:[color-scheme:dark]"
+            >
+              {PAGE_SIZES.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </select>
+            <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted" aria-hidden />
+          </span>
         </label>
         <span className="tabular-nums text-muted">
           {fillTemplate(c.range, { from: from.toLocaleString("en-IN"), to: to.toLocaleString("en-IN"), total: total.toLocaleString("en-IN") })}

@@ -495,11 +495,11 @@ export function OfferEditor({ cards, cardLabels }: { cards: ConsultationCardData
 
           <Panel title={e.services}>
             {/* With combos on the site: every consultation, the single ones, the combos, or picked ones. */}
-            <Segmented
+            <ChoiceChips
               label={e.services}
               value={draft.services !== null ? "some" : hasCombos ? draft.appliesTo : "all"}
               onChange={(value) => (value === "some" ? set({ services: draft.services ?? [] }) : set({ services: null, appliesTo: value }))}
-              options={[
+              choices={[
                 { value: "all" as const, label: e.allServices },
                 ...(hasCombos
                   ? [

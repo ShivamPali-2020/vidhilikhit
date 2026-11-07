@@ -209,7 +209,7 @@ export function ServicesPage() {
                     {service.combo ? ` · ${fillTemplate(s.comboCount, { count: service.combo.consultations })}` : ""}
                   </p>
                 </div>
-                <div className="ml-auto flex items-center gap-1 sm:ml-0">
+                <div className="flex w-full items-center justify-end gap-1 border-t border-border/70 pt-2 sm:w-auto sm:border-0 sm:pt-0">
                   <button
                     type="button"
                     disabled={!isOwner}
