@@ -551,6 +551,41 @@ describe("the owner", () => {
     expect(await slotsOn("2026-11-03")).toContain(TUESDAY_10); // the old time is free again
   });
 
+  it("moves a session to any time that doesn't clash, and changes its length", async () => {
+    await connectGoogle();
+    const id = await bookAndPay();
+    await post(`/admin/bookings/${id}/confirm`, {}, "owner-token");
+    const reschedule = (body: object) => post(`/admin/bookings/${id}/reschedule`, body, "owner-token");
+
+    // 10:15 isn't on the 30-minute grid; Siddhesh may choose it anyway.
+    const quarterPast = "2026-11-03T04:45:00.000Z";
+    const moved = (await (await reschedule({ startsAt: quarterPast })).json()) as OwnerActionResponse;
+    expect(moved.booking).toMatchObject({ startsAt: quarterPast, endsAt: "2026-11-03T05:10:00.000Z" }); // the length kept
+    expect(world.emails.at(-1)?.subject).toContain("New time");
+
+    // Only longer: no email (the invitation updates), its own history line.
+    const emails = world.emails.length;
+    const longer = (await (await reschedule({ startsAt: quarterPast, endsAt: "2026-11-03T05:30:00.000Z" })).json()) as OwnerActionResponse;
+    expect(longer).toMatchObject({ calendar: "moved", booking: { startsAt: quarterPast, endsAt: "2026-11-03T05:30:00.000Z" } });
+    expect(world.google.at(-1)?.body).toMatchObject({ start: { dateTime: quarterPast }, end: { dateTime: "2026-11-03T05:30:00.000Z" } });
+    expect(world.emails).toHaveLength(emails);
+    expect(world.tables.booking_events!.at(-1)).toMatchObject({ kind: "resized", note: "2026-11-03T05:10:00.000Z" });
+
+    expect(await errorCode(await reschedule({ startsAt: quarterPast, endsAt: "2026-11-03T04:47:00.000Z" }))).toBe("bad_length");
+    expect(await errorCode(await reschedule({ startsAt: "2026-11-02T01:00:00.000Z" }))).toBe("in_past");
+
+    // Another confirmed session (with its break) can't be overlapped.
+    const ravis = await bookAndPay(undefined, { ...ravi, startsAt: "2026-11-03T06:30:00.000Z" }, "pay_TESTPAY02");
+    await post(`/admin/bookings/${ravis}/confirm`, {}, "owner-token");
+    expect(await errorCode(await reschedule({ startsAt: quarterPast, endsAt: "2026-11-03T06:35:00.000Z" }))).toBe("time_taken");
+
+    // While it runs, only its end can change.
+    clock = Date.parse(quarterPast) + 10 * 60_000;
+    expect(await errorCode(await reschedule({ startsAt: "2026-11-03T05:00:00.000Z" }))).toBe("started");
+    const running = (await (await reschedule({ startsAt: quarterPast, endsAt: "2026-11-03T05:45:00.000Z" })).json()) as OwnerActionResponse;
+    expect(running.booking.endsAt).toBe("2026-11-03T05:45:00.000Z");
+  });
+
   it("cancels a confirmed session with a full refund, settled when Razorpay's webhook says so", async () => {
     const id = await bookAndPay();
     await post(`/admin/bookings/${id}/confirm`, {}, "owner-token");
@@ -1466,7 +1501,7 @@ describe("Google Calendar sync", () => {
     expect(world.tables.calendar_settings![0]!.sync_token).toMatch(/^sync-/);
   });
 
-  it("gives the Calendar page Google's events (no titles for the team), and lets owners add and remove busy events", async () => {
+  it("gives the Calendar page Google's events (no titles for the team), and lets owners add, change and remove busy events", async () => {
     await connectGoogle();
     settingsRow({ extra_calendars: ["siddhesh@gmail.com"] });
     world.settings.calendarEvents = [
@@ -1503,6 +1538,16 @@ describe("Google Calendar sync", () => {
     expect(thursday).toContain("2026-11-05T12:30:00.000Z"); // 6 pm
 
     const remove = (eventId: string) => app.request(`/api/admin/calendar/events/${eventId}`, { method: "DELETE", headers: { Authorization: "Bearer owner-token" } });
+    const change = (eventId: string, body: object, token = "owner-token") =>
+      app.request(`/api/admin/calendar/events/${eventId}`, { method: "PATCH", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
+    const later = { title: "Family function (late)", startsAt: "2026-11-05T12:30:00Z", endsAt: "2026-11-05T13:45:00Z" }; // 6–7:15 pm
+    expect((await change(added.id, later, "team-token")).status).toBe(403);
+    expect(await errorCode(await change("temple", later))).toBe("not_own");
+    expect(await errorCode(await change(added.id, { ...later, endsAt: later.startsAt }))).toBe("bad_request");
+    const changed = ((await (await change(added.id, later)).json()) as CalendarEventResponse).block;
+    expect(changed).toMatchObject({ id: added.id, kind: "own", title: "Family function (late)", start: "2026-11-05T12:30:00.000Z", end: "2026-11-05T13:45:00.000Z" });
+    expect(await slotsOn("2026-11-05")).toContain("2026-11-05T11:30:00.000Z"); // 5 pm is open again
+
     expect(await errorCode(await remove("temple"))).toBe("not_own"); // changed in Google, not here
     expect((await remove(added.id)).status).toBe(200);
     expect(ownEvents("busy")).toEqual([]);

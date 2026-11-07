@@ -558,7 +558,12 @@ export const createWorld = (now: () => number) => {
       }
       if (method === "PATCH" && url.pathname.includes("/events/")) {
         // Adding a Meet to an event that has none.
-        return json(url.searchParams.has("conferenceDataVersion") ? { id: eventId, hangoutLink: "https://meet.google.com/new-meet-lnk" } : { id: eventId });
+        if (url.searchParams.has("conferenceDataVersion")) return json({ id: eventId, hangoutLink: "https://meet.google.com/new-meet-lnk" });
+        // A new time or title: kept on the stored event, if it's one.
+        const index = settings.calendarEvents.findIndex((item) => item.id === eventId);
+        if (index < 0) return json({ id: eventId });
+        settings.calendarEvents[index] = { ...settings.calendarEvents[index], ...(JSON.parse(rawBody ?? "{}") as Record<string, unknown>) };
+        return json(settings.calendarEvents[index]);
       }
       if (method === "DELETE") {
         settings.calendarEvents = settings.calendarEvents.filter((item) => item.id !== eventId);

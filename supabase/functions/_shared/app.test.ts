@@ -23,6 +23,11 @@ describe("backend app (running in Node)", () => {
 
     const refused = await app.request("/api/health", { headers: { Origin: "https://evil.example" } });
     expect(refused.headers.get("Access-Control-Allow-Origin")).toBeNull();
+
+    // The dashboard changes and removes things with PUT, PATCH and DELETE.
+    const preflight = await app.request("/api/admin/calendar/events/x", { method: "OPTIONS", headers: { Origin: SITE, "Access-Control-Request-Method": "DELETE" } });
+    expect(preflight.headers.get("Access-Control-Allow-Origin")).toBe(SITE);
+    expect(preflight.headers.get("Access-Control-Allow-Methods")?.split(",")).toEqual(expect.arrayContaining(["PUT", "PATCH", "DELETE"]));
   });
 
   it("returns the standard error body for unknown routes", async () => {

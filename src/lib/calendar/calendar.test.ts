@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CalendarBooking } from "@/types";
-import { clipToDay, dayItems, daySummary, istDateOf, layoutLanes, minuteOfDay, rangeOf, snapMinutes, stepAnchor, viewDates, weekStart } from "./calendar";
+import { clashFor, clipToDay, clockOf, dayItems, daySummary, istDateOf, layoutLanes, minuteOfDay, rangeFromFields, rangeOf, snapMinutes, stepAnchor, viewDates, weekStart } from "./calendar";
 
 /** An IST wall-clock time as an ISO instant. */
 const at = (date: string, time: string) => new Date(`${date}T${time}:00+05:30`).toISOString();
@@ -114,5 +114,29 @@ describe("the grid", () => {
     expect(snapMinutes(608, 15)).toBe(615);
     expect(clipToDay(Date.parse(at("2026-11-02", "23:00")), Date.parse(at("2026-11-03", "01:00")), "2026-11-03")).toEqual({ from: 0, to: 60 });
     expect(clipToDay(Date.parse(at("2026-11-04", "01:00")), Date.parse(at("2026-11-04", "02:00")), "2026-11-03")).toBeNull();
+  });
+});
+
+describe("changing a time", () => {
+  it("reads the date, start and end fields in IST, an earlier end being the next day", () => {
+    expect(rangeFromFields("2026-11-03", "12:45", "13:30")).toEqual({ start: Date.parse(at("2026-11-03", "12:45")), end: Date.parse(at("2026-11-03", "13:30")) });
+    expect(rangeFromFields("2026-11-03", "23:30", "00:15")).toEqual({ start: Date.parse(at("2026-11-03", "23:30")), end: Date.parse(at("2026-11-04", "00:15")) });
+    expect(rangeFromFields("2026-11-03", "12:00", "12:00")?.end).toBe(Date.parse(at("2026-11-04", "12:00")));
+    expect(rangeFromFields("2026-11-03", "", "13:00")).toBeNull();
+    expect(rangeFromFields("", "12:00", "13:00")).toBeNull();
+    expect(clockOf(at("2026-11-03", "09:05"))).toBe("09:05");
+  });
+
+  it("finds the confirmed session a new time would clash with, gaps included, never the booking itself", () => {
+    const moving = booking("10:00", "confirmed");
+    const other = booking("12:00", "confirmed");
+    const request = booking("11:00", "awaiting_approval");
+    const all = [moving, other, request];
+    const range = (from: string, to: string) => [Date.parse(at("2026-11-03", from)), Date.parse(at("2026-11-03", to))] as const;
+    expect(clashFor(all, moving, ...range("10:15", "10:40"))).toBeNull(); // over its own old time
+    expect(clashFor(all, moving, ...range("11:00", "11:25"))).toBeNull(); // requests don't hold a time
+    expect(clashFor(all, moving, ...range("11:30", "11:55"))).toBe(other); // its 10-minute gap reaches 12:05
+    expect(clashFor(all, moving, ...range("12:30", "12:45"))).toBe(other); // inside the other's gap
+    expect(clashFor(all, moving, ...range("12:35", "13:00"))).toBeNull();
   });
 });

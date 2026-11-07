@@ -8,8 +8,8 @@ import { IST } from "./parts";
 
 type Labels = DashboardContent["booking"]["history"];
 
-/** Kinds whose note is a time: the booking's earlier one, or where Google Calendar moved it. */
-const TIME_NOTES = new Set(["confirmed_new_time", "rescheduled", "calendar_moved"]);
+/** Kinds whose note is a time: the booking's earlier start or end, or where Google Calendar moved it. */
+const TIME_NOTES = new Set(["confirmed_new_time", "rescheduled", "resized", "calendar_moved"]);
 /** Kinds whose note is only for the system (a gateway id). */
 const QUIET_NOTES = new Set(["payment_authorized", "payment_received", "refund_processed", "refund_failed"]);
 /** Kinds whose note is why something failed. */

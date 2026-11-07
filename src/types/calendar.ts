@@ -68,7 +68,7 @@ export type CalendarSettingsResponse = { ok: true } & CalendarSettings;
 /** `PUT /admin/calendar/settings`. */
 export type CalendarSettingsRequest = { alsoInvite: string[]; calendars: string[] };
 
-/** `POST /admin/calendar/events`: a busy event, written to the booking Google Calendar. */
+/** `POST /admin/calendar/events` (and `PATCH /admin/calendar/events/:id` to change one): a busy event, written to the booking Google Calendar. */
 export type CalendarEventRequest = { title: string; startsAt: string; endsAt: string };
 export type CalendarEventResponse = { ok: true; block: GoogleBlock };
 

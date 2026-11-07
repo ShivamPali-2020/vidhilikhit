@@ -347,6 +347,21 @@ export const createGoogle = (env: BackendEnv, fetcher: Fetch, db: Db) => {
       return block;
     },
 
+    /** A new title or time for a busy event made from the dashboard. */
+    updateBusyEvent: async (eventId: string, input: { summary: string; start: string; end: string }): Promise<GoogleBlock> => {
+      const patched = await calendar<GoogleEvent>(`/calendars/primary/events/${encodeURIComponent(eventId)}?sendUpdates=none`, {
+        method: "PATCH",
+        body: {
+          summary: input.summary,
+          start: { dateTime: input.start, timeZone: "Asia/Kolkata" },
+          end: { dateTime: input.end, timeZone: "Asia/Kolkata" },
+        },
+      });
+      const block = patched.status === 200 ? blockOf(patched.body) : null;
+      if (!block) throw new Error(`Google busy event not changed: ${patched.status}`);
+      return block;
+    },
+
     /** One event of the booking calendar (null when it's gone). */
     event: async (eventId: string): Promise<GoogleEvent | null> => {
       const { status, body } = await calendar<GoogleEvent>(`/calendars/primary/events/${encodeURIComponent(eventId)}`);

@@ -44,7 +44,7 @@ import { roleOf, visitorFrom } from "./supabase.ts";
 const CONNECT_MINUTES = 10;
 
 const confirmBody = z.object({ startsAt: z.iso.datetime().optional() }) satisfies z.ZodType<ConfirmRequest>;
-const rescheduleBody = z.object({ startsAt: z.iso.datetime() }) satisfies z.ZodType<RescheduleRequest>;
+const rescheduleBody = z.object({ startsAt: z.iso.datetime(), endsAt: z.iso.datetime().optional() }) satisfies z.ZodType<RescheduleRequest>;
 const addMeetBody = z.object({ url: z.string().max(300).optional() }) satisfies z.ZodType<AddMeetRequest>;
 const sendCampaignBody = z.object({ at: z.iso.datetime().optional() }) satisfies z.ZodType<SendCampaignRequest>;
 const gatewayBody = z.object({ provider: z.enum(["razorpay", "cashfree"]) }) satisfies z.ZodType<ChoosePaymentGatewayRequest>;
@@ -112,7 +112,7 @@ const allowedReturn = (env: BackendEnv, returnTo: string): string | null => {
  * - `POST /admin/bookings`: a booking made for a client (paid to Siddhesh, free, or a payment link)
  * - `GET /admin/times?service=<slug>`: open times for booking a consultation (no minimum notice)
  * - `POST /admin/bookings/:id/confirm` (optionally `{ startsAt }`: confirm at another time)
- * - `POST /admin/bookings/:id/reschedule` (`{ startsAt }`: move a confirmed session)
+ * - `POST /admin/bookings/:id/reschedule` (`{ startsAt, endsAt? }`: move a confirmed session to any time, or change its length)
  * - `GET /admin/bookings/:id/times`: open times the booking can move to
  * - `POST /admin/bookings/:id/decline` (a confirmed session: owners only)
  * - `POST /admin/bookings/:id/refund` (owners only; `RefundRequest`)
@@ -122,7 +122,7 @@ const allowedReturn = (env: BackendEnv, returnTo: string): string | null => {
  * - `GET /admin/google`, `POST /admin/google/connect`, `POST /admin/google/disconnect` (connecting: owners only)
  * - `GET /admin/calendar?from=&to=`: Google's events and busy times for the Calendar page (titles: owners only)
  * - `GET`/`PUT /admin/calendar/settings` (owners): "Also invite" and the other calendars read for busy times
- * - `POST /admin/calendar/events`, `DELETE /admin/calendar/events/:id` (owners): busy events written to Google Calendar
+ * - `POST /admin/calendar/events`, `PATCH`/`DELETE /admin/calendar/events/:id` (owners): busy events written to Google Calendar
  * - `POST /admin/bookings/:id/calendar` (`{ action }`): a session moved or deleted in Google Calendar: move it too, put the event back, or leave it
  * - `POST /admin/campaigns/:id/send` (owners; optionally `{ at }`), `/cancel` (unschedule or stop), `/test` (to the owner)
  */
@@ -171,7 +171,7 @@ export const ownerRoutes = (env: BackendEnv, fetcher: Fetch, service: BookingSer
     if (!UUID.test(id)) return c.json(failure("not_found", "No such booking."), 404);
     const body = rescheduleBody.safeParse(await c.req.json().catch(() => null));
     if (!body.success) return c.json(failure("bad_request", "Choose the new time."), 400);
-    const { booking, calendar } = await service.reschedule(id, body.data.startsAt);
+    const { booking, calendar } = await service.reschedule(id, body.data.startsAt, body.data.endsAt);
     return c.json({ ok: true, booking, calendar } satisfies OwnerActionResponse);
   });
 
@@ -309,6 +309,16 @@ export const ownerRoutes = (env: BackendEnv, fetcher: Fetch, service: BookingSer
     const body = calendarEventBody.safeParse(await c.req.json().catch(() => null));
     if (!body.success) return c.json(failure("bad_request", "Give it a title, and an end after the start (at most a day)."), 400);
     const block = await service.addBusyEvent(body.data.title, body.data.startsAt, body.data.endsAt);
+    return c.json({ ok: true, block } satisfies CalendarEventResponse);
+  });
+
+  app.patch("/calendar/events/:id", async (c) => {
+    if (!c.get("owner")) return c.json(ownersOnly(), 403);
+    const id = c.req.param("id");
+    if (!/^[\w-]{1,200}$/.test(id)) return c.json(failure("not_found", "No such event."), 404);
+    const body = calendarEventBody.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json(failure("bad_request", "Give it a title, and an end after the start (at most a day)."), 400);
+    const block = await service.updateBusyEvent(id, body.data.title, body.data.startsAt, body.data.endsAt);
     return c.json({ ok: true, block } satisfies CalendarEventResponse);
   });
 

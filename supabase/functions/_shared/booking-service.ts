@@ -1,4 +1,4 @@
-import { bookingConfig, sessionEmails } from "../../../src/config/booking.config.ts";
+import { bookingConfig, sessionEmails, sessionLength } from "../../../src/config/booking.config.ts";
 import { settingsFromRow, withSettings, type AvailabilityRow } from "../../../src/lib/booking-rules/availability.ts";
 import { cancellationTerms, confirmDeadline, type CancellationTerms } from "../../../src/lib/booking-rules/refunds.ts";
 import { bookingWindow, isOpenSlot, openSlots, type BusyInterval } from "../../../src/lib/booking-rules/slots.ts";
@@ -1565,28 +1565,37 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
     },
 
     /**
-     * Siddhesh moves a confirmed session to another open time (agreed with the
-     * client). The calendar event moves too (Google tells the client), and the
-     * client gets an email with the new time.
+     * Siddhesh moves a confirmed session (agreed with the client) to any time
+     * that doesn't clash with another confirmed session (outside his hours
+     * too: he decides), and/or changes its length (`endsAt`; a running
+     * session can be made longer or shorter). The calendar event follows
+     * (Google tells the client); a new start also emails the client.
      */
-    reschedule: async (bookingId: string, startsAt: string): Promise<{ booking: PublicBooking; calendar: "moved" | "not_connected" | "failed" }> => {
+    reschedule: async (bookingId: string, startsAt: string, endsAt?: string): Promise<{ booking: PublicBooking; calendar: "moved" | "not_connected" | "failed" }> => {
       const booking = await bookingById(bookingId);
       if (!booking) throw new BookingProblem(404, "not_found", "No such booking.");
       if (booking.status !== "confirmed") {
         throw new BookingProblem(409, "not_confirmed", "Only a confirmed session can be moved. Confirm a request at another time instead.");
       }
-      if (Date.parse(booking.starts_at) <= now()) throw new BookingProblem(409, "started", "This session has already started.");
-      if (Date.parse(startsAt) === Date.parse(booking.starts_at)) return { booking: await publicById(booking.id), calendar: "not_connected" };
-      if (!(await ownerTimesFor(booking)).some((day) => day.slots.some((slot) => Date.parse(slot) === Date.parse(startsAt)))) {
-        throw new BookingProblem(409, "time_unavailable", "That time isn't free any more. Please choose another.");
+      const start = Date.parse(startsAt);
+      const end = endsAt ? Date.parse(endsAt) : start + durationOf(booking);
+      const newStart = start !== Date.parse(booking.starts_at);
+      if (start === Date.parse(booking.starts_at) && end === Date.parse(booking.ends_at)) return { booking: await publicById(booking.id), calendar: "not_connected" };
+      if (Date.parse(booking.ends_at) <= now()) throw new BookingProblem(409, "ended", "This session has already ended.");
+      if (newStart && Date.parse(booking.starts_at) <= now()) throw new BookingProblem(409, "started", "This session has already started; only its end can change.");
+      if (newStart && !(start > now())) throw new BookingProblem(400, "in_past", "Choose a time that hasn't passed.");
+      if (!(end > now())) throw new BookingProblem(400, "in_past", "Choose an end that hasn't passed.");
+      if (!(end - start >= sessionLength.minMinutes * MINUTE && end - start <= sessionLength.maxMinutes * MINUTE)) {
+        throw new BookingProblem(400, "bad_length", `A session runs from ${sessionLength.minMinutes} minutes to ${sessionLength.maxMinutes / 60} hours.`);
+      }
+      if (await confirmedIn(booking.id, start, end + gapOf(booking))) {
+        throw new BookingProblem(409, "time_taken", "Another session is already confirmed at this time (with the break after it).");
       }
 
-      const start = Date.parse(startsAt);
-      const end = start + durationOf(booking);
       let moved: BookingRow | null;
       try {
-        moved = await move(booking, ["confirmed"], "confirmed", "rescheduled", {
-          note: booking.starts_at,
+        moved = await move(booking, ["confirmed"], "confirmed", newStart ? "rescheduled" : "resized", {
+          note: newStart ? booking.starts_at : booking.ends_at,
           patch: { starts_at: iso(start), ends_at: iso(end) },
         });
       } catch (error) {
@@ -1607,8 +1616,11 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
           calendar = "failed";
         }
       }
-      await send(moved.contact_email, bookingMovedEmail({ ...(await context(moved)), previous: booking.starts_at }), `moved-${moved.id}-${start}`);
-      await notifyClient(moved, "moved");
+      // A new length alone reaches the client through the calendar invitation.
+      if (newStart) {
+        await send(moved.contact_email, bookingMovedEmail({ ...(await context(moved)), previous: booking.starts_at }), `moved-${moved.id}-${start}`);
+        await notifyClient(moved, "moved");
+      }
       return { booking: toPublic(moved, await shownPaymentOf(moved.id)), calendar };
     },
 
@@ -1857,6 +1869,20 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       } catch (error) {
         console.error("busy event failed", error);
         throw new BookingProblem(502, "calendar_failed", "Google Calendar couldn't save the event. Try again.");
+      }
+    },
+
+    /** A new title or time for a busy event made from the dashboard (only those: other events are changed in Google Calendar). */
+    updateBusyEvent: async (eventId: string, title: string, startsAt: string, endsAt: string): Promise<GoogleBlock> => {
+      if (!google.configured || !(await google.connected())) throw new BookingProblem(409, "not_connected", "Connect Google Calendar first.");
+      const event = await google.event(eventId);
+      if (!event || event.status === "cancelled") throw new BookingProblem(404, "not_found", "This event isn't in Google Calendar any more.");
+      if (kindOf(event) !== "own") throw new BookingProblem(403, "not_own", "Change this event in Google Calendar.");
+      try {
+        return await google.updateBusyEvent(eventId, { summary: title, start: startsAt, end: endsAt });
+      } catch (error) {
+        console.error("busy event not changed", error);
+        throw new BookingProblem(502, "calendar_failed", "Google Calendar couldn't save the change. Try again.");
       }
     },
 

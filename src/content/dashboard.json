@@ -304,8 +304,9 @@
       "openGoogle": "Open in Google Calendar",
       "remove": "Remove from Google Calendar",
       "removed": "Removed.",
-      "drag": "Drag it to another time to move it.",
-      "dragTouch": "Press and hold, then drag, to move it.",
+      "change": "Change time",
+      "drag": "Drag it to move it, or drag its bottom edge to change its length.",
+      "dragTouch": "Press and hold, then drag, to move it. Or tap Change time.",
       "close": "Close"
     },
     "slot": {
@@ -339,13 +340,32 @@
       "back": "Back"
     },
     "move": {
-      "title": "Move {name} to {time}?",
+      "title": "Change {name}'s time",
       "text": "The client is emailed the new time, and the calendar invitation updates. Agree it with them first.",
+      "lengthText": "Only the length changes: the calendar invitation updates, with no email.",
+      "runningText": "The session has started, so only its end can change.",
       "confirm": "Move",
+      "saveLength": "Save the length",
       "cancel": "Keep it",
       "moved": "Moved. The client is emailed the new time.",
-      "notOpen": "That isn't an open time. Try another.",
-      "finding": "Finding open times…"
+      "resized": "Length saved. The calendar invitation updates.",
+      "calendarFailed": "Saved, but the Google Calendar event couldn't be updated. Change it there too.",
+      "clash": "Clashes with {name}'s session"
+    },
+    "edit": {
+      "date": "Date",
+      "start": "Starts",
+      "end": "Ends",
+      "length": "Length",
+      "minutes": "{count} min",
+      "hours": "{count} h",
+      "hoursMinutes": "{hours} h {minutes} min",
+      "nextDay": "ends the next day",
+      "tooShort": "Make it at least {count} minutes long.",
+      "tooLong": "Make it at most {count} hours long.",
+      "past": "That time has passed.",
+      "title": "Change the event",
+      "saved": "Saved to Google Calendar."
     },
     "month": {
       "more": "+{count} more",
@@ -557,6 +577,7 @@
         "confirmed": "Confirmed",
         "confirmed_new_time": "Confirmed at a new time (asked for {from})",
         "rescheduled": "Moved from {from}",
+        "resized": "Length changed (was until {from})",
         "declined": "Declined",
         "auto_declined": "Declined by itself: not confirmed in time",
         "cancelled_by_client": "Cancelled by the client",
@@ -598,7 +619,11 @@
       "agreeFirst": "Agree the new time with the client first. They get an email with it, and the calendar invitation updates.",
       "confirmAtButton": "Confirm at {time}",
       "rescheduleButton": "Move to {time}",
+      "resizeButton": "Save the new length",
       "chooseTime": "Choose a time above",
+      "openTimes": "Open times",
+      "anyTime": "Any time or length",
+      "anyTimeText": "Any time that doesn't clash with another session, outside your hours too, and as long as it needs.",
       "declineNote": "Note for the client (optional)",
       "declineNotePlaceholder": "For example: I'm travelling that day; please choose another time.",
       "declineConfirm": "Decline and release the payment",
@@ -614,6 +639,8 @@
       "confirmedCalendarFailed": "Confirmed, but Google Calendar didn't answer. A Meet link is tried again within 5 minutes and emailed to the client; or add one below now.",
       "moved": "Moved. The client has been emailed the new time.",
       "movedCalendarFailed": "Moved and the client emailed, but the calendar event couldn't be updated. Change it in Google Calendar too.",
+      "resized": "Length changed. The calendar invitation updates.",
+      "resizedCalendarFailed": "Length changed, but the calendar event couldn't be updated. Change it in Google Calendar too.",
       "declined": "Declined. The client's payment is released.",
       "refunded": "Cancelled and refunded in full.",
       "cancelled": "Cancelled. The client has been emailed."

@@ -3,6 +3,7 @@
 import { AlertTriangle, CircleDot, Layers, Moon, Sparkle } from "lucide-react";
 import { m } from "motion/react";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { sessionLength } from "@/config/booking.config";
 import { clipToDay, instantAt, layoutLanes, minuteOfDay, snapMinutes, type DayItem } from "@/lib/calendar/calendar";
 import type { AstroDay } from "@/lib/calendar/astro-days";
 import { fillTemplate } from "@/lib/format";
@@ -33,11 +34,9 @@ type TimeGridProps = {
   today: string;
   showRahu: boolean;
   showPanchang: boolean;
-  /** The grid a tap or a drag snaps to. */
-  stepMinutes: number;
   /** Where the hours start when the view opens. */
   firstHour: number;
-  /** Whether sessions can be dragged to another time. */
+  /** Whether sessions can be dragged to another time, or stretched. */
   canMove: boolean;
   onSlot: (date: string, minutes: number) => void;
   onBooking: (booking: CalendarBooking) => void;
@@ -45,23 +44,35 @@ type TimeGridProps = {
   onBlock: (block: GoogleBlock) => void;
   onPickDay: (date: string) => void;
   onSwipe: (direction: 1 | -1) => void;
-  /** The starts a session may move to (the owner's open times), fetched when a drag begins. */
-  openTimes: (bookingId: string) => Promise<Set<number>>;
-  onDrop: (booking: CalendarBooking, startsAt: string) => void;
-  onNotOpen: () => void;
+  /** The confirmed session a new time would clash with (the drag turns red). */
+  clashOf: (booking: CalendarBooking, start: number, end: number) => CalendarBooking | null;
+  /** A session dropped at a new time or length: the sheet to check and save it. */
+  onDrop: (booking: CalendarBooking, startsAt: string, endsAt: string) => void;
 };
 
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 const COLUMNS: Record<number, string> = { 1: "grid-cols-1", 3: "grid-cols-3", 7: "grid-cols-7" };
 const LONG_PRESS_MS = 380;
+const STEP = sessionLength.dragStepMinutes;
 
 type Drag = {
   booking: CalendarBooking;
-  /** Where the session's start sits under the pointer, in minutes from the grab. */
+  /** Moving the whole session, or stretching its end. */
+  mode: "move" | "resize";
+  /** Where the dragged edge (the start, or the end) sits under the pointer, in minutes from the grab. */
   grab: number;
   date: string;
+  /** The new start (moving) or end (stretching), in minutes of `date`. */
   minutes: number;
-  open: Set<number> | null;
+};
+
+/** The new start and end a drag stands for. */
+const dragRange = (drag: Drag): { start: number; end: number } => {
+  const start = Date.parse(drag.booking.startsAt);
+  const end = Date.parse(drag.booking.endsAt);
+  if (drag.mode === "resize") return { start, end: instantAt(drag.date, drag.minutes) };
+  const moved = instantAt(drag.date, drag.minutes);
+  return { start: moved, end: moved + (end - start) };
 };
 
 /**
@@ -71,7 +82,9 @@ type Drag = {
  * "Available" times in green, Rahu Kaal in a soft red band. Overlapping
  * items sit side by side; requests for the same time are one stacked card.
  * A tap on empty time offers New booking, Time off or a busy event; a
- * session can be dragged (press and hold on a phone) to an open time.
+ * session can be dragged (press and hold on a phone) to another time, or
+ * its bottom edge dragged to change its length (every 15 minutes); the
+ * sheet that follows checks it and saves.
  * Phones: swipe sideways for the next days, pinch to zoom the hours.
  */
 export function TimeGrid(props: TimeGridProps) {
@@ -152,16 +165,31 @@ export function TimeGrid(props: TimeGridProps) {
     const day = days[index];
     if (!column || !day) return null;
     const minutes = ((clientY - column.getBoundingClientRect().top) / hourHeight) * 60 - grab;
-    return { date: day.date, minutes: Math.min(1440 - props.stepMinutes, Math.max(0, snapMinutes(minutes, props.stepMinutes))) };
+    return { date: day.date, minutes: Math.min(1440 - STEP, Math.max(0, snapMinutes(minutes, STEP))) };
   };
 
-  /** Starts watching a press on a session: a mouse drags at once, a finger after holding still. */
-  const pressSession = (event: ReactPointerEvent, booking: CalendarBooking, date: string) => {
-    if (!props.canMove || toneOf(booking, now) !== "session" || Date.parse(booking.startsAt) <= now || event.button !== 0) return;
+  /** The new end under a point while stretching (in the session's own column, at least one step long). */
+  const endAt = (clientY: number, grab: number, date: string, startMinutes: number): number | null => {
+    const column = columnRefs.current[days.findIndex((day) => day.date === date)];
+    if (!column) return null;
+    const minutes = ((clientY - column.getBoundingClientRect().top) / hourHeight) * 60 - grab;
+    return Math.min(1440, Math.max(Math.ceil((startMinutes + STEP) / STEP) * STEP, snapMinutes(minutes, STEP)));
+  };
+
+  /**
+   * Starts watching a press on a session (or on its bottom edge, to stretch
+   * it): a mouse drags at once, a finger after holding still. A running
+   * session can only be stretched.
+   */
+  const pressSession = (event: ReactPointerEvent, booking: CalendarBooking, date: string, mode: Drag["mode"] = "move") => {
+    if (!props.canMove || toneOf(booking, now) !== "session" || event.button !== 0) return;
+    if (mode === "move" && Date.parse(booking.startsAt) <= now) return;
+    if (mode === "resize") event.stopPropagation();
     const column = (event.currentTarget as HTMLElement).closest("[data-column]")?.getBoundingClientRect();
     if (!column) return;
     const startMinutes = minuteOfDay(booking.startsAt, date);
-    const grab = ((event.clientY - column.top) / hourHeight) * 60 - startMinutes;
+    const edge = mode === "move" ? startMinutes : minuteOfDay(booking.endsAt, date);
+    const grab = ((event.clientY - column.top) / hourHeight) * 60 - edge;
     const origin = { x: event.clientX, y: event.clientY };
     const touch = event.pointerType !== "mouse";
     let active = false;
@@ -170,17 +198,18 @@ export function TimeGrid(props: TimeGridProps) {
     const begin = () => {
       active = true;
       if (touch) navigator.vibrate?.(12);
-      setDrag({ booking, grab, date, minutes: startMinutes, open: null });
-      props.openTimes(booking.id).then(
-        (open) => setDrag((current) => (current && current.booking.id === booking.id ? { ...current, open } : current)),
-        () => setDrag((current) => (current ? { ...current, open: new Set() } : current)),
-      );
+      setDrag({ booking, mode, grab, date, minutes: edge });
     };
     const move = (moveEvent: PointerEvent) => {
       if (!active) {
         const moved = Math.hypot(moveEvent.clientX - origin.x, moveEvent.clientY - origin.y);
         if (touch && moved > 8) return stop();
         if (!touch && moved > 4) begin();
+        return;
+      }
+      if (mode === "resize") {
+        const minutes = endAt(moveEvent.clientY, grab, date, startMinutes);
+        if (minutes !== null) setDrag((current) => (current ? { ...current, minutes } : current));
         return;
       }
       const point = pointAt(moveEvent.clientX, moveEvent.clientY, grab);
@@ -196,10 +225,9 @@ export function TimeGrid(props: TimeGridProps) {
         suppressClickRef.current = false;
       }, 80);
       setDrag(null);
-      const instant = instantAt(current.date, current.minutes);
-      if (instant === Date.parse(booking.startsAt)) return;
-      if (current.open?.has(instant)) props.onDrop(booking, new Date(instant).toISOString());
-      else props.onNotOpen();
+      const range = dragRange(current);
+      if (range.start === Date.parse(booking.startsAt) && range.end === Date.parse(booking.endsAt)) return;
+      props.onDrop(booking, new Date(range.start).toISOString(), new Date(range.end).toISOString());
     };
     const stop = () => {
       window.clearTimeout(timer);
@@ -364,23 +392,8 @@ export function TimeGrid(props: TimeGridProps) {
                   <ItemCard key={item.id} item={item} day={day} px={px} props={props} onPress={pressSession} suppressClickRef={suppressClickRef} dragging={drag?.booking.id} />
                 ))}
 
-                {/* Where a dragged session would land: green at an open time. */}
-                {drag && drag.date === day.date ? (
-                  <div
-                    aria-hidden
-                    className={cn(
-                      "pointer-events-none absolute inset-x-1 z-20 rounded-xl border-2 border-dashed px-2 py-1 text-[11px] font-semibold shadow-lg",
-                      drag.open === null
-                        ? "border-primary/50 bg-surface/90 text-muted"
-                        : drag.open.has(instantAt(drag.date, drag.minutes))
-                          ? "border-emerald-500 bg-emerald-500/15 text-emerald-800 dark:text-emerald-200"
-                          : "border-rose-500 bg-rose-500/10 text-rose-700 dark:text-rose-300",
-                    )}
-                    style={{ top: px(drag.minutes), height: px((Date.parse(drag.booking.endsAt) - Date.parse(drag.booking.startsAt)) / 60_000) }}
-                  >
-                    {drag.open === null ? labels.move.finding : timeLabel(instantAt(drag.date, drag.minutes))}
-                  </div>
-                ) : null}
+                {/* Where a dragged session would land: red where it clashes with another session or has passed. */}
+                {drag && drag.date === day.date ? <DragGhost drag={drag} date={day.date} px={px} now={now} clashOf={props.clashOf} /> : null}
 
                 {day.date === today && nowMinutes >= 0 && nowMinutes < 1440 ? (
                   <span aria-hidden className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-rose-500" style={{ top: px(nowMinutes) }}>
@@ -392,6 +405,26 @@ export function TimeGrid(props: TimeGridProps) {
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** The dashed outline of where a dragged session would be, with its new times. */
+function DragGhost({ drag, date, px, now, clashOf }: { drag: Drag; date: string; px: (minutes: number) => number; now: number; clashOf: TimeGridProps["clashOf"] }) {
+  const range = dragRange(drag);
+  const clip = clipToDay(range.start, range.end, date);
+  if (!clip) return null;
+  const wrong = clashOf(drag.booking, range.start, range.end) !== null || (drag.mode === "move" && range.start <= now) || range.end <= now;
+  return (
+    <div
+      aria-hidden
+      className={cn(
+        "pointer-events-none absolute inset-x-1 z-20 rounded-xl border-2 border-dashed px-2 py-1 text-[11px] font-semibold shadow-lg",
+        wrong ? "border-rose-500 bg-rose-500/10 text-rose-700 dark:text-rose-300" : "border-emerald-500 bg-emerald-500/15 text-emerald-800 dark:text-emerald-200",
+      )}
+      style={{ top: px(clip.from), height: px(clip.to - clip.from) }}
+    >
+      {rangeLabel(range.start, range.end)}
     </div>
   );
 }
@@ -433,7 +466,7 @@ function ItemCard({
   day: DayLayer;
   px: (minutes: number) => number;
   props: TimeGridProps;
-  onPress: (event: ReactPointerEvent, booking: CalendarBooking, date: string) => void;
+  onPress: (event: ReactPointerEvent, booking: CalendarBooking, date: string, mode?: Drag["mode"]) => void;
   suppressClickRef: { current: boolean };
   dragging: string | undefined;
 }) {
@@ -481,6 +514,8 @@ function ItemCard({
   const booking = item.booking;
   const tone = toneOf(booking, now);
   const movable = props.canMove && tone === "session" && Date.parse(booking.startsAt) > now;
+  // Its end is in this column: the bottom edge stretches it.
+  const stretchable = props.canMove && tone === "session" && clip.to === minuteOfDay(booking.endsAt, day.date);
   return (
     <m.button
       type="button"
@@ -496,12 +531,21 @@ function ItemCard({
         props.onBooking(booking);
       }}
       className={cn(
-        "absolute z-[5] flex flex-col overflow-hidden rounded-xl border px-2 py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+        "group absolute z-[5] flex flex-col overflow-hidden rounded-xl border px-2 py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
         TONE_CLASS[tone],
         movable && "cursor-grab select-none active:cursor-grabbing [-webkit-touch-callout:none]",
       )}
       style={style}
     >
+      {stretchable ? (
+        <span
+          aria-hidden
+          onPointerDown={(event) => onPress(event, booking, day.date, "resize")}
+          className="absolute inset-x-0 bottom-0 z-10 flex h-2.5 cursor-ns-resize select-none items-end justify-center pb-0.5 [-webkit-touch-callout:none]"
+        >
+          <span className="h-1 w-6 rounded-full bg-on-primary/60 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
+        </span>
+      ) : null}
       <span className="flex min-w-0 items-center gap-1 text-[11px] font-bold leading-tight">
         {tone === "request" ? <span className="size-1.5 shrink-0 rounded-full bg-accent" /> : null}
         {booking.consultations ? <Layers className="size-3 shrink-0" aria-hidden /> : null}

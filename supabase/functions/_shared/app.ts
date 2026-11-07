@@ -36,7 +36,7 @@ export const createApp = (env: BackendEnv, fetcher: Fetch = fetch, now: () => nu
     "*",
     cors({
       origin: env.allowedOrigins,
-      allowMethods: ["GET", "POST", "OPTIONS"],
+      allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
       allowHeaders: ["Content-Type", "Authorization"],
       maxAge: 86_400,
     }),

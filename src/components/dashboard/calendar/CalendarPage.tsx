@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/api/client";
 import { addDays } from "@/lib/booking-rules/slots";
-import { dayItems, dayStartOf, instantAt, istDateOf, rangeOf, stepAnchor, viewDates, type DayItem } from "@/lib/calendar/calendar";
+import { clashFor, dayItems, dayStartOf, istDateOf, minuteOfDay, rangeOf, stepAnchor, viewDates, type DayItem } from "@/lib/calendar/calendar";
 import type { AstroDay, AstroDayNames } from "@/lib/calendar/astro-days";
 import { loadAvailability } from "@/lib/dashboard/availability-data";
 import { loadCalendarBookings, loadTimeOffBetween, watchCalendar } from "@/lib/dashboard/calendar-data";
@@ -17,9 +17,8 @@ import { cn } from "@/lib/utils/cn";
 import type { AvailabilitySettings, CalendarBooking, CalendarGoogleResponse, CalendarView, GoogleBlock, TimeOffEntry } from "@/types";
 import { useDashboard } from "../DashboardShell";
 import { Switch } from "../ui/controls";
-import { useToast } from "../ui/Toaster";
 import { timeLabel, type CalendarLabels } from "./parts";
-import { BlockSheet, BookingSheet, MoveSheet, SlotSheet, StackSheet } from "./Sheets";
+import { BlockSheet, BookingSheet, MoveSheet, SlotSheet, StackSheet, type RangeFacts } from "./Sheets";
 import { TimeGrid, type DayLayer } from "./TimeGrid";
 import { MiniMonth, MonthView, ScheduleView } from "./Views";
 
@@ -34,7 +33,7 @@ type Sheet =
   | { kind: "stack"; stack: Extract<DayItem, { kind: "stack" }> }
   | { kind: "slot"; date: string; minutes: number }
   | { kind: "block"; block: GoogleBlock }
-  | { kind: "move"; booking: CalendarBooking; startsAt: string };
+  | { kind: "move"; booking: CalendarBooking; startsAt: string; endsAt: string };
 
 const readStored = <T,>(key: string, fallback: T): T => {
   try {
@@ -87,11 +86,11 @@ const titleOf = (view: CalendarView, dates: readonly string[], anchor: string) =
  * events, time off, the weekly hours and the day's tithi, nakshatra and Rahu
  * Kaal. Requests for the same time are one stacked card ("Who gets 10:00?");
  * an empty time offers New booking, Time off or a busy event; a session drags
- * to another open time. It updates live (Supabase Realtime) on every device.
+ * to another time or stretches to another length. It updates live (Supabase
+ * Realtime) on every device.
  */
 export function CalendarPage({ serviceNames, astroNames }: { serviceNames: Record<string, string>; astroNames: AstroDayNames }) {
   const { token, content, isOwner } = useDashboard();
-  const toast = useToast();
   const labels: CalendarLabels = content.calendarPage;
 
   const [now, setNow] = useState(() => Date.now());
@@ -202,7 +201,7 @@ export function CalendarPage({ serviceNames, astroNames }: { serviceNames: Recor
     };
   }, [version]);
 
-  // The weekly hours (shading, "inside your hours") and the time step (taps and drags snap to it).
+  // The weekly hours (shading, "inside your hours").
   const [hours, setHours] = useState<AvailabilitySettings | null>(null);
   useEffect(() => {
     loadAvailability().then(
@@ -292,22 +291,26 @@ export function CalendarPage({ serviceNames, astroNames }: { serviceNames: Recor
     return opens.length > 0 ? Math.floor(Math.min(...opens) / 60) : 8;
   }, [hours]);
 
-  // What an empty time is like, for its sheet.
-  const slotFacts = (date: string, minutes: number) => {
-    const start = instantAt(date, minutes);
-    const end = start + 30 * 60_000;
-    const open = closedMinutes(hours?.hours ?? null, date).every((stretch) => minutes >= stretch.to || minutes < stretch.from);
+  /** How a stretch of time stands: inside the weekly hours (or a Google "Available" time), clashing with a confirmed session, busy in Google. */
+  const rangeFacts = (start: number, end: number, booking: CalendarBooking | null): RangeFacts => {
+    const date = istDateOf(start);
+    const from = minuteOfDay(start, date);
+    const to = Math.min(1440, minuteOfDay(end, date));
+    const open = closedMinutes(hours?.hours ?? null, date).every((stretch) => from >= stretch.to || to <= stretch.from);
     const available = blocks.some((block) => block.kind === "available" && Date.parse(block.start) <= start && Date.parse(block.end) >= end);
     return {
       inside: !hours || open || available,
-      clash: bookings.find((booking) => booking.status === "confirmed" && Date.parse(booking.startsAt) < end && Date.parse(booking.busyUntil) > start) ?? null,
+      clash: booking
+        ? clashFor(bookings, booking, start, end)
+        : (bookings.find((other) => other.status === "confirmed" && Date.parse(other.startsAt) < end && Date.parse(other.busyUntil) > start) ?? null),
       googleBusy: blocks.some((block) => (block.kind === "busy" || block.kind === "own") && Date.parse(block.start) < end && Date.parse(block.end) > start),
     };
   };
 
-  const openTimes = async (bookingId: string) => {
-    const { days } = await api.ownerTimes(bookingId, token);
-    return new Set(days.flatMap((day) => day.slots.map((slot) => Date.parse(slot))));
+  // What an empty time is like, for its sheet (half an hour from there).
+  const slotFacts = (date: string, minutes: number) => {
+    const start = dayStartOf(date) + minutes * 60_000;
+    return rangeFacts(start, start + 30 * 60_000, null);
   };
 
   // Today at a glance.
@@ -524,7 +527,6 @@ export function CalendarPage({ serviceNames, astroNames }: { serviceNames: Recor
                     today={today}
                     showRahu={layers.rahu}
                     showPanchang={layers.panchang}
-                    stepMinutes={hours?.stepMinutes ?? 30}
                     firstHour={firstHour}
                     canMove
                     onSlot={(date, minutes) => setSheet({ kind: "slot", date, minutes })}
@@ -533,9 +535,8 @@ export function CalendarPage({ serviceNames, astroNames }: { serviceNames: Recor
                     onBlock={(block) => setSheet({ kind: "block", block })}
                     onPickDay={openDay}
                     onSwipe={(step) => go(stepAnchor(currentView, anchor, step), step)}
-                    openTimes={openTimes}
-                    onDrop={(booking, startsAt) => setSheet({ kind: "move", booking, startsAt })}
-                    onNotOpen={() => toast({ text: labels.move.notOpen, tone: "error" })}
+                    clashOf={(booking, start, end) => clashFor(bookings, booking, start, end)}
+                    onDrop={(booking, startsAt, endsAt) => setSheet({ kind: "move", booking, startsAt, endsAt })}
                   />
                 )}
               </m.div>
@@ -553,7 +554,17 @@ export function CalendarPage({ serviceNames, astroNames }: { serviceNames: Recor
         <Plus className="size-6" aria-hidden />
       </Link>
 
-      {sheet?.kind === "booking" ? <BookingSheet booking={sheet.booking} labels={labels} serviceNames={serviceNames} now={now} onClose={() => setSheet(null)} onChanged={refresh} /> : null}
+      {sheet?.kind === "booking" ? (
+        <BookingSheet
+          booking={sheet.booking}
+          labels={labels}
+          serviceNames={serviceNames}
+          now={now}
+          onClose={() => setSheet(null)}
+          onChanged={refresh}
+          onChangeTime={() => setSheet({ kind: "move", booking: sheet.booking, startsAt: sheet.booking.startsAt, endsAt: sheet.booking.endsAt })}
+        />
+      ) : null}
       {sheet?.kind === "stack" ? <StackSheet stack={sheet.stack} labels={labels} serviceNames={serviceNames} onClose={() => setSheet(null)} onChanged={refresh} /> : null}
       {sheet?.kind === "slot" ? (
         <SlotSheet
@@ -566,8 +577,20 @@ export function CalendarPage({ serviceNames, astroNames }: { serviceNames: Recor
           {...slotFacts(sheet.date, sheet.minutes)}
         />
       ) : null}
-      {sheet?.kind === "block" ? <BlockSheet block={sheet.block} labels={labels} onClose={() => setSheet(null)} onChanged={refresh} /> : null}
-      {sheet?.kind === "move" ? <MoveSheet booking={sheet.booking} startsAt={sheet.startsAt} labels={labels} onClose={() => setSheet(null)} onChanged={refresh} /> : null}
+      {sheet?.kind === "block" ? <BlockSheet block={sheet.block} labels={labels} now={now} onClose={() => setSheet(null)} onChanged={refresh} /> : null}
+      {sheet?.kind === "move" ? (
+        <MoveSheet
+          key={`${sheet.booking.id}-${sheet.startsAt}-${sheet.endsAt}`}
+          booking={sheet.booking}
+          startsAt={sheet.startsAt}
+          endsAt={sheet.endsAt}
+          labels={labels}
+          now={now}
+          factsFor={(booking, start, end) => rangeFacts(start, end, booking)}
+          onClose={() => setSheet(null)}
+          onChanged={refresh}
+        />
+      ) : null}
     </div>
   );
 }

@@ -304,9 +304,14 @@ export type ConfirmRequest = {
   startsAt?: string;
 };
 
-/** Body of `POST /api/admin/bookings/:id/reschedule`: the confirmed session's new start. */
+/**
+ * Body of `POST /api/admin/bookings/:id/reschedule`: the confirmed session's
+ * new start (any time that doesn't clash with another confirmed session), and
+ * optionally a new end (another length; without it the length stays).
+ */
 export type RescheduleRequest = {
   startsAt: string;
+  endsAt?: string;
 };
 
 /**

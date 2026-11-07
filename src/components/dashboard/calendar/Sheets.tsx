@@ -1,13 +1,13 @@
 "use client";
 
-import { AlertTriangle, CalendarClock, CalendarPlus, CalendarX2, Check, ChevronRight, ExternalLink, Layers, Loader2, MoveRight, Phone, Plane, UsersRound, Video } from "lucide-react";
+import { AlertTriangle, CalendarClock, CalendarPlus, CalendarX2, Check, ChevronRight, Clock3, ExternalLink, Layers, Loader2, MoveRight, Pencil, Phone, Plane, UsersRound, Video } from "lucide-react";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { Button } from "@/components/common/Button";
 import { fieldClass, labelClass } from "@/components/common/form/styles";
 import { ApiError, api } from "@/lib/api/client";
 import { addDays } from "@/lib/booking-rules/slots";
-import { instantAt, type DayItem } from "@/lib/calendar/calendar";
+import { instantAt, istDateOf, rangeFromFields, type DayItem } from "@/lib/calendar/calendar";
 import { addTimeOff } from "@/lib/dashboard/availability-data";
 import { fillTemplate, formatInr, formatWeekdayDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
@@ -18,6 +18,7 @@ import { Ask } from "../ui/Ask";
 import { ChoiceChips } from "../ui/controls";
 import { useToast } from "../ui/Toaster";
 import { CalendarSheet, rangeLabel, timeLabel, toneOf, type CalendarLabels } from "./parts";
+import { draftOf, rangeProblem, TimeRangeFields, type RangeDraft } from "./TimeRangeFields";
 
 /** "Tue, 3 Nov, 10:00 am". */
 const when = (instant: string | number) => formatWeekdayDateTime(new Date(instant), "en", IST);
@@ -49,6 +50,7 @@ export function BookingSheet({
   now,
   onClose,
   onChanged,
+  onChangeTime,
 }: {
   booking: CalendarBooking;
   labels: CalendarLabels;
@@ -56,6 +58,8 @@ export function BookingSheet({
   now: number;
   onClose: () => void;
   onChanged: () => void;
+  /** A session still to come or running: open the time and length to change. */
+  onChangeTime: () => void;
 }) {
   const { token } = useDashboard();
   const toast = useToast();
@@ -156,6 +160,12 @@ export function BookingSheet({
               {s.decline}
             </Button>
           </>
+        ) : null}
+        {tone === "session" && upcoming ? (
+          <Button variant="secondary" onClick={onChangeTime}>
+            <Clock3 className="size-4" aria-hidden />
+            {s.change}
+          </Button>
         ) : null}
         {booking.status === "confirmed" && upcoming && booking.meetUrl ? (
           <a href={booking.meetUrl} target="_blank" rel="noreferrer" className="inline-flex h-11 items-center gap-2 rounded-full bg-emerald-600 px-5 text-sm font-semibold text-white hover:bg-emerald-700">
@@ -433,16 +443,26 @@ function Chip({ ok, children }: { ok: boolean; children: ReactNode }) {
   );
 }
 
-/** A Google event tapped: its time, Open in Google Calendar, and Remove for busy events made here. */
-export function BlockSheet({ block, labels, onClose, onChanged }: { block: GoogleBlock; labels: CalendarLabels; onClose: () => void; onChanged: () => void }) {
+/**
+ * A Google event tapped: its time, Open in Google Calendar, and for busy
+ * events made here, Change (title, date, start and end) and Remove.
+ */
+export function BlockSheet({ block, labels, now, onClose, onChanged }: { block: GoogleBlock; labels: CalendarLabels; now: number; onClose: () => void; onChanged: () => void }) {
   const { token, isOwner } = useDashboard();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
-  const remove = async () => {
+  const [editing, setEditing] = useState(false);
+  const [title, setTitle] = useState(block.title ?? "");
+  const [draft, setDraft] = useState<RangeDraft>(() => draftOf(block.start, block.end));
+  const e = labels.edit;
+  const range = rangeFromFields(draft.date, draft.start, draft.end);
+  const trouble = range ? rangeProblem(range, now, e, { keepStart: Date.parse(block.start) <= now && range.start === Date.parse(block.start), maxMinutes: 24 * 60 }) : null;
+
+  const act = async (action: () => Promise<unknown>, done: string) => {
     setBusy(true);
     try {
-      await api.removeBusyEvent(block.id, token);
-      toast({ text: labels.sheet.removed });
+      await action();
+      toast({ text: done });
       onChanged();
       onClose();
     } catch (error) {
@@ -450,56 +470,125 @@ export function BlockSheet({ block, labels, onClose, onChanged }: { block: Googl
       setBusy(false);
     }
   };
+  const remove = () => act(() => api.removeBusyEvent(block.id, token), labels.sheet.removed);
+  const save = () =>
+    range && act(() => api.updateBusyEvent(block.id, { title: title.trim(), startsAt: new Date(range.start).toISOString(), endsAt: new Date(range.end).toISOString() }, token), e.saved);
+
   const name = block.title ?? (block.kind === "available" ? labels.available : labels.busy);
+  const own = block.kind === "own" && isOwner;
   return (
     <CalendarSheet
-      title={name}
-      icon={block.kind === "available" ? CalendarPlus : CalendarX2}
+      title={editing ? e.title : name}
+      icon={editing ? Pencil : block.kind === "available" ? CalendarPlus : CalendarX2}
       iconClass={block.kind === "available" ? "bg-emerald-600 text-white" : undefined}
       closeLabel={labels.sheet.close}
       onClose={onClose}
       subtitle={block.allDay ? `${when(block.start).split(",").slice(0, 2).join(",")} · ${labels.allDay}` : `${when(block.start)} – ${timeLabel(block.end)}`}
     >
-      <div className="flex flex-wrap gap-2">
-        {block.link ? (
-          <a href={block.link} target="_blank" rel="noreferrer" className="inline-flex h-11 items-center gap-2 rounded-full border border-border bg-surface px-4 text-sm font-medium text-fg hover:border-accent-ink/50">
-            <ExternalLink className="size-4" aria-hidden />
-            {labels.sheet.openGoogle}
-          </a>
-        ) : null}
-        {block.kind === "own" && isOwner ? (
-          <Button variant="ghost" disabled={busy} onClick={remove}>
-            {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
-            {labels.sheet.remove}
-          </Button>
-        ) : null}
-      </div>
+      {editing ? (
+        <form
+          className="space-y-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void save();
+          }}
+        >
+          <div>
+            <label htmlFor="block-title" className={labelClass}>
+              {labels.slot.what}
+            </label>
+            <input id="block-title" value={title} onChange={(event) => setTitle(event.target.value)} maxLength={120} className={cn(fieldClass, "mt-1.5")} />
+          </div>
+          <TimeRangeFields value={draft} onChange={setDraft} labels={e} minDate={istDateOf(now)} />
+          {trouble ? (
+            <p role="alert" className="text-sm font-medium text-rose-700 dark:text-rose-300">
+              {trouble}
+            </p>
+          ) : null}
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" disabled={busy || !range || Boolean(trouble) || !title.trim()}>
+              {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Check className="size-4" aria-hidden />}
+              {labels.slot.save}
+            </Button>
+            <Button type="button" variant="ghost" disabled={busy} onClick={() => setEditing(false)}>
+              {labels.slot.back}
+            </Button>
+          </div>
+        </form>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          {own && !block.allDay ? (
+            <Button variant="secondary" disabled={busy} onClick={() => setEditing(true)}>
+              <Clock3 className="size-4" aria-hidden />
+              {labels.sheet.change}
+            </Button>
+          ) : null}
+          {block.link ? (
+            <a href={block.link} target="_blank" rel="noreferrer" className="inline-flex h-11 items-center gap-2 rounded-full border border-border bg-surface px-4 text-sm font-medium text-fg hover:border-accent-ink/50">
+              <ExternalLink className="size-4" aria-hidden />
+              {labels.sheet.openGoogle}
+            </a>
+          ) : null}
+          {own ? (
+            <Button variant="ghost" disabled={busy} onClick={remove}>
+              {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
+              {labels.sheet.remove}
+            </Button>
+          ) : null}
+        </div>
+      )}
     </CalendarSheet>
   );
 }
 
-/** A session dropped on another open time: say what happens, then move it. */
+/** How a new time stands, for the move sheet's chips. */
+export type RangeFacts = { inside: boolean; clash: CalendarBooking | null; googleBusy: boolean };
+
+/**
+ * A session's time and length to change: dropped on the grid (its new time
+ * filled in), or Change time. Any time that doesn't clash with another
+ * confirmed session; chips say whether it's inside the hours or busy in
+ * Google. A new start emails the client; a new length alone updates the
+ * calendar invitation. A running session keeps its start.
+ */
 export function MoveSheet({
   booking,
   startsAt,
+  endsAt,
   labels,
+  now,
+  factsFor,
   onClose,
   onChanged,
 }: {
   booking: CalendarBooking;
   startsAt: string;
+  endsAt: string;
   labels: CalendarLabels;
+  now: number;
+  factsFor: (booking: CalendarBooking, start: number, end: number) => RangeFacts;
   onClose: () => void;
   onChanged: () => void;
 }) {
   const { token } = useDashboard();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
-  const move = async () => {
+  const [draft, setDraft] = useState<RangeDraft>(() => draftOf(startsAt, endsAt));
+  const mv = labels.move;
+  const sl = labels.slot;
+  const running = Date.parse(booking.startsAt) <= now;
+  const range = rangeFromFields(draft.date, draft.start, draft.end);
+  const newStart = range ? range.start !== Date.parse(booking.startsAt) : false;
+  const changed = range ? newStart || range.end !== Date.parse(booking.endsAt) : false;
+  const facts = range ? factsFor(booking, range.start, range.end) : null;
+  const trouble = range ? rangeProblem(range, now, labels.edit, { keepStart: running }) : null;
+
+  const save = async () => {
+    if (!range) return;
     setBusy(true);
     try {
-      await api.rescheduleBooking(booking.id, startsAt, token);
-      toast({ text: labels.move.moved });
+      const { calendar } = await api.rescheduleBooking(booking.id, new Date(range.start).toISOString(), token, new Date(range.end).toISOString());
+      toast({ text: calendar === "failed" ? mv.calendarFailed : newStart ? mv.moved : mv.resized, tone: calendar === "failed" ? "error" : undefined });
       onChanged();
       onClose();
     } catch (error) {
@@ -507,22 +596,56 @@ export function MoveSheet({
       setBusy(false);
     }
   };
+
   return (
-    <CalendarSheet title={fillTemplate(labels.move.title, { name: booking.name, time: when(startsAt) })} icon={MoveRight} closeLabel={labels.sheet.close} onClose={onClose} subtitle={labels.move.text}>
-      <div className="flex items-center gap-3 rounded-2xl border border-border bg-surface p-3 text-sm">
-        <span className="min-w-0 flex-1 text-muted line-through">{when(booking.startsAt)}</span>
-        <MoveRight className="size-4 shrink-0 text-accent-ink" aria-hidden />
-        <span className="min-w-0 flex-1 text-right font-semibold text-fg">{when(startsAt)}</span>
-      </div>
-      <div className="mt-5 flex flex-wrap gap-2">
-        <Button disabled={busy} onClick={move}>
-          {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Check className="size-4" aria-hidden />}
-          {labels.move.confirm}
-        </Button>
-        <Button variant="ghost" disabled={busy} onClick={onClose}>
-          {labels.move.cancel}
-        </Button>
-      </div>
+    <CalendarSheet
+      title={fillTemplate(mv.title, { name: booking.name })}
+      icon={MoveRight}
+      closeLabel={labels.sheet.close}
+      onClose={onClose}
+      subtitle={running ? mv.runningText : newStart || !changed ? mv.text : mv.lengthText}
+    >
+      <form
+        className="space-y-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save();
+        }}
+      >
+        <TimeRangeFields value={draft} onChange={setDraft} labels={labels.edit} keepStart={running} lengths={[30, 45, 60, 90]} minDate={istDateOf(now)} />
+        {range && changed ? (
+          <div className="flex items-center gap-3 rounded-2xl border border-border bg-surface p-3 text-sm">
+            <span className="min-w-0 flex-1 text-muted line-through">
+              {when(booking.startsAt)} – {timeLabel(booking.endsAt)}
+            </span>
+            <MoveRight className="size-4 shrink-0 text-accent-ink" aria-hidden />
+            <span className="min-w-0 flex-1 text-right font-semibold text-fg">
+              {when(range.start)} – {timeLabel(range.end)}
+            </span>
+          </div>
+        ) : null}
+        {facts && changed ? (
+          <span className="flex flex-wrap gap-1.5">
+            <Chip ok={facts.inside}>{facts.inside ? sl.inside : sl.outside}</Chip>
+            <Chip ok={!facts.clash}>{facts.clash ? fillTemplate(mv.clash, { name: facts.clash.name }) : sl.free}</Chip>
+            {facts.googleBusy ? <Chip ok={false}>{sl.googleBusy}</Chip> : null}
+          </span>
+        ) : null}
+        {trouble && changed ? (
+          <p role="alert" className="text-sm font-medium text-rose-700 dark:text-rose-300">
+            {trouble}
+          </p>
+        ) : null}
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" disabled={busy || !range || !changed || Boolean(trouble) || Boolean(facts?.clash)}>
+            {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Check className="size-4" aria-hidden />}
+            {newStart || !changed ? mv.confirm : mv.saveLength}
+          </Button>
+          <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>
+            {mv.cancel}
+          </Button>
+        </div>
+      </form>
     </CalendarSheet>
   );
 }

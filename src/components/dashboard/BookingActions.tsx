@@ -8,12 +8,15 @@ import { TimePicker } from "@/components/section/booking/TimePicker";
 import { bookingConfig } from "@/config/booking.config";
 import { ApiError, api } from "@/lib/api/client";
 import { localDate } from "@/lib/booking-rules/slots";
+import { istDateOf, rangeFromFields } from "@/lib/calendar/calendar";
 import { fillTemplate, formatWeekdayDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
 import type { AvailabilityDay, DashboardBooking, DashboardRefund } from "@/types";
+import { draftOf, rangeProblem, TimeRangeFields, type RangeDraft } from "./calendar/TimeRangeFields";
 import { useDashboard } from "./DashboardShell";
 import { IST, Notice } from "./parts";
 import { RefundPanel } from "./RefundPanel";
+import { Segmented } from "./ui/controls";
 
 /** What happened after an action, for the page to show (it then loads again). */
 export type ActionResult = { text: string; error: boolean };
@@ -25,7 +28,9 @@ type Times = { status: "loading" } | { status: "error" } | { status: "ready"; da
 /**
  * Choosing a new time for a booking: the open times from the backend (no
  * minimum notice; confirmed sessions and busy calendar times left out), on
- * the same picker clients use, starting on the booking's own day.
+ * the same picker clients use, starting on the booking's own day. Moving a
+ * confirmed session can instead take any time and length (the backend
+ * refuses only a clash with another confirmed session).
  */
 function MoveTime({
   booking,
@@ -37,11 +42,19 @@ function MoveTime({
   booking: DashboardBooking;
   mode: "confirm" | "reschedule";
   busy: boolean;
-  onSubmit: (startsAt: string) => void;
+  onSubmit: (startsAt: string, endsAt?: string) => void;
   onBack: () => void;
 }) {
   const { token, content } = useDashboard();
   const a = content.booking.actions;
+  const edit = content.calendarPage.edit;
+  const [how, setHow] = useState<"open" | "any">("open");
+  const [draft, setDraft] = useState<RangeDraft>(() => draftOf(booking.startsAt, booking.endsAt));
+  const [now] = useState(() => Date.now());
+  const range = rangeFromFields(draft.date, draft.start, draft.end);
+  const newStart = range ? range.start !== Date.parse(booking.startsAt) : false;
+  const changed = range ? newStart || range.end !== Date.parse(booking.endsAt) : false;
+  const trouble = range && changed ? rangeProblem(range, now, edit) : null;
   const [times, setTimes] = useState<Times>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [date, setDate] = useState<string | null>(null);
@@ -69,8 +82,31 @@ function MoveTime({
         <CalendarClock className="mt-0.5 size-4 shrink-0 text-accent-ink" aria-hidden />
         {a.agreeFirst}
       </p>
+      {mode === "reschedule" ? (
+        <div className="mt-4">
+          <Segmented
+            label={a.reschedule}
+            value={how}
+            options={[
+              { value: "open", label: a.openTimes },
+              { value: "any", label: a.anyTime },
+            ]}
+            onChange={setHow}
+          />
+        </div>
+      ) : null}
       <div className="mt-4">
-        {times.status === "loading" ? (
+        {how === "any" ? (
+          <div className="space-y-3">
+            <p className="text-sm text-muted">{a.anyTimeText}</p>
+            <TimeRangeFields value={draft} onChange={setDraft} labels={edit} lengths={[30, 45, 60, 90]} minDate={istDateOf(now)} />
+            {trouble ? (
+              <p role="alert" className="text-sm font-medium text-rose-700 dark:text-rose-300">
+                {trouble}
+              </p>
+            ) : null}
+          </div>
+        ) : times.status === "loading" ? (
           <p role="status" className="flex items-center gap-2 py-6 text-sm text-muted">
             <Loader2 className="size-4 animate-spin text-accent-ink" aria-hidden />
             {content.time.loading}
@@ -110,14 +146,24 @@ function MoveTime({
         )}
       </div>
       <div className="mt-4 flex flex-wrap gap-2">
-        <Button disabled={!slot || busy} onClick={() => slot && onSubmit(slot)}>
-          {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Check className="size-4" aria-hidden />}
-          {busy
-            ? a.working
-            : slot
-              ? fillTemplate(mode === "confirm" ? a.confirmAtButton : a.rescheduleButton, { time: formatWeekdayDateTime(slot, "en", IST) })
-              : a.chooseTime}
-        </Button>
+        {how === "any" ? (
+          <Button
+            disabled={!range || !changed || Boolean(trouble) || busy}
+            onClick={() => range && onSubmit(new Date(range.start).toISOString(), new Date(range.end).toISOString())}
+          >
+            {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Check className="size-4" aria-hidden />}
+            {busy ? a.working : range && newStart ? fillTemplate(a.rescheduleButton, { time: formatWeekdayDateTime(new Date(range.start), "en", IST) }) : a.resizeButton}
+          </Button>
+        ) : (
+          <Button disabled={!slot || busy} onClick={() => slot && onSubmit(slot)}>
+            {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Check className="size-4" aria-hidden />}
+            {busy
+              ? a.working
+              : slot
+                ? fillTemplate(mode === "confirm" ? a.confirmAtButton : a.rescheduleButton, { time: formatWeekdayDateTime(slot, "en", IST) })
+                : a.chooseTime}
+          </Button>
+        )}
         <Button variant="ghost" disabled={busy} onClick={onBack}>
           <ArrowLeft className="size-4" aria-hidden />
           {a.back}
@@ -196,7 +242,7 @@ export function BookingActions({
             ? errors.time_taken
             : error.code === "time_unavailable"
               ? errors.time_unavailable
-              : error.code === "capture_failed"
+              : error.code === "capture_failed" || error.code === "bad_length" || error.code === "in_past" || error.code === "started"
                 ? error.message
                 : errors.generic
           : errors.generic,
@@ -211,8 +257,13 @@ export function BookingActions({
       const result = await api.confirmBooking(booking.id, token, startsAt);
       return result.calendar === "added" ? done.confirmed : result.calendar === "failed" ? done.confirmedCalendarFailed : done.confirmedNoMeet;
     });
-  const reschedule = (startsAt: string) =>
-    run(async () => ((await api.rescheduleBooking(booking.id, startsAt, token)).calendar === "failed" ? done.movedCalendarFailed : done.moved));
+  const reschedule = (startsAt: string, endsAt?: string) =>
+    run(async () => {
+      const failed = (await api.rescheduleBooking(booking.id, startsAt, token, endsAt)).calendar === "failed";
+      // A new length alone isn't emailed: the calendar invitation updates.
+      if (Date.parse(startsAt) === Date.parse(booking.startsAt)) return failed ? done.resizedCalendarFailed : done.resized;
+      return failed ? done.movedCalendarFailed : done.moved;
+    });
   const decline = () =>
     run(async () => {
       await api.declineBooking(booking.id, isRequest || offline ? note.trim() : "", token);
@@ -274,7 +325,7 @@ export function BookingActions({
           booking={booking}
           mode={isRequest ? "confirm" : "reschedule"}
           busy={busy}
-          onSubmit={(startsAt) => (isRequest ? confirm(startsAt) : reschedule(startsAt))}
+          onSubmit={(startsAt, endsAt) => (isRequest ? confirm(startsAt) : reschedule(startsAt, endsAt))}
           onBack={() => open(null)}
         />
       ) : null}

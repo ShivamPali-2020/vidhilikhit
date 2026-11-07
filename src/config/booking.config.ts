@@ -65,3 +65,14 @@ export const availabilityChoices = {
   // Up to this many separate stretches of hours in one day.
   maxRangesPerDay: 6,
 } as const satisfies AvailabilityChoices;
+
+/**
+ * How long a confirmed session may be made when Siddhesh changes its time or
+ * length in the dashboard (the backend checks the same), and the grid the
+ * calendar's drags snap to.
+ */
+export const sessionLength = {
+  minMinutes: 5,
+  maxMinutes: 12 * 60,
+  dragStepMinutes: 15,
+} as const;

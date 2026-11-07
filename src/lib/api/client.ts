@@ -120,9 +120,9 @@ export const api = {
   /** Owner: confirms a request (charges it, adds the Meet event), at its own time or at `startsAt`. */
   confirmBooking: (id: string, token: string, startsAt?: string) =>
     post<OwnerActionResponse>(`/admin/bookings/${encodeURIComponent(id)}/confirm`, startsAt ? { startsAt } : {}, token),
-  /** Owner: moves a confirmed session to another open time (the client is emailed). */
-  rescheduleBooking: (id: string, startsAt: string, token: string) =>
-    post<OwnerActionResponse>(`/admin/bookings/${encodeURIComponent(id)}/reschedule`, { startsAt }, token),
+  /** Owner: moves a confirmed session to another time (the client is emailed), or changes its length (`endsAt`). */
+  rescheduleBooking: (id: string, startsAt: string, token: string, endsAt?: string) =>
+    post<OwnerActionResponse>(`/admin/bookings/${encodeURIComponent(id)}/reschedule`, endsAt ? { startsAt, endsAt } : { startsAt }, token),
   /** Client: changes what they shared, or their WhatsApp number, before the session (the team is emailed). */
   updateBookingDetails: (id: string, body: UpdateBookingDetailsRequest, token: string) => post<BookingResponse>(`/bookings/${encodeURIComponent(id)}/details`, body, token),
   /** Owner: a meeting link for a confirmed session without one (made in Google Calendar, or `url` pasted); the client is emailed it. */
@@ -165,6 +165,8 @@ export const api = {
     request<CalendarSettingsResponse>("/admin/calendar/settings", { method: "PUT", headers: { ...auth(token), "Content-Type": "application/json" }, body: JSON.stringify(body) }),
   /** Owners: a busy event written to the booking Google Calendar. */
   addBusyEvent: (body: CalendarEventRequest, token: string) => post<CalendarEventResponse>("/admin/calendar/events", body, token),
+  updateBusyEvent: (id: string, body: CalendarEventRequest, token: string) =>
+    request<CalendarEventResponse>(`/admin/calendar/events/${encodeURIComponent(id)}`, { method: "PATCH", headers: { ...auth(token), "Content-Type": "application/json" }, body: JSON.stringify(body) }),
   removeBusyEvent: (id: string, token: string) => request<{ ok: true }>(`/admin/calendar/events/${encodeURIComponent(id)}`, { method: "DELETE", headers: auth(token) }),
   /** Admins: a session changed in Google Calendar: move it too, put the event back, or leave it. */
   resolveCalendarFlag: (id: string, action: CalendarFlagAction, token: string) =>

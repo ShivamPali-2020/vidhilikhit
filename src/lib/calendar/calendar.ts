@@ -186,3 +186,31 @@ export const clipToDay = (start: number, end: number, date: string): { from: num
   const to = Math.min(1440, minuteOfDay(end, date));
   return to > from ? { from, to } : null;
 };
+
+/** The IST clock time ("HH:MM") of an instant. */
+export const clockOf = (instant: number | string): string => new Date(new Date(instant).getTime() + IST_OFFSET).toISOString().slice(11, 16);
+
+/**
+ * A date and two clock times (IST), as typed in the dashboard, as instants;
+ * an end at or before the start is on the next day (like Google Calendar).
+ * Null while a field is empty or half typed.
+ */
+export const rangeFromFields = (date: string, start: string, end: string): { start: number; end: number } | null => {
+  const clock = /^([01]\d|2[0-3]):([0-5]\d)$/;
+  const from = clock.exec(start);
+  const to = clock.exec(end);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !from || !to) return null;
+  const startAt = instantAt(date, Number(from[1]) * 60 + Number(from[2]));
+  const endAt = instantAt(date, Number(to[1]) * 60 + Number(to[2]));
+  return { start: startAt, end: endAt > startAt ? endAt : endAt + 1440 * MINUTE };
+};
+
+/**
+ * The confirmed session a booking would clash with at a new time (the gap
+ * after each kept), other than itself; null when the time is clear. The
+ * backend checks the same.
+ */
+export const clashFor = (all: readonly CalendarBooking[], booking: CalendarBooking, start: number, end: number): CalendarBooking | null => {
+  const gap = Date.parse(booking.busyUntil) - Date.parse(booking.endsAt);
+  return all.find((other) => other.id !== booking.id && other.status === "confirmed" && Date.parse(other.startsAt) < end + gap && Date.parse(other.busyUntil) > start) ?? null;
+};
