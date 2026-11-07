@@ -1,84 +1,136 @@
 ---
 name: vidhilikhit-deployment
-description: How Vidhilikhit is deployed — Cloudflare Worker serving the static build, environment variables, headers and redirects, Supabase function deploys, preview vs production, and the go-live checklist.
+description: How Vidhilikhit is deployed — the test and production environments (branches, Cloudflare Workers, Supabase projects, Brevo, Google), the release pipeline, environment variables, headers and redirects, and the production set-up and go-live checklist.
 ---
 
 # Deployment
 
-| Part | Where | Address |
-|---|---|---|
-| Website | Cloudflare Worker `vidhilikhit` (static assets from `out/`) | https://vidhilikhit.shivampali.workers.dev |
-| Backend | Supabase Edge Function `api` (project `jvafbdaadvygldiergic`, Mumbai) | https://jvafbdaadvygldiergic.supabase.co/functions/v1/api |
-| Code | GitHub `ShivamPali-2020/vidhilikhit`, deploy branch `master` | |
+Two environments, each with its own everything. Nothing is shared but the code.
 
-Everything is on free plans (docs/PLAN.md §17).
+| | Test | Production |
+|---|---|---|
+| Branch | `master` | `production` (releases only) |
+| Website | Cloudflare Worker `vidhilikhit`, https://vidhilikhit.shivampali.workers.dev (noindex) | Worker `vidhilikhit-prod` (`wrangler.jsonc` → `env.production`), https://vidhilikhit.in |
+| Backend and database | Supabase `vidhilikhit`, ref `jvafbdaadvygldiergic` (Mumbai) | Supabase `vidhilikhit-prod` (Mumbai), its own ref |
+| Payments | Cashfree **sandbox** | Cashfree **production** (Siddhesh's account) |
+| Email | Brevo test account (the Yahoo sender) | Brevo account of booking.vidhilikhit@gmail.com, `no-reply@vidhilikhit.in` |
+| Google | Sign-in and calendar clients pointing at the test project; a test calendar | Clients pointing at the production project; booking.vidhilikhit@gmail.com's calendar |
+| Deploys | Website: Cloudflare builds every push. Function: `npm run functions:deploy` by hand | Website: Cloudflare builds `production`. Function: the pipeline. Migrations: the pipeline's button |
+
+Code: GitHub `ShivamPali-2020/vidhilikhit` (private). Everything is on free plans (docs/PLAN.md §17): Supabase allows two free projects, Workers Builds 3,000 build minutes a month, GitHub Actions 2,000 minutes a month for a private repo.
+
+**Keeping them apart:**
+- Your machine is always test: `.env.local` holds test values only, and `npx supabase link` stays on `jvafbdaadvygldiergic`. Never link the CLI to production (a `db push` would then go there). Production is changed only by the pipeline and in its own dashboards.
+- Production backups without linking: `npx supabase db dump --project-ref <prod ref> -f schema.sql`, then `npx supabase db dump --project-ref <prod ref> --data-only --use-copy --schema public,auth,storage -f data.sql` (the production database password when asked; Docker Desktop running), into `~/vidhilikhit-backups/prod-<date>/`.
+- No key, secret, webhook, deploy hook, VAPID pair or `cron_secret` is shared: each environment has its own. Test bookings use Cashfree's sandbox and a test calendar, so they never charge anyone or reach Siddhesh's calendar.
+
+## Releasing (code freeze)
+
+- `master` is where work lands and is tried on the test site. `production` only ever receives `master` through a pull request: never commit on it directly (GitHub's free plan can't enforce this on a private repo, so it's a rule).
+- A freeze: only fixes go to `master`; when the test site is right, release it.
+
+**A release:**
+1. `npm run check` passes and the change works on the test site (with its migrations applied to test).
+2. If the release has new migrations (`supabase/migrations/` changed since the last release): take a production backup ("Keeping them apart" above), then Actions → **Production database** → Run workflow, branch `master`, type `apply`. Database first, always: the new code expects the new columns, and the old code works with them.
+3. Open a pull request `master` → `production`. The **Production** checks run: `npm run check`, and "Production database is up to date" (fails while a migration isn't applied: step 2).
+4. Merge. The pipeline deploys the `api` function to production, and Cloudflare builds and deploys the website (about 3 minutes).
+5. Tag it: `git tag v1.0.0 production && git push origin v1.0.0`. To go back, open a pull request that reverts the merge (`git revert -m 1 <merge commit>`); a migration is never rolled back, only followed by a new one.
+
+**A hotfix during the freeze:** fix on `master`, check it on the test site, release as above.
+
+### The pipeline (GitHub Actions)
+
+| Workflow | When | What |
+|---|---|---|
+| `.github/workflows/check.yml` | push to `master`, pull requests (not into `production`) | `npm run check` |
+| `.github/workflows/production.yml` | pull request into `production`; push to `production` | `npm run check`; the production database has every migration in the branch (none missing, none extra); on push, `supabase functions deploy api` to production |
+| `.github/workflows/production-database.yml` | by hand, typing `apply` | `supabase db push` to production, with the migration list before and after |
+
+Repository → Settings → Secrets and variables → Actions:
+- secret `SUPABASE_ACCESS_TOKEN`: Supabase → Account → Access Tokens (name it "GitHub Actions").
+- secret `PROD_SUPABASE_DB_PASSWORD`: the production database password.
+- variable `PROD_SUPABASE_PROJECT_REF`: the production project's ref (not a secret).
+
+The website isn't deployed by Actions: Cloudflare's Workers Builds watches the branch, and the dashboard's Publish needs its deploy hook.
 
 ## Website (Cloudflare)
 
-- `wrangler.jsonc`: assets-only Worker; `name` **must** stay `vidhilikhit` (matches the dashboard). `html_handling: auto-trailing-slash`, `not_found_handling: 404-page`.
-- `public/_headers`: security headers (framing only by the site itself, `SAMEORIGIN` + `frame-ancestors 'self'`, because the dashboard's page editor shows the real page in a frame; the `Permissions-Policy` blocks the microphone except on `/dashboard/*`, for voice typing), long caching for `/_next/static/*`, a day for `/brand/*`, `/images/*`, `/og/*`, a week for `/data/*` (the birth-place list; rename it `places-v2.json` if its format changes), a day for `/app/*` (app icons), and never for `/sw.js` (the app's service worker must always be the newest). `public/_redirects`: 301s from the old Wix URLs (checked with `npm run preview`).
+- `wrangler.jsonc`: assets-only Worker; the top-level `name` **must** stay `vidhilikhit` (the test Worker), `env.production.name` `vidhilikhit-prod` (with `workers_dev` and preview URLs off, so production is only on vidhilikhit.in). `html_handling: auto-trailing-slash`, `not_found_handling: 404-page`.
+- `public/_headers`: security headers (framing only by the site itself, `SAMEORIGIN` + `frame-ancestors 'self'`, because the dashboard's page editor shows the real page in a frame; the `Permissions-Policy` blocks the microphone except on `/dashboard/*`, for voice typing), long caching for `/_next/static/*`, a day for `/brand/*`, `/images/*`, `/og/*`, a week for `/data/*` (the birth-place lists; rename them `places-v3` if their format changes), a day for `/app/*` (app icons), and never for `/sw.js` (the app's service worker must always be the newest). `public/_redirects`: 301s from the old Wix URLs (checked with `npm run preview`).
 - Local check exactly as Cloudflare serves it: `npm run preview` → http://localhost:8787.
-- **Database first.** When a change adds a migration, apply it (`npx supabase db push`, `docs/supabase/SKILL.md`) before deploying the site or the function, and before trying it on `npm run dev`. The website reads the new columns straight away; on the old schema the account page can't load ("Couldn't load your account").
+- **Database first.** When a change adds a migration, apply it before deploying the site or the function (test: `npx supabase db push`, docs/supabase/SKILL.md; production: Releasing), and before trying it on `npm run dev`. The website reads the new columns straight away; on the old schema the account page can't load ("Couldn't load your account").
 
 ### Automatic deploys (Workers Builds)
 
-Cloudflare dashboard → Workers & Pages → `vidhilikhit` → Settings → Builds → Connect → GitHub (only this repo), branch `master`:
-- Build command: `npm run build` (it first runs `scripts/content.mjs pull`: the content published from the dashboard, fetched with the publishable key. If Supabase can't be reached there, the build stops and the live site keeps its last version.)
-- Deploy command: `npx wrangler deploy`
-- Build variables: every `NEXT_PUBLIC_*` from `.env.example` with real values.
+Cloudflare → Workers & Pages → the Worker → Settings → Builds → Connect → GitHub (only this repo):
+
+| | `vidhilikhit` (test) | `vidhilikhit-prod` |
+|---|---|---|
+| Branch | `master` | `production` |
+| Build command | `npm run build` | `npm run build` |
+| Deploy command | `npx wrangler deploy` | `npx wrangler deploy --env production` |
+| Builds for non-production branches | off | **off** (else other branches build with production's variables) |
+| Build variables | the test values (below) | the production values (below) |
+
+`npm run build` first runs `scripts/content.mjs pull`: the content published from that environment's dashboard, fetched with its publishable key. If Supabase can't be reached there, the build stops and the live site keeps its last version.
 
 ### Publishing from the dashboard (deploy hook)
 
-The dashboard's **Publish** makes saved drafts live and rebuilds the site with them (about two minutes; the dashboard follows `/build-info.json` until the new content is there):
-1. Cloudflare → Workers & Pages → `vidhilikhit` → Settings → Builds → **Deploy Hooks** → name "Dashboard publish", branch `master` → Create, and copy the URL.
-2. Supabase → Edge Functions → Secrets: `DEPLOY_HOOK_URL` = that URL (it's a secret: anyone with it can start builds). Redeploy the function.
+The dashboard's **Publish** makes saved drafts live and rebuilds the site with them (about two minutes; the dashboard follows `/build-info.json` until the new content is there). Per environment:
+1. Cloudflare → Workers & Pages → the Worker → Settings → Builds → **Deploy Hooks** → name "Dashboard publish", its branch (`master` / `production`) → Create, and copy the URL.
+2. That project's Supabase → Edge Functions → Secrets: `DEPLOY_HOOK_URL` = that URL (it's a secret: anyone with it can start builds).
 
-Without it, Publish still makes the content live for the backend (prices), and the dashboard says the site can't rebuild by itself; the next push to `master` picks the content up.
+Without it, Publish still makes the content live for the backend (prices), and the dashboard says the site can't rebuild by itself; the next push to the branch picks the content up.
 
 ### Manual deploy
 
-`npx wrangler login` (once, in your own terminal), then `npm run build && npm run deploy`.
+`npx wrangler login` (once, in your own terminal), then `npm run build && npm run deploy` (test). Production is deployed only by its pipeline.
 
 ## Environment variables
 
-`NEXT_PUBLIC_*` values are public (they ship to the browser). Template: `.env.example`; local values: `.env.local` (git-ignored).
+`NEXT_PUBLIC_*` values are public (they ship to the browser). Template: `.env.example`; local values: `.env.local` (git-ignored, test values).
 
-| Variable | Preview | Production |
+| Variable | Test | Production |
 |---|---|---|
-| `NEXT_PUBLIC_SITE_URL` | `https://vidhilikhit.shivampali.workers.dev` | the real domain |
+| `NEXT_PUBLIC_SITE_URL` | `https://vidhilikhit.shivampali.workers.dev` | `https://vidhilikhit.in` |
 | `NEXT_PUBLIC_SITE_ENV` | `preview` → noindex + `robots.txt` blocks all | `production` |
-| `NEXT_PUBLIC_SUPABASE_URL` / `_PUBLISHABLE_KEY` | Supabase project | same |
-| `NEXT_PUBLIC_API_URL` | `…supabase.co/functions/v1/api` | same |
-| `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` / `_BING_SITE_VERIFICATION` | empty | the `content` of the Search Console / Bing meta tag (optional) |
-| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | test pair's public key | prod pair's public key (each environment its own; `node scripts/vapid-keys.mjs`, docs/app/SKILL.md). Empty: notifications off |
+| `NEXT_PUBLIC_ONLINE_BOOKING` | empty (on) | `off` until Cashfree's live keys are tested, then `on` (a rebuild, no code change) |
+| `NEXT_PUBLIC_SUPABASE_URL` / `_PUBLISHABLE_KEY` | test project | production project |
+| `NEXT_PUBLIC_API_URL` | `https://jvafbdaadvygldiergic.supabase.co/functions/v1/api` | `https://<prod ref>.supabase.co/functions/v1/api` |
+| `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` / `_BING_SITE_VERIFICATION` | empty | the `content` of the Search Console / Bing meta tag (optional: verifying by DNS needs neither) |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | test pair's public key | production pair's public key (`node scripts/vapid-keys.mjs prod`, docs/app/SKILL.md). Empty: notifications off |
 
-Secrets (Supabase secret key, Cashfree's secret key, Razorpay key secret and webhook secret, Resend key, Google client secrets, `GOOGLE_TOKEN_KEY`, `CRON_SECRET`) live only in Supabase secrets — never in `.env*` files that ship, never in chat. To set several at once, put them in a file **outside the repo** and run `npx supabase secrets set --env-file <file> --project-ref jvafbdaadvygldiergic`, then delete the file. The full list is in `docs/backend/SKILL.md`.
+Secrets live only in each project's Supabase secrets, never in `.env*` files that ship, never in chat. To set several at once, put them in a file **outside the repo** and run `npx supabase secrets set --env-file <file> --project-ref <ref>`, then delete the file. The full list is in `docs/backend/SKILL.md`.
 
-`NEXT_PUBLIC_SITE_ENV` also switches online booking: on in `preview` (the gateway's test keys), off in `production` until launch (`features.config.ts`).
+## Production set-up (once)
 
-## Backend
+Use one Google account for the business, **booking.vidhilikhit@gmail.com**: 2-Step Verification on, Siddhesh's phone as recovery. It owns production's Brevo, Google Cloud projects and booking calendar; add the developer's own account as a second owner wherever offered (Google Cloud IAM, Supabase organisation, Cloudflare members), so neither person can be locked out. Test stops using that calendar: connect the test dashboard to a test calendar (the developer's Gmail), so test bookings never reach Siddhesh's real one.
 
-`npm run functions:deploy`. Secrets: `npx supabase secrets set NAME=value --project-ref jvafbdaadvygldiergic`. See `docs/backend/SKILL.md`.
+1. **Branch:** `git switch -c production master && git push -u origin production`.
+2. **Supabase:** new project `vidhilikhit-prod`, region Mumbai, a strong database password kept in a password manager (it's `PROD_SUPABASE_DB_PASSWORD`). In the SQL Editor (a new `cron_secret`, not test's):
+   `select vault.create_secret('<random>', 'cron_secret');` and `select vault.create_secret('https://<prod ref>.supabase.co', 'project_url');`
+3. **GitHub:** the secrets and variable under "The pipeline", then Actions → **Production database** → `apply` (every migration, on an empty database). Then the first owner, in the SQL Editor: `insert into public.admin_emails (email, is_owner) values ('<owner email>', true);` (docs/supabase/SKILL.md → Roles).
+4. **Domain on Cloudflare:** on 2026-11-07 vidhilikhit.in (registrar GoDaddy, renews 2027-03-23) already used Cloudflare's nameservers (`dax`/`diana.ns.cloudflare.com`) and showed only a parked page (`/lander`; the Wix site is gone; no MX records, a DMARC `p=quarantine` TXT). Make sure the domain is in **this** Cloudflare account (Websites list); if it's in another one (Siddhesh's), either add the developer as a member there or move it (Add a domain here, then change the nameservers at GoDaddy to the new pair). The Workers' custom domains need the domain in the same account as `vidhilikhit-prod`.
+5. **Brevo** (new account, booking.vidhilikhit@gmail.com): authenticate `vidhilikhit.in` (its TXT, DKIM CNAMEs and DMARC, now in Cloudflare DNS), sender `Vidhilikhit <no-reply@vidhilikhit.in>`, an SMTP key and an API key. Supabase (production) → Authentication: SMTP (docs/supabase/SKILL.md step 3), templates (step 4), email code (step 2), URL configuration: Site URL `https://vidhilikhit.in`, Redirect URLs `https://vidhilikhit.in/**`.
+6. **Google Cloud** (booking.vidhilikhit@gmail.com):
+   - Sign-in: a project "Vidhilikhit Sign-in", OAuth Web client, JavaScript origin `https://vidhilikhit.in`, redirect `https://<prod ref>.supabase.co/auth/v1/callback`; Branding: home, privacy and terms on vidhilikhit.in, authorized domains `vidhilikhit.in` and `<prod ref>.supabase.co`; **In production**. Paste the ID and secret into Supabase → Authentication → Providers → Google.
+   - Calendar: in the calendar project, a second Web client with redirect `https://<prod ref>.supabase.co/functions/v1/api/google/callback`; add `<prod ref>.supabase.co` and `vidhilikhit.in` to its authorized domains.
+7. **Function secrets** (one file outside the repo, `npx supabase secrets set --env-file … --project-ref <prod ref>`, then delete it): `ALLOWED_ORIGINS=https://vidhilikhit.in`, `SITE_URL=https://vidhilikhit.in`, `BREVO_API_KEY`, `EMAIL_FROM=Vidhilikhit <no-reply@vidhilikhit.in>`, optionally `MARKETING_FROM`, `PAYMENT_PROVIDER=cashfree`, `CASHFREE_CLIENT_ID`, `CASHFREE_CLIENT_SECRET`, `CASHFREE_ENV=production`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (the production calendar client), a new `GOOGLE_TOKEN_KEY` and `CRON_SECRET` (= the vault's `cron_secret`), `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` (`node scripts/vapid-keys.mjs prod`). `DEPLOY_HOOK_URL` after step 9.
+8. **Cashfree** (production): webhook `https://<prod ref>.supabase.co/functions/v1/api/webhooks/cashfree`, version **2025-01-01**, events payment success, failed, user dropped, refund (and auto refund); whitelist `vidhilikhit.in`.
+9. **Cloudflare Worker:** Workers & Pages → Create → Import a repository → this repo, name `vidhilikhit-prod`, the settings in the table above, the production build variables with `NEXT_PUBLIC_ONLINE_BOOKING=off` (`on` for the rehearsal's payment test). Then its deploy hook (branch `production`) → `DEPLOY_HOOK_URL` in production's secrets. Turn **off** "Block AI crawlers" for the domain.
+10. **Rehearsal on `new.vidhilikhit.in`:** merge the first release pull request (`master` → `production`). Worker `vidhilikhit-prod` → Settings → Domains & Routes → Add custom domain `new.vidhilikhit.in`. For the rehearsal only, add `https://new.vidhilikhit.in` to `ALLOWED_ORIGINS` (comma-separated), Supabase Redirect URLs (`https://new.vidhilikhit.in/**`), the sign-in client's JavaScript origins and Cashfree's whitelist. Siddhesh sets up the production dashboard there (owner, team, hours, prices, reviews, calendar); one real ₹1 payment (a private code that leaves ₹1), confirmed and then cancelled with a refund. Links in emails already point at vidhilikhit.in (`SITE_URL`), so they open the parked page until launch.
+11. **Launch:** add custom domains `vidhilikhit.in` and `www.vidhilikhit.in` to `vidhilikhit-prod` (they replace the parked page's records), a Redirect Rule `www.vidhilikhit.in/*` → `https://vidhilikhit.in/${1}` (301), `NEXT_PUBLIC_ONLINE_BOOKING=on` → Retry build. Then remove `new.vidhilikhit.in` everywhere step 10 added it.
 
-## Go-live checklist (Phase 6)
+## Go-live checklist
 
-- [ ] Connect the real domain (Wix: A/CNAME records, or transfer — decide at launch).
-- [ ] `NEXT_PUBLIC_SITE_URL` → real domain, `NEXT_PUBLIC_SITE_ENV=production`; add the domain to `ALLOWED_ORIGINS`.
-- [ ] Turn **off** Cloudflare's "block AI crawlers" setting.
-- [ ] Google Search Console (domain property for vidhilikhit.in) + Bing Webmaster Tools: verify (DNS record, or the `NEXT_PUBLIC_*_SITE_VERIFICATION` tags), submit `/sitemap.xml`, request indexing of `/en/`, `/hi/`, `/mr/`.
-- [ ] Google Business Profile "Vidhilikhit by Nakshatra Astrology" (Pusad) with the site link; add social profiles to `siteConfig.social`.
-- [x] `public/_redirects` for every old Wix URL (301) — done in Phase 1; re-check against the Wix sitemap at launch.
-- [ ] Cashfree (`docs/booking-payments/SKILL.md` → Cashfree), first with sandbox keys, then live (Siddhesh's account, KYC done):
-  1. Put `PAYMENT_PROVIDER=cashfree`, `CASHFREE_CLIENT_ID`, `CASHFREE_CLIENT_SECRET` and `CASHFREE_ENV` (`sandbox`, later `production`) in a file outside the repo; `npx supabase secrets set --env-file <file> --project-ref jvafbdaadvygldiergic`; delete the file; `npm run functions:deploy`.
-  2. Cashfree dashboard → Payment Gateway → Developers → Webhooks: add `https://jvafbdaadvygldiergic.supabase.co/functions/v1/api/webhooks/cashfree`, version **2025-01-01**, events: payment success, failed, user dropped, refund (and auto refund).
-  3. Developers → Whitelisting: add the website's domain (the workers.dev preview now, `vidhilikhit.in` at launch), or the payment window won't open in production.
-  4. Book, pay, decline and cancel once each with test payments; in production, once with a real small payment, then set `booking: true` in `features.config.ts`.
-  - (Razorpay instead: swap `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET`, add the live webhook with **`payment.authorized`**, new `RAZORPAY_WEBHOOK_SECRET`, `PAYMENT_PROVIDER=razorpay`.)
-- [ ] Siddhesh connects his own Google Calendar in the dashboard (replacing the developer's), and becomes the owner in `admin_emails`.
-- [ ] Brevo: `vidhilikhit.in` authenticated, sender `no-reply@vidhilikhit.in`, Supabase SMTP and the backend's `BREVO_API_KEY` / `EMAIL_FROM` set (`docs/supabase/SKILL.md` step 3); Google OAuth app for sign-in published.
-- [ ] Marketing emails: optionally `MARKETING_FROM` (a verified Brevo sender) and `MARKETING_DAILY_LIMIT` (default 200, under Brevo's 300 a day); docs/backend/SKILL.md.
-- [ ] Function secrets: `SITE_URL` → the real domain. Redeploy the function.
-- [ ] Supabase Auth: add the real domain to Site URL and Redirect URLs, and to the Google OAuth client's JavaScript origins (`docs/supabase/SKILL.md`).
-- [ ] Both Google Cloud projects (sign-in and calendar) → Google Auth Platform → Branding: home page, privacy and terms links on the real domain, and add it to Authorized domains (today they point at the workers.dev preview, with `shivampali.workers.dev` and `jvafbdaadvygldiergic.supabase.co` authorized). Both apps stay published ("In production"); Testing mode only admits listed test users and expires the calendar connection after 7 days.
-- [ ] `DEPLOY_HOOK_URL` set (see "Publishing from the dashboard") so Publish rebuilds the site.
-- [ ] Daily rebuild at 00:05 IST (Supabase `pg_cron` → Cloudflare deploy hook) so Rashifal and Panchang HTML match the day; readings already refresh in the browser without it.
+- [ ] Steps 1–11 above.
+- [ ] Siddhesh signs in on vidhilikhit.in/dashboard/ (owner), connects booking.vidhilikhit@gmail.com's calendar, adds the team, sets weekly hours and time off, checks consultations and prices, brings in the reviews ("Bring them here"). Nothing from the test dashboard carries over.
+- [ ] Sign in with an email code and with Google; the welcome email arrives from `no-reply@vidhilikhit.in`.
+- [ ] Online booking: the rehearsal's ₹1 payment, confirmed and cancelled with a refund, before turning it on.
+- [ ] The sweep runs every 5 minutes (Integrations → Cron → `booking-sweep` succeeding).
+- [ ] Notifications on a phone (the installed app).
+- [ ] `public/_redirects` checked against the Wix sitemap (301s), `/sitemap.xml` and `/robots.txt` on the real domain.
+- [ ] Google Search Console (domain property, verified by DNS) + Bing Webmaster Tools: submit `/sitemap.xml`, request indexing of `/en/`, `/hi/`, `/mr/`.
+- [ ] Google Business Profile "Vidhilikhit by Nakshatra Astrology" (Pusad) with the site link; social profiles in `siteConfig.social`.
+- [ ] Marketing emails: optionally `MARKETING_FROM` and `MARKETING_DAILY_LIMIT` (default 200, under Brevo's 300 a day, which sign-in and booking emails share).
+- [ ] Daily rebuild at 00:05 IST (Supabase `pg_cron` → the deploy hook) so Rashifal and Panchang HTML match the day; readings already refresh in the browser without it.

@@ -69,8 +69,9 @@ Those files must import only by relative path with `.ts` (no `@/`); Deno can't r
 |---|---|
 | Tests (Node) | `npm test` |
 | Run locally (Deno, needs Docker) | `npm run functions:serve` |
-| Deploy | `npm run functions:deploy` (bundled server-side, no Docker) |
-| Set a secret | `npx supabase secrets set NAME=value --project-ref jvafbdaadvygldiergic` |
+| Deploy (test) | `npm run functions:deploy` (bundled server-side, no Docker) |
+| Deploy (production) | the release pipeline (`.github/workflows/production.yml`), on every push to `production` |
+| Set a secret | `npx supabase secrets set NAME=value --project-ref <ref>` (test `jvafbdaadvygldiergic`; production: its own ref). Each project has its own values |
 
 Secrets in use:
 - `ALLOWED_ORIGINS`: comma-separated browser origins allowed by CORS (the website and local dev); also the only places the Google connect step may return to.

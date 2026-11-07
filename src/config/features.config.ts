@@ -7,8 +7,9 @@ import type { FeatureFlags, FeatureKey, HideableFeature, PagesDocument } from "@
  */
 export const featuresConfig = {
   services: true,
-  // Online booking with the payment gateway's test keys on preview builds; set to true for launch once live keys are in.
-  booking: process.env.NEXT_PUBLIC_SITE_ENV !== "production",
+  // Online booking: `NEXT_PUBLIC_ONLINE_BOOKING` ("on" / "off", a build variable), else on in preview builds
+  // (the gateway's test keys) and off in production until it's set to "on" once live keys are tested.
+  booking: process.env.NEXT_PUBLIC_ONLINE_BOOKING ? process.env.NEXT_PUBLIC_ONLINE_BOOKING === "on" : process.env.NEXT_PUBLIC_SITE_ENV !== "production",
   kundli: true,
   kundliMatching: true,
   manglik: true,

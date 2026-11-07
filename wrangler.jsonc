@@ -1,5 +1,7 @@
-// Cloudflare Worker that serves the built website (`out/`) as static files.
+// Cloudflare Workers that serve the built website (`out/`) as static files.
 // `name` must match the Worker in the Cloudflare dashboard. See docs/deployment/SKILL.md.
+// - `vidhilikhit` (the test site, branch `master`): `npx wrangler deploy`
+// - `vidhilikhit-prod` (vidhilikhit.in, branch `production`): `npx wrangler deploy --env production`
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "vidhilikhit",
@@ -10,5 +12,18 @@
     "html_handling": "auto-trailing-slash",
     // Unknown URLs get the branded 404 page (out/404.html).
     "not_found_handling": "404-page"
+  },
+  "env": {
+    "production": {
+      "name": "vidhilikhit-prod",
+      // Only vidhilikhit.in (its custom domains, added in the dashboard), not a second copy on workers.dev.
+      "workers_dev": false,
+      "preview_urls": false,
+      "assets": {
+        "directory": "./out",
+        "html_handling": "auto-trailing-slash",
+        "not_found_handling": "404-page"
+      }
+    }
   }
 }
