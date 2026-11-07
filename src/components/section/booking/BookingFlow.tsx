@@ -190,7 +190,7 @@ export function BookingFlow({ service, content, formLabels, phoneLabels, duratio
     }
     const linked = savedCode();
     if (linked) {
-      setCode(normalizeCode(linked) ?? linked.toUpperCase().slice(0, 20));
+      setCode(linked);
       setCodeFromLink(true);
     }
     const contact = readSavedContact();

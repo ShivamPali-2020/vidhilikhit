@@ -104,7 +104,11 @@ Secrets live only in each project's Supabase secrets, never in `.env*` files tha
 
 ## Production set-up (once)
 
-Use one Google account for the business, **booking.vidhilikhit@gmail.com**: 2-Step Verification on, Siddhesh's phone as recovery. It owns production's Brevo, Google Cloud projects and booking calendar; add the developer's own account as a second owner wherever offered (Google Cloud IAM, Supabase organisation, Cloudflare members), so neither person can be locked out. Test stops using that calendar: connect the test dashboard to a test calendar (the developer's Gmail), so test bookings never reach Siddhesh's real one.
+Use one Google account for the business, **booking.vidhilikhit@gmail.com**: 2-Step Verification on, Siddhesh's phone as recovery. It owns production's Brevo, Google Cloud projects and booking calendar; add the developer's own account as a second owner wherever offered (Google Cloud IAM, Supabase organisation, Cloudflare members), so neither person can be locked out. Test stops using that calendar before production connects it (test connected it on 2026-11-07):
+- a Google account for test only, `vidhilikhit.test@gmail.com`, with its own Google Cloud project "Vidhilikhit Calendar Test" (Calendar API; Branding on the workers.dev site, authorized domains `shivampali.workers.dev` and `jvafbdaadvygldiergic.supabase.co`; scopes `calendar.events` and `calendar.freebusy`; In production; a Web client with redirect `https://jvafbdaadvygldiergic.supabase.co/functions/v1/api/google/callback`) whose ID and secret replace test's `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`. booking.vidhilikhit@gmail.com's calendar project then serves production only;
+- test dashboard → Calendar settings: empty "Also invite" and the other calendars read for busy times, then **Disconnect** and **Connect** the test account;
+- in booking.vidhilikhit@gmail.com's Google Calendar, delete what testing left: sessions, grey "Requested" events and busy events made in the dashboard ("Don't send" when Google offers to email guests). Production would otherwise count the busy events as busy times.
+
 
 1. **Branch:** `git switch -c production master && git push -u origin production`.
 2. **Supabase:** new project `vidhilikhit-prod`, region Mumbai, a strong database password kept in a password manager (it's `PROD_SUPABASE_DB_PASSWORD`). In the SQL Editor (a new `cron_secret`, not test's):

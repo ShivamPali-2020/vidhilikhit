@@ -1,4 +1,5 @@
 import { api } from "@/lib/api/client";
+import { normalizeCode } from "@/lib/offers/pricing";
 import type { PublicOffer } from "@/types";
 
 /**
@@ -42,10 +43,17 @@ const remember = (next: readonly PublicOffer[]) => {
   }
 };
 
+/**
+ * A link's `?code=` when it can be an offer code. Signing in with Google
+ * comes back with `?code=<uuid>` too (Supabase's PKCE), which never fits
+ * an offer code's 3 to 20 characters, so it's left alone.
+ */
+const linkedCode = (): string | null => normalizeCode(new URLSearchParams(window.location.search).get("code") ?? "");
+
 /** The code a link brought (any page; the booking page fills it in), or the one applied last. */
 export const savedCode = (): string | null => {
   try {
-    return new URLSearchParams(window.location.search).get("code")?.trim() || window.sessionStorage.getItem(CODE_KEY);
+    return linkedCode() ?? normalizeCode(window.sessionStorage.getItem(CODE_KEY) ?? "");
   } catch {
     return null;
   }
@@ -65,8 +73,8 @@ export const saveCode = (code: string | null) => {
 const start = () => {
   if (started || typeof window === "undefined") return;
   started = true;
-  const linked = new URLSearchParams(window.location.search).get("code")?.trim();
-  if (linked) saveCode(linked.slice(0, 20));
+  const linked = linkedCode();
+  if (linked) saveCode(linked);
   const kept = remembered();
   if (kept) {
     publish(kept);

@@ -59,5 +59,7 @@ describe("offer pricing", () => {
     expect(normalizeCode("fam-ily")).toBe("FAM-ILY");
     expect(normalizeCode("no!")).toBeNull();
     expect(normalizeCode("ab")).toBeNull();
+    // Google sign-in comes back with ?code=<uuid>: never an offer code.
+    expect(normalizeCode("68b0b13c-84d5-4ed5-8f2a-1c9e0d7b5a31")).toBeNull();
   });
 });
