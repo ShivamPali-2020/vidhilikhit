@@ -1242,6 +1242,28 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
     paymentOf,
 
     /**
+     * The team corrects or adds what a client shared (told on the phone, a
+     * typo), on any booking. Like New booking, it takes what they have (the
+     * form's required fields aren't forced); the contact details are changed
+     * by owners on the client's page. Noted in the history; nobody is emailed.
+     */
+    updateDetailsByTeam: async (bookingId: string, input: BookingDetailsInput): Promise<PublicBooking> => {
+      const booking = await bookingById(bookingId);
+      if (!booking) throw new BookingProblem(404, "not_found", "No such booking.");
+      const snapshot = snapshotOf(booking.combo);
+      const service = snapshot
+        ? { asks: "question" as const, combo: { consultations: snapshot.consultations, form: snapshot.form } }
+        : (await content.services()).find((item) => item.slug === booking.service_slug);
+      const checked = service ? sharedDetails(service, input, false).details : input;
+      const details = JSON.parse(JSON.stringify(checked)) as Record<string, unknown>;
+      if (JSON.stringify(details) === JSON.stringify(booking.details)) return publicById(booking.id);
+      const [updated] = await db.update<BookingRow>(`bookings?id=eq.${q(booking.id)}`, { details });
+      if (!updated) throw new BookingProblem(409, "cannot_edit", "This booking just changed. Please reload.");
+      await db.insert("booking_events", { booking_id: booking.id, kind: "details_changed_by_team", from_status: updated.status, to_status: updated.status });
+      return toPublic(updated, await shownPaymentOf(updated.id));
+    },
+
+    /**
      * The client changes what they shared (birth details, partner, property,
      * question) or their WhatsApp number, until the session starts. The
      * consultation's form rules still apply; the team is emailed and the
@@ -1461,6 +1483,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
     confirm: async (
       bookingId: string,
       startsAt?: string,
+      endsAt?: string,
     ): Promise<{ booking: PublicBooking; calendar: "added" | "not_connected" | "failed" }> => {
       const booking = await bookingById(bookingId);
       if (!booking) throw new BookingProblem(404, "not_found", "No such booking.");
@@ -1472,12 +1495,15 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
         throw new BookingProblem(409, "no_payment", "This booking has no held payment to charge.");
       }
 
+      // Another time (any time Siddhesh chose, outside his hours too) and/or another length.
       const moving = startsAt !== undefined && Date.parse(startsAt) !== Date.parse(booking.starts_at);
-      if (moving && !(await ownerTimesFor(booking)).some((day) => day.slots.some((slot) => Date.parse(slot) === Date.parse(startsAt)))) {
-        throw new BookingProblem(409, "time_unavailable", "That time isn't free any more. Please choose another.");
-      }
       const start = moving ? Date.parse(startsAt) : Date.parse(booking.starts_at);
-      const end = start + durationOf(booking);
+      const end = endsAt ? Date.parse(endsAt) : start + durationOf(booking);
+      const retimed = moving || end !== Date.parse(booking.ends_at);
+      if (moving && !(start > now())) throw new BookingProblem(400, "in_past", "Choose a time that hasn't passed.");
+      if (retimed && !(end - start >= sessionLength.minMinutes * MINUTE && end - start <= sessionLength.maxMinutes * MINUTE)) {
+        throw new BookingProblem(400, "bad_length", `A session runs from ${sessionLength.minMinutes} minutes to ${sessionLength.maxMinutes / 60} hours.`);
+      }
       if (await confirmedIn(booking.id, start, end + gapOf(booking))) {
         throw new BookingProblem(409, "time_taken", "Another session is already confirmed at this time. Confirm this one at another time, or decline it.");
       }
@@ -1495,7 +1521,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       }
 
       let calendar: "added" | "not_connected" | "failed" = "not_connected";
-      let patch: Record<string, string | null> = moving ? { starts_at: iso(start), ends_at: iso(end) } : {};
+      let patch: Record<string, string | null> = retimed ? { starts_at: iso(start), ends_at: iso(end) } : {};
       if (google.configured && (await google.status()).connected) {
         try {
           const event = await meetEventFor(booking, start, end);

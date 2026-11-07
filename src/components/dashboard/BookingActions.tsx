@@ -28,9 +28,9 @@ type Times = { status: "loading" } | { status: "error" } | { status: "ready"; da
 /**
  * Choosing a new time for a booking: the open times from the backend (no
  * minimum notice; confirmed sessions and busy calendar times left out), on
- * the same picker clients use, starting on the booking's own day. Moving a
- * confirmed session can instead take any time and length (the backend
- * refuses only a clash with another confirmed session).
+ * the same picker clients use, starting on the booking's own day. Or any
+ * time and length, for confirming or moving (the backend refuses only a
+ * clash with another confirmed session).
  */
 function MoveTime({
   booking,
@@ -82,19 +82,17 @@ function MoveTime({
         <CalendarClock className="mt-0.5 size-4 shrink-0 text-accent-ink" aria-hidden />
         {a.agreeFirst}
       </p>
-      {mode === "reschedule" ? (
-        <div className="mt-4">
-          <Segmented
-            label={a.reschedule}
-            value={how}
-            options={[
-              { value: "open", label: a.openTimes },
-              { value: "any", label: a.anyTime },
-            ]}
-            onChange={setHow}
-          />
-        </div>
-      ) : null}
+      <div className="mt-4">
+        <Segmented
+          label={mode === "confirm" ? a.confirmAt : a.reschedule}
+          value={how}
+          options={[
+            { value: "open", label: a.openTimes },
+            { value: "any", label: a.anyTime },
+          ]}
+          onChange={setHow}
+        />
+      </div>
       <div className="mt-4">
         {how === "any" ? (
           <div className="space-y-3">
@@ -152,7 +150,11 @@ function MoveTime({
             onClick={() => range && onSubmit(new Date(range.start).toISOString(), new Date(range.end).toISOString())}
           >
             {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Check className="size-4" aria-hidden />}
-            {busy ? a.working : range && newStart ? fillTemplate(a.rescheduleButton, { time: formatWeekdayDateTime(new Date(range.start), "en", IST) }) : a.resizeButton}
+            {busy
+              ? a.working
+              : range && (newStart || mode === "confirm")
+                ? fillTemplate(mode === "confirm" ? a.confirmAtButton : a.rescheduleButton, { time: formatWeekdayDateTime(new Date(range.start), "en", IST) })
+                : a.resizeButton}
           </Button>
         ) : (
           <Button disabled={!slot || busy} onClick={() => slot && onSubmit(slot)}>
@@ -252,9 +254,9 @@ export function BookingActions({
     }
   };
 
-  const confirm = (startsAt?: string) =>
+  const confirm = (startsAt?: string, endsAt?: string) =>
     run(async () => {
-      const result = await api.confirmBooking(booking.id, token, startsAt);
+      const result = await api.confirmBooking(booking.id, token, startsAt, endsAt);
       return result.calendar === "added" ? done.confirmed : result.calendar === "failed" ? done.confirmedCalendarFailed : done.confirmedNoMeet;
     });
   const reschedule = (startsAt: string, endsAt?: string) =>
@@ -325,7 +327,7 @@ export function BookingActions({
           booking={booking}
           mode={isRequest ? "confirm" : "reschedule"}
           busy={busy}
-          onSubmit={(startsAt, endsAt) => (isRequest ? confirm(startsAt) : reschedule(startsAt, endsAt))}
+          onSubmit={(startsAt, endsAt) => (isRequest ? confirm(startsAt, endsAt) : reschedule(startsAt, endsAt))}
           onBack={() => open(null)}
         />
       ) : null}

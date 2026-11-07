@@ -389,9 +389,40 @@ export const dashboardSchema = z.object({
     /** "{count}". */
     othersMany: text,
     contact: z.object({ title: text, call: text, whatsapp: text, email: text }),
-    /** "{time}" in `updated`: when the client last changed them. */
+    /** "{time}" in `updated` / `updatedByTeam`: when the client (or the team) last changed them. */
     /** `combo`: "{count}". */
-    details: z.object({ title: text, birth: text, partner: text, property: text, question: text, none: text, combo: text, updated: text }),
+    details: z.object({
+      title: text,
+      birth: text,
+      partner: text,
+      property: text,
+      question: text,
+      none: text,
+      combo: text,
+      updated: text,
+      updatedByTeam: text,
+      change: text,
+      saved: text,
+      /** The editor (the account page's, for the team): the same keys as `account.bookings.edit`. */
+      editor: z.object({
+        button: text,
+        title: text,
+        text: text,
+        address: text,
+        question: text,
+        note: text,
+        phone: text,
+        required: text,
+        optional: text,
+        filled: text,
+        save: text,
+        saving: text,
+        close: text,
+        loading: text,
+        saved: text,
+        error: text,
+      }),
+    }),
     payment: z.object({
       title: text,
       amount: text,

@@ -460,7 +460,28 @@
       "question": "Question",
       "none": "No other details.",
       "combo": "Combo · {count} consultations in one sitting",
-      "updated": "Changed by the client · {time}"
+      "updated": "Changed by the client · {time}",
+      "updatedByTeam": "Changed by the team · {time}",
+      "change": "Change details",
+      "saved": "Details saved. The client isn't emailed.",
+      "editor": {
+        "button": "Change details",
+        "title": "What they shared",
+        "text": "Correct or add what the client told you. Nothing is required; the client isn't emailed. Their WhatsApp number and email change on their client page.",
+        "address": "Property address",
+        "question": "Their question",
+        "note": "Anything else",
+        "phone": "WhatsApp number",
+        "required": "Please fill this in.",
+        "optional": "Optional",
+        "filled": "{done} of {total} filled",
+        "save": "Save details",
+        "saving": "Saving…",
+        "close": "Cancel",
+        "loading": "Loading the details…",
+        "saved": "Details saved.",
+        "error": "Couldn't save. Finish any birth details you started, then try again."
+      }
     },
     "payment": {
       "title": "Payment",
@@ -587,6 +608,7 @@
         "completed": "Session completed",
         "meet_added": "Meeting link added and emailed to the client",
         "details_changed": "The client changed their details",
+        "details_changed_by_team": "Details changed by the team",
         "reminder_sent": "Reminder emailed to the client",
         "review_asked": "Review request emailed to the client",
         "made_by_owner": "Booked by the team",

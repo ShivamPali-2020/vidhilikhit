@@ -1,15 +1,17 @@
 "use client";
 
-import { ArrowLeft, MessageSquareQuote, RotateCw } from "lucide-react";
+import { ArrowLeft, MessageSquareQuote, Pencil, RotateCw } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import { Button } from "@/components/common/Button";
+import { EditBookingDetails } from "@/components/section/account/EditBookingDetails";
+import { api } from "@/lib/api/client";
 import { loadBooking } from "@/lib/dashboard/dashboard-data";
 import { requestStanding } from "@/lib/dashboard/standing";
 import { firstNameOf } from "@/lib/account/me";
 import { fillTemplate, formatDateTime, formatPaise, formatWeekdayDateTime } from "@/lib/format";
 import { gatewayName } from "@/lib/payments/names";
-import type { BookingHistoryEntry, DashboardBooking, DashboardRefund, RequestStanding } from "@/types";
+import type { BookingAsks, BookingHistoryEntry, DashboardBooking, DashboardRefund, RequestStanding, UiDictionary } from "@/types";
 import { BookingActions, type ActionResult } from "./BookingActions";
 import { BookingHistory } from "./BookingHistory";
 import { CalendarFlagCard } from "./calendar/CalendarFlagCard";
@@ -88,10 +90,13 @@ const reviewInvite = (booking: DashboardBooking, invite: DashboardContent["revie
 };
 
 /** A titled card on the booking page. */
-function Card({ title, children }: { title: string; children: ReactNode }) {
+function Card({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
     <section className="rounded-3xl border border-border bg-surface p-5">
-      <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-accent-ink">{title}</h2>
+      <div className="flex min-h-9 items-center justify-between gap-2">
+        <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-accent-ink">{title}</h2>
+        {action}
+      </div>
       <div className="mt-3">{children}</div>
     </section>
   );
@@ -102,8 +107,20 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
  * when and what, how its time stands, the actions, what the client shared,
  * how to reach them, the payment and refunds, and its whole history.
  */
-export function BookingDetail({ serviceNames }: { serviceNames: Record<string, string> }) {
-  const { content, refreshRequests, isOwner } = useDashboard();
+export function BookingDetail({
+  serviceNames,
+  serviceAsks,
+  formLabels,
+  phoneLabels,
+}: {
+  serviceNames: Record<string, string>;
+  /** What each consultation's form asks for (the details editor shows those fields). */
+  serviceAsks: Record<string, BookingAsks>;
+  formLabels: UiDictionary["tools"]["form"];
+  phoneLabels: UiDictionary["phone"];
+}) {
+  const { content, refreshRequests, isOwner, token } = useDashboard();
+  const [editingDetails, setEditingDetails] = useState(false);
   const b = content.booking;
   const [id, setId] = useState<string | null>(null);
   const [load, setLoad] = useState<Load>({ status: "waiting" });
@@ -188,8 +205,8 @@ export function BookingDetail({ serviceNames }: { serviceNames: Record<string, s
   }
 
   const { booking, history, refunds, standing, loadedAt } = load;
-  // When the client last changed what they shared (shown over it).
-  const changedAt = history.findLast((entry) => entry.kind === "details_changed")?.createdAt ?? null;
+  // When the client (or the team) last changed what they shared (shown over it).
+  const lastChange = history.findLast((entry) => entry.kind === "details_changed" || entry.kind === "details_changed_by_team") ?? null;
   const isRequest = booking.status === "awaiting_approval";
   const amount = amountLabel(booking, b.payment.free);
   // An offer (ours or the gateway's) took some off: the price before it shows, and what was paid.
@@ -247,13 +264,44 @@ export function BookingDetail({ serviceNames }: { serviceNames: Record<string, s
 
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <div className="space-y-5">
-          <Card title={b.details.title}>
-            {changedAt ? (
+          <Card
+            title={b.details.title}
+            action={
+              editingDetails ? null : (
+                <button
+                  type="button"
+                  onClick={() => setEditingDetails(true)}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-accent-ink transition-colors hover:bg-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                >
+                  <Pencil className="size-4" aria-hidden />
+                  {b.details.change}
+                </button>
+              )
+            }
+          >
+            {lastChange ? (
               <p className="mb-3 inline-flex rounded-full bg-accent/15 px-2.5 py-0.5 text-xs font-semibold text-accent-ink">
-                {fillTemplate(b.details.updated, { time: formatDateTime(changedAt, "en", IST) })}
+                {fillTemplate(lastChange.kind === "details_changed" ? b.details.updated : b.details.updatedByTeam, { time: formatDateTime(lastChange.createdAt, "en", IST) })}
               </p>
             ) : null}
-            <BookingFacts booking={booking} labels={b.details} />
+            {editingDetails ? (
+              <EditBookingDetails
+                bookingId={booking.id}
+                content={b.details.editor}
+                formLabels={formLabels}
+                phoneLabels={phoneLabels}
+                locale="en"
+                team={{ asks: serviceAsks[booking.serviceSlug] ?? "question" }}
+                onClose={() => setEditingDetails(false)}
+                onSubmit={async ({ details }) => {
+                  await api.updateDetailsByTeam(booking.id, { details }, token);
+                  setEditingDetails(false);
+                  acted({ text: b.details.saved, error: false });
+                }}
+              />
+            ) : (
+              <BookingFacts booking={booking} labels={b.details} />
+            )}
           </Card>
           {booking.status === "confirmed" || booking.status === "completed" ? <SessionNotes booking={booking} /> : null}
           <Card title={content.booking.history.title}>

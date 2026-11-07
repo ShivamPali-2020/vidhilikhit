@@ -4,6 +4,7 @@ import { meetLink } from "../../../src/lib/booking-rules/meet.ts";
 import { attachmentName, attachmentProblem } from "../../../src/lib/notes/attachments.ts";
 import type {
   AddMeetRequest,
+  BookingResponse,
   CampaignActionResponse,
   ConfirmRequest,
   CreateOwnerBookingRequest,
@@ -19,6 +20,7 @@ import type {
   ChoosePaymentGatewayRequest,
   EmailDeliveryResponse,
   PaymentGatewaysResponse,
+  TeamDetailsRequest,
   TestCampaignResponse,
   UpdateClientRequest,
   UpdateClientResponse,
@@ -43,7 +45,8 @@ import { roleOf, visitorFrom } from "./supabase.ts";
 /** The connect step must finish within this long. */
 const CONNECT_MINUTES = 10;
 
-const confirmBody = z.object({ startsAt: z.iso.datetime().optional() }) satisfies z.ZodType<ConfirmRequest>;
+const confirmBody = z.object({ startsAt: z.iso.datetime().optional(), endsAt: z.iso.datetime().optional() }) satisfies z.ZodType<ConfirmRequest>;
+const teamDetailsBody = z.object({ details: detailsSchema }) satisfies z.ZodType<TeamDetailsRequest>;
 const rescheduleBody = z.object({ startsAt: z.iso.datetime(), endsAt: z.iso.datetime().optional() }) satisfies z.ZodType<RescheduleRequest>;
 const addMeetBody = z.object({ url: z.string().max(300).optional() }) satisfies z.ZodType<AddMeetRequest>;
 const sendCampaignBody = z.object({ at: z.iso.datetime().optional() }) satisfies z.ZodType<SendCampaignRequest>;
@@ -111,7 +114,8 @@ const allowedReturn = (env: BackendEnv, returnTo: string): string | null => {
  * changing a client's details and connecting Google Calendar are for owners only:
  * - `POST /admin/bookings`: a booking made for a client (paid to Siddhesh, free, or a payment link)
  * - `GET /admin/times?service=<slug>`: open times for booking a consultation (no minimum notice)
- * - `POST /admin/bookings/:id/confirm` (optionally `{ startsAt }`: confirm at another time)
+ * - `POST /admin/bookings/:id/confirm` (optionally `{ startsAt, endsAt }`: confirm at another time or length)
+ * - `POST /admin/bookings/:id/details` (`{ details }`): correct or add what the client shared
  * - `POST /admin/bookings/:id/reschedule` (`{ startsAt, endsAt? }`: move a confirmed session to any time, or change its length)
  * - `GET /admin/bookings/:id/times`: open times the booking can move to
  * - `POST /admin/bookings/:id/decline` (a confirmed session: owners only)
@@ -162,8 +166,16 @@ export const ownerRoutes = (env: BackendEnv, fetcher: Fetch, service: BookingSer
     if (!UUID.test(id)) return c.json(failure("not_found", "No such booking."), 404);
     const body = confirmBody.safeParse(await c.req.json().catch(() => ({})));
     if (!body.success) return c.json(failure("bad_request", "That time isn't valid."), 400);
-    const { booking, calendar } = await service.confirm(id, body.data.startsAt);
+    const { booking, calendar } = await service.confirm(id, body.data.startsAt, body.data.endsAt);
     return c.json({ ok: true, booking, calendar } satisfies OwnerActionResponse);
+  });
+
+  app.post("/bookings/:id/details", async (c) => {
+    const id = c.req.param("id");
+    if (!UUID.test(id)) return c.json(failure("not_found", "No such booking."), 404);
+    const body = teamDetailsBody.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json(failure("bad_request", "Some details aren't valid."), 400);
+    return c.json({ ok: true, booking: await service.updateDetailsByTeam(id, body.data.details) } satisfies BookingResponse);
   });
 
   app.post("/bookings/:id/reschedule", async (c) => {

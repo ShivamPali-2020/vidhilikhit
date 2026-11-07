@@ -168,7 +168,7 @@ describe("availability saved in the dashboard", () => {
     expect(await errorCode(response)).toBe("slot_taken");
   });
 
-  it("lets the owner move a session past the booking window, but not into time off", async () => {
+  it("offers the owner times past the booking window, not in time off, yet confirms at any time he chooses", async () => {
     save({ hours: [[], [["10:00", "13:00"]], [["10:00", "13:00"]], [], [], [], []] });
     world.tables.time_off!.push({ id: "off-2", starts_at: "2026-11-09T18:30:00Z", ends_at: "2026-11-10T18:30:00Z", all_day: true, note: "" });
     const id = await bookAndPay();
@@ -176,8 +176,8 @@ describe("availability saved in the dashboard", () => {
     expect(owner).toHaveLength(61);
     expect(owner.find((day) => day.date === "2026-11-10")!.slots).toEqual([]); // away all day
     expect(owner.find((day) => day.date === "2026-12-01")!.slots).toContain("2026-12-01T04:30:00.000Z");
-    const move = await post(`/admin/bookings/${id}/confirm`, { startsAt: "2026-11-10T04:30:00.000Z" }, "owner-token");
-    expect(await errorCode(move)).toBe("time_unavailable");
+    const move = (await (await post(`/admin/bookings/${id}/confirm`, { startsAt: "2026-11-10T04:30:00.000Z" }, "owner-token")).json()) as OwnerActionResponse;
+    expect(move.booking).toMatchObject({ status: "confirmed", startsAt: "2026-11-10T04:30:00.000Z" }); // he chose it, away or not
   });
 });
 
@@ -496,14 +496,15 @@ describe("the owner", () => {
 
     const taken = await post(`/admin/bookings/${second}/confirm`, { startsAt: TUESDAY_10 }, "owner-token");
     expect(await errorCode(taken)).toBe("time_taken");
-    const offGrid = await post(`/admin/bookings/${second}/confirm`, { startsAt: "2026-11-03T06:40:00.000Z" }, "owner-token");
-    expect(await errorCode(offGrid)).toBe("time_unavailable");
+    expect(await errorCode(await post(`/admin/bookings/${second}/confirm`, { startsAt: "2026-11-02T01:00:00.000Z" }, "owner-token"))).toBe("in_past");
+    expect(await errorCode(await post(`/admin/bookings/${second}/confirm`, { startsAt: "2026-11-03T06:40:00.000Z", endsAt: "2026-11-03T06:42:00.000Z" }, "owner-token"))).toBe("bad_length");
     expect(world.razorpay.filter((call) => call.path.endsWith("/capture"))).toHaveLength(1);
 
-    const noon = "2026-11-03T06:30:00.000Z";
-    const body = (await (await post(`/admin/bookings/${second}/confirm`, { startsAt: noon }, "owner-token")).json()) as OwnerActionResponse;
-    expect(body.booking).toMatchObject({ status: "confirmed", startsAt: noon, endsAt: "2026-11-03T06:55:00.000Z" });
-    expect(world.google.filter((call) => call.url.includes("/events?")).at(-1)?.body).toMatchObject({ start: { dateTime: noon } });
+    // 12:10 pm isn't on the 30-minute grid, and 45 minutes isn't its length: Siddhesh may choose both.
+    const tenPast = "2026-11-03T06:40:00.000Z";
+    const body = (await (await post(`/admin/bookings/${second}/confirm`, { startsAt: tenPast, endsAt: "2026-11-03T07:25:00.000Z" }, "owner-token")).json()) as OwnerActionResponse;
+    expect(body.booking).toMatchObject({ status: "confirmed", startsAt: tenPast, endsAt: "2026-11-03T07:25:00.000Z" });
+    expect(world.google.filter((call) => call.url.includes("/events?")).at(-1)?.body).toMatchObject({ start: { dateTime: tenPast }, end: { dateTime: "2026-11-03T07:25:00.000Z" } });
     expect(world.emails.at(-1)).toMatchObject({ to: "ravi@example.com", key: `confirmed-${second}` });
     expect(world.emails.at(-1)?.html).toContain("you first asked for");
     expect(world.tables.booking_events!.at(-1)).toMatchObject({ kind: "confirmed_new_time", note: TUESDAY_10 });
@@ -972,6 +973,27 @@ describe("the client changes their details", () => {
     expect((await post(`/bookings/${id}/details`, { ...changed, phone: "98111" }, "client-token")).status).toBe(400);
     clock = Date.parse(TUESDAY_10) + 1;
     expect(await errorCode(await post(`/bookings/${id}/details`, changed, "client-token"))).toBe("cannot_edit");
+  });
+});
+
+describe("the team changes what a client shared", () => {
+  it("on any booking, taking what they have, noted in the history, nobody emailed", async () => {
+    const id = await bookAndPay("client-token");
+    const team = (details: object, token = "team-token") => post(`/admin/bookings/${id}/details`, { details }, token);
+    expect((await team({ question: "x" }, "client-token")).status).toBe(403);
+    expect((await team({ birth: { ...birth, date: "15-08-1994" } })).status).toBe(400);
+
+    const sent = world.emails.length;
+    const body = (await (await team({ birth: { ...birth, time: "06:50" }, question: "Told on the phone: also ask about March." })).json()) as BookingResponse;
+    expect(body.booking.id).toBe(id);
+    expect(bookingRow(id).details).toMatchObject({ birth: { time: "06:50" }, question: "Told on the phone: also ask about March." });
+    expect(world.tables.booking_events!.at(-1)).toMatchObject({ booking_id: id, kind: "details_changed_by_team" });
+    expect(world.emails).toHaveLength(sent);
+
+    // Missing parts are allowed (like New booking), and a finished session can still be corrected.
+    clock = Date.parse(TUESDAY_10) + 2 * HOUR;
+    expect((await team({ question: "Only the question now." }, "owner-token")).status).toBe(200);
+    expect(bookingRow(id).details).toEqual({ question: "Only the question now." });
   });
 });
 

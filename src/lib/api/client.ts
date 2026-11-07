@@ -41,6 +41,7 @@ import type {
   PushUnsubscribeRequest,
   RefundRequest,
   ShareNotesResponse,
+  TeamDetailsRequest,
   UpdateClientRequest,
   UpdateClientResponse,
   UpdateBookingDetailsRequest,
@@ -117,9 +118,11 @@ export const api = {
   /** Cancels the visitor's own booking (released or refunded under the policy). */
   cancelBooking: (id: string, token: string) => post<CancelBookingResponse>(`/bookings/${encodeURIComponent(id)}/cancel`, {}, token),
 
-  /** Owner: confirms a request (charges it, adds the Meet event), at its own time or at `startsAt`. */
-  confirmBooking: (id: string, token: string, startsAt?: string) =>
-    post<OwnerActionResponse>(`/admin/bookings/${encodeURIComponent(id)}/confirm`, startsAt ? { startsAt } : {}, token),
+  /** Owner: confirms a request (charges it, adds the Meet event), at its own time or at `startsAt` (until `endsAt`, for another length). */
+  confirmBooking: (id: string, token: string, startsAt?: string, endsAt?: string) =>
+    post<OwnerActionResponse>(`/admin/bookings/${encodeURIComponent(id)}/confirm`, { ...(startsAt ? { startsAt } : {}), ...(endsAt ? { endsAt } : {}) }, token),
+  /** Owners and the team: correct or add what the client shared (nothing required; nobody emailed). */
+  updateDetailsByTeam: (id: string, body: TeamDetailsRequest, token: string) => post<BookingResponse>(`/admin/bookings/${encodeURIComponent(id)}/details`, body, token),
   /** Owner: moves a confirmed session to another time (the client is emailed), or changes its length (`endsAt`). */
   rescheduleBooking: (id: string, startsAt: string, token: string, endsAt?: string) =>
     post<OwnerActionResponse>(`/admin/bookings/${encodeURIComponent(id)}/reschedule`, endsAt ? { startsAt, endsAt } : { startsAt }, token),

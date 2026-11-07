@@ -8,11 +8,10 @@ import { answersFrom, ComboFields, type ComboDraft } from "@/components/common/c
 import { PhoneField } from "@/components/common/form/PhoneField";
 import { fieldClass, hintClass, labelClass } from "@/components/common/form/styles";
 import { loadBookingDetails } from "@/lib/account/account-data";
-import { api } from "@/lib/api/client";
 import { checkAnswers, type ComboSnapshot } from "@/lib/combos/combo";
 import { completePhone, emptyPhone, phoneDraft } from "@/lib/phone/phone";
 import { cn } from "@/lib/utils/cn";
-import type { AccountContent, BookingAsks, BookingDetailsInput, Locale, PhoneDraft, PublicBooking, UiDictionary } from "@/types";
+import type { AccountContent, BookingAsks, BookingDetailsInput, Locale, PhoneDraft, UiDictionary } from "@/types";
 
 type EditBookingDetailsProps = {
   bookingId: string;
@@ -20,9 +19,15 @@ type EditBookingDetailsProps = {
   formLabels: UiDictionary["tools"]["form"];
   phoneLabels: UiDictionary["phone"];
   locale: Locale;
-  token: string;
-  onSaved: (booking: PublicBooking) => void;
+  /** Saves what was changed (it throws when the backend refuses). */
+  onSubmit: (body: { details: BookingDetailsInput; phone: string }) => Promise<void>;
   onClose: () => void;
+  /**
+   * The dashboard's editor: the consultation's own form (`asks`), nothing
+   * required (like New booking), and no WhatsApp number (owners change
+   * contact details on the client's page).
+   */
+  team?: { asks: BookingAsks };
 };
 
 type Draft = {
@@ -44,8 +49,8 @@ const textareaClass = cn(fieldClass, "min-h-24 resize-y leading-relaxed");
 const asksOf = (details: BookingDetailsInput): BookingAsks =>
   details.partner ? "couple" : details.birth ? "birth" : details.address ? "property" : "question";
 
-const draftOf = (details: BookingDetailsInput, phone: string, combo: ComboSnapshot | null): Draft => ({
-  asks: asksOf(details),
+const draftOf = (details: BookingDetailsInput, phone: string, combo: ComboSnapshot | null, asks?: BookingAsks): Draft => ({
+  asks: asks ?? asksOf(details),
   birth: details.birth ? { ...details.birth } : emptyBirth(),
   partner: details.partner ? { ...details.partner } : emptyBirth(),
   address: details.address ?? "",
@@ -55,15 +60,23 @@ const draftOf = (details: BookingDetailsInput, phone: string, combo: ComboSnapsh
   answers: combo ? ((details.answers ?? {}) as ComboDraft) : {},
 });
 
-/** The draft as the booking's details, or null while something it needs is missing. */
-const detailsOf = (draft: Draft): BookingDetailsInput | null => {
+/** Birth details started but not finished (the team may leave them empty, not half done). */
+const halfBirth = (draft: BirthDraft) => !completeBirth(draft) && Boolean(draft.name.trim() || draft.date || draft.place);
+
+/** The draft as the booking's details, or null while something it needs is missing (`optional`: only what's half done). */
+const detailsOf = (draft: Draft, optional: boolean): BookingDetailsInput | null => {
   if (draft.combo) {
-    const checked = checkAnswers(draft.combo.form, answersFrom(draft.answers));
+    const checked = checkAnswers(draft.combo.form, answersFrom(draft.answers), { requireAll: !optional });
     return checked.ok ? { answers: checked.answers } : null;
   }
   const birth = completeBirth(draft.birth);
   const partner = completeBirth(draft.partner);
   const note = draft.question.trim() || undefined;
+  if (optional) {
+    if (halfBirth(draft.birth) || (draft.asks === "couple" && halfBirth(draft.partner))) return null;
+    const address = draft.asks === "property" ? draft.address.trim() || undefined : undefined;
+    return { ...(birth && draft.asks !== "property" && draft.asks !== "question" ? { birth } : {}), ...(partner && draft.asks === "couple" ? { partner } : {}), ...(address ? { address } : {}), ...(note ? { question: note } : {}) };
+  }
   switch (draft.asks) {
     case "birth":
       return birth ? { birth, question: note } : null;
@@ -82,9 +95,10 @@ const detailsOf = (draft: Draft): BookingDetailsInput | null => {
  * question; a combo's own questions), anything else for Siddhesh, and the
  * WhatsApp number. Saving
  * tells Siddhesh (an email, and a note on the booking). The time changes
- * through WhatsApp, as before.
+ * through WhatsApp, as before. The dashboard uses it too (`team`), to
+ * correct or add what a client shared.
  */
-export function EditBookingDetails({ bookingId, content, formLabels, phoneLabels, locale, token, onSaved, onClose }: EditBookingDetailsProps) {
+export function EditBookingDetails({ bookingId, content, formLabels, phoneLabels, locale, onSubmit, onClose, team }: EditBookingDetailsProps) {
   const ids = { address: useId(), question: useId(), phone: useId() };
   const [draft, setDraft] = useState<Draft | null>(null);
   const [failed, setFailed] = useState(false);
@@ -95,13 +109,13 @@ export function EditBookingDetails({ bookingId, content, formLabels, phoneLabels
   useEffect(() => {
     let active = true;
     loadBookingDetails(bookingId).then(
-      ({ details, phone, combo }) => active && setDraft(draftOf(details, phone, combo)),
+      ({ details, phone, combo }) => active && setDraft(draftOf(details, phone, combo, team?.asks)),
       () => active && setFailed(true),
     );
     return () => {
       active = false;
     };
-  }, [bookingId]);
+  }, [bookingId, team?.asks]);
 
   if (failed) {
     return (
@@ -123,18 +137,20 @@ export function EditBookingDetails({ bookingId, content, formLabels, phoneLabels
     setDraft({ ...draft, ...change });
     setProblem(false);
   };
-  const details = detailsOf(draft);
-  const phone = completePhone(draft.phone);
+  const details = detailsOf(draft, Boolean(team));
+  // The team's editor leaves the number as it is.
+  const phone = team ? "" : completePhone(draft.phone);
+  // What's shown as missing: everything the form needs, or for the team only what's half done.
+  const birthErrors = (value: BirthDraft) => tried && (!team || halfBirth(value));
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
     setTried(true);
-    if (!details || !phone) return;
+    if (!details || (!team && !phone)) return;
     setBusy(true);
     setProblem(false);
     try {
-      const result = await api.updateBookingDetails(bookingId, { details, phone }, token);
-      onSaved(result.booking);
+      await onSubmit({ details, phone: phone ?? "" });
     } catch {
       setProblem(true);
     } finally {
@@ -147,8 +163,8 @@ export function EditBookingDetails({ bookingId, content, formLabels, phoneLabels
       <label htmlFor={id} className={labelClass}>
         {label}
       </label>
-      <textarea id={id} value={value} onChange={(event) => onChange(event.target.value)} maxLength={max} rows={3} aria-invalid={(tried && required && !value.trim()) || undefined} className={textareaClass} />
-      {tried && required && !value.trim() ? <p className={errorClass}>{content.required}</p> : null}
+      <textarea id={id} value={value} onChange={(event) => onChange(event.target.value)} maxLength={max} rows={3} aria-invalid={(tried && required && !team && !value.trim()) || undefined} className={textareaClass} />
+      {tried && required && !team && !value.trim() ? <p className={errorClass}>{content.required}</p> : null}
     </div>
   );
 
@@ -167,9 +183,10 @@ export function EditBookingDetails({ bookingId, content, formLabels, phoneLabels
           labels={{ form: formLabels, required: content.required, optional: content.optional, filled: content.filled }}
           locale={locale}
           showErrors={tried}
+          allOptional={Boolean(team)}
         />
       ) : null}
-      {draft.combo ? null : draft.asks === "birth" ? <BirthFields value={draft.birth} onChange={(birth) => set({ birth })} labels={formLabels} locale={locale} showErrors={tried} /> : null}
+      {draft.combo ? null : draft.asks === "birth" ? <BirthFields value={draft.birth} onChange={(birth) => set({ birth })} labels={formLabels} locale={locale} showErrors={birthErrors(draft.birth)} /> : null}
       {draft.asks === "couple"
         ? (
             [
@@ -179,19 +196,21 @@ export function EditBookingDetails({ bookingId, content, formLabels, phoneLabels
           ).map(([label, value, onChange]) => (
             <fieldset key={label} className="min-w-0 rounded-2xl border border-border p-4">
               <legend className="px-1 font-display font-semibold text-fg">{label}</legend>
-              <BirthFields value={value} onChange={onChange} labels={formLabels} locale={locale} showErrors={tried} compact />
+              <BirthFields value={value} onChange={onChange} labels={formLabels} locale={locale} showErrors={birthErrors(value)} compact />
             </fieldset>
           ))
         : null}
       {draft.asks === "property" ? textField(ids.address, content.address, draft.address, (address) => set({ address }), true, 500) : null}
       {draft.combo ? null : textField(ids.question, draft.asks === "question" ? content.question : content.note, draft.question, (question) => set({ question }), draft.asks === "question", 1000)}
 
-      <div>
-        <label htmlFor={ids.phone} className={labelClass}>
-          {content.phone}
-        </label>
-        <PhoneField id={ids.phone} value={draft.phone} onChange={(value) => set({ phone: value })} labels={phoneLabels} locale={locale} showErrors={tried} />
-      </div>
+      {team ? null : (
+        <div>
+          <label htmlFor={ids.phone} className={labelClass}>
+            {content.phone}
+          </label>
+          <PhoneField id={ids.phone} value={draft.phone} onChange={(value) => set({ phone: value })} labels={phoneLabels} locale={locale} showErrors={tried} />
+        </div>
+      )}
 
       {problem ? (
         <p role="alert" className="text-sm text-red-700 dark:text-red-300">

@@ -47,7 +47,7 @@ Built in Phase 4. Design notes: `docs/PLAN.md` §8. The backend side is in `docs
    - a three-step timeline;
    - Join Meet and Add to Google Calendar once confirmed;
    - links to the account and to WhatsApp.
-4. **Siddhesh confirms** in the dashboard (`/dashboard/`, `docs/dashboard/SKILL.md`), at the asked time or **at another time** agreed with the client by phone or WhatsApp ("Confirm at another time"). A time already confirmed for someone else is refused before anything is charged. Then the payment is captured (charged), and:
+4. **Siddhesh confirms** in the dashboard (`/dashboard/`, `docs/dashboard/SKILL.md`), at the asked time or **at another time** agreed with the client by phone or WhatsApp ("Confirm at another time": an open time, or any time and length he chooses). A time already confirmed for someone else is refused before anything is charged. Then the payment is captured (charged), and:
    - a Google Calendar event with a Meet link is made on the connected account, and Google emails the client the invitation;
    - the client gets "Confirmed" with the Meet link (and, when moved, the time they first asked for).
    - Without a Google connection it is still confirmed without a link ("Siddhesh will send you the meeting link"); the booking's page then offers **Add Google Meet** (once the calendar is connected) or **Paste a link** (`POST /admin/bookings/:id/meet`), and the client is emailed "Your meeting link" at once (`meetLinkEmail`, history `meet_added`).

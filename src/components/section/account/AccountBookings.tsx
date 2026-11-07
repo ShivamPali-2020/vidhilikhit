@@ -270,9 +270,9 @@ export function AccountBookings({ bookings, content, serviceNames, locale, now, 
                     formLabels={formLabels}
                     phoneLabels={phoneLabels}
                     locale={locale}
-                    token={token}
                     onClose={() => setEditing(null)}
-                    onSaved={(updated) => {
+                    onSubmit={async (body) => {
+                      const updated = (await api.updateBookingDetails(booking.id, body, token)).booking;
                       setEditing(null);
                       onChange(merged(booking, updated));
                       setNotice({ id: booking.id, text: content.edit.saved, error: false });

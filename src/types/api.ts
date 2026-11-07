@@ -299,9 +299,19 @@ export type AddMeetRequest = {
   url?: string;
 };
 
-/** Body of `POST /api/admin/bookings/:id/confirm`: optionally a different start (confirming at another time). */
+/**
+ * Body of `POST /api/admin/bookings/:id/confirm`: optionally a different
+ * start (confirming at another time: any time that doesn't clash with a
+ * confirmed session) and end (another length).
+ */
 export type ConfirmRequest = {
   startsAt?: string;
+  endsAt?: string;
+};
+
+/** Body of `POST /api/admin/bookings/:id/details`: what the client shared, corrected or added by the team (missing parts allowed). */
+export type TeamDetailsRequest = {
+  details: BookingDetailsInput;
 };
 
 /**
