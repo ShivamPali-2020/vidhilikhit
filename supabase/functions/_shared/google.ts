@@ -210,6 +210,9 @@ export const createGoogle = (env: BackendEnv, fetcher: Fetch, db: Db) => {
         // Another account: start reading its changes afresh, and let the sweep make the waiting requests' grey events there.
         await db.upsert("calendar_settings", { id: true, sync_token: null, synced_at: null, sync_error: null });
         await db.update("bookings?status=eq.awaiting_approval&request_event_id=not.is.null", { request_event_id: null });
+      } else {
+        // The same account again: an old reading error no longer stands.
+        await db.upsert("calendar_settings", { id: true, sync_error: null });
       }
       await db.upsert("google_connection", {
         id: true,
@@ -222,9 +225,21 @@ export const createGoogle = (env: BackendEnv, fetcher: Fetch, db: Db) => {
       return { email };
     },
 
-    /** Removes the connection (and asks Google to forget the token). */
+    /**
+     * Removes the connection (and asks Google to forget the token). The
+     * waiting requests' grey events go with the account (the sweep makes them
+     * again in the next one), and the next account's changes are read afresh.
+     */
     disconnect: async () => {
       const row = await connection();
+      if (row) {
+        const waiting = await db.select<{ request_event_id: string }>("bookings?select=request_event_id&status=eq.awaiting_approval&request_event_id=not.is.null");
+        for (const booking of waiting) {
+          await calendar(`/calendars/primary/events/${encodeURIComponent(booking.request_event_id)}?sendUpdates=none`, { method: "DELETE" }).catch(() => undefined);
+        }
+        await db.update("bookings?status=eq.awaiting_approval&request_event_id=not.is.null", { request_event_id: null });
+        await db.upsert("calendar_settings", { id: true, sync_token: null, synced_at: null, sync_error: null });
+      }
       await db.remove("google_connection?id=eq.true");
       cachedAccess = null;
       if (row) {

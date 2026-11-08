@@ -1461,6 +1461,26 @@ describe("Google Calendar sync", () => {
     expect(world.tables.calendar_settings![0]!.sync_token).toMatch(/^sync-/);
   });
 
+  it("starts afresh when the account is disconnected first and another connected", async () => {
+    world.tables.google_connection!.push({ id: true, email: "old@gmail.com", refresh_token: await encryptText(TOKEN_KEY, "refresh"), connected_at: "x" });
+    settingsRow({ sync_token: "old-account", sync_error: "Google token request failed: invalid_client" });
+    const id = await bookAndPay();
+    expect(bookingRow(id).request_event_id).toBeTruthy();
+    expect(ownEvents("request")).toHaveLength(1);
+
+    expect((await post("/admin/google/disconnect", {}, "owner-token")).status).toBe(200);
+    expect(ownEvents("request")).toHaveLength(0); // its grey event left the old calendar
+    expect(bookingRow(id).request_event_id).toBeNull();
+    expect(world.tables.calendar_settings![0]).toMatchObject({ sync_token: null, sync_error: null });
+
+    const start = (await (await post("/admin/google/connect", { returnTo: "http://localhost:3000/dashboard/" }, "owner-token")).json()) as GoogleConnectResponse;
+    const state = new URL(start.url).searchParams.get("state") ?? "";
+    await app.request(`/api/google/callback?code=abc&state=${encodeURIComponent(state)}`);
+    await sweep();
+    expect(bookingRow(id).request_event_id).toBeTruthy(); // made again in the new calendar
+    expect(world.tables.calendar_settings![0]!.sync_token).toMatch(/^sync-/);
+  });
+
   it("adds missing grey events in the sweep and removes them when a request is declined", async () => {
     const id = await bookAndPay(); // Google not connected yet
     expect(bookingRow(id).request_event_id ?? null).toBeNull();
