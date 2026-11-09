@@ -15,7 +15,7 @@ Two environments, each with its own everything. Nothing is shared but the code.
 | Payments | Cashfree **sandbox** | Cashfree **production** (Siddhesh's account) |
 | Email | Brevo test account (the Yahoo sender) | Brevo account of booking.vidhilikhit@gmail.com, `no-reply@vidhilikhit.in` |
 | Google | Sign-in and calendar clients pointing at the test project; a test calendar | Clients pointing at the production project; booking.vidhilikhit@gmail.com's calendar |
-| Deploys | Website: Cloudflare builds every push. Function: `npm run functions:deploy` by hand | Website: Cloudflare builds `production`. Function: the pipeline. Migrations: the pipeline's button |
+| Deploys | Website: Cloudflare builds every push. Function: `npm run functions:deploy` by hand | Everything by the pipeline when a release is merged: backup, migrations, function, website (Cloudflare builds branch `live`), health check |
 
 Code: GitHub `ShivamPali-2020/vidhilikhit` (private). Everything is on free plans (docs/PLAN.md §17): Supabase allows two free projects, Workers Builds 3,000 build minutes a month, GitHub Actions 2,000 minutes a month for a private repo.
 
@@ -31,10 +31,10 @@ Code: GitHub `ShivamPali-2020/vidhilikhit` (private). Everything is on free plan
 
 **A release:**
 1. `npm run check` passes and the change works on the test site (with its migrations applied to test).
-2. If the release has new migrations (`supabase/migrations/` changed since the last release): take a production backup ("Keeping them apart" above), then Actions → **Production database** → Run workflow, branch `master`, type `apply`. Database first, always: the new code expects the new columns, and the old code works with them.
-3. Open a pull request `master` → `production`. The **Production** checks run: `npm run check`, and "Production database is up to date" (fails while a migration isn't applied: step 2).
-4. Merge. The pipeline deploys the `api` function to production, and Cloudflare builds and deploys the website (about 3 minutes).
-5. Tag it: `git tag v1.0.0 production && git push origin v1.0.0`. To go back, open a pull request that reverts the merge (`git revert -m 1 <merge commit>`); a migration is never rolled back, only followed by a new one.
+2. Open a pull request `master` → `production`. The **Production** checks run: `npm run check`, and "Migrations in this release", which lists the migrations the merge will apply and warns on any line that drops, deletes or renames. Read those warnings: a migration must keep working with the code that's live (add first, remove in a later release).
+3. Merge. The pipeline (about 10 minutes), each step only if the one before passed: an encrypted backup → the migrations → the `api` function → the website (it pushes the commit to `live`; Cloudflare builds it, about 3 minutes) → the health check (the API's `/health`; the site built from this commit, as production, against the production Supabase; `/en/`, `/hi/`, `/mr/`, `/en/services/`, `robots.txt`, `sitemap.xml`). Database first, always: the new code expects the new columns, and the old code works with them.
+4. GitHub emails the result (GitHub → Settings → Notifications → Actions: Email on, "Only notify for failed workflows" off, to hear about successes too). A failed step stops the rest; see Backups and rollback.
+5. Tag it: `git tag v1.0.0 production && git push origin v1.0.0`.
 
 **A hotfix during the freeze:** fix on `master`, check it on the test site, release as above.
 
@@ -43,15 +43,27 @@ Code: GitHub `ShivamPali-2020/vidhilikhit` (private). Everything is on free plan
 | Workflow | When | What |
 |---|---|---|
 | `.github/workflows/check.yml` | push to `master`, pull requests (not into `production`) | `npm run check` |
-| `.github/workflows/production.yml` | pull request into `production`; push to `production` | `npm run check`; the production database has every migration in the branch (none missing, none extra); on push, `supabase functions deploy api` to production |
-| `.github/workflows/production-database.yml` | by hand, typing `apply` | `supabase db push` to production, with the migration list before and after |
+| `.github/workflows/production.yml` | pull request into `production`; push to `production` | `npm run check`; the migrations the release applies (`scripts/migration-status.mjs`; fails if production has one the branch doesn't); on push: backup, `supabase db push`, `supabase functions deploy api`, push to `live`, `scripts/health-check.mjs` |
+| `.github/workflows/production-backup.yml` | every night 02:00 IST (kept 30 days), each release (90 days), by hand | encrypted dump of production's roles, schema and data, as a run artifact |
 
 Repository → Settings → Secrets and variables → Actions:
 - secret `SUPABASE_ACCESS_TOKEN`: Supabase → Account → Access Tokens (name it "GitHub Actions").
 - secret `PROD_SUPABASE_DB_PASSWORD`: the production database password.
+- secret `PROD_BACKUP_PASSPHRASE`: a long random passphrase that encrypts the backups. Keep a copy in the password manager: without it no backup can be opened.
 - variable `PROD_SUPABASE_PROJECT_REF`: the production project's ref (not a secret).
+- variable `PROD_SITE_URL`: the site the health check opens: empty until the Worker has a domain, `https://new.vidhilikhit.in` for the rehearsal, then `https://vidhilikhit.in`.
 
-The website isn't deployed by Actions: Cloudflare's Workers Builds watches the branch, and the dashboard's Publish needs its deploy hook.
+Make the Supabase access token in the **production** Supabase account (booking.vidhilikhit@gmail.com), so it can reach production only, never test.
+
+**The `live` branch.** Cloudflare's Workers Builds builds `vidhilikhit-prod` from `live`, not from `production`: if it watched `production` it would build at the moment of the merge, before the migrations. The pipeline moves `live` (fast-forward only, so re-running an old run can't bring old code back) once the database and function are done, and the dashboard's Publish rebuilds `live` as it is (its deploy hook). Never push to `live` by hand.
+
+## Backups and rollback
+
+- **Backups:** Actions → a **Production backup** run (nightly or a release's) → Artifacts → download the `.tar.gz.enc`. Open it in your own terminal: `openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in <file> | tar -xz` (asks for the passphrase). It holds `roles.sql`, `schema.sql` and `data.sql`, with every client's details: keep it in `~/vidhilikhit-backups/`, never in the repo or chat. Artifacts count against GitHub's free 500 MB; the database is a few MB.
+- **Website:** Cloudflare → Workers & Pages → `vidhilikhit-prod` → Deployments → an earlier version → **Rollback**: instant, and the next release replaces it.
+- **Code (function and website):** a pull request into `production` that reverts the release (`git revert -m 1 <merge commit>` on a branch from `production`, then merge it back into `master` too). It runs the whole pipeline.
+- **Database:** a migration is never undone; a problem is fixed with a new migration in a release. Restoring a backup is the last resort, for lost data: into a new Supabase project (Supabase's guide "Restore from a dump": `roles.sql`, then `schema.sql`, then `data.sql` with `session_replication_role = replica`), never over the live one without a plan.
+- **A failed release** stops at the failed step and nothing after it runs: a failed backup or migration leaves the old function and site live (a migration that half-applied is rolled back by Postgres, each file runs in one transaction); a failed function deploy leaves the old site; a failed health check means everything is deployed, so look at what it names and roll back the website if clients are affected.
 
 ## Website (Cloudflare)
 
@@ -66,7 +78,7 @@ Cloudflare → Workers & Pages → the Worker → Settings → Builds → Connec
 
 | | `vidhilikhit` (test) | `vidhilikhit-prod` |
 |---|---|---|
-| Branch | `master` | `production` |
+| Branch | `master` | `live` (moved by the pipeline, see above) |
 | Build command | `npm run build` | `npm run build` |
 | Deploy command | `npx wrangler deploy` | `npx wrangler deploy --env production` |
 | Builds for non-production branches | off | **off** (else other branches build with production's variables) |
@@ -77,7 +89,7 @@ Cloudflare → Workers & Pages → the Worker → Settings → Builds → Connec
 ### Publishing from the dashboard (deploy hook)
 
 The dashboard's **Publish** makes saved drafts live and rebuilds the site with them (about two minutes; the dashboard follows `/build-info.json` until the new content is there). Per environment:
-1. Cloudflare → Workers & Pages → the Worker → Settings → Builds → **Deploy Hooks** → name "Dashboard publish", its branch (`master` / `production`) → Create, and copy the URL.
+1. Cloudflare → Workers & Pages → the Worker → Settings → Builds → **Deploy Hooks** → name "Dashboard publish", its branch (`master` / `live`) → Create, and copy the URL.
 2. That project's Supabase → Edge Functions → Secrets: `DEPLOY_HOOK_URL` = that URL (it's a secret: anyone with it can start builds).
 
 Without it, Publish still makes the content live for the backend (prices), and the dashboard says the site can't rebuild by itself; the next push to the branch picks the content up.
@@ -113,17 +125,24 @@ Use one Google account for the business, **booking.vidhilikhit@gmail.com**: 2-St
 1. **Branch:** `git switch -c production master && git push -u origin production`.
 2. **Supabase:** new project `vidhilikhit-prod`, region Mumbai, a strong database password kept in a password manager (it's `PROD_SUPABASE_DB_PASSWORD`). In the SQL Editor (a new `cron_secret`, not test's):
    `select vault.create_secret('<random>', 'cron_secret');` and `select vault.create_secret('https://<prod ref>.supabase.co', 'project_url');`
-3. **GitHub:** the secrets and variable under "The pipeline", then Actions → **Production database** → `apply` (every migration, on an empty database). Then the first owner, in the SQL Editor: `insert into public.admin_emails (email, is_owner) values ('<owner email>', true);` (docs/supabase/SKILL.md → Roles).
-4. **Domain on Cloudflare:** on 2026-11-07 vidhilikhit.in (registrar GoDaddy, renews 2027-03-23) already used Cloudflare's nameservers (`dax`/`diana.ns.cloudflare.com`) and showed only a parked page (`/lander`; the Wix site is gone; no MX records, a DMARC `p=quarantine` TXT). Make sure the domain is in **this** Cloudflare account (Websites list); if it's in another one (Siddhesh's), either add the developer as a member there or move it (Add a domain here, then change the nameservers at GoDaddy to the new pair). The Workers' custom domains need the domain in the same account as `vidhilikhit-prod`.
-5. **Brevo** (new account, booking.vidhilikhit@gmail.com): authenticate `vidhilikhit.in` (its TXT, DKIM CNAMEs and DMARC, now in Cloudflare DNS), sender `Vidhilikhit <no-reply@vidhilikhit.in>`, an SMTP key and an API key. Supabase (production) → Authentication: SMTP (docs/supabase/SKILL.md step 3), templates (step 4), email code (step 2), URL configuration: Site URL `https://vidhilikhit.in`, Redirect URLs `https://vidhilikhit.in/**`.
+3. **GitHub:** the secrets and `PROD_SUPABASE_PROJECT_REF` under "The pipeline" (`PROD_SITE_URL` stays empty), then the first release: a pull request `master` → `production`, merged. On the empty database it applies every migration, deploys the function and creates `live`; the health check opens only the API. Then the first owner, in the SQL Editor: `insert into public.admin_emails (email, is_owner) values ('<owner email>', true);` (docs/supabase/SKILL.md → Roles).
+4. **Domain on Cloudflare:** on 2026-11-07 vidhilikhit.in (registrar GoDaddy, renews 2027-03-23) used Cloudflare's nameservers (`dax`/`diana.ns.cloudflare.com`) in the developer's own Cloudflare account and showed only a parked page (`/lander`; the Wix site is gone; no MX records, a DMARC `p=quarantine` TXT). It moves to the production Cloudflare account (booking.vidhilikhit@gmail.com, Free plan), because the Workers' custom domains need the domain in the same account as `vidhilikhit-prod`:
+   - old account → the domain → DNS → Records → Export (keep the file);
+   - new account → Add a domain → `vidhilikhit.in` → Free → check the imported records against the export → note the two nameservers it gives;
+   - GoDaddy → the domain → Nameservers → Change → those two. When the new account says **Active** (minutes to a day), remove the domain from the old account. The parked page stays up meanwhile; test (workers.dev) isn't touched;
+   - SSL/TLS: Edge Certificates → Always Use HTTPS on, Minimum TLS 1.2, Automatic HTTPS Rewrites on (the certificate itself is free and automatic); DNS → Settings → DNSSEC on, then the DS record at GoDaddy. HSTS (6 months, no preload) only after launch is stable;
+   - members: add the developer's own account (Manage Account → Members).
+5. **Email:**
+   - Cloudflare → Email → Email Routing (free): `hello@vidhilikhit.in` → booking.vidhilikhit@gmail.com (verify the Gmail). It adds the MX records and an SPF TXT; a domain has one SPF record only, so anything Brevo asks to add to SPF goes into that same record.
+   - **Brevo** (new account, booking.vidhilikhit@gmail.com, free: 300 emails a day): authenticate `vidhilikhit.in` (its TXT, DKIM CNAMEs, DNS only, not proxied; keep the existing DMARC), sender `Vidhilikhit <no-reply@vidhilikhit.in>`, an SMTP key and an API key. Supabase (production) → Authentication: SMTP (docs/supabase/SKILL.md step 3), templates (step 4), email code (step 2), URL configuration: Site URL `https://vidhilikhit.in`, Redirect URLs `https://vidhilikhit.in/**`.
 6. **Google Cloud** (booking.vidhilikhit@gmail.com):
    - Sign-in: a project "Vidhilikhit Sign-in", OAuth Web client, JavaScript origin `https://vidhilikhit.in`, redirect `https://<prod ref>.supabase.co/auth/v1/callback`; Branding: home, privacy and terms on vidhilikhit.in, authorized domains `vidhilikhit.in` and `<prod ref>.supabase.co`; **In production**. Paste the ID and secret into Supabase → Authentication → Providers → Google.
    - Calendar: in the calendar project, a second Web client with redirect `https://<prod ref>.supabase.co/functions/v1/api/google/callback`; add `<prod ref>.supabase.co` and `vidhilikhit.in` to its authorized domains.
 7. **Function secrets** (one file outside the repo, `npx supabase secrets set --env-file … --project-ref <prod ref>`, then delete it): `ALLOWED_ORIGINS=https://vidhilikhit.in`, `SITE_URL=https://vidhilikhit.in`, `BREVO_API_KEY`, `EMAIL_FROM=Vidhilikhit <no-reply@vidhilikhit.in>`, optionally `MARKETING_FROM`, `PAYMENT_PROVIDER=cashfree`, `CASHFREE_CLIENT_ID`, `CASHFREE_CLIENT_SECRET`, `CASHFREE_ENV=production`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (the production calendar client), a new `GOOGLE_TOKEN_KEY` and `CRON_SECRET` (= the vault's `cron_secret`), `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` (`node scripts/vapid-keys.mjs prod`). `DEPLOY_HOOK_URL` after step 9.
 8. **Cashfree** (production): webhook `https://<prod ref>.supabase.co/functions/v1/api/webhooks/cashfree`, version **2025-01-01**, events payment success, failed, user dropped, refund (and auto refund); whitelist `vidhilikhit.in`.
-9. **Cloudflare Worker:** Workers & Pages → Create → Import a repository → this repo, name `vidhilikhit-prod`, the settings in the table above, the production build variables with `NEXT_PUBLIC_ONLINE_BOOKING=off` (`on` for the rehearsal's payment test). Then its deploy hook (branch `production`) → `DEPLOY_HOOK_URL` in production's secrets. Turn **off** "Block AI crawlers" for the domain.
-10. **Rehearsal on `new.vidhilikhit.in`:** merge the first release pull request (`master` → `production`). Worker `vidhilikhit-prod` → Settings → Domains & Routes → Add custom domain `new.vidhilikhit.in`. For the rehearsal only, add `https://new.vidhilikhit.in` to `ALLOWED_ORIGINS` (comma-separated), Supabase Redirect URLs (`https://new.vidhilikhit.in/**`), the sign-in client's JavaScript origins and Cashfree's whitelist. Siddhesh sets up the production dashboard there (owner, team, hours, prices, reviews, calendar); one real ₹1 payment (a private code that leaves ₹1), confirmed and then cancelled with a refund. Links in emails already point at vidhilikhit.in (`SITE_URL`), so they open the parked page until launch.
-11. **Launch:** add custom domains `vidhilikhit.in` and `www.vidhilikhit.in` to `vidhilikhit-prod` (they replace the parked page's records), a Redirect Rule `www.vidhilikhit.in/*` → `https://vidhilikhit.in/${1}` (301), `NEXT_PUBLIC_ONLINE_BOOKING=on` → Retry build. Then remove `new.vidhilikhit.in` everywhere step 10 added it.
+9. **Cloudflare Worker** (the production account): Workers & Pages → Create → Import a repository → this repo (authorise Cloudflare's GitHub app for it), name `vidhilikhit-prod`, branch `live`, the settings in the table above, the production build variables with `NEXT_PUBLIC_ONLINE_BOOKING=off` (`on` only once Cashfree's live keys work). Then its deploy hook (branch `live`) → `DEPLOY_HOOK_URL` in production's secrets. Turn **off** "Block AI crawlers" for the domain.
+10. **Rehearsal on `new.vidhilikhit.in`:** Worker `vidhilikhit-prod` → Settings → Domains & Routes → Add custom domain `new.vidhilikhit.in`; GitHub variable `PROD_SITE_URL` = `https://new.vidhilikhit.in`; Deployments → Retry build (or the next release). For the rehearsal only, add `https://new.vidhilikhit.in` to `ALLOWED_ORIGINS` (comma-separated), Supabase Redirect URLs (`https://new.vidhilikhit.in/**`), the sign-in client's JavaScript origins and Cashfree's whitelist. Siddhesh sets up the production dashboard there (owner, team, hours, prices, reviews, calendar); once Cashfree's live keys are in, one real ₹1 payment (a private code that leaves ₹1), confirmed and then cancelled with a refund. Links in emails already point at vidhilikhit.in (`SITE_URL`), so they open the parked page until launch.
+11. **Launch:** add custom domains `vidhilikhit.in` and `www.vidhilikhit.in` to `vidhilikhit-prod` (they replace the parked page's records), a Redirect Rule `www.vidhilikhit.in/*` → `https://vidhilikhit.in/${1}` (301), `PROD_SITE_URL` = `https://vidhilikhit.in`. Then remove `new.vidhilikhit.in` everywhere step 10 added it. Online booking stays `off` (WhatsApp booking) until Cashfree's KYC is approved and the ₹1 payment works; then `NEXT_PUBLIC_ONLINE_BOOKING=on` → Retry build.
 
 ## Go-live checklist
 
