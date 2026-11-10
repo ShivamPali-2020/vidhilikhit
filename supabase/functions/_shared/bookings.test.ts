@@ -715,6 +715,12 @@ describe("payment gateways", () => {
   it("turns payments off for a gateway it doesn't know, and refuses webhooks for one", async () => {
     const unknown = createApp({ ...env, paymentProvider: "paypal" }, world.fetcher, () => clock);
     expect((await unknown.request("/api/bookings/availability?service=career-consultation")).status).toBe(503);
+    const link = await unknown.request("/api/admin/bookings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer owner-token" },
+      body: JSON.stringify({ service: "career-consultation", startsAt: TUESDAY_10, locale: "en", contact: { name: "Asha Patil", email: "asha@example.com", phone: "+919876543210" }, details: {}, payment: { kind: "link", amountPaise: 219900, payBy: new Date(clock + 3 * HOUR).toISOString() }, notify: false }),
+    });
+    expect(link.status).toBe(503);
     expect((await post("/webhooks/paypal", "{}")).status).toBe(404);
   });
 });
