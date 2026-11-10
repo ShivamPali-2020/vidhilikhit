@@ -81,7 +81,7 @@ Secrets in use:
 - `EMAIL_FROM`: the sender, `Vidhilikhit <no-reply@vidhilikhit.in>` with Brevo (it must be a verified sender there); without it, Resend's test sender.
 - `MARKETING_FROM` (optional): the sender of marketing emails, e.g. `Siddhesh · Vidhilikhit <no-reply@vidhilikhit.in>` (a verified Brevo sender); without it, `EMAIL_FROM`.
 - `MARKETING_DAILY_LIMIT` (optional, default 200): marketing emails per India day at most, so Brevo's free 300 a day leaves room for booking emails; `0` stops them.
-- `PAYMENT_PROVIDER`: `cashfree` (the default) or `razorpay`: the gateway until an owner chooses one in Settings (`payment_settings`). Set both gateways' keys to switch freely; booking routes answer 503 when no gateway has its keys, and new orders when the chosen one doesn't.
+- `PAYMENT_PROVIDER`: `cashfree` (the default) or `razorpay`: the gateway until an owner chooses one in Settings (`payment_settings`). Set both gateways' keys to switch freely. When no gateway has its keys (or this names an unknown one), only new online bookings are off: availability, quote and order answer 503 `not_configured`, and so does a payment link from the dashboard; everything else (the status page, the dashboard's bookings made by hand, confirming, the sweep) works. New orders also answer 503 when the chosen gateway has no keys.
 - `CASHFREE_CLIENT_ID`, `CASHFREE_CLIENT_SECRET` (also checks Cashfree's webhook signature), `CASHFREE_ENV` (`sandbox` or `production`).
 - `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`: keep them while any Razorpay payment is still to confirm or refund.
 - `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`: the app's notification keys, made by `node scripts/vapid-keys.mjs` (docs/app/SKILL.md). Without them no notification is sent.

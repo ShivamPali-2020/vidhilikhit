@@ -654,7 +654,7 @@ export const dashboardSchema = z.object({
     working: text,
     missing: z.object({ name: text, email: text, phone: text, service: text, time: text, amount: text, payBy: text }),
     done: z.object({ confirmed: text, confirmedNoMeet: text, link: text }),
-    errors: z.object({ time_taken: text, in_past: text, bad_deadline: text, payment_unavailable: text, generic: text }),
+    errors: z.object({ time_taken: text, in_past: text, bad_deadline: text, payment_unavailable: text, not_configured: text, generic: text }),
     /** The client page's button. */
     forClient: text,
   }),

@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { useEffect, useEffectEvent, useState } from "react";
 import { Button, ButtonLink } from "@/components/common/Button";
+import { isFeatureOn } from "@/config/features.config";
 import { siteConfig } from "@/config/site.config";
 import { ApiError, api } from "@/lib/api/client";
 import { whatsappHref } from "@/lib/booking";
@@ -365,7 +366,7 @@ export function BookingStatusView({ content, serviceNames, locale }: BookingStat
 
         <div className="mt-7 flex flex-col gap-3 border-t border-border pt-6 sm:flex-row sm:flex-wrap">
           {closed ? (
-            <ButtonLink href={`/book/${booking.serviceSlug}/`} locale={locale}>
+            <ButtonLink href={isFeatureOn("booking") ? `/book/${booking.serviceSlug}/` : `/services/${booking.serviceSlug}/`} locale={locale}>
               {s.bookAgain}
             </ButtonLink>
           ) : null}

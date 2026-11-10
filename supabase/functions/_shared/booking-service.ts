@@ -217,7 +217,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
    * one it was made with (`gatewayOf`).
    */
   const payments = createPaymentProvider(env, fetcher, now);
-  /** A secret naming a gateway the backend doesn't know (a typo) turns payments off. */
+  /** A secret naming a gateway the backend doesn't know (a typo) turns online payments off. */
   const secretKnown = isProviderId(env.paymentProvider);
   /** One of each gateway, made once (Cashfree keeps its new orders' payment sessions); never the typo's stand-in. */
   const gateways = new Map<string, PaymentProvider>(secretKnown ? [[payments.id, payments]] : []);
@@ -1019,8 +1019,15 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
   };
 
   return {
-    /** Whether payments can be taken (secret key, a known `PAYMENT_PROVIDER`, and a gateway's keys set). */
-    ready: Boolean(env.supabaseUrl && env.supabaseSecretKey && secretKnown && PROVIDER_IDS.some((id) => gatewayById(id)?.configured)),
+    /**
+     * Whether bookings can be read and changed (the database's secret key).
+     * Everything but taking a new online payment works with it: the team's
+     * bookings made by hand, confirming, the status page and the sweep.
+     */
+    ready: Boolean(env.supabaseUrl && env.supabaseSecretKey),
+
+    /** Whether clients can book and pay online: a known `PAYMENT_PROVIDER` and a gateway's keys set. */
+    payable: Boolean(secretKnown && PROVIDER_IDS.some((id) => gatewayById(id)?.configured)),
 
     paymentGateways,
 

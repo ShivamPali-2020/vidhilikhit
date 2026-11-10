@@ -411,12 +411,11 @@ describe("campaigns with pictures and files", () => {
     expect(await response.json()).toMatchObject({ error: { code: "email_failed", message: "Resend: down (500)" } });
   });
 
-  it("work without the payment gateway's keys (bookings' actions don't)", async () => {
+  it("work without the payment gateway's keys", async () => {
     app = createApp(envWith({ RAZORPAY_KEY_ID: "", RAZORPAY_KEY_SECRET: "" }), world.fetcher, () => clock);
     const { id } = draft();
     expect((await post(`/admin/campaigns/${id}/test`, {}, "owner-token")).status).toBe(200);
     expect((await post(`/admin/campaigns/${id}/send`, {}, "owner-token")).status).toBe(200);
-    expect((await post(`/admin/bookings/${crypto.randomUUID()}/confirm`, {}, "owner-token")).status).toBe(503);
   });
 });
 

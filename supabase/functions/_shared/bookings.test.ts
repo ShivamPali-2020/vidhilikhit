@@ -24,25 +24,23 @@ import { signState } from "./google.ts";
 import { createWorld, SUPABASE } from "./test-fakes.ts";
 
 const TOKEN_KEY = btoa(String.fromCharCode(...new Uint8Array(32).fill(7)));
-const env = readEnv(
-  {
-    SUPABASE_URL: SUPABASE,
-    SUPABASE_PUBLISHABLE_KEYS: JSON.stringify({ default: "sb_publishable_test" }),
-    SUPABASE_SECRET_KEYS: JSON.stringify({ default: "sb_secret_test" }),
-    RAZORPAY_KEY_ID: "rzp_test_key",
-    RAZORPAY_KEY_SECRET: "razorpay-secret",
-    PAYMENT_PROVIDER: "razorpay",
-    RAZORPAY_WEBHOOK_SECRET: "webhook-secret",
-    GOOGLE_CLIENT_ID: "google-client",
-    GOOGLE_CLIENT_SECRET: "google-secret",
-    GOOGLE_TOKEN_KEY: TOKEN_KEY,
-    CRON_SECRET: "cron-secret",
-    RESEND_API_KEY: "re_test",
-    SITE_URL: "https://vidhilikhit.example",
-    ALLOWED_ORIGINS: "https://vidhilikhit.example,http://localhost:3000",
-  },
-  "node",
-);
+const vars = {
+  SUPABASE_URL: SUPABASE,
+  SUPABASE_PUBLISHABLE_KEYS: JSON.stringify({ default: "sb_publishable_test" }),
+  SUPABASE_SECRET_KEYS: JSON.stringify({ default: "sb_secret_test" }),
+  RAZORPAY_KEY_ID: "rzp_test_key",
+  RAZORPAY_KEY_SECRET: "razorpay-secret",
+  PAYMENT_PROVIDER: "razorpay",
+  RAZORPAY_WEBHOOK_SECRET: "webhook-secret",
+  GOOGLE_CLIENT_ID: "google-client",
+  GOOGLE_CLIENT_SECRET: "google-secret",
+  GOOGLE_TOKEN_KEY: TOKEN_KEY,
+  CRON_SECRET: "cron-secret",
+  RESEND_API_KEY: "re_test",
+  SITE_URL: "https://vidhilikhit.example",
+  ALLOWED_ORIGINS: "https://vidhilikhit.example,http://localhost:3000",
+};
+const env = readEnv(vars, "node");
 
 /** Monday 2 November 2026, 8 am IST. */
 let clock = Date.parse("2026-11-02T08:00:00+05:30");
@@ -1053,6 +1051,52 @@ describe("the sweep", () => {
     expect(bookingRow(held.bookingId).status).toBe("expired");
     expect(bookingRow(waiting).status).toBe("declined");
     expect(world.emails.at(-1)).toMatchObject({ to: "asha@example.com", key: `declined-${waiting}` });
+  });
+});
+
+describe("without a payment gateway's keys (booking on WhatsApp)", () => {
+  beforeEach(() => {
+    app = createApp(readEnv({ ...vars, RAZORPAY_KEY_ID: "", RAZORPAY_KEY_SECRET: "" }, "node"), world.fetcher, () => clock);
+  });
+  const handMade = (payment: CreateOwnerBookingRequest["payment"]): CreateOwnerBookingRequest => ({
+    service: "career-consultation",
+    startsAt: TUESDAY_10,
+    locale: "en",
+    contact: { name: "Asha Patil", email: "asha@example.com", phone: "+919876543210" },
+    details: {},
+    payment,
+    notify: true,
+  });
+
+  it("turns off only new online bookings", async () => {
+    for (const response of [
+      await app.request("/api/bookings/availability?service=career-consultation"),
+      await post("/bookings/quote", { service: "career-consultation" }),
+      await post("/bookings/order", order()),
+    ]) {
+      expect(response.status).toBe(503);
+      expect(await errorCode(response)).toBe("not_configured");
+    }
+  });
+
+  it("lets the team book by hand, and the status page, Google Calendar and the sweep work", async () => {
+    const made = await post("/admin/bookings", handMade({ kind: "outside", amountPaise: 150000 }), "owner-token");
+    expect(made.status).toBe(200);
+    const { booking } = (await made.json()) as CreateOwnerBookingResponse;
+    expect(bookingRow(booking.id)).toMatchObject({ status: "confirmed", paid_by: "outside" });
+    expect(world.emails.map((email) => email.key)).toEqual([`confirmed-${booking.id}`]);
+
+    expect((await app.request(`/api/bookings/${booking.id}`)).status).toBe(200);
+    expect((await post("/admin/google/connect", { returnTo: "http://localhost:3000/dashboard/" }, "owner-token")).status).toBe(200);
+    const sweep = await post("/cron/sweep", {}, undefined, { "x-cron-secret": "cron-secret" });
+    expect(sweep.status).toBe(200);
+  });
+
+  it("refuses a payment link", async () => {
+    const link = await post("/admin/bookings", handMade({ kind: "link", amountPaise: 219900, payBy: new Date(clock + 3 * HOUR).toISOString() }), "owner-token");
+    expect(link.status).toBe(503);
+    expect(await errorCode(link)).toBe("not_configured");
+    expect(world.tables.bookings).toHaveLength(0);
   });
 });
 
