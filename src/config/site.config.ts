@@ -20,7 +20,7 @@ export const baseSiteConfig = {
     phoneDisplay: "+91 83295 59951",
     phoneE164: "+918329559951",
     whatsapp: "918329559951",
-    email: "nakshatraastrology106@gmail.com",
+    email: "support@vidhilikhit.in",
     address: {
       street: "Mahaveer Ward",
       city: "Pusad",
