@@ -41,7 +41,7 @@ Built in Phase 4. Design notes: `docs/PLAN.md` §8. The backend side is in `docs
      | `capture_failed` | confirming couldn't charge it (note: why); the booking stays a request | Couldn't receive the payment, so the session wasn't confirmed |
      | `payment_released` | the gateway gave back a held payment that was never confirmed | Not confirmed, so the payment went back to the client |
      | `refund_failed` | a refund failed, at once or later by webhook | Refund failed |
-3. **Status page** (`/book/status/?id=…`): reads the booking by its long random id and refreshes every 6 s while waiting for Siddhesh. While the client's own payment is on its way (`held`), and after paying a payment link or a failed attempt there, **Checking your payment** takes the status card's place (above). A failed payment's line says why ("The payment didn't go through: …"). It shows:
+3. **Status page** (`/book/status/?id=…`, built with WhatsApp booking too, since the team's bookings made in the dashboard email it; its **Book again** goes to the consultation's page then): reads the booking by its long random id and refreshes every 6 s while waiting for Siddhesh. While the client's own payment is on its way (`held`), and after paying a payment link or a failed attempt there, **Checking your payment** takes the status card's place (above). A failed payment's line says why ("The payment didn't go through: …"). It shows:
    - the status card;
    - the details and payment line;
    - a three-step timeline;

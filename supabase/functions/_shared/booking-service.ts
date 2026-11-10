@@ -217,7 +217,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
    * one it was made with (`gatewayOf`).
    */
   const payments = createPaymentProvider(env, fetcher, now);
-  /** A secret naming a gateway the backend doesn't know (a typo) turns payments off. */
+  /** A secret naming a gateway the backend doesn't know (a typo) turns online payments off. */
   const secretKnown = isProviderId(env.paymentProvider);
   /** One of each gateway, made once (Cashfree keeps its new orders' payment sessions); never the typo's stand-in. */
   const gateways = new Map<string, PaymentProvider>(secretKnown ? [[payments.id, payments]] : []);
@@ -227,6 +227,8 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
     return known;
   };
   const gatewayOf = (payment: Pick<PaymentRow, "provider">): PaymentProvider => gatewayById(payment.provider) ?? payments;
+  /** Online payments are on (new online bookings and payment links): a known `PAYMENT_PROVIDER` and a gateway's keys set. */
+  const onlinePayments = secretKnown && PROVIDER_IDS.some((id) => gatewayById(id)?.configured);
   /** The gateway new orders use: an owner's choice in Settings (`payment_settings`), else the secret's. */
   const chosenGateway = async () => {
     // Unreadable (the table not made yet): the secret's gateway, so bookings never stop over it.
@@ -1019,8 +1021,15 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
   };
 
   return {
-    /** Whether payments can be taken (secret key, a known `PAYMENT_PROVIDER`, and a gateway's keys set). */
-    ready: Boolean(env.supabaseUrl && env.supabaseSecretKey && secretKnown && PROVIDER_IDS.some((id) => gatewayById(id)?.configured)),
+    /**
+     * Whether bookings can be read and changed (the database's secret key).
+     * Everything but taking a new online payment works with it: the team's
+     * bookings made by hand, confirming, the status page and the sweep.
+     */
+    ready: Boolean(env.supabaseUrl && env.supabaseSecretKey),
+
+    /** Whether clients can book and pay online: a known `PAYMENT_PROVIDER` and a gateway's keys set. */
+    payable: onlinePayments,
 
     paymentGateways,
 
@@ -1373,7 +1382,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       const link = input.payment.kind === "link" ? input.payment : null;
       const payBy = link ? Date.parse(link.payBy) : 0;
       const gateway = link ? (await chosenGateway()).gateway : payments;
-      if (link && !gateway.configured) throw new BookingProblem(503, "not_configured", "Online payments aren't set up yet.");
+      if (link && (!onlinePayments || !gateway.configured)) throw new BookingProblem(503, "not_configured", "Online payments aren't set up yet.");
       if (link && (!(payBy >= now() + 10 * MINUTE) || payBy > start)) {
         throw new BookingProblem(400, "bad_deadline", "The time to pay by must be at least 10 minutes away, and before the session.");
       }

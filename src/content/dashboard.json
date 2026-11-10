@@ -820,6 +820,7 @@
       "in_past": "That time has passed. Choose another.",
       "bad_deadline": "The pay-by time must be at least 10 minutes away, and before the session.",
       "payment_unavailable": "The payment gateway couldn't make the payment link. Try again, or mark it as paid.",
+      "not_configured": "Online payments aren't set up yet, so payment links can't be sent. Mark it as already paid or free.",
       "generic": "That didn't work. Please try again."
     },
     "forClient": "Book a session"
