@@ -100,6 +100,22 @@ describe("owner and team roles", () => {
       });
       expect((await t.db.query("select draft from public.site_content where key = 'pages'")).rows[0]).toEqual({ draft: { hidden: ["about"] } });
     });
+
+    it("leaves how clients book to the owners", async () => {
+      await t.asUser(team);
+      await expect(t.db.query(`insert into public.site_content (key, draft) values ('booking', '{"mode":"online"}')`)).rejects.toThrow(/row-level security/);
+      await t.asUser(owner);
+      await t.db.query(`insert into public.site_content (key, draft) values ('booking', '{"mode":"whatsapp"}')`);
+      await t.asUser(team);
+      await t.db.query(`update public.site_content set draft = '{"mode":"online"}' where key = 'booking'`);
+      await t.asOwner();
+      expect((await t.db.query("select draft from public.site_content where key = 'booking'")).rows[0]).toEqual({ draft: { mode: "whatsapp" } });
+      await t.asUser(owner);
+      await t.db.query(`update public.site_content set draft = '{"mode":"online"}' where key = 'booking'`);
+      await t.asOwner();
+      expect((await t.db.query("select draft from public.site_content where key = 'booking'")).rows[0]).toEqual({ draft: { mode: "online" } });
+      await expect(t.db.query(`insert into public.site_content (key, draft) values ('payments', '{}')`)).rejects.toThrow(/site_content_known_keys/);
+    });
   });
 
   describe("the team list", () => {

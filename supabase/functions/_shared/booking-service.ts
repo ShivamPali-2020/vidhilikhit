@@ -1031,6 +1031,9 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
     /** Whether clients can book and pay online: a known `PAYMENT_PROVIDER` and a gateway's keys set. */
     payable: onlinePayments,
 
+    /** How clients book, as published (Settings → How clients book): WhatsApp turns new online bookings off. */
+    bookingMode: content.bookingMode,
+
     paymentGateways,
 
     /** An owner chooses the gateway new orders use (only one whose keys are set). Orders made before keep theirs. */
@@ -1383,6 +1386,8 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       const payBy = link ? Date.parse(link.payBy) : 0;
       const gateway = link ? (await chosenGateway()).gateway : payments;
       if (link && (!onlinePayments || !gateway.configured)) throw new BookingProblem(503, "not_configured", "Online payments aren't set up yet.");
+      // Links already sent stay payable until their deadline; only new ones stop.
+      if (link && (await content.bookingMode()) === "whatsapp") throw new BookingProblem(409, "online_off", "Clients book on WhatsApp now, so payment links are off.");
       if (link && (!(payBy >= now() + 10 * MINUTE) || payBy > start)) {
         throw new BookingProblem(400, "bad_deadline", "The time to pay by must be at least 10 minutes away, and before the session.");
       }

@@ -6,6 +6,7 @@
  *                                 approved reviews under `reviews`
  *   src/generated/site.json       just the business details (small; client code imports it)
  *   src/generated/pages.json      which pages Siddhesh switched off (`{ hidden: [feature…] }`; client code imports it)
+ *   src/generated/booking.json    how clients book (`{ mode: "whatsapp" | "online" }`, or `{}` before an owner chooses)
  *   public/build-info.json        when this build ran, the content it holds, and (for the
  *                                 production pipeline's health check) its commit,
  *                                 environment and Supabase host, all public
@@ -26,6 +27,7 @@ const files = {
   published: join(root, "src/generated/published.json"),
   site: join(root, "src/generated/site.json"),
   pages: join(root, "src/generated/pages.json"),
+  booking: join(root, "src/generated/booking.json"),
   info: join(root, "public/build-info.json"),
 };
 
@@ -47,6 +49,7 @@ const ensure = () => {
   if (!existsSync(files.published)) write(files.published, {});
   if (!existsSync(files.site)) write(files.site, {});
   if (!existsSync(files.pages)) write(files.pages, {});
+  if (!existsSync(files.booking)) write(files.booking, {});
   if (!existsSync(files.info)) write(files.info, { builtAt: null, contentVersion: null });
 };
 
@@ -55,6 +58,7 @@ const fromSeed = (reason) => {
   write(files.published, {});
   write(files.site, {});
   write(files.pages, {});
+  write(files.booking, {});
   write(files.info, buildInfo(null));
 };
 
@@ -110,6 +114,7 @@ const pull = async () => {
   write(files.published, published);
   write(files.site, published.site ?? {});
   write(files.pages, published.pages ?? {});
+  write(files.booking, published.booking ?? {});
   write(files.info, buildInfo(versions.at(-1) ?? null));
   const reviewCount = Array.isArray(published.reviews) ? published.reviews.length : 0;
   console.log(`content: ${rows.length} published document${rows.length === 1 ? "" : "s"} (${rows.map((row) => row.key).join(", ") || "none"}), ${reviewCount} approved review${reviewCount === 1 ? "" : "s"}.`);
