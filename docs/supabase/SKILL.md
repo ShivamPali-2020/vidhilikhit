@@ -148,7 +148,7 @@ The `/account/` page shows the sign-in card when signed out and the account when
 
 ## Backups
 
-The free plan keeps no backups you can download, so take one before a migration that deletes anything (the owner, with the database password; Docker Desktop running):
+The free plan keeps no backups you can download. Production backs itself up (encrypted, every night and before each release: `docs/deployment/SKILL.md` → Backups and rollback). For test, take one before a migration that deletes anything (the owner, with the database password; Docker Desktop running):
 
 ```
 mkdir -p ~/vidhilikhit-backups/<date> && cd ~/vidhilikhit-backups/<date>
@@ -160,7 +160,7 @@ Keep them outside the repo (they hold clients' details). Nothing is kept in Stor
 
 ## Applying migrations
 
-Production gets them through the release pipeline (Actions → **Production database**, after a backup; `docs/deployment/SKILL.md` → Releasing). For the test project, the owner runs these in their own terminal (they need the database password, which is never shared):
+Production gets them by itself when a release is merged into `production` (the pipeline backs up first; `docs/deployment/SKILL.md` → Releasing). For the test project, the owner runs these in their own terminal (they need the database password, which is never shared):
 
 ```
 npx supabase link --project-ref jvafbdaadvygldiergic

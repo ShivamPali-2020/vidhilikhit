@@ -6,7 +6,9 @@
  *                                 approved reviews under `reviews`
  *   src/generated/site.json       just the business details (small; client code imports it)
  *   src/generated/pages.json      which pages Siddhesh switched off (`{ hidden: [feature…] }`; client code imports it)
- *   public/build-info.json        when this build ran and the content it holds
+ *   public/build-info.json        when this build ran, the content it holds, and (for the
+ *                                 production pipeline's health check) its commit,
+ *                                 environment and Supabase host, all public
  *
  *   node scripts/content.mjs pull     fetch (npm run build and dev run this first)
  *   node scripts/content.mjs ensure   only create empty files where missing (install, tests)
@@ -32,6 +34,15 @@ const write = (path, value) => {
   writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`);
 };
 
+// Workers Builds sets WORKERS_CI_COMMIT_SHA; locally there is none.
+const buildInfo = (contentVersion) => ({
+  builtAt: new Date().toISOString(),
+  contentVersion,
+  commit: process.env.WORKERS_CI_COMMIT_SHA ?? null,
+  siteEnv: process.env.NEXT_PUBLIC_SITE_ENV ?? null,
+  supabase: URL.parse(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "")?.host ?? null,
+});
+
 const ensure = () => {
   if (!existsSync(files.published)) write(files.published, {});
   if (!existsSync(files.site)) write(files.site, {});
@@ -44,7 +55,7 @@ const fromSeed = (reason) => {
   write(files.published, {});
   write(files.site, {});
   write(files.pages, {});
-  write(files.info, { builtAt: new Date().toISOString(), contentVersion: null });
+  write(files.info, buildInfo(null));
 };
 
 const pull = async () => {
@@ -99,7 +110,7 @@ const pull = async () => {
   write(files.published, published);
   write(files.site, published.site ?? {});
   write(files.pages, published.pages ?? {});
-  write(files.info, { builtAt: new Date().toISOString(), contentVersion: versions.at(-1) ?? null });
+  write(files.info, buildInfo(versions.at(-1) ?? null));
   const reviewCount = Array.isArray(published.reviews) ? published.reviews.length : 0;
   console.log(`content: ${rows.length} published document${rows.length === 1 ? "" : "s"} (${rows.map((row) => row.key).join(", ") || "none"}), ${reviewCount} approved review${reviewCount === 1 ? "" : "s"}.`);
 };

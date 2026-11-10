@@ -1,7 +1,7 @@
 // Cloudflare Workers that serve the built website (`out/`) as static files.
 // `name` must match the Worker in the Cloudflare dashboard. See docs/deployment/SKILL.md.
 // - `vidhilikhit` (the test site, branch `master`): `npx wrangler deploy`
-// - `vidhilikhit-prod` (vidhilikhit.in, branch `production`): `npx wrangler deploy --env production`
+// - `vidhilikhit-prod` (vidhilikhit.in, branch `live`, moved by the production pipeline): `npx wrangler deploy --env production`
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "vidhilikhit",
