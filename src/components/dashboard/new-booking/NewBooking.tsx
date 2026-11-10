@@ -11,6 +11,7 @@ import { Button } from "@/components/common/Button";
 import { PhoneField } from "@/components/common/form/PhoneField";
 import { fieldClass, hintClass, labelClass } from "@/components/common/form/styles";
 import { TimePicker } from "@/components/section/booking/TimePicker";
+import { isFeatureOn } from "@/config/features.config";
 import { useDebounced } from "@/hooks/use-debounced";
 import { looksLikeEmail } from "@/lib/account/auth";
 import { ApiError, api } from "@/lib/api/client";
@@ -550,7 +551,7 @@ export function NewBooking({ services, formLabels, comboLabels }: { services: Bo
           <Segmented
             label={t.payment.label}
             value={draft.kind}
-            options={(["outside", "free", "link"] as const).map((kind) => ({ value: kind, label: t.payment.kinds[kind] }))}
+            options={(isFeatureOn("booking") ? (["outside", "free", "link"] as const) : (["outside", "free"] as const)).map((kind) => ({ value: kind, label: t.payment.kinds[kind] }))}
             onChange={(kind) => set({ kind })}
           />
           <p className="text-sm text-muted">{draft.kind === "outside" ? t.payment.outsideText : draft.kind === "free" ? t.payment.freeText : t.payment.linkText}</p>

@@ -99,8 +99,11 @@ export const bookingRoutes = (env: BackendEnv, fetcher: Fetch, service: BookingS
 
   app.use("*", async (c, next) => {
     if (!service.ready) return c.json(failure("not_configured", "Online booking isn't set up yet."), 503);
-    // A new booking needs a payment gateway's keys; the status page and what follows a booking don't.
-    if (!service.payable && /\/bookings\/(availability|quote|order)$/.test(c.req.path)) return c.json(failure("not_configured", "Online booking isn't set up yet."), 503);
+    // A new booking needs online booking on (Settings → How clients book) and a payment gateway's keys;
+    // the status page and what follows a booking (paying a link already sent too) don't.
+    if (/\/bookings\/(availability|quote|order)$/.test(c.req.path) && (!service.payable || (await service.bookingMode()) === "whatsapp")) {
+      return c.json(failure("not_configured", "Online booking isn't open. Please message Siddhesh on WhatsApp."), 503);
+    }
     await next();
   });
 

@@ -3,6 +3,7 @@ import servicesEn from "../../../src/content/en/services.json" with { type: "jso
 import servicesHi from "../../../src/content/hi/services.json" with { type: "json" };
 import servicesMr from "../../../src/content/mr/services.json" with { type: "json" };
 import { applyServiceChanges, type LiveService } from "../../../src/lib/catalog/service-overrides.ts";
+import { bookingModeOf } from "../../../src/lib/content/booking-mode.ts";
 import { isPlainObject } from "../../../src/lib/content/patch.ts";
 import type { BookingLocale, ServiceNames } from "./emails/booking-emails.ts";
 import { EMAIL_BRAND } from "./emails/brand.ts";
@@ -17,8 +18,8 @@ const SEED_NAMES: ServiceNames = {
 /**
  * What's live from the dashboard's content store (`site_content.published`),
  * read with the secret key: the consultations (so the backend charges the
- * published price and refuses hidden ones), their names, and the WhatsApp
- * number. If the store
+ * published price and refuses hidden ones), their names, how clients book,
+ * and the WhatsApp number. If the store
  * can't be read, the repo's seed applies, so bookings keep working.
  */
 export const createContent = (db: Db) => {
@@ -54,6 +55,13 @@ export const createContent = (db: Db) => {
       const en = namesIn("en");
       return { en, hi: { ...en, ...namesIn("hi") }, mr: { ...en, ...namesIn("mr") } };
     },
+
+    /**
+     * How clients book, as published (Settings → How clients book): with
+     * WhatsApp, new online orders and payment links are refused. Before an
+     * owner first chooses, online (the website's build variable decides what it shows).
+     */
+    bookingMode: async (): Promise<"whatsapp" | "online"> => bookingModeOf((await published(["booking"])).booking) ?? "online",
 
     /** The WhatsApp number on the website now (digits with the country code): the published business details, else the brand's. */
     whatsapp: async (): Promise<string> => {

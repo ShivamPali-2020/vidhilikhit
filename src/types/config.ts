@@ -76,6 +76,16 @@ export type HideableFeature = Extract<FeatureKey, "kundli" | "kundliMatching" | 
 /** The `pages` document in the content store: the pages switched off on the website. */
 export type PagesDocument = { hidden?: HideableFeature[] };
 
+/**
+ * How clients book (Settings → How clients book): on WhatsApp (the team adds
+ * the booking; no online payments), or online on the website through the
+ * payment gateway chosen in Settings.
+ */
+export type BookingMode = "whatsapp" | "online";
+
+/** The `booking` document in the content store (owners only): the mode the website is built with. */
+export type BookingModeDocument = { mode?: BookingMode };
+
 /** Key of a label inside `ui.json` → `nav`. */
 export type NavLabelKey = keyof UiDictionary["nav"];
 

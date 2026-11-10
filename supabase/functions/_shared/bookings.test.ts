@@ -1106,6 +1106,54 @@ describe("without a payment gateway's keys (booking on WhatsApp)", () => {
   });
 });
 
+describe("how clients book: WhatsApp", () => {
+  const whatsappMode = () => world.tables.site_content!.push({ key: "booking", draft: {}, published: { mode: "whatsapp" } });
+  const handMade = (payment: CreateOwnerBookingRequest["payment"]): CreateOwnerBookingRequest => ({
+    service: "career-consultation",
+    startsAt: TUESDAY_10,
+    locale: "en",
+    contact: { name: "Asha Patil", email: "asha@example.com", phone: "+919876543210" },
+    details: {},
+    payment,
+    notify: false,
+  });
+  const linkTo = (hours: number) => ({ kind: "link" as const, amountPaise: 219900, payBy: new Date(clock + hours * HOUR).toISOString() });
+
+  it("turns new online bookings off, with the gateway's keys set", async () => {
+    whatsappMode();
+    for (const response of [
+      await app.request("/api/bookings/availability?service=career-consultation"),
+      await post("/bookings/quote", { service: "career-consultation" }),
+      await post("/bookings/order", order()),
+    ]) {
+      expect(response.status).toBe(503);
+      expect(await errorCode(response)).toBe("not_configured");
+    }
+    expect(world.razorpay).toHaveLength(0);
+  });
+
+  it("refuses new payment links, but the team still books by hand", async () => {
+    whatsappMode();
+    const link = await post("/admin/bookings", handMade(linkTo(3)), "owner-token");
+    expect(link.status).toBe(409);
+    expect(await errorCode(link)).toBe("online_off");
+    expect((await post("/admin/bookings", handMade({ kind: "outside", amountPaise: 150000 }), "owner-token")).status).toBe(200);
+  });
+
+  it("keeps a payment link sent before the switch payable until its deadline", async () => {
+    const sent = (await (await post("/admin/bookings", handMade(linkTo(3)), "owner-token")).json()) as CreateOwnerBookingResponse;
+    whatsappMode();
+    const checkout = await app.request(`/api/bookings/${sent.booking.id}/checkout`);
+    expect(checkout.status).toBe(200);
+    expect(((await checkout.json()) as BookingCheckoutResponse).checkout.orderId).toBe(String(paymentRow(sent.booking.id).provider_order_id));
+  });
+
+  it("is online again once online is published", async () => {
+    world.tables.site_content!.push({ key: "booking", draft: {}, published: { mode: "online" } });
+    expect((await app.request("/api/bookings/availability?service=career-consultation")).status).toBe(200);
+  });
+});
+
 describe("emails around a session", () => {
   const sweep = async () => (await (await post("/cron/sweep", {}, undefined, { "x-cron-secret": "cron-secret" })).json()) as SweepResponse;
   const kinds = (id: string) => world.tables.booking_events!.filter((event) => event.booking_id === id).map((event) => event.kind);

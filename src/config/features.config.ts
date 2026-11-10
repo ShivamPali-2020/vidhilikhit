@@ -1,5 +1,21 @@
+import bookingDocument from "@/generated/booking.json";
 import pagesDocument from "@/generated/pages.json";
-import type { FeatureFlags, FeatureKey, HideableFeature, PagesDocument } from "@/types";
+import { bookingModeOf } from "@/lib/content/booking-mode";
+import type { BookingMode, FeatureFlags, FeatureKey, HideableFeature, PagesDocument } from "@/types";
+
+/**
+ * How clients book before an owner first chooses in Settings: the
+ * `NEXT_PUBLIC_ONLINE_BOOKING` build variable ("on" / "off"), else online in
+ * preview builds (the gateway's test keys) and WhatsApp in production.
+ */
+export const DEFAULT_BOOKING_MODE: BookingMode = (
+  process.env.NEXT_PUBLIC_ONLINE_BOOKING ? process.env.NEXT_PUBLIC_ONLINE_BOOKING === "on" : process.env.NEXT_PUBLIC_SITE_ENV !== "production"
+)
+  ? "online"
+  : "whatsapp";
+
+/** How clients book on this build: the published choice (Settings → How clients book), else the default. */
+export const BOOKING_MODE: BookingMode = bookingModeOf(bookingDocument) ?? DEFAULT_BOOKING_MODE;
 
 /**
  * Feature switches. A feature is turned on once its page is built; until then
@@ -7,9 +23,8 @@ import type { FeatureFlags, FeatureKey, HideableFeature, PagesDocument } from "@
  */
 export const featuresConfig = {
   services: true,
-  // Online booking: `NEXT_PUBLIC_ONLINE_BOOKING` ("on" / "off", a build variable), else on in preview builds
-  // (the gateway's test keys) and off in production until it's set to "on" once live keys are tested.
-  booking: process.env.NEXT_PUBLIC_ONLINE_BOOKING ? process.env.NEXT_PUBLIC_ONLINE_BOOKING === "on" : process.env.NEXT_PUBLIC_SITE_ENV !== "production",
+  // Online booking (the booking pages; off: the Book buttons open WhatsApp). See BOOKING_MODE.
+  booking: BOOKING_MODE === "online",
   kundli: true,
   kundliMatching: true,
   manglik: true,

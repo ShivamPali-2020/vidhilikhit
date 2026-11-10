@@ -201,9 +201,15 @@ The app's notifications go out at the same moments, to devices that turned them 
 
 Until a sending domain is verified, Resend delivers only to the Resend account's own address. The owner's emails therefore work, but the client's need the domain step (`docs/supabase/SKILL.md`). The Google Calendar invitation with the Meet link is sent by Google itself, so it reaches clients regardless.
 
-## Feature flag
+## How clients book (WhatsApp or online)
 
-`features.config.ts` → `booking` is on in preview builds (`NEXT_PUBLIC_SITE_ENV=preview`) and off in production until launch. When it is off, the consultation buttons open WhatsApp ("Book on WhatsApp") and `/book/*` returns 404. At launch, with live keys in place, set it to `true`.
+Owners choose in Settings → **How clients book** (`settings/HowClientsBook.tsx`):
+- **WhatsApp:** the consultation buttons open WhatsApp ("Book on WhatsApp", with the consultation, length and price, and an offer's price) and `/book/<slug>/` isn't built; the team adds each booking in the dashboard (**New booking**: Already paid or Free; **Payment link** is hidden). The status page stays (dashboard bookings email it).
+- **Online with Razorpay / Cashfree:** the booking pages, paid through that gateway (one without keys can't be chosen).
+
+**Stored** as the content store's `booking` document, `{ "mode": "whatsapp" | "online" }` (owners only, `20261111090000_booking_mode.sql`; shared parser `src/lib/content/booking-mode.ts`). It's a draft until **Publish**, because the website is built with it: `scripts/content.mjs` writes `src/generated/booking.json`, and `features.config.ts` → `BOOKING_MODE` / `booking` follows it. Before an owner first chooses there is no document, and `DEFAULT_BOOKING_MODE` applies (`NEXT_PUBLIC_ONLINE_BOOKING` "on" / "off", else online in preview builds and WhatsApp in production). Choosing a gateway (one ↔ another) applies at once (`payment_settings`).
+
+**The backend** reads the published mode (`content.bookingMode()`; no document: online): with WhatsApp, `GET /bookings/availability`, `POST /bookings/quote` and `POST /bookings/order` answer 503 `not_configured` (the booking page says "Online booking isn't open yet. Please message Siddhesh on WhatsApp", so a page built before the switch is safe during the rebuild), and a new payment link answers 409 `online_off`. Everything already under way goes on: a payment link sent before the switch can be paid until its deadline (`/checkout`, `/verify` and the webhook aren't gated), and paid bookings are confirmed, refunded and auto-refunded through their own gateway. Without any gateway's keys, the same three routes and payment links answer 503 whatever the mode.
 
 ## Not yet
 
