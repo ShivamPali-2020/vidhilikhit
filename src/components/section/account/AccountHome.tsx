@@ -173,6 +173,7 @@ export function AccountHome({
               serviceNames={serviceNames}
               bookingLabels={bookingLabels}
               contact={{ name: load.data.profile.fullName, phone: load.data.profile.phone }}
+              savedBirth={load.data.profile.birthDetails}
               locale={locale}
               token={session.access_token}
               formLabels={formLabels}

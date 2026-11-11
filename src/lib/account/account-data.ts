@@ -157,7 +157,7 @@ export const loadAccount = async (userId: string): Promise<AccountData> => {
   const [profile, role, bookings, kundlis] = await Promise.all([
     supabase.from("profiles").select(PROFILE_COLUMNS).eq("id", userId).single(),
     supabase.rpc("my_role"),
-    // Only the person's own: admins can read every booking, which belong in the dashboard instead.
+    // Only the person's own: admins can read every booking, which belong in the dashboard instead. Latest session first (the list shows the latest date & time on top).
     supabase.from("bookings").select(BOOKING_COLUMNS).eq("user_id", userId).order("starts_at", { ascending: false }),
     supabase.from("saved_kundlis").select("id, label, birth, created_at").order("created_at", { ascending: false }),
   ]);

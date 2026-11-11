@@ -52,7 +52,7 @@ Also in `ui.json` → `tools.actions`: `saveToAccount`, `savingToAccount`, `save
 - **Signed in:**
   1. A night-sky welcome band: initial, "Namaste, {first name}", email, a role badge for admins, and Sign out.
   2. **For you:** the person's rashi (Moon sign from their profile's birth details, `RashiGlyph`) with today's Rashifal for it, their own Kundli and Kundli Milan. Without birth details, a line pointing to the profile form.
-  3. Bookings (only the person's own): upcoming soonest first, then past. Each shows:
+  3. Bookings (only the person's own): by **session date & time, latest first** (`startsAt` desc); the "Upcoming" badge and cancel terms key off the session date per row. Each shows:
      - a status pill, the IST date, reference, amount and payment (held / paid / refunded / released);
      - Details (the status page), and a Google Meet button for a confirmed upcoming session;
      - on a waiting or confirmed booking still to come, a note "Need a different time? Message Siddhesh…" with **Message on WhatsApp** (the pre-filled `moveMessage` with its reference; `changeTime`, `changeTimeLink`), hidden while the cancel panel is open;

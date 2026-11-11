@@ -106,12 +106,11 @@ function SharedNotes({ notes, content, locale }: { notes: NonNullable<AccountBoo
 }
 
 /**
- * The account's bookings: upcoming first (soonest at the top), then past ones
- * (latest first). Each shows its status and payment, a link to its status
- * page, the Google Meet button once confirmed, and - while it can still be
- * cancelled - "Cancel booking", which first says exactly what goes back
- * under the refund policy (under 24 hours: nothing, so it offers the free
- * move on WhatsApp first).
+ * The account's bookings by **session date & time, latest first**. Each shows
+ * its status and payment, a link to its status page, the Google Meet button
+ * once confirmed, and - while it can still be cancelled - "Cancel booking",
+ * which first says exactly what goes back under the refund policy (under 24
+ * hours: nothing, so it offers the free move on WhatsApp first).
  */
 export function AccountBookings({ bookings, content, serviceNames, locale, now, token, onChange, formLabels, phoneLabels }: AccountBookingsProps) {
   const [cancelling, setCancelling] = useState<string | null>(null);
@@ -119,10 +118,8 @@ export function AccountBookings({ bookings, content, serviceNames, locale, now, 
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ id: string; text: string; error: boolean } | null>(null);
 
-  const upcoming = bookings
-    .filter((booking) => Date.parse(booking.endsAt) >= now)
-    .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
-  const past = bookings.filter((booking) => Date.parse(booking.endsAt) < now);
+  // Latest session date & time on top; the "Upcoming" badge and cancel terms key off the same session date.
+  const ordered = [...bookings].sort((a, b) => b.startsAt.localeCompare(a.startsAt));
 
   const cancel = async (booking: AccountBooking) => {
     setBusy(true);
@@ -159,8 +156,8 @@ export function AccountBookings({ bookings, content, serviceNames, locale, now, 
       ) : (
         // A long list scrolls inside the card, so it doesn't stretch the page beside it.
         <ul className="mt-5 max-h-[min(36rem,75vh)] space-y-3 overflow-y-auto overscroll-contain [scrollbar-width:thin]">
-          {[...upcoming, ...past].map((booking) => {
-            const isUpcoming = upcoming.includes(booking);
+          {ordered.map((booking) => {
+            const isUpcoming = Date.parse(booking.endsAt) >= now;
             // Paid to Siddhesh directly, or made free by him: changed through him (WhatsApp). Their own free request (an offer) they can cancel.
             const terms = isUpcoming && (booking.paidBy === "online" || (booking.paidBy === "free" && booking.ownBooking))
               ? cancellationTerms({ status: booking.status, startsAt: booking.startsAt, amountPaise: booking.amountPaise, now, rules: bookingConfig })

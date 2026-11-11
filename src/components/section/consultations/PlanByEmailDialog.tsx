@@ -2,17 +2,20 @@
 
 import { Check, Crown, Loader2, X } from "lucide-react";
 import { useEffect, useId, useState } from "react";
+import { createPortal } from "react-dom";
 import { BirthFields, completeBirth, emptyBirth, type BirthDraft } from "@/components/common/astro/BirthFields";
 import { Button, ButtonLink } from "@/components/common/Button";
 import { answersFrom, ComboFields, type ComboDraft } from "@/components/common/combo/ComboFields";
 import { fieldClass, labelClass } from "@/components/common/form/styles";
 import { PhoneField } from "@/components/common/form/PhoneField";
 import { TimePicker } from "@/components/section/booking/TimePicker";
+import { useSession } from "@/hooks/use-session";
+import { loadProfile } from "@/lib/account/account-data";
 import { ApiError, api } from "@/lib/api/client";
 import { checkAnswers } from "@/lib/combos/combo";
 import { fillTemplate } from "@/lib/format";
 import { localizedHref } from "@/lib/i18n/paths";
-import { completePhone, emptyPhone } from "@/lib/phone/phone";
+import { completePhone, emptyPhone, phoneDraft } from "@/lib/phone/phone";
 import { cn } from "@/lib/utils/cn";
 import type { AvailabilityDay, BirthDetails, BirthJson, BookingAsks, BookingDetailsInput, ComboFormItem, Locale, PhoneDraft, UiDictionary } from "@/types";
 
@@ -78,6 +81,29 @@ export function PlanByEmailDialog({
       document.body.style.overflow = previous;
     };
   }, []);
+
+  // Signed in: fill the email, name, phone and the self birth chart from the account, so a client with a plan barely types anything.
+  const session = useSession();
+  const userId = session.status === "signed-in" ? session.session.user.id : undefined;
+  const userEmail = session.status === "signed-in" ? session.session.user.email ?? "" : "";
+  useEffect(() => {
+    if (!userId) return;
+    let active = true;
+    loadProfile(userId).then(
+      (profile) => {
+        if (!active) return;
+        setEmail((current) => current || userEmail || profile.email);
+        setName((current) => current || profile.fullName);
+        if (profile.phone) setPhone((current) => (current.number ? current : phoneDraft(profile.phone)));
+        const saved = profile.birthDetails;
+        if (saved) setBirth((current) => (current.name || current.date || current.place ? current : { ...saved }));
+      },
+      () => active && setEmail((current) => current || userEmail),
+    );
+    return () => {
+      active = false;
+    };
+  }, [userId, userEmail]);
 
   const emailOk = EMAIL.test(email.trim());
 
@@ -149,7 +175,9 @@ export function PlanByEmailDialog({
   const comboLabels = { form: formLabels, required: detailLabels.required, optional: detailLabels.optional, filled: detailLabels.filled };
   const covered = stage.step === "ready" || stage.step === "noTimes";
 
-  return (
+  // Rendered into <body> so the overlay sits above the whole page (the consultations
+  // section is `isolate`, which would otherwise trap its z-index below the header).
+  const overlay = (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-brand-indigo/40 p-0 backdrop-blur-sm sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label={labels.title}>
       <div className="flex max-h-[92vh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl bg-bg shadow-2xl sm:rounded-3xl">
         <header className="flex items-center justify-between gap-3 border-b border-border bg-[radial-gradient(80%_120%_at_0%_0%,rgb(var(--c-accent)/0.12),transparent_60%)] px-5 py-4">
@@ -274,4 +302,6 @@ export function PlanByEmailDialog({
       </div>
     </div>
   );
+
+  return createPortal(overlay, document.body);
 }

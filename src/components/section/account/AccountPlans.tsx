@@ -9,7 +9,7 @@ import { daysLeft, subscriptionState } from "@/lib/subscriptions/credits";
 import { lastDayOf } from "@/lib/subscriptions/plans";
 import { fillTemplate, formatLongDate } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
-import type { AccountContent, ClientSubscription, LineBalance, Locale, PlanBookableService, UiDictionary } from "@/types";
+import type { AccountContent, BirthDetails, ClientSubscription, LineBalance, Locale, PlanBookableService, UiDictionary } from "@/types";
 import type { BookingLabels } from "./AccountView";
 
 const PlanBookingFlow = lazy(() => import("./PlanBookingFlow").then((module) => ({ default: module.PlanBookingFlow })));
@@ -28,6 +28,7 @@ export function AccountPlans({
   serviceNames,
   bookingLabels,
   contact,
+  savedBirth,
   locale,
   token,
   formLabels,
@@ -38,6 +39,7 @@ export function AccountPlans({
   serviceNames: Record<string, string>;
   bookingLabels: BookingLabels;
   contact: { name: string; phone: string };
+  savedBirth?: BirthDetails | null;
   locale: Locale;
   token: string;
   formLabels: UiDictionary["tools"]["form"];
@@ -152,6 +154,7 @@ export function AccountPlans({
             content={content}
             bookingLabels={bookingLabels}
             contact={contact}
+            savedBirth={savedBirth}
             formLabels={formLabels}
             phoneLabels={phoneLabels}
             locale={locale}

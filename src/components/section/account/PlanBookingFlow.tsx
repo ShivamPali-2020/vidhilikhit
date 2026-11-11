@@ -2,6 +2,7 @@
 
 import { Check, Crown, Loader2, X } from "lucide-react";
 import { useEffect, useId, useState } from "react";
+import { createPortal } from "react-dom";
 import { BirthFields, completeBirth, emptyBirth, type BirthDraft } from "@/components/common/astro/BirthFields";
 import { PhoneField } from "@/components/common/form/PhoneField";
 import { Button, ButtonLink } from "@/components/common/Button";
@@ -39,6 +40,7 @@ export function PlanBookingFlow({
   content,
   bookingLabels,
   contact,
+  savedBirth,
   formLabels,
   phoneLabels,
   locale,
@@ -51,6 +53,8 @@ export function PlanBookingFlow({
   content: AccountContent["account"]["plans"];
   bookingLabels: BookingLabels;
   contact: { name: string; phone: string };
+  /** The account's saved birth details, to fill the chart form (name, date, time, place) for a birth consultation. */
+  savedBirth?: BirthDetails | null;
   formLabels: UiDictionary["tools"]["form"];
   phoneLabels: UiDictionary["phone"];
   locale: Locale;
@@ -64,7 +68,8 @@ export function PlanBookingFlow({
   const [form, setForm] = useState(service.form);
   const [date, setDate] = useState<string | null>(null);
   const [slot, setSlot] = useState<string | null>(null);
-  const [birth, setBirth] = useState<BirthDraft>(emptyBirth);
+  // The account's own birth details fill the self chart (the partner, someone else, stays empty).
+  const [birth, setBirth] = useState<BirthDraft>(() => (savedBirth ? { ...savedBirth } : emptyBirth()));
   const [partner, setPartner] = useState<BirthDraft>(emptyBirth);
   const [address, setAddress] = useState("");
   const [question, setQuestion] = useState("");
@@ -152,7 +157,8 @@ export function PlanBookingFlow({
 
   const comboLabels = { form: formLabels, required: bookingLabels.details.required, optional: bookingLabels.details.optional, filled: bookingLabels.details.filled };
 
-  return (
+  // Into <body> so the overlay clears the header: the account section is `isolate`, which would trap the z-index below it.
+  const overlay = (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-brand-indigo/40 p-0 backdrop-blur-sm sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label={fillPlan(f.title, plan.plan.name[locale] ?? plan.plan.name.en)}>
       <div className="flex max-h-[92vh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl bg-bg shadow-2xl sm:rounded-3xl">
         <header className="flex items-center justify-between gap-3 border-b border-border bg-[radial-gradient(80%_120%_at_0%_0%,rgb(var(--c-accent)/0.12),transparent_60%)] px-5 py-4">
@@ -257,6 +263,8 @@ export function PlanBookingFlow({
       </div>
     </div>
   );
+
+  return createPortal(overlay, document.body);
 }
 
 const fillPlan = (template: string, plan: string) => template.replace("{plan}", plan);
