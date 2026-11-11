@@ -33,6 +33,7 @@ const EMPTY: PlanFields = {
   description: null,
   ribbon: null,
   pricePaise: 0,
+  worthPaise: null,
   validity: { count: 6, unit: "months" },
   lines: [],
   shown: false,
@@ -120,6 +121,7 @@ export function PlanEditor({ services, previews }: { services: PlanService[]; pr
           description: plan.description,
           ribbon: plan.ribbon,
           pricePaise: plan.pricePaise,
+          worthPaise: plan.worthPaise,
           validity: plan.validity,
           lines: plan.lines,
           shown: plan.shown,
@@ -167,13 +169,16 @@ export function PlanEditor({ services, previews }: { services: PlanService[]; pr
   const isNew = load.id === null;
   const set = (change: Partial<PlanFields>) => setDraft({ ...draft, ...change });
   const prices = new Map(services.map((service) => [service.slug, service.priceInr * 100]));
-  const worth = planWorthPaise(draft.lines, prices);
+  // The suggestion from today's prices, and the Worth actually shown (Siddhesh's typed one when he set it).
+  const suggested = planWorthPaise(draft.lines, prices);
+  const worth = draft.worthPaise ?? suggested;
   const count = totalCredits(draft.lines);
   const nameOk = draft.name.en.trim().length > 0;
   const linesOk = draft.lines.length > 0 && draft.lines.every((line) => line.services.length > 0 && line.credits >= 1);
   const priceOk = Number.isInteger(draft.pricePaise) && draft.pricePaise >= 0 && draft.pricePaise <= PLAN_LIMITS.maxPricePaise;
+  const worthOk = draft.worthPaise === null || (Number.isInteger(draft.worthPaise) && draft.worthPaise >= 0 && draft.worthPaise <= PLAN_LIMITS.maxPricePaise);
   const validityOk = Number.isInteger(draft.validity.count) && draft.validity.count >= 1 && draft.validity.count <= (draft.validity.unit === "months" ? PLAN_LIMITS.maxMonths : PLAN_LIMITS.maxDays);
-  const valid = nameOk && linesOk && priceOk && validityOk;
+  const valid = nameOk && linesOk && priceOk && worthOk && validityOk;
   const dirty = (isNew && started) || comparable(draft) !== comparable(load.saved);
   const problem = (show: boolean, text: string) => (tried && show ? <p className="mt-1.5 text-xs text-rose-700 dark:text-rose-300">{text}</p> : null);
 
@@ -454,13 +459,39 @@ export function PlanEditor({ services, previews }: { services: PlanService[]; pr
 
           <Panel title={e.price.title} text={e.price.text}>
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-              <div>
+              <label className="block">
                 <span className={labelClass}>{e.price.worth}</span>
-                <p className="mt-1.5 flex h-12 items-center rounded-2xl border border-dashed border-accent-ink/40 bg-accent/[0.06] px-4 text-lg font-semibold tabular-nums text-fg">
-                  {worth !== null ? formatPaise(worth, "en") : "-"}
-                </p>
-                <span className="mt-1.5 block text-xs text-muted">{e.price.worthHint}</span>
-              </div>
+                <span
+                  className={cn(
+                    "mt-1.5 flex items-center overflow-hidden rounded-2xl border bg-accent/[0.06] focus-within:ring-2 focus-within:ring-accent/40",
+                    draft.worthPaise !== null ? "border-accent-ink focus-within:border-accent-ink" : "border-dashed border-accent-ink/40 focus-within:border-accent-ink",
+                  )}
+                >
+                  <span className="shrink-0 pl-4 text-lg text-muted">₹</span>
+                  <input
+                    inputMode="numeric"
+                    value={draft.worthPaise !== null ? String(draft.worthPaise / 100) : ""}
+                    placeholder={suggested !== null ? String(suggested / 100) : "0"}
+                    onChange={(event) => {
+                      const digits = event.target.value.replace(/\D/g, "").slice(0, 7);
+                      set({ worthPaise: digits ? Number(digits) * 100 : null });
+                    }}
+                    aria-invalid={(tried && !worthOk) || undefined}
+                    className="h-12 min-w-0 flex-1 bg-transparent px-2 text-lg font-semibold tabular-nums text-fg focus:outline-none"
+                  />
+                </span>
+                <span className="mt-1.5 block text-xs text-muted">{draft.worthPaise !== null ? e.price.worthSet : e.price.worthHint}</span>
+                {draft.worthPaise !== null ? (
+                  <button
+                    type="button"
+                    onClick={() => set({ worthPaise: null })}
+                    className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-dashed border-accent-ink/50 px-3 py-1 text-xs font-medium text-accent-ink transition-colors hover:bg-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                  >
+                    <RotateCcw className="size-3.5" aria-hidden />
+                    {suggested !== null ? fillTemplate(e.price.worthReset, { worth: formatPaise(suggested, "en") }) : e.price.worthClear}
+                  </button>
+                ) : null}
+              </label>
               <label className="block">
                 <span className={labelClass}>{e.price.price}</span>
                 <span className="mt-1.5 flex items-center overflow-hidden rounded-2xl border border-border bg-bg focus-within:border-accent-ink focus-within:ring-2 focus-within:ring-accent/40">

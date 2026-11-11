@@ -358,6 +358,7 @@ export type SubscriptionPlanRow = {
   description: Json | null;
   ribbon: Json | null;
   price_paise: number;
+  worth_paise: number | null;
   validity_count: number;
   validity_unit: "days" | "months";
   lines: Json;
@@ -369,7 +370,7 @@ export type SubscriptionPlanRow = {
   updated_at: string;
 };
 
-type SubscriptionPlanWritable = Pick<SubscriptionPlanRow, "name" | "description" | "ribbon" | "price_paise" | "validity_count" | "validity_unit" | "lines" | "shown" | "active" | "position" | "archived_at">;
+type SubscriptionPlanWritable = Pick<SubscriptionPlanRow, "name" | "description" | "ribbon" | "price_paise" | "worth_paise" | "validity_count" | "validity_unit" | "lines" | "shown" | "active" | "position" | "archived_at">;
 
 /** A `client_subscriptions` row as the website reads it (no amount: `subscription_amounts()`). */
 export type ClientSubscriptionRow = {

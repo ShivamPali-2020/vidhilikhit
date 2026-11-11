@@ -111,6 +111,14 @@ export const planWorthPaise = (lines: readonly PlanLine[], prices: ReadonlyMap<s
   return priced ? worth : null;
 };
 
+/**
+ * The Worth to show for a plan: Siddhesh's typed override when he set one,
+ * otherwise the suggestion from today's prices (`planWorthPaise`). Display only
+ * - it never changes what a client pays.
+ */
+export const planWorth = (override: number | null | undefined, lines: readonly PlanLine[], prices: ReadonlyMap<string, number>): number | null =>
+  typeof override === "number" ? override : planWorthPaise(lines, prices);
+
 const IST_OFFSET = 330 * 60_000;
 const DAY = 86_400_000;
 

@@ -37,7 +37,7 @@ import type { BookingPaidBy, BookingStatus, PaymentStatus, SentFileRow } from ".
 import type { ComboFormItem, ServiceConfig } from "../../../src/types/service.ts";
 import { checkAnswers, questionsOf, snapshotOf, type ComboSnapshot } from "../../../src/lib/combos/combo.ts";
 import { creditWindowEnd, lineBalance, pickCredit, type CreditSource } from "../../../src/lib/subscriptions/credits.ts";
-import { cleanPlanLines, cleanPlanWords, cleanSnapshot, cleanValidity, istDate, istMidnight, PLAN_LIMITS, planEndsAt, planWordsIn, planWorthPaise } from "../../../src/lib/subscriptions/plans.ts";
+import { cleanPlanLines, cleanPlanWords, cleanSnapshot, cleanValidity, istDate, istMidnight, PLAN_LIMITS, planEndsAt, planWordsIn, planWorth } from "../../../src/lib/subscriptions/plans.ts";
 import type { LineBalance, PlanSnapshot } from "../../../src/types/subscription.ts";
 import { createContent } from "./content.ts";
 import {
@@ -1381,8 +1381,8 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
      * Public - no payment is involved; clients enquire on WhatsApp.
      */
     publicPlans: async (): Promise<PublicPlan[]> => {
-      const rows = await db.select<{ id: string; name: unknown; description: unknown; ribbon: unknown; price_paise: number; validity_count: number; validity_unit: string; lines: unknown }>(
-        "subscription_plans?select=id,name,description,ribbon,price_paise,validity_count,validity_unit,lines&shown=eq.true&active=eq.true&archived_at=is.null&order=position.asc,created_at.asc",
+      const rows = await db.select<{ id: string; name: unknown; description: unknown; ribbon: unknown; price_paise: number; worth_paise: number | null; validity_count: number; validity_unit: string; lines: unknown }>(
+        "subscription_plans?select=id,name,description,ribbon,price_paise,worth_paise,validity_count,validity_unit,lines&shown=eq.true&active=eq.true&archived_at=is.null&order=position.asc,created_at.asc",
       );
       const prices = new Map((await content.services()).map((service) => [service.slug, service.priceInr * 100]));
       const sales = await offers.planSales(rows.map((row) => ({ id: row.id, pricePaise: row.price_paise })));
@@ -1398,7 +1398,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
           description: cleanPlanWords(row.description, PLAN_LIMITS.description),
           ribbon: cleanPlanWords(row.ribbon, PLAN_LIMITS.ribbon),
           pricePaise: row.price_paise,
-          worthPaise: planWorthPaise(lines, prices),
+          worthPaise: planWorth(row.worth_paise, lines, prices),
           validity,
           lines,
           offer: sales[row.id] ?? null,

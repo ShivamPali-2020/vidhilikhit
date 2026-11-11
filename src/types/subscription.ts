@@ -23,6 +23,8 @@ export type SubscriptionPlan = {
   description: PlanWords | null;
   ribbon: PlanWords | null;
   pricePaise: number;
+  /** Siddhesh's typed Worth (the crossed-out price), or null to use today's prices. */
+  worthPaise: number | null;
   validity: PlanValidity;
   lines: PlanLine[];
   /** Listed on the website's plans page (else only by its link, or assigned). */

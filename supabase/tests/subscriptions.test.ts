@@ -92,6 +92,21 @@ describe("subscriptions", () => {
       await expect(t.db.query(`insert into public.subscription_plans (name, price_paise, validity_count, validity_unit, lines) values ('{"en":"A"}', 1, 6, 'years', $1)`, [JSON.stringify(lines)])).rejects.toThrow(/check constraint/);
       await expect(t.db.query(`insert into public.subscription_plans (name, price_paise, validity_count, validity_unit, lines) values ('{"en":"A"}', 1, 6, 'months', '[]')`)).rejects.toThrow(/check constraint/);
     });
+
+    it("allows setting and overriding worth_paise within limit", async () => {
+      await t.asUser(owner);
+      const { rows } = await t.db.query<{ id: string; worth_paise: number | null }>(
+        `insert into public.subscription_plans (name, price_paise, worth_paise, validity_count, validity_unit, lines) values ('{"en":"Custom Worth"}', 1999900, 2999900, 6, 'months', $1) returning id, worth_paise`,
+        [JSON.stringify(lines)],
+      );
+      expect(rows[0]!.worth_paise).toBe(2999900);
+
+      await t.db.query("update public.subscription_plans set worth_paise = null where id = $1", [rows[0]!.id]);
+      const updated = await t.db.query<{ worth_paise: number | null }>("select worth_paise from public.subscription_plans where id = $1", [rows[0]!.id]);
+      expect(updated.rows[0]!.worth_paise).toBeNull();
+
+      await expect(t.db.query("update public.subscription_plans set worth_paise = -1 where id = $1", [rows[0]!.id])).rejects.toThrow(/check constraint/);
+    });
   });
 
   describe("who reads a subscription", () => {

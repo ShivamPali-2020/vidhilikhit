@@ -18,6 +18,7 @@ type PlanRow = {
   description: Json | null;
   ribbon: Json | null;
   price_paise: number;
+  worth_paise: number | null;
   validity_count: number;
   validity_unit: string;
   lines: Json;
@@ -28,7 +29,7 @@ type PlanRow = {
   created_at: string;
 };
 
-const PLAN_COLUMNS = "id, name, description, ribbon, price_paise, validity_count, validity_unit, lines, shown, active, position, archived_at, created_at";
+const PLAN_COLUMNS = "id, name, description, ribbon, price_paise, worth_paise, validity_count, validity_unit, lines, shown, active, position, archived_at, created_at";
 
 const planFrom = (row: PlanRow): SubscriptionPlan => ({
   id: row.id,
@@ -36,6 +37,7 @@ const planFrom = (row: PlanRow): SubscriptionPlan => ({
   description: cleanPlanWords(row.description, PLAN_LIMITS.description),
   ribbon: cleanPlanWords(row.ribbon, PLAN_LIMITS.ribbon),
   pricePaise: row.price_paise,
+  worthPaise: typeof row.worth_paise === "number" ? row.worth_paise : null,
   validity: cleanValidity({ count: row.validity_count, unit: row.validity_unit }) ?? { count: 6, unit: "months" },
   lines: cleanPlanLines(row.lines),
   shown: row.shown,
@@ -67,6 +69,7 @@ export type PlanFields = {
   description: PlanWords | null;
   ribbon: PlanWords | null;
   pricePaise: number;
+  worthPaise: number | null;
   validity: PlanValidity;
   lines: PlanLine[];
   shown: boolean;
@@ -78,6 +81,7 @@ const planRow = (fields: PlanFields) => ({
   description: fields.description,
   ribbon: fields.ribbon,
   price_paise: fields.pricePaise,
+  worth_paise: fields.worthPaise,
   validity_count: fields.validity.count,
   validity_unit: fields.validity.unit,
   lines: fields.lines,
