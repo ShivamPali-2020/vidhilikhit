@@ -2044,6 +2044,7 @@ export const dashboardSchema = z.object({
     }),
     done: text,
     error: text,
+    clash: z.object({ has: text, text: text, other: text }),
   }),
   /** One client's plan (`/dashboard/subscription/`): credits, changes, history. */
   subscription: z.object({

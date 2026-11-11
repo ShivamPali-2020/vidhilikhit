@@ -175,9 +175,9 @@ function PlanLine({ line, names, content, canBook, onBook, many, onPick }: { lin
   const label = line.services.map((slug) => names[slug] ?? slug).join(" · ");
   return (
     <li className="rounded-2xl bg-subtle/60 p-3.5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="truncate text-sm font-medium text-fg">{label}</p>
+          <p className="text-sm font-medium text-fg">{label}</p>
           <p className="mt-0.5 text-xs text-muted">{line.left > 0 ? fillTemplate(content.left, { left: line.left, total: line.total }) : content.usedUp}</p>
         </div>
         {canBook ? (

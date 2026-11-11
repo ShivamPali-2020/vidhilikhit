@@ -2694,7 +2694,12 @@
       "amount": "the amount"
     },
     "done": "Plan given. It's on their account now.",
-    "error": "That didn't work. Please try again."
+    "error": "That didn't work. Please try again.",
+    "clash": {
+      "has": "Already has this plan",
+      "text": "{name} has this plan running until {date}. Giving it again would overlap. Renew it instead — a renewal starts the day after the current one ends — or pick a different plan.",
+      "other": "{name} already has {count} running, but this one is different, so it's fine."
+    }
   },
   "subscription": {
     "back": "Plans",

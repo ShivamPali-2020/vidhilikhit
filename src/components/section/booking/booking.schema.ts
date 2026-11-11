@@ -153,6 +153,8 @@ export const bookingSchema = z.object({
     lines: z.object({ price: text, total: text, save: text, forYou: text, free: text, worth: text, comboPrice: text }),
     /** An offer made it free: "Send request" instead of paying; "{offer}" in the points. */
     free: z.object({ button: text, sending: text, sent: text, points: z.array(text).min(1), agree: text }),
+    /** A plan credit covers it: the pay step says so and books with the credit; "{plan}" in the title and points. */
+    credit: z.object({ title: text, note: text, points: z.array(text).min(1) }),
     /** Shown in Razorpay's window: "{service} · {date}". */
     checkoutDescription: text,
     /**

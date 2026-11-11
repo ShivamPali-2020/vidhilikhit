@@ -234,6 +234,8 @@ export const createOffers = (db: Db, deps: { now: () => number }) => {
               }
             : null,
           code: input.code?.trim() ? { code: typed ?? input.code.trim().slice(0, 20).toUpperCase(), status: codeStatus ?? "unknown" } : null,
+          // Plan credits aren't the offer engine's business; the booking service fills this in when the email has one.
+          credit: null,
         },
         applied: best
           ? {

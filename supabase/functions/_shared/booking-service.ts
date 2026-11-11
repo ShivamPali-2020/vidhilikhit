@@ -887,6 +887,77 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
     return { subscription, lineId: picked.choice.lineId };
   };
 
+  /** Like `creditFor`, but `null` (not a throw) when the email has no credit covering this consultation then. */
+  const tryCreditFor = async (email: string, slug: string, startsAt: string) => {
+    try {
+      return await creditFor(email, slug, startsAt);
+    } catch (error) {
+      if (error instanceof BookingProblem && error.code === "no_credit") return null;
+      throw error;
+    }
+  };
+
+  /**
+   * Books a consultation with a plan credit: no payment, a request to Siddhesh,
+   * the credit held by the database trigger (and given back if he declines or
+   * it's cancelled). Shared by the no-login credit flow and the normal
+   * checkout, which routes here on its own when the email has a covering credit.
+   */
+  const bookCredit = async (input: CreditBookingRequest, visitor: { id: string | null; email: string }): Promise<FreeRequestResponse> => {
+    const service = await serviceOf(input.service);
+    if (!service) throw new BookingProblem(404, "unknown_service", "No such consultation.");
+    const email = visitor.email.trim().toLowerCase();
+    const shared = sharedDetails(service, input.details, true);
+    const credit = await creditFor(email, service.slug, input.startsAt);
+
+    await db.rpc("expire_stale_holds");
+    const rules = await loadRules();
+    if (!isOpenSlot({ rules, durationMinutes: service.durationMinutes, now: now(), ...(await busyTimes(rules)) }, input.startsAt)) {
+      throw new BookingProblem(409, "slot_taken", "That time is no longer available.");
+    }
+    const start = Date.parse(input.startsAt);
+    const plan = planWordsIn(credit.subscription.plan?.name, input.locale);
+    let booking: BookingRow;
+    try {
+      booking = await db.insert<BookingRow>("bookings", {
+        user_id: visitor.id,
+        service_slug: service.slug,
+        starts_at: iso(start),
+        ends_at: iso(start + service.durationMinutes * MINUTE),
+        gap_minutes: rules.gapMinutes,
+        status: "awaiting_approval",
+        hold_expires_at: null,
+        confirm_by: confirmDeadline(iso(start), now(), bookingConfig),
+        paid_by: "subscription",
+        contact_name: input.contact.name.trim(),
+        contact_email: email,
+        contact_phone: input.contact.phone,
+        locale: input.locale,
+        details: shared.details,
+        combo: shared.combo,
+        questions: shared.questions,
+        // No list price: the price adds up to what's paid (nothing), and the plan says how it's covered.
+        amount_paise: 0,
+        subscription_id: credit.subscription.id,
+        subscription_line: credit.lineId,
+        plan_label: plan || null,
+      });
+    } catch (error) {
+      if (creditRefused(error)) throw new BookingProblem(409, "no_credit", "used_up");
+      throw error;
+    }
+    await noteOn(booking.id, "plan_credit", plan || null);
+    if (input.marketing) await marketing.subscribeFromBooking(booking.contact_email, booking.contact_name, booking.locale);
+
+    const taken = Boolean(await confirmedIn(booking.id, start, Date.parse(booking.busy_until)));
+    const ctx = await context(booking);
+    await send(booking.contact_email, bookingReceivedEmail(ctx), `received-${booking.id}`);
+    await emailOwners((locale) => ownerNewBookingEmail({ ...ctx, locale, taken }), `owner-new-${booking.id}`);
+    await notifyStaff(booking, "request");
+    await addRequestEvent(booking);
+    return { ok: true, free: true, bookingId: booking.id, reference: booking.reference, amountPaise: 0 };
+  };
+
   /** The database refused a credit (another booking took the last one a moment ago, or the plan just ended). */
   const creditRefused = (error: unknown) => error instanceof DbError && /plan_(used_up|not_active|not_yours|outside_dates|not_for_this)/.test(error.message);
 
@@ -1199,7 +1270,13 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
     quote: async (input: QuoteRequest): Promise<Omit<QuoteResponse, "ok">> => {
       const service = await serviceOf(input.service);
       if (!service) throw new BookingProblem(404, "unknown_service", "No such consultation.");
-      return (await offers.quote({ slug: service.slug, pricePaise: service.priceInr * 100, combo: Boolean(service.combo), email: input.email, code: input.code })).quote;
+      const quote = (await offers.quote({ slug: service.slug, pricePaise: service.priceInr * 100, combo: Boolean(service.combo), email: input.email, code: input.code })).quote;
+      // A plan credit covers it: nothing to pay. Only when there's still something to pay (an offer hasn't already made it free), and the time falls in the plan's window.
+      if (quote.payPaise > 0 && input.email && input.startsAt) {
+        const credit = await tryCreditFor(input.email, service.slug, input.startsAt);
+        if (credit) return { ...quote, payPaise: 0, credit: { plan: planWordsIn(credit.subscription.plan?.name, bookingLocale(credit.subscription.locale)) } };
+      }
+      return quote;
     },
 
     /** The sales running now for everyone (and codes in the banner), with each consultation's price with them. */
@@ -1250,8 +1327,17 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       if (!service) throw new BookingProblem(404, "unknown_service", "No such consultation.");
       const email = input.contact.email.trim().toLowerCase();
       const { quote, applied } = await offers.quote({ slug: service.slug, pricePaise: service.priceInr * 100, combo: Boolean(service.combo), email, code: input.code });
-      if (input.expectPaise !== undefined && input.expectPaise !== quote.payPaise) {
+      // A plan credit covers it (and no offer already made it free): book free with the credit instead of charging.
+      const credit = quote.payPaise > 0 ? await tryCreditFor(email, service.slug, input.startsAt) : null;
+      const payPaise = credit ? 0 : quote.payPaise;
+      if (input.expectPaise !== undefined && input.expectPaise !== payPaise) {
         throw new BookingProblem(409, "price_changed", "The price changed. Please check it before paying.");
+      }
+      if (credit) {
+        return bookCredit(
+          { service: input.service, startsAt: input.startsAt, locale: input.locale, details: input.details, marketing: input.marketing, contact: { name: input.contact.name, phone: input.contact.phone } },
+          { id: userId, email },
+        );
       }
       const free = quote.payPaise === 0;
       const { gateway } = await chosenGateway();
@@ -1389,60 +1475,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
      * that time (`pickCredit`); the database checks it again and locks the
      * plan (`check_subscription_credit()`). Works whatever the booking mode.
      */
-    bookWithCredit: async (input: CreditBookingRequest, visitor: { id: string | null; email: string }): Promise<FreeRequestResponse> => {
-      const service = await serviceOf(input.service);
-      if (!service) throw new BookingProblem(404, "unknown_service", "No such consultation.");
-      const email = visitor.email.trim().toLowerCase();
-      const shared = sharedDetails(service, input.details, true);
-      const credit = await creditFor(email, service.slug, input.startsAt);
-
-      await db.rpc("expire_stale_holds");
-      const rules = await loadRules();
-      if (!isOpenSlot({ rules, durationMinutes: service.durationMinutes, now: now(), ...(await busyTimes(rules)) }, input.startsAt)) {
-        throw new BookingProblem(409, "slot_taken", "That time is no longer available.");
-      }
-      const start = Date.parse(input.startsAt);
-      const plan = planWordsIn(credit.subscription.plan?.name, input.locale);
-      let booking: BookingRow;
-      try {
-        booking = await db.insert<BookingRow>("bookings", {
-          user_id: visitor.id,
-          service_slug: service.slug,
-          starts_at: iso(start),
-          ends_at: iso(start + service.durationMinutes * MINUTE),
-          gap_minutes: rules.gapMinutes,
-          status: "awaiting_approval",
-          hold_expires_at: null,
-          confirm_by: confirmDeadline(iso(start), now(), bookingConfig),
-          paid_by: "subscription",
-          contact_name: input.contact.name.trim(),
-          contact_email: email,
-          contact_phone: input.contact.phone,
-          locale: input.locale,
-          details: shared.details,
-          combo: shared.combo,
-          questions: shared.questions,
-          // No list price: the price adds up to what's paid (nothing), and the plan says how it's covered.
-          amount_paise: 0,
-          subscription_id: credit.subscription.id,
-          subscription_line: credit.lineId,
-          plan_label: plan || null,
-        });
-      } catch (error) {
-        if (creditRefused(error)) throw new BookingProblem(409, "no_credit", "used_up");
-        throw error;
-      }
-      await noteOn(booking.id, "plan_credit", plan || null);
-      if (input.marketing) await marketing.subscribeFromBooking(booking.contact_email, booking.contact_name, booking.locale);
-
-      const taken = Boolean(await confirmedIn(booking.id, start, Date.parse(booking.busy_until)));
-      const ctx = await context(booking);
-      await send(booking.contact_email, bookingReceivedEmail(ctx), `received-${booking.id}`);
-      await emailOwners((locale) => ownerNewBookingEmail({ ...ctx, locale, taken }), `owner-new-${booking.id}`);
-      await notifyStaff(booking, "request");
-      await addRequestEvent(booking);
-      return { ok: true, free: true, bookingId: booking.id, reference: booking.reference, amountPaise: 0 };
-    },
+    bookWithCredit: (input: CreditBookingRequest, visitor: { id: string | null; email: string }): Promise<FreeRequestResponse> => bookCredit(input, visitor),
 
     /**
      * An owner gives a client a plan (docs/subscriptions/SKILL.md → Assigning):
@@ -1472,6 +1505,14 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       if (!(endsAt > startsAt) || endsAt <= now()) throw new BookingProblem(400, "bad_dates", "The last day must be after the first, and not in the past.");
 
       const email = input.email.trim().toLowerCase();
+      // One running plan of a kind at a time: block a second of the same plan whose window overlaps an active one.
+      // A renewal (starting the day after the current one ends) doesn't overlap, so it's still allowed.
+      const [clash] = await db.select<{ id: string }>(
+        `client_subscriptions?select=id&email=eq.${q(email)}&plan_id=eq.${q(plan.id)}&status=eq.active&starts_at=lt.${q(iso(endsAt))}&ends_at=gt.${q(iso(startsAt))}&limit=1`,
+      );
+      if (clash) {
+        throw new BookingProblem(409, "plan_already_active", "This client already has this plan running for these dates. Renew it to start after the current one ends, or pick a different plan.");
+      }
       const [latest] = await db.select<{ contact_name: string; locale: string }>(`bookings?select=contact_name,locale&contact_email=eq.${q(email)}&order=created_at.desc&limit=1`);
       const locale = input.locale ?? bookingLocale(latest?.locale);
       const snapshot: PlanSnapshot = { name, lines, validity };

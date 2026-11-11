@@ -115,9 +115,11 @@ export type CreateOrderRequest = {
 /** Body of `POST /api/bookings/quote`: a consultation's price for this client, with their code. */
 export type QuoteRequest = {
   service: string;
-  /** Lets offers for new clients, Loyal clients, a tag or hand-picked clients apply. */
+  /** Lets offers for new clients, Loyal clients, a tag or hand-picked clients apply, and finds a plan credit covering it. */
   email?: string;
   code?: string;
+  /** The chosen time, so a plan credit is only offered when it falls inside the plan's window. */
+  startsAt?: string;
 };
 
 /** Response of `POST /api/bookings/quote`. */

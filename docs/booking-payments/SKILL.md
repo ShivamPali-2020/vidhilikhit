@@ -85,6 +85,8 @@ A session gets a Google Meet by itself; Siddhesh can paste one (no link yet) or 
 
 The backend prices every booking: the consultation's price less the best offer for the client (a sale, their own offer, or their code), quoted at the pay step and checked again with the order (`price_changed` when it moved). An offer can make it free: the request then goes to Siddhesh without paying. What a gateway actually charged (its own offer may take some off) is what `payments.amount_paise` holds; refunds and Razorpay's charge follow it. Everything about offers: `docs/offers/SKILL.md`.
 
+A **plan credit also waives the pay step**: the quote sends the contact email and chosen time, and when that email has a covering credit it returns `payPaise: 0` with `credit: { plan }`; the pay step shows "Covered by your {plan}" and the order books it with the credit (`paid_by = subscription`) instead of charging. A credit only applies when an offer hasn't already made it free. See `docs/subscriptions/SKILL.md` → Booking with a credit.
+
 ## Rules (`src/config/booking.config.ts`)
 
 Siddhesh changes the hours, gap, start times, notice and booking window on the dashboard's **Availability** page (`public.availability`, `docs/dashboard/SKILL.md`); the backend lays them over this file each time it works out open times, so the booking page follows at once. The values below apply until something is saved there. The payment, confirmation and refund rules stay in the file only, because the refund policy's words depend on them.

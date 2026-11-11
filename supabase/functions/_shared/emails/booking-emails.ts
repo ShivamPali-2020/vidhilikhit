@@ -104,9 +104,11 @@ type Layout = {
   badge: string;
   title: string;
   paragraphs: string[];
+  /** A headed bullet list between the paragraphs and the note (e.g. a plan's included consultations). */
+  list?: { heading: string; items: string[] };
   /** A note in a card under the paragraphs, as it was formatted (session notes). */
   note?: NoteBlock[];
-  /** Lines under the note. */
+  /** Body paragraphs after the list/note (e.g. a plan's how-to-book and renewal lines). */
   afterNote?: string[];
   facts: [string, string][];
   button?: { label: string; href: string };
@@ -162,7 +164,7 @@ const noteText = (blocks: NoteBlock[]): string[] => {
   });
 };
 
-const render = ({ locale, subject, preview, badge, title, paragraphs, note, afterNote = [], facts, button, link }: Layout, siteUrl: string): RenderedEmail => {
+const render = ({ locale, subject, preview, badge, title, paragraphs, list, note, afterNote = [], facts, button, link }: Layout, siteUrl: string): RenderedEmail => {
   const copy = BOOKING_COPY[locale];
   const latin = locale === "en";
   const factRows = facts
@@ -210,13 +212,32 @@ const render = ({ locale, subject, preview, badge, title, paragraphs, note, afte
           <td class="vl-pad" style="padding:28px 32px 8px">
             ${paragraphs.map((text) => `<p style="margin:0 0 14px;font-family:${EMAIL_FONTS.body};font-size:15px;line-height:24px;color:${C.fg}">${escapeHtml(text)}</p>`).join("")}
             ${
+              list?.items.length
+                ? `<p style="margin:0 0 8px;font-family:${EMAIL_FONTS.display};font-size:13px;font-weight:700;line-height:18px;letter-spacing:0.5px;text-transform:uppercase;color:${C.accentInk}">${escapeHtml(list.heading)}</p>
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.subtle}" style="margin:0 0 16px;background:${C.subtle};border-radius:20px">
+              <tr><td style="padding:14px 20px">
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                  ${list.items
+                    .map(
+                      (item) => `<tr>
+                    <td valign="top" style="padding:5px 10px 5px 0;font-family:${EMAIL_FONTS.body};font-size:16px;line-height:24px;color:${C.gold}">&bull;</td>
+                    <td valign="top" style="padding:5px 0;${BODY_TEXT}">${escapeHtml(item)}</td>
+                  </tr>`,
+                    )
+                    .join("")}
+                </table>
+              </td></tr>
+            </table>`
+                : ""
+            }
+            ${
               note?.length
                 ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.ivory}" style="margin:2px 0 16px;background:${C.ivory};border:1px solid ${C.border};border-radius:20px">
               <tr><td style="padding:18px 20px 6px;word-break:break-word">${noteHtml(note)}</td></tr>
             </table>`
                 : ""
             }
-            ${afterNote.map((text) => `<p style="margin:0 0 14px;font-family:${EMAIL_FONTS.body};font-size:14px;line-height:22px;color:${C.muted}">${escapeHtml(text)}</p>`).join("")}
+            ${afterNote.map((text) => `<p style="margin:0 0 14px;font-family:${EMAIL_FONTS.body};font-size:15px;line-height:24px;color:${C.fg}">${escapeHtml(text)}</p>`).join("")}
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.subtle}" style="margin:8px 0 0;background:${C.subtle};border-radius:20px">
               <tr><td style="padding:6px 20px 8px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${factRows}</table></td></tr>
             </table>
@@ -254,6 +275,7 @@ const render = ({ locale, subject, preview, badge, title, paragraphs, note, afte
     title,
     "",
     ...paragraphs.flatMap((line) => [line, ""]),
+    ...(list?.items.length ? [`${list.heading}:`, ...list.items.map((item) => `• ${item}`), ""] : []),
     ...(note?.length ? noteText(note) : []),
     ...afterNote.flatMap((line) => [line, ""]),
     ...facts.map(([label, value]) => `${label}: ${value}`),
@@ -850,11 +872,9 @@ export const subscriptionEmail = (subscription: EmailSubscription, siteUrl: stri
         fill(subscription.source === "assigned" ? c.assigned : c.bought, v),
         subscription.paid_by === "free" ? c.gift : fill(c.paid, v),
         ...(subscription.note ? [fill(c.note, v)] : []),
-        `${c.includes}: ${lines.join(" · ")}`,
-        fill(c.valid, v),
-        fill(c.how, v),
-        c.renew,
       ],
+      list: { heading: c.includes, items: lines },
+      afterNote: [fill(c.valid, v), fill(c.how, v), c.renew],
       facts: [
         [c.factPlan, subscription.plan],
         [c.factConsultations, String(total)],

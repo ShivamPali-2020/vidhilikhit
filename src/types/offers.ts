@@ -106,6 +106,8 @@ export type OfferQuote = {
   payPaise: number;
   offer: QuotedOffer | null;
   code: { code: string; status: OfferCodeStatus } | null;
+  /** Set when the client's email has a plan credit covering this consultation at this time: it's booked free with the credit, not paid. */
+  credit: { plan: string } | null;
 };
 
 /**

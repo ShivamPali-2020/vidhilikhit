@@ -18,6 +18,7 @@ import type {
   OwnerTimesResponse,
   PaymentCheckResponse,
   PublicPlansResponse,
+  QuoteResponse,
   RefundRequest,
   ShareNotesResponse,
   SweepResponse,
@@ -1918,10 +1919,25 @@ describe("plans and credits", () => {
     expect(world.tables.subscription_events!.find((event) => event.subscription_id === id)).toMatchObject({ kind: "granted", by_user: "user-owner", note: "Welcome to the family" });
     const email = world.emails.at(-1)!;
     expect(email).toMatchObject({ to: "asha@example.com", subject: "Your Gold plan is ready", key: `plan-${id}` });
+    expect(email.html).toContain("What&#39;s included");
     expect(email.html).toContain("3 × Career Consultation");
     expect(email.html).toContain("1 of any of: Prasna Analysis, Vastu-Shastra Consultation");
+    // The consultations are a bullet list now, not one run-on line.
+    expect(email.html).not.toContain("3 × Career Consultation · 1 of any of");
     expect(email.html).toContain("a gift from Siddhesh");
     expect(email.html).toContain("1 May 2027");
+  });
+
+  it("won't give the same plan twice while it's running, but a renewal starting later is fine", async () => {
+    await subscribed();
+    const overlap = await assign({ startDate: "2027-01-01" });
+    expect(await errorCode(overlap)).toBe("plan_already_active");
+    // Nothing was created or emailed for the blocked second copy.
+    expect(world.tables.client_subscriptions!.filter((row) => row.plan_id === gold.id)).toHaveLength(1);
+    expect(world.emails).toHaveLength(1);
+    // A renewal starting the day after it ends doesn't overlap, so it goes through.
+    expect((await assign({ startDate: "2027-05-02" })).status).toBe(200);
+    expect(world.tables.client_subscriptions!.filter((row) => row.plan_id === gold.id)).toHaveLength(2);
   });
 
   it("assigning: owners only, a live plan, and dates that make sense", async () => {
@@ -1957,6 +1973,25 @@ describe("plans and credits", () => {
     // Its status page says how it's covered.
     const page = (await (await app.request(`/api/bookings/${bookingId}`)).json()) as BookingResponse;
     expect(page.booking.plan).toBe("Gold plan");
+  });
+
+  it("the normal checkout waives the price when the email has a covering credit, and books with the credit", async () => {
+    await subscribed({ notify: false });
+    // The quote for that email and time says it's covered: nothing to pay.
+    const quote = (await (await post("/bookings/quote", { service: "career-consultation", email: "asha@example.com", startsAt: TUESDAY_10 })).json()) as QuoteResponse;
+    expect(quote.payPaise).toBe(0);
+    expect(quote.credit).toEqual({ plan: "Gold plan" });
+    // A different email has no credit, so it's priced as usual.
+    const plain = (await (await post("/bookings/quote", { service: "career-consultation", email: "ravi@example.com", startsAt: TUESDAY_10 })).json()) as QuoteResponse;
+    expect(plain.credit).toBeNull();
+    expect(plain.payPaise).toBeGreaterThan(0);
+    // Ordering books it with the credit: a free request, paid by subscription, and no gateway order.
+    const placed = await post("/bookings/order", { ...order({ contact: { name: "Asha Patil", email: "asha@example.com", phone: "+919876543210" } }), expectPaise: 0 });
+    expect(placed.status).toBe(200);
+    const { free, bookingId } = (await placed.json()) as FreeRequestResponse;
+    expect(free).toBe(true);
+    expect(bookingRow(bookingId)).toMatchObject({ paid_by: "subscription", subscription_line: "career", plan_label: "Gold plan", amount_paise: 0, user_id: null });
+    expect(world.razorpay).toHaveLength(0);
   });
 
   it("uses the line for that consultation, refuses when the credits are used up, and gives a cancelled one back", async () => {

@@ -253,12 +253,21 @@ export const saveMarketing = async (subscribed: boolean): Promise<boolean> => {
   return data === true;
 };
 
-/** The signed-in client's subscriptions with their credits (their own, by row-level security). */
+/**
+ * The signed-in person's own subscriptions with their credits, scoped to their
+ * own email. The query filters by email on purpose: row-level security lets an
+ * admin (an owner or the team) read every client's plan for the dashboard, so
+ * without this filter the owner's own account page would show everyone's plans.
+ */
 export const loadMySubscriptions = async (): Promise<ClientSubscription[]> => {
   const supabase = await getSupabase();
+  const { data: auth } = await supabase.auth.getUser();
+  const email = auth.user?.email?.toLowerCase();
+  if (!email) return [];
   const { data, error } = await supabase
     .from("client_subscriptions")
     .select("id, email, contact_name, locale, plan_id, snapshot, starts_at, ends_at, status, source, paid_by, note, created_at")
+    .eq("email", email)
     .order("ends_at", { ascending: false });
   if (error) throw error;
   const rows = (data ?? []) as {

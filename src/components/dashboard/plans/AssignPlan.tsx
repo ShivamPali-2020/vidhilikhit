@@ -11,11 +11,11 @@ import { useDebounced } from "@/hooks/use-debounced";
 import { ApiError, api } from "@/lib/api/client";
 import { loadClientsPage } from "@/lib/dashboard/clients-data";
 import { loadClientSubscriptions, loadPlans } from "@/lib/dashboard/subscriptions-data";
-import { istDate, planEndsAt, planWorthPaise, totalCredits } from "@/lib/subscriptions/plans";
+import { istDate, lastDayOf, planEndsAt, planWorthPaise, totalCredits } from "@/lib/subscriptions/plans";
 import { fillTemplate, formatLongDate, formatPaise } from "@/lib/format";
 import { looksLikeEmail } from "@/lib/account/auth";
 import { cn } from "@/lib/utils/cn";
-import type { ClientSummary, Locale, PlanLabels, OfferLabels, SubscriptionPlan } from "@/types";
+import type { ClientSubscription, ClientSummary, Locale, PlanLabels, OfferLabels, SubscriptionPlan } from "@/types";
 import { useDashboard } from "../DashboardShell";
 import { ChoiceChips, Panel, Segmented } from "../ui/controls";
 import { useToast } from "../ui/Toaster";
@@ -55,7 +55,7 @@ export function AssignPlan({ prices, previews }: { prices: Record<string, number
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [notify, setNotify] = useState(true);
-  const [existing, setExisting] = useState(0);
+  const [subsFor, setSubsFor] = useState<{ email: string; rows: ClientSubscription[] } | null>(null);
   const [query, setQuery] = useState("");
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -103,19 +103,21 @@ export function AssignPlan({ prices, previews }: { prices: Record<string, number
   }, [search]);
   const results = found && found.search === search && query.trim().length >= 2 ? found.clients : null;
 
-  // Warn if the client already has a plan with this one running.
+  // The client's running plans, to catch giving the same one twice (a renewal, starting later, is fine).
   useEffect(() => {
     const value = email.trim().toLowerCase();
     if (!looksLikeEmail(value)) return;
     let active = true;
     loadClientSubscriptions(value).then(
-      (rows) => active && setExisting(rows.filter((row) => row.status === "active" && Date.parse(row.endsAt) > Date.now()).length),
+      (rows) => active && setSubsFor({ email: value, rows: rows.filter((row) => row.status === "active" && Date.parse(row.endsAt) > Date.now()) }),
       () => undefined,
     );
     return () => {
       active = false;
     };
   }, [email]);
+  // Only trust the loaded plans while they match the email on screen (ignore a past email's, or an invalid one).
+  const activeSubs = subsFor && subsFor.email === email.trim().toLowerCase() && looksLikeEmail(email) ? subsFor.rows : [];
 
   const pick = (client: ClientSummary) => {
     setPicked(client.email);
@@ -134,10 +136,15 @@ export function AssignPlan({ prices, previews }: { prices: Record<string, number
   if (!datesOk) missing.push(a.missingItems.dates);
   if (kind === "outside" && !(amountPaise >= 0)) missing.push(a.missingItems.amount);
 
+  // Already running the same plan (still active at the chosen start) — block it; a renewal starting later is fine.
+  const startAt = Date.parse(startDate || istToday());
+  const clash = plan ? activeSubs.find((row) => row.planId === plan.id && Date.parse(row.endsAt) > startAt) : undefined;
+  const otherActive = plan ? activeSubs.filter((row) => row.planId !== plan.id).length : activeSubs.length;
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setTried(true);
-    if (missing.length > 0 || !plan) return;
+    if (missing.length > 0 || !plan || clash) return;
     setBusy(true);
     setProblem(null);
     try {
@@ -248,7 +255,13 @@ export function AssignPlan({ prices, previews }: { prices: Record<string, number
               <p className={labelClass}>{a.client.language}</p>
               <ChoiceChips label={a.client.language} value={locale} choices={LOCALES.map((item) => ({ value: item, label: content.booking.languages[item] }))} onChange={setLocale} />
             </div>
-            {looksLikeEmail(email) && existing > 0 ? <p className="mt-3 rounded-xl bg-accent/10 px-3 py-2 text-sm text-fg">{content.clientPlans.title} · {existing}</p> : null}
+            {clash ? (
+              <p role="alert" className="mt-3 rounded-xl bg-rose-600/10 px-3 py-2.5 text-sm text-rose-800 dark:text-rose-200">
+                <span className="font-semibold">{a.clash.has}.</span> {fillTemplate(a.clash.text, { name: name.trim() || email, date: formatLongDate(lastDayOf(clash.endsAt), "en") })}
+              </p>
+            ) : looksLikeEmail(email) && otherActive > 0 ? (
+              <p className="mt-3 rounded-xl bg-accent/10 px-3 py-2 text-sm text-muted">{fillTemplate(a.clash.other, { name: name.trim() || email, count: otherActive })}</p>
+            ) : null}
           </Panel>
 
           <Panel title={a.plan.title}>
@@ -364,7 +377,7 @@ export function AssignPlan({ prices, previews }: { prices: Record<string, number
           {problem ? <p role="alert" className="rounded-2xl bg-rose-600/10 px-4 py-3 text-sm text-rose-800 dark:text-rose-200">{problem}</p> : null}
 
           <div className="flex flex-wrap items-center gap-3">
-            <Button type="submit" size="lg" disabled={busy}>
+            <Button type="submit" size="lg" disabled={busy || Boolean(clash)}>
               {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Gift className="size-4" aria-hidden />}
               {busy ? a.submitting : a.submit}
             </Button>
