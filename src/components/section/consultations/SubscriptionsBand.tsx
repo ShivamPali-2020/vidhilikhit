@@ -2,8 +2,8 @@
 
 import { Crown, MessageCircle } from "lucide-react";
 import { m } from "motion/react";
-import { useEffect, useState } from "react";
-import { buttonClasses } from "@/components/common/Button";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { Button, buttonClasses } from "@/components/common/Button";
 import { inViewOnce, riseVariants, staggerVariants } from "@/components/common/motion/presets";
 import { PlanCard } from "@/components/common/plans/PlanCard";
 import { api } from "@/lib/api/client";
@@ -11,7 +11,9 @@ import { whatsappHref } from "@/lib/booking";
 import { fillTemplate, formatPaise } from "@/lib/format";
 import { planWordsIn } from "@/lib/subscriptions/plans";
 import { cn } from "@/lib/utils/cn";
-import type { Locale, OfferLabels, PlanLabels, PublicPlan } from "@/types";
+import type { Locale, OfferLabels, PlanLabels, PublicPlan, UiDictionary } from "@/types";
+
+const PlanCheckout = lazy(() => import("./PlanCheckout").then((module) => ({ default: module.PlanCheckout })));
 
 type SubscriptionsBandProps = {
   labels: PlanLabels;
@@ -19,6 +21,10 @@ type SubscriptionsBandProps = {
   /** Consultation names in this language, by slug (for each plan's lines). */
   names: Record<string, string>;
   locale: Locale;
+  /** Phone field labels, for the online purchase dialog. */
+  phoneLabels: UiDictionary["phone"];
+  /** Online booking mode: each plan can be bought and paid online; otherwise the action is a WhatsApp enquiry. */
+  canBuy?: boolean;
   /**
    * `band`: a framed band with its heading (the Consultations page) - hidden
    * when there are no plans. `page`: just the grid for the standalone
@@ -34,8 +40,10 @@ type SubscriptionsBandProps = {
  * Siddhesh, who assigns the plan by hand. On the Consultations page it's a
  * framed band that hides when there are no plans; on `/plans/` it's the grid.
  */
-export function SubscriptionsBand({ labels, offerLabels, names, locale, variant = "band" }: SubscriptionsBandProps) {
+export function SubscriptionsBand({ labels, offerLabels, names, locale, phoneLabels, canBuy = false, variant = "band" }: SubscriptionsBandProps) {
   const [plans, setPlans] = useState<PublicPlan[] | null>(null);
+  // The plan whose online-purchase dialog is open.
+  const [buying, setBuying] = useState<{ id: string; name: string; payPaise: number } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -83,10 +91,17 @@ export function SubscriptionsBand({ labels, offerLabels, names, locale, variant 
               locale={locale}
               className="w-full"
               action={
-                <a href={whatsappHref(message)} target="_blank" rel="noopener noreferrer" className={cn(buttonClasses(), "w-full")}>
-                  <MessageCircle className="size-4" aria-hidden />
-                  {labels.enquire}
-                </a>
+                canBuy ? (
+                  <Button onClick={() => setBuying({ id: plan.id, name, payPaise })} className="w-full">
+                    <Crown className="size-4" aria-hidden />
+                    {labels.checkout.buy}
+                  </Button>
+                ) : (
+                  <a href={whatsappHref(message)} target="_blank" rel="noopener noreferrer" className={cn(buttonClasses(), "w-full")}>
+                    <MessageCircle className="size-4" aria-hidden />
+                    {labels.enquire}
+                  </a>
+                )
               }
             />
           </m.li>
@@ -95,7 +110,19 @@ export function SubscriptionsBand({ labels, offerLabels, names, locale, variant 
     </m.ul>
   );
 
-  if (variant === "page") return cards;
+  const dialog = buying ? (
+    <Suspense fallback={null}>
+      <PlanCheckout plan={buying} labels={labels.checkout} phoneLabels={phoneLabels} locale={locale} onClose={() => setBuying(null)} />
+    </Suspense>
+  ) : null;
+
+  if (variant === "page")
+    return (
+      <>
+        {cards}
+        {dialog}
+      </>
+    );
 
   return (
     <section
@@ -115,6 +142,7 @@ export function SubscriptionsBand({ labels, offerLabels, names, locale, variant 
         </div>
       </div>
       {cards}
+      {dialog}
     </section>
   );
 }

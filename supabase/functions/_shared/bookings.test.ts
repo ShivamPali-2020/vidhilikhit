@@ -17,6 +17,8 @@ import type {
   OwnerActionResponse,
   OwnerTimesResponse,
   PaymentCheckResponse,
+  PlanOrderResponse,
+  PlanOrderStatusResponse,
   PublicPlansResponse,
   QuoteResponse,
   RefundRequest,
@@ -1861,8 +1863,48 @@ describe("plans and credits", () => {
   const subscribed = async (overrides: Partial<AssignSubscriptionRequest> = {}) =>
     ((await (await assign(overrides)).json()) as AssignSubscriptionResponse).subscriptionId;
 
+  const buyPlan = async (overrides: Record<string, unknown> = {}) =>
+    post("/plans/order", { planId: gold.id, locale: "en", contact: { name: "Asha Patil", email: "asha@example.com", phone: "+919876543210" }, ...overrides });
+  const payPlan = async (order: PlanOrderResponse, paymentId = "pay_PLAN0001") => {
+    const orderId = (order.checkout as { orderId: string }).orderId;
+    const signature = await hmacHex("razorpay-secret", `${orderId}|${paymentId}`);
+    return (await (await post("/plans/verify", { orderId: order.orderId, result: { razorpay_order_id: orderId, razorpay_payment_id: paymentId, razorpay_signature: signature } })).json()) as PlanOrderStatusResponse;
+  };
+
   beforeEach(() => {
     world.tables.subscription_plans!.push({ ...gold });
+  });
+
+  it("a client buys a plan online: it's paid for, and the plan is theirs at once", async () => {
+    const order = (await (await buyPlan()).json()) as PlanOrderResponse;
+    expect(order.amountPaise).toBe(999_900);
+    expect(await payPlan(order)).toMatchObject({ state: "paid", plan: "Gold plan" });
+    const sub = world.tables.client_subscriptions!.find((row) => row.email === "asha@example.com")!;
+    expect(sub).toMatchObject({ source: "purchased", paid_by: "online", amount_paise: 999_900, plan_id: gold.id, status: "active" });
+    // From midnight India time today, for 6 months.
+    expect(sub.starts_at).toBe("2026-11-01T18:30:00.000Z");
+    expect(sub.ends_at).toBe("2027-05-01T18:30:00.000Z");
+    expect(world.tables.plan_orders!.find((row) => row.id === order.orderId)).toMatchObject({ status: "paid", subscription_id: sub.id });
+    const email = world.emails.at(-1)!;
+    expect(email).toMatchObject({ to: "asha@example.com", key: `plan-${sub.id}` });
+    expect(email.html).toContain("Thank you for choosing");
+  });
+
+  it("buying a plan you already run renews it, starting the day after the current one ends", async () => {
+    await subscribed({ notify: false });
+    const order = (await (await buyPlan()).json()) as PlanOrderResponse;
+    expect(await payPlan(order)).toMatchObject({ state: "paid" });
+    const subs = world.tables.client_subscriptions!.filter((row) => row.plan_id === gold.id && row.email === "asha@example.com");
+    expect(subs).toHaveLength(2);
+    const renewal = subs.find((row) => row.source === "purchased")!;
+    // The running plan ends at this instant (exclusive); the renewal starts then, so nothing overlaps.
+    expect(renewal.starts_at).toBe("2027-05-01T18:30:00.000Z");
+  });
+
+  it("online purchase needs online booking, a gateway and the shown price", async () => {
+    expect(await errorCode(await buyPlan({ expectPaise: 1 }))).toBe("price_changed");
+    world.tables.site_content!.push({ key: "booking", draft: {}, published: { mode: "whatsapp" } });
+    expect(await errorCode(await buyPlan())).toBe("not_configured");
   });
 
   it("GET /plans lists only the plans shown on the website, with each one's Worth", async () => {

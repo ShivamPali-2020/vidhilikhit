@@ -554,6 +554,24 @@
     "bandText": "Credits for several consultations, for a set time - book without paying each time.",
     "pageTitle": "Subscription plans",
     "pageSubtitle": "Credits for several consultations over a set time. Enquire on WhatsApp and Siddhesh will set you up.",
-    "empty": "No plans just now. Message Siddhesh on WhatsApp and he'll suggest one."
+    "empty": "No plans just now. Message Siddhesh on WhatsApp and he'll suggest one.",
+    "checkout": {
+      "buy": "Get this plan",
+      "title": "Get {plan}",
+      "intro": "One payment, and your plan is ready to use.",
+      "name": "Name",
+      "email": "Email",
+      "emailHint": "Your plan follows this email — sign in with it to book.",
+      "phone": "Phone (WhatsApp)",
+      "pay": "Pay {amount}",
+      "paying": "Opening payment…",
+      "verifying": "Confirming your payment…",
+      "done": "Your {plan} is ready",
+      "doneText": "Its credits are on {email}. Sign in with that email (or use “Have a plan? Book free”) to book your consultations — nothing to pay.",
+      "viewAccount": "Go to my account",
+      "failed": "The payment didn't go through. Please try again.",
+      "error": "That didn't work. Please try again.",
+      "close": "Close"
+    }
   }
 }

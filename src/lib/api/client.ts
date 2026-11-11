@@ -31,6 +31,10 @@ import type {
   CreateOrderResponse,
   FreeRequestResponse,
   LiveOffersResponse,
+  PlanOrderRequest,
+  PlanOrderResponse,
+  PlanOrderStatusResponse,
+  PlanVerifyRequest,
   PublicPlansResponse,
   QuoteRequest,
   QuoteResponse,
@@ -122,6 +126,12 @@ export const api = {
   liveOffers: () => request<LiveOffersResponse>("/offers"),
   /** The subscription plans shown on the website (the Subscriptions band and /plans/). */
   publicPlans: () => request<PublicPlansResponse>("/plans"),
+  /** Buy a plan online (guest by email): creates the gateway order for the plan's price after any sale. */
+  planOrder: (body: PlanOrderRequest) => post<PlanOrderResponse>("/plans/order", body),
+  /** Hands the plan payment's result to the backend, which verifies it and makes the subscription. */
+  verifyPlanPayment: (body: PlanVerifyRequest) => post<PlanOrderStatusResponse>("/plans/verify", body),
+  /** How a plan purchase stands (the webhook may make the subscription first). */
+  planOrderStatus: (id: string) => request<PlanOrderStatusResponse>(`/plans/order/${encodeURIComponent(id)}`),
   /** A consultation's price for this client: the best offer for them, and their code's status. */
   quote: (body: QuoteRequest) => post<QuoteResponse>("/bookings/quote", body),
   /**

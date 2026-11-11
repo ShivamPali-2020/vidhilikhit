@@ -18,6 +18,9 @@ import type {
   PaymentGatewaysResponse,
   PaymentHealth,
   PaymentsHealthResponse,
+  PlanOrderRequest,
+  PlanOrderResponse,
+  PlanOrderStatusResponse,
   PublicBooking,
   PublicPlan,
   QuoteRequest,
@@ -34,7 +37,7 @@ import type { BookingPaidBy, BookingStatus, PaymentStatus, SentFileRow } from ".
 import type { ComboFormItem, ServiceConfig } from "../../../src/types/service.ts";
 import { checkAnswers, questionsOf, snapshotOf, type ComboSnapshot } from "../../../src/lib/combos/combo.ts";
 import { creditWindowEnd, lineBalance, pickCredit, type CreditSource } from "../../../src/lib/subscriptions/credits.ts";
-import { cleanPlanLines, cleanPlanWords, cleanSnapshot, cleanValidity, istMidnight, PLAN_LIMITS, planEndsAt, planWordsIn, planWorthPaise } from "../../../src/lib/subscriptions/plans.ts";
+import { cleanPlanLines, cleanPlanWords, cleanSnapshot, cleanValidity, istDate, istMidnight, PLAN_LIMITS, planEndsAt, planWordsIn, planWorthPaise } from "../../../src/lib/subscriptions/plans.ts";
 import type { LineBalance, PlanSnapshot } from "../../../src/types/subscription.ts";
 import { createContent } from "./content.ts";
 import {
@@ -1207,6 +1210,95 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
     return payment?.status === "failed" ? "failed" : "pending";
   };
 
+  // ── Buying a plan online (docs/subscriptions/SKILL.md → Buying a plan online) ──
+
+  type PlanOrderRow = {
+    id: string;
+    plan_id: string | null;
+    snapshot: PlanSnapshot;
+    email: string;
+    contact_name: string;
+    contact_phone: string;
+    locale: string;
+    starts_at: string;
+    ends_at: string;
+    amount_paise: number;
+    provider: string;
+    provider_order_id: string;
+    status: "created" | "paid" | "failed";
+    subscription_id: string | null;
+    marketing: boolean;
+    created_at: string;
+  };
+
+  // A purchase starts today, unless the buyer still runs this same plan: then it's a renewal, starting the day after that one ends (so nothing is lost).
+  const planStartEnd = async (email: string, planId: string, validity: PlanSnapshot["validity"]) => {
+    const [running] = await db.select<{ ends_at: string }>(
+      `client_subscriptions?select=ends_at&email=eq.${q(email)}&plan_id=eq.${q(planId)}&status=eq.active&ends_at=gt.${q(iso(now()))}&order=ends_at.desc&limit=1`,
+    );
+    const startDate = running ? istDate(Date.parse(running.ends_at)) : istDate(now());
+    return { startsAt: istMidnight(startDate), endsAt: planEndsAt(startDate, validity) };
+  };
+
+  const planOrderState = (order: PlanOrderRow): Omit<PlanOrderStatusResponse, "ok"> => ({
+    state: order.status === "paid" ? "paid" : order.status === "failed" ? "failed" : "pending",
+    plan: planWordsIn(order.snapshot.name, bookingLocale(order.locale)),
+    email: order.email,
+  });
+
+  // A paid plan order becomes a subscription (source 'purchased', paid_by 'online'), once. Captures first for a gateway that holds (a plan is a direct sale). Returns whether it acted.
+  const finalizePlanOrder = async (provider: string, orderId: string, paymentId: string, captured: boolean): Promise<boolean> => {
+    // Claim it so only one of (the payment window, the webhook) acts on it.
+    const [order] = await db.update<PlanOrderRow>(
+      `plan_orders?provider=eq.${q(provider)}&provider_order_id=eq.${q(orderId)}&status=eq.created`,
+      { status: "paid", provider_payment_id: paymentId },
+    );
+    if (!order) return false;
+    if (!captured) {
+      try {
+        const gateway = gatewayById(provider);
+        if (gateway?.canHold) await gateway.capture(paymentId, order.amount_paise);
+      } catch (error) {
+        console.error("plan capture failed", error);
+        // Hand it back so the webhook (or the client's check) can try again.
+        await db.update(`plan_orders?id=eq.${q(order.id)}`, { status: "created", provider_payment_id: null });
+        return false;
+      }
+    }
+    const locale = bookingLocale(order.locale);
+    const subscription = await db.insert<SubscriptionRow>("client_subscriptions", {
+      email: order.email,
+      contact_name: order.contact_name,
+      locale,
+      plan_id: order.plan_id,
+      snapshot: order.snapshot,
+      starts_at: order.starts_at,
+      ends_at: order.ends_at,
+      status: "active",
+      source: "purchased",
+      paid_by: "online",
+      amount_paise: order.amount_paise,
+      note: null,
+    });
+    await db.update(`plan_orders?id=eq.${q(order.id)}`, { subscription_id: subscription.id });
+    await db.insert("subscription_events", { subscription_id: subscription.id, kind: "granted", note: null, by_user: null, by_name: null });
+    if (order.marketing) await marketing.subscribeFromBooking(order.email, order.contact_name, locale);
+    const names = await content.serviceNames();
+    await send(
+      order.email,
+      subscriptionEmail(
+        {
+          ...subscription,
+          plan: planWordsIn(order.snapshot.name, locale),
+          lines: order.snapshot.lines.map((line) => ({ credits: line.credits, services: line.services.map((slug) => serviceName(slug, locale, names)) })),
+        },
+        env.siteUrl,
+      ),
+      `plan-${subscription.id}`,
+    );
+    return true;
+  };
+
   return {
     /**
      * Whether bookings can be read and changed (the database's secret key).
@@ -1563,6 +1655,98 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       return subscription.id;
     },
 
+    /**
+     * Buying a plan online (docs/subscriptions/SKILL.md → Buying a plan online):
+     * a guest by email (signed in or not), priced at the plan's price after any
+     * sale, charged in full (a plan is a direct sale, not a held request). It
+     * records the purchase in `plan_orders` and returns the gateway order; the
+     * subscription is made when the payment succeeds. Buying the same plan while
+     * one still runs is a renewal that starts the day after the current ends.
+     */
+    purchasePlan: async (input: PlanOrderRequest): Promise<PlanOrderResponse> => {
+      const [plan] = await db.select<{ id: string; name: unknown; description: unknown; ribbon: unknown; lines: unknown; price_paise: number; validity_count: number; validity_unit: string }>(
+        `subscription_plans?select=*&id=eq.${q(input.planId)}&shown=eq.true&active=eq.true&archived_at=is.null`,
+      );
+      if (!plan) throw new BookingProblem(404, "unknown_plan", "No such plan, or it isn't on sale.");
+      const name = cleanPlanWords(plan.name, PLAN_LIMITS.name);
+      const validity = cleanValidity({ count: plan.validity_count, unit: plan.validity_unit });
+      const lines = cleanPlanLines(plan.lines);
+      if (!name || !validity || lines.length === 0) throw new BookingProblem(409, "unknown_plan", "This plan isn't complete.");
+      const { gateway } = await chosenGateway();
+      if ((await content.bookingMode()) === "whatsapp" || !gateway.configured) throw new BookingProblem(503, "not_configured", "Online payment isn't open yet.");
+      const sales = await offers.planSales([{ id: plan.id, pricePaise: plan.price_paise }]);
+      const amountPaise = plan.price_paise - Math.min(plan.price_paise, sales[plan.id]?.offPaise ?? 0);
+      if (!(amountPaise > 0)) throw new BookingProblem(409, "price_changed", "This plan can't be bought online.");
+      if (input.expectPaise !== undefined && input.expectPaise !== amountPaise) throw new BookingProblem(409, "price_changed", "The price changed. Please check it before paying.");
+      const email = input.contact.email.trim().toLowerCase();
+      const locale = input.locale;
+      const { startsAt, endsAt } = await planStartEnd(email, plan.id, validity);
+      const snapshot: PlanSnapshot = { name, lines, validity };
+      const description = cleanPlanWords(plan.description, PLAN_LIMITS.description);
+      if (description) snapshot.description = description;
+      const ribbon = cleanPlanWords(plan.ribbon, PLAN_LIMITS.ribbon);
+      if (ribbon) snapshot.ribbon = ribbon;
+      const receipt = `plan-${crypto.randomUUID().slice(0, 30)}`;
+      let orderId: string;
+      try {
+        ({ orderId } = await gateway.createOrder({
+          amountPaise,
+          receipt,
+          notes: { kind: "plan", plan_id: plan.id, email },
+          holdForMinutes: 20,
+          payBy: iso(now() + 20 * MINUTE),
+          customer: { name: input.contact.name.trim() || email, email, phone: input.contact.phone },
+          returnUrl: `${env.siteUrl}/${locale}/account/#plans`,
+        }));
+      } catch (error) {
+        console.error(`${gateway.id} plan order failed`, error);
+        throw new BookingProblem(502, "payment_unavailable", "Payments are unavailable right now. Please try again.");
+      }
+      const order = await db.insert<PlanOrderRow>("plan_orders", {
+        plan_id: plan.id,
+        snapshot,
+        email,
+        contact_name: input.contact.name.trim().slice(0, 80),
+        contact_phone: input.contact.phone,
+        locale,
+        starts_at: iso(startsAt),
+        ends_at: iso(endsAt),
+        amount_paise: amountPaise,
+        provider: gateway.id,
+        provider_order_id: orderId,
+        status: "created",
+        marketing: Boolean(input.marketing),
+      });
+      return { ok: true, orderId: order.id, checkout: await gateway.checkout(orderId), amountPaise, currency: "INR" };
+    },
+
+    /** The payment window's result for a plan order: verify it, then make the subscription (idempotent). Returns the purchase's state. */
+    verifyPlanPayment: async (id: string, result: Record<string, string>): Promise<Omit<PlanOrderStatusResponse, "ok">> => {
+      const [order] = await db.select<PlanOrderRow>(`plan_orders?select=*&id=eq.${q(id)}`);
+      if (!order) throw new BookingProblem(404, "not_found", "No such order.");
+      const gateway = gatewayById(order.provider);
+      const paid = gateway ? await gateway.verifyResult(result) : null;
+      if (!paid || paid.orderId !== order.provider_order_id) throw new BookingProblem(400, "bad_signature", "The payment couldn't be verified.");
+      await finalizePlanOrder(order.provider, order.provider_order_id, paid.paymentId, paid.captured ?? false);
+      const [after] = await db.select<PlanOrderRow>(`plan_orders?select=*&id=eq.${q(id)}`);
+      return planOrderState(after ?? order);
+    },
+
+    /** How a plan purchase stands, for the client's check after paying (the webhook may make the subscription first). */
+    planOrderStatus: async (id: string): Promise<Omit<PlanOrderStatusResponse, "ok">> => {
+      const [order] = await db.select<PlanOrderRow>(`plan_orders?select=*&id=eq.${q(id)}`);
+      if (!order) throw new BookingProblem(404, "not_found", "No such order.");
+      return planOrderState(order);
+    },
+
+    /** The gateway's webhook says a plan order was paid: make the subscription (idempotent). Returns whether it was a plan order. */
+    finalizePlanPayment: (provider: string, orderId: string, paymentId: string, captured: boolean): Promise<boolean> => finalizePlanOrder(provider, orderId, paymentId, captured),
+
+    /** The gateway's webhook says a payment for a plan order failed: mark it so, so the client can start again. */
+    failPlanOrder: async (provider: string, orderId: string): Promise<void> => {
+      await db.update(`plan_orders?provider=eq.${q(provider)}&provider_order_id=eq.${q(orderId)}&status=eq.created`, { status: "failed" });
+    },
+
     recordAuthorization,
 
     recordFailure,
@@ -1610,14 +1794,15 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
      * money was charged at once (a gateway that can't hold): that's a payment
      * like any other, and the request goes to Siddhesh.
      */
-    recordCapture: async (provider: string, orderId: string, paymentId: string, method: string | null, charged: Charged = {}) => {
+    recordCapture: async (provider: string, orderId: string, paymentId: string, method: string | null, charged: Charged = {}): Promise<boolean> => {
       const payment = await paymentByOrder(provider, orderId);
-      if (!payment) return;
+      if (!payment) return false;
       if (payment.status === "created" || payment.status === "failed") {
         await recordAuthorization(provider, orderId, paymentId, method, true, charged);
-        return;
+        return true;
       }
       await markReceived(payment, { provider_payment_id: paymentId });
+      return true;
     },
 
     settleRefund,

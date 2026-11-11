@@ -26,13 +26,18 @@ export const webhookRoutes = (service: BookingService) => {
     for (const event of events) {
       switch (event.kind) {
         case "authorized":
-          await service.recordAuthorization(gateway.id, event.orderId, event.paymentId, event.method, false, event);
+          if (!(await service.recordAuthorization(gateway.id, event.orderId, event.paymentId, event.method, false, event))) {
+            await service.finalizePlanPayment(gateway.id, event.orderId, event.paymentId, false);
+          }
           break;
         case "captured":
-          await service.recordCapture(gateway.id, event.orderId, event.paymentId, event.method, event);
+          if (!(await service.recordCapture(gateway.id, event.orderId, event.paymentId, event.method, event))) {
+            await service.finalizePlanPayment(gateway.id, event.orderId, event.paymentId, true);
+          }
           break;
         case "failed":
           await service.recordFailure(gateway.id, event.orderId, event.paymentId, event.reason);
+          await service.failPlanOrder(gateway.id, event.orderId);
           break;
         case "refund":
           await service.settleRefund(gateway.id, event.refund);

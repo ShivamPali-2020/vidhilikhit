@@ -85,6 +85,7 @@ export const createWorld = (now: () => number) => {
     subscription_plans: [],
     client_subscriptions: [],
     subscription_events: [],
+    plan_orders: [],
   };
   const emails: {
     to: string;

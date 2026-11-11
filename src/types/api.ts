@@ -151,6 +151,41 @@ export type PublicPlan = {
 /** Response of `GET /api/plans`: the plans shown on the website, in order. */
 export type PublicPlansResponse = { ok: true; plans: PublicPlan[] };
 
+/** Body of `POST /api/plans/order`: buy a plan online (guest by email, like a booking). */
+export type PlanOrderRequest = {
+  planId: string;
+  /** Language for the buyer's emails. */
+  locale: "en" | "hi" | "mr";
+  contact: { name: string; email: string; phone: string };
+  /** They ticked "Send me offers and festival greetings". */
+  marketing?: boolean;
+  /** The price the client was shown (the plan's price after any sale); refused with `price_changed` when it moved. */
+  expectPaise?: number;
+};
+
+/** Response of `POST /api/plans/order`: the gateway order to pay for the plan. */
+export type PlanOrderResponse = {
+  ok: true;
+  /** Our `plan_orders` id, used to verify and to poll the purchase. */
+  orderId: string;
+  checkout: CheckoutSession;
+  amountPaise: number;
+  currency: "INR";
+};
+
+/** Body of `POST /api/plans/verify`: the payment window's result for a plan order. */
+export type PlanVerifyRequest = { orderId: string; result: Record<string, string> };
+
+/** Response of `POST /api/plans/verify` and `GET /api/plans/order/:id`: the purchase's state. */
+export type PlanOrderStatusResponse = {
+  ok: true;
+  /** `paid`: the plan is active on the email. `pending`: still paying. `failed`: the last attempt failed (they can try again). */
+  state: "paid" | "failed" | "pending";
+  /** The plan's name in the buyer's language. */
+  plan: string;
+  email: string;
+};
+
 /**
  * Response of `POST /api/bookings/order` when an offer made it free: no
  * payment, the request goes straight to Siddhesh (the status page shows it).

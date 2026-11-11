@@ -3,6 +3,7 @@ import { Container } from "@/components/common/Container";
 import { Eyebrow } from "@/components/common/Eyebrow";
 import { Reveal } from "@/components/common/motion/Reveal";
 import { SectionHeading } from "@/components/common/SectionHeading";
+import { isFeatureOn } from "@/config/features.config";
 import { serviceCategories } from "@/config/services.config";
 import { comboChecklist, formatDuration, serviceBookingHref, serviceBookingLabel } from "@/lib/booking";
 import { comboCardInfo, partNamesOf } from "@/lib/combos/card";
@@ -127,7 +128,7 @@ export async function Consultations({ id, content, variant, locale }: SectionPro
         />
         {variant === "grid" ? (
           // Subscriptions - the third band, after singles and combos; hides itself when there are no shown plans.
-          <SubscriptionsBand labels={dict.plans} offerLabels={dict.offers} names={serviceNames} locale={locale} />
+          <SubscriptionsBand labels={dict.plans} offerLabels={dict.offers} names={serviceNames} locale={locale} phoneLabels={dict.phone} canBuy={isFeatureOn("booking")} />
         ) : null}
         {content.cta ? (
           <Reveal className="mt-12 text-center">
