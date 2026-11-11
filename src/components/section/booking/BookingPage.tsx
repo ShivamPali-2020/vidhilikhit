@@ -41,12 +41,25 @@ export function BookingPage({ service, content, breadcrumbs, locale, dict }: Boo
       <Container>
         <Breadcrumbs {...breadcrumbs} locale={locale} className="motion-safe:animate-rise" />
         <div className="mt-6 flex items-start gap-4 md:mt-8 md:gap-5">
-          <span
-            aria-hidden
-            className="hidden size-16 shrink-0 place-items-center rounded-3xl border border-accent-ink/30 bg-surface shadow-[0_0_50px_-12px_rgb(var(--c-accent)/0.6)] sm:grid"
-          >
-            <ServiceIcon name={service.icon} className="size-8 text-accent-ink" />
-          </span>
+          {service.combo ? (
+            // A combo: the indigo-and-gold mark it has everywhere, with how many consultations it holds.
+            <span
+              aria-hidden
+              className="relative hidden size-16 shrink-0 place-items-center rounded-3xl bg-brand-indigo text-brand-gold shadow-[0_0_50px_-12px_rgb(var(--c-accent)/0.7)] ring-2 ring-brand-gold/50 sm:grid"
+            >
+              <Layers className="size-8" />
+              <span className="absolute -bottom-2 -right-2 rounded-full bg-brand-gold px-1.5 py-0.5 text-[11px] font-bold leading-none text-brand-indigo">
+                {fillTemplate(dict.services.combo.inOne, { count: service.combo.consultations })}
+              </span>
+            </span>
+          ) : (
+            <span
+              aria-hidden
+              className="hidden size-16 shrink-0 place-items-center rounded-3xl border border-accent-ink/30 bg-surface shadow-[0_0_50px_-12px_rgb(var(--c-accent)/0.6)] sm:grid"
+            >
+              <ServiceIcon name={service.icon} className="size-8 text-accent-ink" />
+            </span>
+          )}
           <div className="min-w-0">
             <Eyebrow className="motion-safe:animate-rise motion-safe:[animation-delay:60ms]">{content.eyebrow}</Eyebrow>
             <h1 className="mt-2 text-balance font-display text-3xl font-semibold leading-tight tracking-tight text-fg motion-safe:animate-settle motion-safe:[animation-delay:120ms] md:text-5xl">
@@ -57,14 +70,14 @@ export function BookingPage({ service, content, breadcrumbs, locale, dict }: Boo
             </p>
             <ul className="mt-5 flex flex-wrap gap-2 text-sm motion-safe:animate-rise motion-safe:[animation-delay:240ms]">
               <li className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1.5 font-semibold text-fg">
-                <OfferPrice slug={service.slug} priceInr={service.priceInr} locale={locale} labels={dict.offers} layout="inline" />
+                <OfferPrice slug={service.slug} priceInr={service.priceInr} locale={locale} labels={dict.offers} layout="inline" worthInr={service.combo?.worthInr ?? null} />
               </li>
               <li className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1.5 text-fg">
                 <Clock className="size-4 text-accent-ink" aria-hidden />
                 {duration}
               </li>
               {service.combo ? (
-                <li className="inline-flex items-center gap-1.5 rounded-full bg-brand-indigo px-3 py-1.5 font-semibold text-brand-gold">
+                <li className="inline-flex items-center gap-1.5 rounded-full bg-brand-indigo px-3 py-1.5 font-semibold text-brand-gold ring-1 ring-brand-gold/50">
                   <Layers className="size-4" aria-hidden />
                   {dict.services.combo.badge} · {fillTemplate(dict.services.combo.consultations, { count: service.combo.consultations })}
                 </li>
@@ -90,6 +103,7 @@ export function BookingPage({ service, content, breadcrumbs, locale, dict }: Boo
               priceInr: service.priceInr,
               asks: service.asks,
               ...(service.combo ? { combo: service.combo } : {}),
+              ...(!service.combo && service.questions?.length ? { questions: service.questions } : {}),
             }}
             content={content}
             formLabels={dict.tools.form}

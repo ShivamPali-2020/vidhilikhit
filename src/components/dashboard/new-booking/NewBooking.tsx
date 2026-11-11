@@ -2,7 +2,7 @@
 
 import { answersFrom, ComboFields, type ComboDraft, type ComboFieldLabels } from "@/components/common/combo/ComboFields";
 import { checkAnswers } from "@/lib/combos/combo";
-import { ArrowLeft, Check, Loader2, Search, X } from "lucide-react";
+import { ArrowLeft, Check, Crown, Loader2, Search, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useId, useState, type FormEvent } from "react";
@@ -17,12 +17,15 @@ import { looksLikeEmail } from "@/lib/account/auth";
 import { ApiError, api } from "@/lib/api/client";
 import { loadClientsPage } from "@/lib/dashboard/clients-data";
 import { loadLatestBooking } from "@/lib/dashboard/dashboard-data";
+import { loadClientSubscriptions } from "@/lib/dashboard/subscriptions-data";
 import { istTime } from "@/lib/dashboard/hours";
 import { fillTemplate, formatInr, formatWeekdayDateTime } from "@/lib/format";
 import { completePhone, emptyPhone, phoneDraft } from "@/lib/phone/phone";
+import { pickCredit } from "@/lib/subscriptions/credits";
 import { cn } from "@/lib/utils/cn";
 import type {
   AvailabilityDay,
+  ClientSubscription,
   BirthDetails,
   BirthJson,
   BookableService,
@@ -145,11 +148,18 @@ export function NewBooking({ services, formLabels, comboLabels }: { services: Bo
     setProblem(null);
   };
   const service = services.find((item) => item.slug === draft.service);
+  // The picked client's active plans (for the Plan credit option); loaded when a past client is picked.
+  const [plans, setPlans] = useState<ClientSubscription[]>([]);
 
   /** A past client: their details now, and what they last shared once their latest booking comes. */
   const pick = (client: ClientSummary) => {
     setPicked(client.email);
     setQuery("");
+    setPlans([]);
+    loadClientSubscriptions(client.email).then(
+      (rows) => setPlans(rows.filter((row) => row.status === "active")),
+      () => setPlans([]),
+    );
     set({
       name: client.name,
       email: client.email,
@@ -190,6 +200,9 @@ export function NewBooking({ services, formLabels, comboLabels }: { services: Bo
       setWanted(instant);
       set({ other: true, date: istDate(Date.parse(instant)), time: istTime(instant) });
     }
+    const serviceParam = params.get("service");
+    const wantedService = serviceParam ? services.find((item) => item.slug === serviceParam) : undefined;
+    if (wantedService) set({ service: wantedService.slug, amount: String(wantedService.priceInr) });
     const email = params.get("email")?.toLowerCase();
     if (!email) return;
     loadClientsPage({ query: email }, 0, 5).then(
@@ -257,6 +270,13 @@ export function NewBooking({ services, formLabels, comboLabels }: { services: Bo
   const phoneEmpty = draft.phone.number.trim() === "";
   const phone = phoneEmpty ? "" : completePhone(draft.phone);
   const amountPaise = Math.round(Number(draft.amount) * 100);
+  // A plan credit for the chosen consultation at the chosen time (the backend picks the plan ending soonest).
+  const creditSources = plans.map((plan) => ({ id: plan.id, status: plan.status, startsAt: plan.startsAt, endsAt: plan.endsAt, lines: plan.lines }));
+  const creditPick = service && startsAt ? pickCredit(creditSources, service.slug, startsAt) : { reason: "no_plan" as const };
+  const creditPlan = "choice" in creditPick ? plans.find((plan) => plan.id === creditPick.choice.subscriptionId) ?? null : null;
+  const creditLeft = creditPlan ? creditPlan.lines.filter((line) => service && line.services.includes(service.slug)).reduce((sum, line) => sum + line.left, 0) : 0;
+  // Offer Plan credit when the client has any active plan covering the chosen consultation (with a credit left, ignoring the time).
+  const hasCredit = Boolean(service) && plans.some((plan) => plan.lines.some((line) => service && line.services.includes(service.slug) && line.left > 0));
   const deadline = start && now ? Math.min(now + Number(draft.hours) * 60 * MINUTE, start - 60 * MINUTE) : 0;
   const deadlineOk = deadline >= now + 10 * MINUTE;
   const capped = start > 0 && deadline === start - 60 * MINUTE;
@@ -266,7 +286,8 @@ export function NewBooking({ services, formLabels, comboLabels }: { services: Bo
   if (phone === null) missing.push(t.missing.phone);
   if (!service) missing.push(t.missing.service);
   if (!startsAt || Number.isNaN(start)) missing.push(t.missing.time);
-  if (draft.kind !== "free" && !(amountPaise >= 100)) missing.push(t.missing.amount);
+  if (draft.kind !== "free" && draft.kind !== "subscription" && !(amountPaise >= 100)) missing.push(t.missing.amount);
+  if (draft.kind === "subscription" && !creditPlan) missing.push(t.payment.subscriptionText);
   if (draft.kind === "link" && start && !deadlineOk) missing.push(t.missing.payBy);
 
   const detailsOf = (): BookingDetailsInput => {
@@ -275,11 +296,13 @@ export function NewBooking({ services, formLabels, comboLabels }: { services: Bo
     const birth = completeBirth(draft.birth);
     const partner = completeBirth(draft.partner);
     const question = draft.question.trim();
+    const extra = service.questions ? checkAnswers(service.questions, answersFrom(answers), { requireAll: false }).answers : {};
     return {
       ...((service.asks === "birth" || service.asks === "couple") && birth ? { birth: birthJson(birth) } : {}),
       ...(service.asks === "couple" && partner ? { partner: birthJson(partner) } : {}),
       ...(service.asks === "property" && draft.address.trim() ? { address: draft.address.trim() } : {}),
       ...(question ? { question } : {}),
+      ...(Object.keys(extra).length > 0 ? { answers: extra } : {}),
     };
   };
 
@@ -288,7 +311,13 @@ export function NewBooking({ services, formLabels, comboLabels }: { services: Bo
     setTried(true);
     if (missing.length > 0 || !service || !startsAt) return;
     const payment: OwnerBookingPayment =
-      draft.kind === "free" ? { kind: "free" } : draft.kind === "outside" ? { kind: "outside", amountPaise } : { kind: "link", amountPaise, payBy: new Date(deadline).toISOString() };
+      draft.kind === "free"
+        ? { kind: "free" }
+        : draft.kind === "subscription"
+          ? { kind: "subscription" }
+          : draft.kind === "outside"
+            ? { kind: "outside", amountPaise }
+            : { kind: "link", amountPaise, payBy: new Date(deadline).toISOString() };
     setBusy(true);
     setProblem(null);
     try {
@@ -338,6 +367,8 @@ export function NewBooking({ services, formLabels, comboLabels }: { services: Bo
                 type="button"
                 onClick={() => {
                   setPicked(null);
+                  setPlans([]);
+                  if (draft.kind === "subscription") set({ kind: "outside" });
                   set({ name: "", email: "", phone: emptyPhone(), birth: emptyBirth(), partner: emptyBirth(), address: "", showDetails: false });
                 }}
                 className="inline-flex items-center gap-1 text-sm font-semibold text-accent-ink hover:underline"
@@ -535,6 +566,12 @@ export function NewBooking({ services, formLabels, comboLabels }: { services: Bo
                   <textarea id={ids.address} value={draft.address} onChange={(event) => set({ address: event.target.value })} maxLength={500} rows={2} className={textArea} />
                 </div>
               ) : null}
+              {service.questions ? (
+                <fieldset className="min-w-0 rounded-2xl border border-border p-4">
+                  <legend className="px-1 font-display font-semibold text-fg">{t.details.extra}</legend>
+                  <ComboFields form={service.questions} value={answers} onChange={setAnswers} labels={comboLabels} locale="en" allOptional />
+                </fieldset>
+              ) : null}
               <div>
                 <label htmlFor={ids.question} className={labelClass}>
                   {service.asks === "question" ? t.details.question : t.details.note}
@@ -551,11 +588,22 @@ export function NewBooking({ services, formLabels, comboLabels }: { services: Bo
           <Segmented
             label={t.payment.label}
             value={draft.kind}
-            options={(isFeatureOn("booking") ? (["outside", "free", "link"] as const) : (["outside", "free"] as const)).map((kind) => ({ value: kind, label: t.payment.kinds[kind] }))}
+            options={[
+              ...(isFeatureOn("booking") ? (["outside", "free", "link"] as const) : (["outside", "free"] as const)),
+              ...(hasCredit ? (["subscription"] as const) : []),
+            ].map((kind) => ({ value: kind, label: t.payment.kinds[kind] }))}
             onChange={(kind) => set({ kind })}
           />
-          <p className="text-sm text-muted">{draft.kind === "outside" ? t.payment.outsideText : draft.kind === "free" ? t.payment.freeText : t.payment.linkText}</p>
-          {draft.kind !== "free" ? (
+          <p className="text-sm text-muted">
+            {draft.kind === "outside" ? t.payment.outsideText : draft.kind === "free" ? t.payment.freeText : draft.kind === "subscription" ? t.payment.subscriptionText : t.payment.linkText}
+          </p>
+          {draft.kind === "subscription" && creditPlan ? (
+            <p className="flex items-center gap-2 rounded-2xl bg-accent/10 px-4 py-2.5 text-sm font-medium text-fg">
+              <Crown className="size-4 shrink-0 text-accent-ink" aria-hidden />
+              {fillTemplate(t.payment.plan, { plan: creditPlan.plan.name.en, left: creditLeft })}
+            </p>
+          ) : null}
+          {draft.kind !== "free" && draft.kind !== "subscription" ? (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label htmlFor={ids.amount} className={labelClass}>
@@ -620,7 +668,8 @@ export function NewBooking({ services, formLabels, comboLabels }: { services: Bo
         </Button>
         {service && startsAt && !Number.isNaN(start) ? (
           <p className="text-sm text-muted">
-            {service.name} · {formatWeekdayDateTime(startsAt, "en", IST)} · {draft.kind === "free" ? content.booking.payment.free : formatInr(amountPaise / 100 || 0, "en")}
+            {service.name} · {formatWeekdayDateTime(startsAt, "en", IST)} ·{" "}
+            {draft.kind === "free" || draft.kind === "subscription" ? (draft.kind === "subscription" ? t.payment.kinds.subscription : content.booking.payment.free) : formatInr(amountPaise / 100 || 0, "en")}
           </p>
         ) : null}
       </div>

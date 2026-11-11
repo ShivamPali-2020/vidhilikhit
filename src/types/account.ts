@@ -64,6 +64,8 @@ export type AccountBooking = {
   payBy: string | null;
   /** What Siddhesh shared after the session (a note and files), when he has. */
   notes: { body: string; files: SentFile[] } | null;
+  /** A combo: how many consultations the sitting covers (null for a single consultation). */
+  consultations: number | null;
 };
 
 /** A chart kept in the account. */

@@ -16,6 +16,8 @@ Page `/account/` (`src/app/[lang]/account/page.tsx`, `noindex`, not in the sitem
 - `AccountHome.tsx`
 - `AccountForYou.tsx`
 - `AccountBookings.tsx`
+- `AccountJourney.tsx` (loyalty badges + a progress ring and milestones; `docs/dashboard/SKILL.md` → Client types, `src/lib/clients/badges.ts`)
+- `AccountPlans.tsx` + `PlanBookingFlow.tsx` (the client's subscription plans and booking a session with a credit; `docs/subscriptions/SKILL.md`)
 - `SavedKundlis.tsx`
 - `ProfileForm.tsx`
 - `account.schema.ts`

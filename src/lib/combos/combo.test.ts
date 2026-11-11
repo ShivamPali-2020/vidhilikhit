@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { servicesConfig } from "@/config/services.config";
 import { applyServiceChanges } from "@/lib/catalog/service-overrides";
-import type { ComboFormItem } from "@/types";
-import { answerRows, checkAnswers, cleanCombo, cleanForm, comboRefund, comboSaving, fieldsOf, wordsIn } from "./combo";
+import type { ComboConfig, ComboFormItem } from "@/types";
+import { answerRows, checkAnswers, cleanCombo, cleanForm, comboRefund, comboSaving, comboWorth, fieldsOf, questionsOf, withComboWorth, wordsIn } from "./combo";
 
 const form: ComboFormItem[] = [
   { id: "dob", type: "date", label: { en: "Date of birth", mr: "जन्मतारीख" }, required: true },
@@ -99,5 +99,65 @@ describe("a combo", () => {
     });
     expect(live.find((service) => service.slug === "family-pack")).toMatchObject({ combo: { consultations: 3 }, asks: "question" });
     expect(live.find((service) => service.slug === "career-consultation")?.combo).toBeUndefined();
+  });
+});
+
+describe("a combo's parts and Worth", () => {
+  const services = [
+    { slug: "birth-chart", priceInr: 3299 },
+    { slug: "career", priceInr: 2499 },
+    { slug: "secret", priceInr: 999, hidden: true },
+    { slug: "family-pack", priceInr: 4999, combo: { consultations: 2, form: [] } },
+  ];
+
+  it("keeps parts as unique slugs, at most ten", () => {
+    expect(cleanCombo({ consultations: 2, form: [], parts: ["birth-chart", "career", "birth-chart", "Bad Slug", 7] })?.parts).toEqual(["birth-chart", "career"]);
+    expect(cleanCombo({ consultations: 2, form: [], parts: Array.from({ length: 14 }, (_, index) => `s${index}`) })?.parts).toHaveLength(10);
+    expect(cleanCombo({ consultations: 2, form: [], parts: [] })).not.toHaveProperty("parts");
+  });
+
+  it("adds up the shown single parts' prices, else uses the typed Worth", () => {
+    expect(comboWorth({ parts: ["birth-chart", "career"], worthInr: 100 }, services)).toBe(5798);
+    // Hidden singles, combos and unknown slugs never count.
+    expect(comboWorth({ parts: ["birth-chart", "secret", "family-pack", "gone"] }, services)).toBe(3299);
+    expect(comboWorth({ parts: ["gone"], worthInr: 6000 }, services)).toBe(6000);
+    expect(comboWorth({}, services)).toBeUndefined();
+  });
+
+  it("follows the parts' prices on the catalog", () => {
+    const list: { slug: string; priceInr: number; hidden?: boolean; combo?: ComboConfig }[] = [
+      ...services,
+      { slug: "pack", priceInr: 4999, combo: { consultations: 2, parts: ["birth-chart", "career"], worthInr: 1, form: [] } },
+    ];
+    const pack = withComboWorth(list).find((service) => service.slug === "pack");
+    expect(pack?.combo?.worthInr).toBe(5798);
+    expect(comboSaving(pack?.combo ?? {}, pack?.priceInr ?? 0)).toBe(799);
+    // Nothing else changes.
+    expect(withComboWorth(list)[0]).toBe(list[0]);
+  });
+});
+
+describe("a single consultation's extra questions", () => {
+  it("are kept on the seed's consultations and new ones, never on combos", () => {
+    const question = [{ id: "goal", type: "text", label: { en: "Your main goal" }, required: true }];
+    const live = applyServiceChanges(servicesConfig, {
+      items: {
+        "career-consultation": { questions: question },
+        pack: { priceInr: 4999, durationMinutes: 60, categories: ["life"], icon: "chart", combo: { consultations: 2, form: [] }, questions: question },
+      },
+    });
+    expect(live.find((service) => service.slug === "career-consultation")?.questions).toEqual(question);
+    expect(live.find((service) => service.slug === "pack")).not.toHaveProperty("questions");
+  });
+
+  it("an empty list removes them", () => {
+    const live = applyServiceChanges(servicesConfig, { items: { "career-consultation": { questions: [] } } });
+    expect(live.find((service) => service.slug === "career-consultation")).not.toHaveProperty("questions");
+  });
+
+  it("a booking's copy reads back, or null when there are none", () => {
+    expect(questionsOf([{ id: "goal", type: "text", label: { en: "Goal" }, required: false }])).toHaveLength(1);
+    expect(questionsOf([])).toBeNull();
+    expect(questionsOf(null)).toBeNull();
   });
 });

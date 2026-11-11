@@ -32,7 +32,7 @@ import { PayOffer } from "./PayOffer";
 import { TimePicker } from "./TimePicker";
 
 type BookingFlowProps = {
-  service: Pick<Service, "slug" | "name" | "durationMinutes" | "priceInr" | "asks" | "combo">;
+  service: Pick<Service, "slug" | "name" | "durationMinutes" | "priceInr" | "asks" | "combo" | "questions">;
   content: BookingContent;
   formLabels: UiDictionary["tools"]["form"];
   phoneLabels: UiDictionary["phone"];
@@ -266,10 +266,14 @@ export function BookingFlow({ service, content, formLabels, phoneLabels, duratio
   };
 
   const comboForm = service.combo ? (liveForm ?? service.combo.form) : null;
+  // A single consultation's extra questions after its own form (as published now when the backend says).
+  const extraForm = service.combo ? [] : (liveForm ?? service.questions ?? []);
+  const extraOk = extraForm.length === 0 || checkAnswers(extraForm, answersFrom(answers)).ok;
 
   // What each step needs before moving on.
   const detailsOk = (() => {
     if (comboForm) return checkAnswers(comboForm, answersFrom(answers)).ok;
+    if (!extraOk) return false;
     switch (service.asks) {
       case "birth":
         return Boolean(completeBirth(birth));
@@ -328,15 +332,16 @@ export function BookingFlow({ service, content, formLabels, phoneLabels, duratio
     if (comboForm) return { answers: checkAnswers(comboForm, answersFrom(answers)).answers };
     const fallback = name.trim();
     const note = question.trim() || undefined;
+    const extra = extraForm.length > 0 ? { answers: checkAnswers(extraForm, answersFrom(answers)).answers } : {};
     switch (service.asks) {
       case "birth":
-        return { birth: birthJson(birth, fallback), question: note };
+        return { birth: birthJson(birth, fallback), question: note, ...extra };
       case "couple":
-        return { birth: birthJson(birth, formLabels.boy), partner: birthJson(partner, formLabels.girl), question: note };
+        return { birth: birthJson(birth, formLabels.boy), partner: birthJson(partner, formLabels.girl), question: note, ...extra };
       case "property":
-        return { address: address.trim(), question: note };
+        return { address: address.trim(), question: note, ...extra };
       case "question":
-        return { question: question.trim() };
+        return { question: question.trim(), ...extra };
     }
   };
 
@@ -618,7 +623,21 @@ export function BookingFlow({ service, content, formLabels, phoneLabels, duratio
               />
               <p className={show && !question.trim() ? errorClass : hintClass}>{show && !question.trim() ? c.details.required : c.details.questionHint}</p>
             </div>
-          ) : (
+          ) : null}
+          {extraForm.length > 0 ? (
+            <fieldset className="min-w-0 rounded-2xl border border-accent-ink/25 bg-accent/[0.04] p-4">
+              <legend className="px-1 font-display font-semibold text-fg">{c.details.extra}</legend>
+              <ComboFields
+                form={extraForm}
+                value={answers}
+                onChange={setAnswers}
+                labels={{ form: formLabels, required: c.details.required, optional: c.details.optional, filled: c.details.filled }}
+                locale={locale}
+                showErrors={show}
+              />
+            </fieldset>
+          ) : null}
+          {service.asks === "question" ? null : (
             <div>
               <label htmlFor={ids.note} className={labelClass}>
                 {c.details.note}
@@ -739,6 +758,7 @@ export function BookingFlow({ service, content, formLabels, phoneLabels, duratio
           labels={c.pay}
           offerLabels={offerLabels}
           locale={locale}
+          combo={service.combo ? { worthPaise: service.combo.worthInr ? service.combo.worthInr * 100 : null, consultations: service.combo.consultations } : null}
         />
         <ul className="mt-5 space-y-2.5">
           {points.map((point) => (

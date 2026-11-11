@@ -52,6 +52,26 @@ export type PaymentEvent =
   | { kind: "refund"; refund: ProviderRefund }
   | { kind: "ignored" };
 
+/**
+ * A gateway's health, from a lightweight authenticated probe (no order made):
+ * whether its keys are set, whether it's reachable with those keys accepted,
+ * whether the keys take real money, and how long the probe took. `message` is
+ * why it isn't ok (bad keys, unreachable), in the gateway's words when it has
+ * them. For the dashboard's health card, so Siddhesh can switch gateways.
+ */
+export type ProviderHealth = {
+  /** Reachable and the keys were accepted. */
+  ok: boolean;
+  /** Its keys are set at all (an unconfigured gateway is never `ok`). */
+  configured: boolean;
+  /** Its keys take real money (not test keys). */
+  live: boolean;
+  /** How long the probe took, milliseconds (0 when not configured). */
+  latencyMs: number;
+  /** Why it isn't ok, when it isn't. */
+  message?: string | null;
+};
+
 /** A refused gateway request; `message` is the gateway's own words, shown to the owner. */
 export class PaymentError extends Error {
   constructor(
@@ -108,4 +128,10 @@ export type PaymentProvider = {
   verifyResult: (result: Record<string, string>) => Promise<({ orderId: string; paymentId: string; method?: string | null; captured?: boolean } & Charged) | null>;
   /** A webhook call, checked; null when it isn't really from the gateway. */
   parseWebhook: (raw: string, header: (name: string) => string | undefined) => Promise<PaymentEvent[] | null>;
+  /**
+   * A lightweight authenticated probe (no order made, no money moved): is the
+   * gateway reachable and are its keys accepted right now. For the dashboard's
+   * health card. Never throws.
+   */
+  health: () => Promise<ProviderHealth>;
 };

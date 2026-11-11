@@ -9,6 +9,7 @@ import type {
   CreateOwnerBookingResponse,
   PaymentCheckResponse,
   PaymentGatewaysResponse,
+  PaymentsHealthResponse,
 } from "../../../../src/types/api.ts";
 import { createApp } from "../app.ts";
 import { hmacHex } from "../crypto.ts";
@@ -387,5 +388,39 @@ describe("booking with Cashfree", () => {
     await post(`/admin/bookings/${created.bookingId}/confirm`, {}, "owner-token");
     expect(world.razorpay.at(-1)).toMatchObject({ path: "/v1/payments/pay_TESTOLD01/capture" });
     expect(world.cashfree).toHaveLength(0);
+  });
+});
+
+describe("gateway health (the dashboard's status card)", () => {
+  const health = async (token = "owner-token") =>
+    (await app.request("/api/admin/payments/health", { headers: { Authorization: `Bearer ${token}` } })) as Response;
+
+  it("pings every gateway live and says which new orders use, to owners only", async () => {
+    const response = await health();
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as PaymentsHealthResponse;
+    expect(body.current).toBe("cashfree");
+    expect(body.checkedAt).toBeTruthy();
+    const byId = Object.fromEntries(body.gateways.map((gateway) => [gateway.id, gateway]));
+    expect(byId.cashfree).toMatchObject({ ok: true, configured: true });
+    expect(byId.razorpay).toMatchObject({ ok: true, configured: true });
+    // A real authenticated read happened for each (an order probe for Cashfree, a payments list for Razorpay).
+    expect(world.cashfree.some((call) => call.method === "GET" && call.path.includes("/orders/healthcheck"))).toBe(true);
+    expect(world.razorpay.some((call) => call.path.endsWith("/payments"))).toBe(true);
+  });
+
+  it("marks a gateway down when it refuses, with its message", async () => {
+    world.settings.razorpayDown = true;
+    const body = (await (await health()).json()) as PaymentsHealthResponse;
+    const razorpay = body.gateways.find((gateway) => gateway.id === "razorpay")!;
+    expect(razorpay).toMatchObject({ ok: false, configured: true });
+    expect(razorpay.message).toBeTruthy();
+    // The one in use is still up, so the owner can see it's safe to switch to it.
+    expect(body.gateways.find((gateway) => gateway.id === "cashfree")).toMatchObject({ ok: true });
+  });
+
+  it("is owners only (the team can't)", async () => {
+    expect((await health("team-token")).status).toBe(403);
+    expect((await health("client-token")).status).toBe(403);
   });
 });

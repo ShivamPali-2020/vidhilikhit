@@ -109,7 +109,7 @@ export const bookingRoutes = (env: BackendEnv, fetcher: Fetch, service: BookingS
 
   app.get("/availability", async (c) => {
     const slug = c.req.query("service") ?? "";
-    const [days, form] = await Promise.all([service.availability(slug), service.comboForm(slug)]);
+    const [days, form] = await Promise.all([service.availability(slug), service.liveForm(slug)]);
     return c.json({ ok: true, service: slug, days, ...(form ? { form } : {}) } satisfies AvailabilityResponse);
   });
 

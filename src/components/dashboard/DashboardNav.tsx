@@ -1,24 +1,6 @@
 "use client";
 
-import {
-  BadgePercent,
-  CalendarDays,
-  CalendarRange,
-  Clock3,
-  Contact,
-  ExternalLink,
-  FileText,
-  House,
-  LayoutGrid,
-  LogOut,
-  Megaphone,
-  MessageSquareQuote,
-  Settings2,
-  Sparkles,
-  Users,
-  X,
-  type LucideIcon,
-} from "lucide-react";
+import { BadgePercent, CalendarDays, CalendarRange, Clock3, Contact, Crown, ExternalLink, FileText, House, LayoutGrid, LogOut, Megaphone, MessageSquareQuote, Settings2, Sparkles, Users, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
@@ -30,7 +12,7 @@ import { fillTemplate } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
 import type { DashboardContent } from "./dashboard.schema";
 
-type NavKey = "home" | "calendar" | "bookings" | "clients" | "campaigns" | "offers" | "availability" | "services" | "pages" | "reviews" | "team" | "settings";
+type NavKey = "home" | "calendar" | "bookings" | "clients" | "campaigns" | "offers" | "plans" | "availability" | "services" | "pages" | "reviews" | "team" | "settings";
 
 /** What the navigation counts: requests to confirm (on Bookings) and reviews waiting (on Reviews). */
 export type NavCounts = { bookings: number; reviews: number };
@@ -56,6 +38,8 @@ const NAV: readonly NavItem[] = [
   { key: "clients", href: "/dashboard/clients/", icon: Contact, group: "work", matches: (path) => path.startsWith("/dashboard/client") },
   { key: "campaigns", href: "/dashboard/campaigns/", icon: Megaphone, group: "work", ownerOnly: true, matches: (path) => path.startsWith("/dashboard/campaign") },
   { key: "offers", href: "/dashboard/offers/", icon: BadgePercent, group: "work", ownerOnly: true, matches: (path) => path.startsWith("/dashboard/offer") },
+  // The team sees who has a plan and changes credits; plans and prices are the owners'.
+  { key: "plans", href: "/dashboard/plans/", icon: Crown, group: "work", matches: (path) => path.startsWith("/dashboard/plan") || path.startsWith("/dashboard/subscription") },
   { key: "availability", href: "/dashboard/availability/", icon: Clock3, group: "setup", matches: (path) => path.startsWith("/dashboard/availability") },
   { key: "services", href: "/dashboard/services/", icon: Sparkles, group: "website", matches: (path) => path.startsWith("/dashboard/service") || path.startsWith("/dashboard/combo") },
   { key: "pages", href: "/dashboard/pages/", icon: FileText, group: "website", matches: (path) => path.startsWith("/dashboard/page") },

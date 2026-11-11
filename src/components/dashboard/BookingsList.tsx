@@ -12,7 +12,7 @@ import { fillTemplate, formatWeekdayDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
 import type { DashboardBooking } from "@/types";
 import { useDashboard } from "./DashboardShell";
-import { amountLabel, dotted, IST, StatusPill } from "./parts";
+import { amountLabel, ComboMark, dotted, IST, StatusPill } from "./parts";
 import { Pager, usePaging } from "./ui/Pager";
 
 type Tab = BookingsTab;
@@ -211,7 +211,10 @@ export function BookingsList({ serviceNames }: { serviceNames: Record<string, st
                         </td>
                         <td className="px-3 py-3 text-fg">{formatWeekdayDateTime(booking.startsAt, "en", IST)}</td>
                         <td className="px-3 py-3">
-                          <span className="block truncate text-fg">{serviceNames[booking.serviceSlug] ?? booking.serviceSlug}</span>
+                          <span className="flex min-w-0 items-center gap-1.5">
+                            {booking.combo ? <ComboMark compact label={fillTemplate(content.common.comboShort, { count: booking.combo.consultations })} /> : null}
+                            <span className="truncate text-fg">{serviceNames[booking.serviceSlug] ?? booking.serviceSlug}</span>
+                          </span>
                           {coupons ? <span className="mt-1 flex"><CouponChip text={coupons} /></span> : null}
                         </td>
                         <td className="px-3 py-3">
@@ -240,6 +243,7 @@ export function BookingsList({ serviceNames }: { serviceNames: Record<string, st
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                           <span className="truncate font-semibold text-fg">{booking.contactName}</span>
                           <StatusPill status={booking.status} labels={content.booking.statuses} />
+                          {booking.combo ? <ComboMark compact label={fillTemplate(content.common.comboShort, { count: booking.combo.consultations })} /> : null}
                           {coupons ? <CouponChip text={coupons} /> : null}
                         </div>
                         <p className="mt-0.5 text-sm text-fg">{formatWeekdayDateTime(booking.startsAt, "en", IST)}</p>

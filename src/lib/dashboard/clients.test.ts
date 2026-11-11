@@ -32,6 +32,9 @@ const booking = (id: string, email: string, startsAt: string, status: DashboardB
   address: "",
   question: "",
   combo: null,
+  questions: null,
+  extra: [],
+  plan: null,
   payment,
   ...extra,
 });

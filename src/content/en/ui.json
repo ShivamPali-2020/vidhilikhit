@@ -147,7 +147,12 @@
       "worth": "Worth {worth}",
       "save": "Save {amount}",
       "included": "What's included",
-      "filter": "Combos"
+      "filter": "Combos",
+      "inOne": "{count}-in-1",
+      "parts": "Includes",
+      "packages": "Combos",
+      "packagesText": "Several consultations in one sitting, for less than booking each on its own.",
+      "singles": "Single consultations"
     }
   },
   "offers": {
@@ -164,7 +169,14 @@
     "banner": "{offer}: {discount} {scope}",
     "code": "Use code {code} when you pay",
     "see": "See consultations",
-    "close": "Hide this offer"
+    "close": "Hide this offer",
+    "youSave": "You save {amount}",
+    "howYouSave": "How you save",
+    "hideSaving": "Hide the saving",
+    "worth": "Worth",
+    "bundle": "Combo price",
+    "offer": "Offer",
+    "youPay": "You pay"
   },
   "booking": {
     "whatsappMessage": "Namaste Siddhesh, I would like to book the {service} consultation ({duration}, {price}). Please let me know the available times.",
@@ -497,5 +509,29 @@
       "forget": "Forget",
       "problem": "Couldn't work it out. Please check the details and try again."
     }
+  },
+  "plans": {
+    "badge": "Plan",
+    "consultations": "{count} consultations",
+    "one": "1 consultation",
+    "line": "{count} × {service}",
+    "pool": "{count} of any: {services}",
+    "validity": {
+      "days": "{count} days",
+      "day": "1 day",
+      "months": "{count} months",
+      "month": "1 month"
+    },
+    "valid": "Valid for {validity}",
+    "perSession": "{amount} a session",
+    "includes": "What's included",
+    "free": "Free",
+    "enquire": "Enquire on WhatsApp",
+    "enquiry": "Hello Siddhesh, I'd like the {plan} plan ({price}). Please tell me how to subscribe.",
+    "bandTitle": "Subscription plans",
+    "bandText": "Credits for several consultations, for a set time — book without paying each time.",
+    "pageTitle": "Subscription plans",
+    "pageSubtitle": "Credits for several consultations over a set time. Enquire on WhatsApp and Siddhesh will set you up.",
+    "empty": "No plans just now. Message Siddhesh on WhatsApp and he'll suggest one."
   }
 }

@@ -46,6 +46,7 @@ export const servicesDoc = (list: LiveService[]): ServicesDoc => {
         ...(service.featured ? { featured: true } : {}),
         ...(service.hidden ? { hidden: true } : {}),
         ...(service.combo ? { combo: service.combo } : {}),
+        ...(!service.combo && service.questions?.length ? { questions: service.questions } : {}),
       };
       continue;
     }
@@ -57,6 +58,8 @@ export const servicesDoc = (list: LiveService[]): ServicesDoc => {
     if (service.asks !== seed.asks) change.asks = service.asks;
     if (Boolean(service.featured) !== Boolean("featured" in seed && seed.featured)) change.featured = Boolean(service.featured);
     if (service.hidden) change.hidden = true;
+    // The seed has no extra questions, so any are a change.
+    if (service.questions?.length) change.questions = service.questions;
     if (Object.keys(change).length > 0) items[service.slug] = change;
   }
   const order = list.map((service) => service.slug);

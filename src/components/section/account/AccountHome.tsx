@@ -17,6 +17,8 @@ import { fillTemplate } from "@/lib/format";
 import type { AccountBooking, AccountProfile, BirthDetails, SavedKundli } from "@/types";
 import { AccountBookings } from "./AccountBookings";
 import { AccountForYou } from "./AccountForYou";
+import { AccountJourney } from "./AccountJourney";
+import { AccountPlans } from "./AccountPlans";
 import type { AccountViewProps } from "./AccountView";
 import { AccountLoading } from "./AccountView";
 import { MarketingToggle } from "./MarketingToggle";
@@ -44,6 +46,8 @@ export function AccountHome({
   phoneLabels,
   locale,
   serviceNames,
+  bookableServices,
+  bookingLabels,
   languages,
   rashiNames,
   appLabels,
@@ -162,6 +166,18 @@ export function AccountHome({
       {load.status === "ready" ? (
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
           <div className="space-y-6">
+            <AccountJourney bookings={load.data.bookings} content={a.journey} locale={locale} />
+            <AccountPlans
+              content={a.plans}
+              services={bookableServices}
+              serviceNames={serviceNames}
+              bookingLabels={bookingLabels}
+              contact={{ name: load.data.profile.fullName, phone: load.data.profile.phone }}
+              locale={locale}
+              token={session.access_token}
+              formLabels={formLabels}
+              phoneLabels={phoneLabels}
+            />
             <AccountForYou
               birth={load.data.profile.birthDetails}
               content={a.forYou}

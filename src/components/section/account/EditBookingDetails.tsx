@@ -11,7 +11,7 @@ import { loadBookingDetails } from "@/lib/account/account-data";
 import { checkAnswers, type ComboSnapshot } from "@/lib/combos/combo";
 import { completePhone, emptyPhone, phoneDraft } from "@/lib/phone/phone";
 import { cn } from "@/lib/utils/cn";
-import type { AccountContent, BookingAsks, BookingDetailsInput, Locale, PhoneDraft, UiDictionary } from "@/types";
+import type { AccountContent, BookingAsks, BookingDetailsInput, ComboFormItem, Locale, PhoneDraft, UiDictionary } from "@/types";
 
 type EditBookingDetailsProps = {
   bookingId: string;
@@ -37,8 +37,9 @@ type Draft = {
   address: string;
   question: string;
   phone: PhoneDraft;
-  /** A combo: its form as booked, and the answers. */
+  /** A combo: its form as booked; a single consultation: its extra questions as booked. And the answers to either. */
   combo: ComboSnapshot | null;
+  questions: ComboFormItem[] | null;
   answers: ComboDraft;
 };
 
@@ -49,7 +50,7 @@ const textareaClass = cn(fieldClass, "min-h-24 resize-y leading-relaxed");
 const asksOf = (details: BookingDetailsInput): BookingAsks =>
   details.partner ? "couple" : details.birth ? "birth" : details.address ? "property" : "question";
 
-const draftOf = (details: BookingDetailsInput, phone: string, combo: ComboSnapshot | null, asks?: BookingAsks): Draft => ({
+const draftOf = (details: BookingDetailsInput, phone: string, combo: ComboSnapshot | null, questions: ComboFormItem[] | null, asks?: BookingAsks): Draft => ({
   asks: asks ?? asksOf(details),
   birth: details.birth ? { ...details.birth } : emptyBirth(),
   partner: details.partner ? { ...details.partner } : emptyBirth(),
@@ -57,7 +58,8 @@ const draftOf = (details: BookingDetailsInput, phone: string, combo: ComboSnapsh
   question: details.question ?? "",
   phone: phone ? phoneDraft(phone) : emptyPhone(),
   combo,
-  answers: combo ? ((details.answers ?? {}) as ComboDraft) : {},
+  questions,
+  answers: combo || questions ? ((details.answers ?? {}) as ComboDraft) : {},
 });
 
 /** Birth details started but not finished (the team may leave them empty, not half done). */
@@ -69,6 +71,14 @@ const detailsOf = (draft: Draft, optional: boolean): BookingDetailsInput | null 
     const checked = checkAnswers(draft.combo.form, answersFrom(draft.answers), { requireAll: !optional });
     return checked.ok ? { answers: checked.answers } : null;
   }
+  const own = ownDetailsOf(draft, optional);
+  if (!own || !draft.questions) return own;
+  const extra = checkAnswers(draft.questions, answersFrom(draft.answers), { requireAll: !optional });
+  return extra.ok ? { ...own, ...(Object.keys(extra.answers).length > 0 ? { answers: extra.answers } : {}) } : null;
+};
+
+/** The built-in form's part of the details (a single consultation's), or null while something it needs is missing. */
+const ownDetailsOf = (draft: Draft, optional: boolean): BookingDetailsInput | null => {
   const birth = completeBirth(draft.birth);
   const partner = completeBirth(draft.partner);
   const note = draft.question.trim() || undefined;
@@ -92,7 +102,8 @@ const detailsOf = (draft: Draft, optional: boolean): BookingDetailsInput | null 
 /**
  * Changing a booking's details before the session, on the account page:
  * what the form asked for (birth details, both people's, the property or the
- * question; a combo's own questions), anything else for Siddhesh, and the
+ * question, then any extra questions it was booked with; a combo's own
+ * questions), anything else for Siddhesh, and the
  * WhatsApp number. Saving
  * tells Siddhesh (an email, and a note on the booking). The time changes
  * through WhatsApp, as before. The dashboard uses it too (`team`), to
@@ -109,7 +120,7 @@ export function EditBookingDetails({ bookingId, content, formLabels, phoneLabels
   useEffect(() => {
     let active = true;
     loadBookingDetails(bookingId).then(
-      ({ details, phone, combo }) => active && setDraft(draftOf(details, phone, combo, team?.asks)),
+      ({ details, phone, combo, questions }) => active && setDraft(draftOf(details, phone, combo, questions, team?.asks)),
       () => active && setFailed(true),
     );
     return () => {
@@ -201,6 +212,20 @@ export function EditBookingDetails({ bookingId, content, formLabels, phoneLabels
           ))
         : null}
       {draft.asks === "property" ? textField(ids.address, content.address, draft.address, (address) => set({ address }), true, 500) : null}
+      {draft.questions ? (
+        <fieldset className="min-w-0 rounded-2xl border border-border p-4">
+          <legend className="px-1 font-display font-semibold text-fg">{content.extra}</legend>
+          <ComboFields
+            form={draft.questions}
+            value={draft.answers}
+            onChange={(answers) => set({ answers })}
+            labels={{ form: formLabels, required: content.required, optional: content.optional, filled: content.filled }}
+            locale={locale}
+            showErrors={tried}
+            allOptional={Boolean(team)}
+          />
+        </fieldset>
+      ) : null}
       {draft.combo ? null : textField(ids.question, draft.asks === "question" ? content.question : content.note, draft.question, (question) => set({ question }), draft.asks === "question", 1000)}
 
       {team ? null : (

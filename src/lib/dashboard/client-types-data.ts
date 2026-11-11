@@ -21,7 +21,7 @@ export const loadClientTypes = async (emails: readonly string[] = []): Promise<C
   const wanted = [...new Set(emails.map((email) => email.toLowerCase()))];
   const parts = Array.from({ length: Math.ceil(wanted.length / EMAILS_PER_READ) }, (_, index) => wanted.slice(index * EMAILS_PER_READ, (index + 1) * EMAILS_PER_READ));
   const [tags, sizes, ...reads] = await Promise.all([
-    supabase.from("client_tags").select("id, name").order("name"),
+    supabase.from("client_tags").select("id, name, shown, color, label").order("name"),
     supabase.rpc("client_tag_sizes"),
     ...parts.flatMap((part) => [supabase.from("client_tag_members").select("tag_id, email").in("email", part), supabase.from("client_loyalty").select("email, loyal").in("email", part)]),
   ]);
@@ -36,7 +36,8 @@ export const loadClientTypes = async (emails: readonly string[] = []): Promise<C
       else loyalty.set(row.email, row.loyal);
     }
   }
-  return { tags: tags.data, sizes: new Map((sizes.data ?? []).map((row) => [row.tag_id, Number(row.members)])), members, loyalty };
+  const tagRows = (tags.data ?? []).map((row) => ({ id: row.id, name: row.name, shown: row.shown, color: row.color, label: (row.label ?? null) as ClientTag["label"] }));
+  return { tags: tagRows, sizes: new Map((sizes.data ?? []).map((row) => [row.tag_id, Number(row.members)])), members, loyalty };
 };
 
 /** How many clients are Loyal now. */

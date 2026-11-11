@@ -426,6 +426,19 @@ export const createGoogle = (env: BackendEnv, fetcher: Fetch, db: Db) => {
       return meetReady(patched.body);
     },
 
+    /**
+     * A session's event with the meeting link Siddhesh changed it to: the
+     * link as its place and in its notes, and Google's own Meet taken off
+     * (so the invitation never shows the old link); Google tells the client.
+     */
+    setEventLink: async (eventId: string, url: string, description: string) => {
+      const { status } = await calendar(`/calendars/primary/events/${encodeURIComponent(eventId)}?conferenceDataVersion=1&sendUpdates=all`, {
+        method: "PATCH",
+        body: { location: url, description, conferenceData: null },
+      });
+      if (status !== 200) throw new Error(`Google event link not changed: ${status}`);
+    },
+
     /** Moves a session's event to a new time; Google tells the client. */
     moveEvent: async (eventId: string, start: string, end: string) => {
       const { status } = await calendar(`/calendars/primary/events/${encodeURIComponent(eventId)}?sendUpdates=all`, {

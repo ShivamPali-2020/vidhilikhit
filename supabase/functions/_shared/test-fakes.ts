@@ -82,6 +82,9 @@ export const createWorld = (now: () => number) => {
     payment_settings: [],
     offers: [],
     calendar_settings: [],
+    subscription_plans: [],
+    client_subscriptions: [],
+    subscription_events: [],
   };
   const emails: {
     to: string;
@@ -163,6 +166,34 @@ export const createWorld = (now: () => number) => {
     return null;
   };
 
+  const HOLDS_CREDIT = ["awaiting_approval", "confirmed", "completed", "no_show"];
+
+  /** `subscription_line_counts()`: a line's credits as given, the team's changes, and what bookings hold. */
+  const lineCounts = (subscription: Row, lineId: string) => {
+    const line = ((subscription.snapshot as { lines?: Row[] } | undefined)?.lines ?? []).find((item) => item.id === lineId);
+    const holding = tables.bookings!.filter((row) => row.subscription_id === subscription.id && row.subscription_line === lineId);
+    return {
+      line,
+      credits: Number(line?.credits ?? 0),
+      adjusted: tables.subscription_events!.filter((event) => event.subscription_id === subscription.id && event.kind === "adjusted" && event.line_id === lineId).reduce((sum, event) => sum + Number(event.credits), 0),
+      waiting: holding.filter((row) => row.status === "awaiting_approval").length,
+      used: holding.filter((row) => ["confirmed", "completed", "no_show"].includes(String(row.status))).length,
+    };
+  };
+
+  /** `check_subscription_credit()`: the plan runs, is the client's, covers this consultation on that line, and has a credit left. */
+  const creditProblem = (row: Row): string | null => {
+    if (!HOLDS_CREDIT.includes(String(row.status))) return null;
+    const subscription = tables.client_subscriptions!.find((item) => item.id === row.subscription_id);
+    if (!subscription || subscription.status !== "active") return "plan_not_active";
+    if (subscription.email !== String(row.contact_email).toLowerCase()) return "plan_not_yours";
+    const start = Date.parse(String(row.starts_at));
+    if (start < Date.parse(String(subscription.starts_at)) || start >= Date.parse(String(subscription.ends_at))) return "plan_outside_dates";
+    const counts = lineCounts(subscription, String(row.subscription_line));
+    if (!counts.line || !(counts.line.services as string[]).includes(String(row.service_slug))) return "plan_not_for_this";
+    return counts.credits + counts.adjusted - counts.waiting - counts.used < 1 ? "plan_used_up" : null;
+  };
+
   const insertBooking = (body: Row) => {
     const row: Row = {
       id: nextId(),
@@ -188,7 +219,7 @@ export const createWorld = (now: () => number) => {
     if (row.list_price_paise != null && Number(row.amount_paise) !== Number(row.list_price_paise) - Number(row.offer_discount_paise) - Number(row.gateway_discount_paise)) {
       return json({ code: "23514", message: 'new row for relation "bookings" violates check constraint "bookings_price_adds_up"' }, 400);
     }
-    const problem = row.offer_id ? offerProblem(row) : null;
+    const problem = row.offer_id ? offerProblem(row) : row.subscription_id ? creditProblem(row) : null;
     if (problem) return json({ code: "P0001", message: problem }, 400);
     tables.bookings!.push(row);
     return json([row], 201);
@@ -345,6 +376,46 @@ export const createWorld = (now: () => number) => {
       );
       const ids = [...new Set(using.map((row) => String(row.offer_id)))];
       return json(ids.map((id) => ({ offer_id: id, total: using.filter((row) => row.offer_id === id).length, mine: using.filter((row) => row.offer_id === id && row.contact_email === email).length })));
+    }
+    if (name === "claim_subscription_notices") {
+      const DAY = 86_400_000;
+      const out: Row[] = [];
+      for (const sub of tables.client_subscriptions!) {
+        if (sub.status !== "active") continue;
+        const sent = (sub.notices_sent as string[] | undefined) ?? [];
+        const starts = Date.parse(String(sub.starts_at));
+        const ends = Date.parse(String(sub.ends_at));
+        const lead = (ends - starts >= 90 * DAY ? 30 : 7) * DAY;
+        const lines = ((sub.snapshot as { lines?: Row[] } | undefined)?.lines ?? []);
+        const left = lines.reduce((total, line) => {
+          const c = lineCounts(sub, String(line.id));
+          return total + Math.max(0, c.credits + c.adjusted - c.waiting - c.used);
+        }, 0);
+        let notice: string | null = null;
+        if (ends <= now() && !sent.includes("ended")) notice = "ended";
+        else if (now() >= ends - lead && now() < ends && !sent.includes("ending")) notice = "ending";
+        else if (left > 0 && now() >= ends - 20 * DAY && now() < ends - 2 * DAY && !sent.includes("nudge")) notice = "nudge";
+        if (!notice) continue;
+        sub.notices_sent = [...sent, notice];
+        out.push({ id: sub.id, email: sub.email, contact_name: sub.contact_name, locale: sub.locale, snapshot: sub.snapshot, starts_at: sub.starts_at, ends_at: sub.ends_at, notice, credits_left: left });
+      }
+      return json(out.sort((a, b) => Date.parse(String(a.ends_at)) - Date.parse(String(b.ends_at))).slice(0, Number(args.p_limit ?? 20)));
+    }
+    if (name === "release_subscription_notice") {
+      const sub = tables.client_subscriptions!.find((row) => row.id === args.p_id);
+      if (sub) sub.notices_sent = ((sub.notices_sent as string[] | undefined) ?? []).filter((item) => item !== args.p_notice);
+      return json(null);
+    }
+    if (name === "subscription_line_table") {
+      const ids = args.p_ids as string[];
+      return json(
+        tables.client_subscriptions!.filter((row) => ids.includes(String(row.id))).flatMap((subscription) =>
+          ((subscription.snapshot as { lines?: Row[] } | undefined)?.lines ?? []).map((line) => {
+            const counts = lineCounts(subscription, String(line.id));
+            return { subscription_id: subscription.id, line_id: line.id, services: line.services, credits: counts.credits, adjusted: counts.adjusted, waiting: counts.waiting, used: counts.used };
+          }),
+        ),
+      );
     }
     throw new Error(`unexpected rpc ${name}`);
   };

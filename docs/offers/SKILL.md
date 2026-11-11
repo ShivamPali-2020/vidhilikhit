@@ -19,6 +19,15 @@ Built November 2026. Booking and payments: `docs/booking-payments/SKILL.md`; the
 
 **Which consultations** (`offers.services`, `offers.applies_to`): picked ones, or with none picked every consultation (`all`), the single ones only (`singles`) or the combos only (`combos`). The editor offers Single consultations / Combos only while a combo exists, and notes that combos already cost less when an offer covers them. `coversService(rule, slug, combo)` in `src/lib/offers/pricing.ts` decides, everywhere.
 
+**Offers on plans** (`applies_to = 'plans'`): a plans-scope offer is for subscription plans, not consultations — the two never cross (`coversService` returns false for `plans`; `coversPlan(rule, planId)` is true only for `plans`, all plans or the named ids). The editor's **Subscription plans** scope chip sets it (and clears the website banner, since it isn't a consultation sale). A plans-scope **sale** for everyone shows on the website's plans band: `offers.planSales(plans)` finds the best live one per plan, and `publicPlans()` puts it on each `PublicPlan.offer`, so `PlanCard`'s price ladder reads Worth → price → offer → pay (a **display discount**; plans are still given by hand until online purchase is live). The `'plans'` value was added to the `offers.applies_to` check by `20261113100000_plan_offers.sql`.
+
+## Price ladder
+
+A combo (and later a plan) can save twice: its own price below what its parts are **Worth**, and an offer on top. `priceLadder()` (`src/lib/offers/ladder.ts`, tested) turns a price, an optional Worth and the offer's saving into every figure: the top price crossed out (Worth when it's above the price, else the regular price while an offer runs; none when nothing is saved), the steps (`bundle`: Worth − price; `offer`: what the offer takes off the price), what the client pays, and the whole saving with its percent (rounded down, never more than it saves). A percentage offer is taken from the **combo's price**, not its Worth (as before).
+- **Cards** (`OfferPrice` with `worthInr`): one crossed-out figure (where the saving starts) and the big final price; `HowYouSave` under the name: **You save ₹5,000 · 25% off**, and with two steps a tap-to-open **How you save** (Worth ₹20,000 / Combo price −₹3,000 / Diwali offer −₹2,000 / You pay ₹15,000). Words: `ui.json` → `offers` (`youSave`, `howYouSave`, `hideSaving`, `worth`, `bundle`, `offer`, `youPay`).
+- **Pay step** (`PayOffer` with `combo`): Worth of N consultations (crossed out) → Combo price (−its saving) → the offer → Total, and "You save" adds both (`book.json` → `pay.lines.worth`, `comboPrice`).
+- The backend's quote is unchanged: it prices the combo's own price less the offer; Worth is shown only, never charged.
+
 ## Kinds and audiences
 
 | | |

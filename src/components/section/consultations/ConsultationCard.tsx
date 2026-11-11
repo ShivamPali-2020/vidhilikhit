@@ -6,6 +6,7 @@ import { useId, useState } from "react";
 import { ButtonLink } from "@/components/common/Button";
 import { LocalizedLink } from "@/components/common/LocalizedLink";
 import { EASE_OUT_SOFT } from "@/components/common/motion/presets";
+import { HowYouSave } from "@/components/common/offers/HowYouSave";
 import { OfferBadge } from "@/components/common/offers/OfferBadge";
 import { OfferPrice, type SaleView } from "@/components/common/offers/OfferPrice";
 import { SaleBookLink } from "@/components/common/offers/SaleBookLink";
@@ -28,30 +29,36 @@ type ConsultationCardProps = {
  * "What you get" list, and Details / Book buttons. Lifts on hover. While an
  * offer covers it, a badge on its top edge says what it saves (`OfferBadge`).
  *
- * A combo looks like a small stack of cards: a Combo badge (and its ribbon),
- * how many consultations, "Worth ₹X · Save ₹Y" (not while a sale shows its
- * own crossed-out price), "What's included", and Book only (no page of its own).
+ * A combo looks like a small stack of cards in a gold-to-indigo frame: a
+ * "Combo · 3-in-1" badge (and its ribbon), the consultations it covers as
+ * chips, its Worth crossed out above the price, "You save" with "How you
+ * save" (`HowYouSave`: its own saving and an offer on top), "What's
+ * included", and Book only (no page of its own).
  */
 export function ConsultationCard({ card, labels, locale, sale }: ConsultationCardProps) {
   const [open, setOpen] = useState(false);
   const listId = useId();
   const live = useSale(card.slug);
-  const onSale = (sale === undefined ? live : sale) !== null;
+  const shownSale = sale === undefined ? live : sale;
   const combo = card.combo;
 
   const article = (
     <article
       className={cn(
-        "group relative flex h-full flex-col rounded-3xl border bg-surface p-6 transition duration-500",
-        "hover:-translate-y-1 hover:shadow-[0_24px_60px_-30px_rgb(var(--c-primary)/0.45)]",
-        card.featured || combo ? "border-accent-ink/40" : "border-border",
+        "group relative flex h-full flex-col bg-surface p-6 transition duration-500",
+        combo
+          ? "rounded-[calc(1.5rem-2px)] bg-[radial-gradient(90%_60%_at_100%_0%,rgb(var(--c-accent)/0.10),transparent_70%)]"
+          : "rounded-3xl border hover:-translate-y-1 hover:shadow-[0_24px_60px_-30px_rgb(var(--c-primary)/0.45)]",
+        !combo && (card.featured ? "border-accent-ink/40" : "border-border"),
       )}
     >
       {/* The top edge holds one badge (a combo's ribbon and "featured" sit above its name, where they can wrap). */}
       {combo ? (
-        <span className="absolute -top-3 left-6 inline-flex items-center gap-1 rounded-full bg-brand-indigo px-3 py-1 text-xs font-semibold text-brand-gold">
+        <span className="absolute -top-3.5 left-6 inline-flex items-center gap-1.5 rounded-full bg-brand-indigo px-3 py-1 text-xs font-semibold text-brand-gold shadow-[0_6px_16px_-6px_rgb(22_0_59/0.6)] ring-1 ring-brand-gold/50">
           <Layers className="size-3.5" aria-hidden />
           {labels.combo.badge}
+          <span aria-hidden className="h-3 w-px bg-brand-gold/40" />
+          <span>{combo.inOne}</span>
         </span>
       ) : card.featured ? (
         <span className="absolute -top-3 left-6 rounded-full bg-accent px-3 py-1 text-xs font-semibold text-on-accent">{labels.featured}</span>
@@ -78,6 +85,7 @@ export function ConsultationCard({ card, labels, locale, sale }: ConsultationCar
             labels={labels.offers}
             align="end"
             sale={sale}
+            worthInr={combo?.worthInr ?? null}
             className="block font-display text-3xl font-semibold leading-none text-fg"
           />
           <span className="mt-1.5 inline-flex items-center gap-1 text-sm text-muted">
@@ -112,11 +120,21 @@ export function ConsultationCard({ card, labels, locale, sale }: ConsultationCar
           card.name
         )}
       </h3>
-      {combo?.worth && combo.save && !onSale ? (
-        <p className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-          <span className="text-muted">{combo.worth}</span>
-          <span className="rounded-full bg-emerald-600/15 px-2.5 py-0.5 text-xs font-semibold text-emerald-800 dark:text-emerald-200">{combo.save}</span>
-        </p>
+      {combo ? (
+        <HowYouSave slug={card.slug} priceInr={card.priceInr} worthInr={combo.worthInr} locale={locale} labels={labels.offers} sale={shownSale} className="mt-2" />
+      ) : null}
+      {combo && combo.parts.length > 0 ? (
+        <div className="mt-3">
+          <p className="sr-only">{labels.combo.parts}</p>
+          <ul className="flex flex-wrap gap-1.5">
+            {combo.parts.map((part) => (
+              <li key={part} className="inline-flex max-w-full items-center gap-1 rounded-full border border-accent-ink/30 bg-accent/10 px-2.5 py-1 text-xs font-medium text-fg">
+                <Check className="size-3 shrink-0 text-accent-ink" aria-hidden />
+                <span className="truncate">{part}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
       ) : null}
       <p className="mt-2 text-pretty leading-relaxed text-muted">{card.summary}</p>
 
@@ -182,12 +200,14 @@ export function ConsultationCard({ card, labels, locale, sale }: ConsultationCar
   );
 
   if (!combo) return article;
-  // A combo: two cards peeking out below, like a small stack.
+  // A combo: a gold-to-indigo frame, with two cards peeking out below, like a small stack.
   return (
-    <div className="relative h-full pb-3">
-      <span aria-hidden className="absolute inset-x-6 bottom-0 top-6 rounded-3xl border border-border bg-subtle/80" />
-      <span aria-hidden className="absolute inset-x-3 bottom-1.5 top-3 rounded-3xl border border-border bg-surface" />
-      {article}
+    <div className="group/combo relative h-full pb-3 transition duration-500 hover:-translate-y-1">
+      <span aria-hidden className="absolute inset-x-6 bottom-0 top-6 rounded-3xl border border-accent-ink/25 bg-subtle/80" />
+      <span aria-hidden className="absolute inset-x-3 bottom-1.5 top-3 rounded-3xl border border-accent-ink/30 bg-surface" />
+      <div className="relative h-full rounded-3xl bg-gradient-to-br from-brand-gold via-accent-ink/40 to-brand-indigo p-[2px] shadow-[0_18px_50px_-30px_rgb(var(--c-accent)/0.7)] transition-shadow duration-500 group-hover/combo:shadow-[0_28px_70px_-30px_rgb(var(--c-accent)/0.8)]">
+        <div className="h-full rounded-[calc(1.5rem-2px)] bg-surface">{article}</div>
+      </div>
     </div>
   );
 }

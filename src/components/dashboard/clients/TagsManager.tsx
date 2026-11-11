@@ -1,11 +1,13 @@
 "use client";
 
-import { Check, ChevronDown, Loader2, PencilLine, Plus, Tags, Trash2, Users } from "lucide-react";
+import { Award, Check, ChevronDown, Loader2, PencilLine, Plus, Tags, Trash2, Users } from "lucide-react";
 import { AnimatePresence, m } from "motion/react";
 import { useId, useState } from "react";
 import { Button } from "@/components/common/Button";
 import { fieldClass } from "@/components/common/form/styles";
 import { createTag, deleteTag, isDuplicate, renameTag, tagClient, untagClient } from "@/lib/dashboard/client-types-data";
+import { saveTagBadge } from "@/lib/dashboard/badges-data";
+import { BADGE_CLASS, type BadgeColor } from "@/lib/clients/badges";
 import { fillTemplate } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
 import type { ClientTag, ClientTypes } from "@/types";
@@ -32,6 +34,17 @@ export function TagsManager({ types, onChange }: TagsManagerProps) {
   const newId = useId();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
+  const COLORS: BadgeColor[] = ["gold", "indigo", "emerald", "violet", "rose", "sky", "amber"];
+  const setBadge = async (tag: { id: string; shown?: boolean; color?: BadgeColor; label?: { en: string; hi?: string; mr?: string } | null }, change: { shown?: boolean; color?: BadgeColor }) => {
+    const shown = change.shown ?? tag.shown ?? false;
+    const color = change.color ?? tag.color ?? "amber";
+    onChange({ ...types, tags: types.tags.map((item) => (item.id === tag.id ? { ...item, shown, color } : item)) });
+    try {
+      await saveTagBadge(tag.id, { shown, color, label: tag.label ?? null });
+    } catch {
+      toast({ text: content.common.error, tone: "error" });
+    }
+  };
   const [removing, setRemoving] = useState<ClientTag | null>(null);
   const [busy, setBusy] = useState(false);
   const [newName, setNewName] = useState("");
@@ -194,6 +207,25 @@ export function TagsManager({ types, onChange }: TagsManagerProps) {
                         >
                           <Users className="size-4" aria-hidden />
                         </button>
+                        <button
+                          type="button"
+                          onClick={() => void setBadge(tag, { shown: !tag.shown })}
+                          aria-pressed={Boolean(tag.shown)}
+                          aria-label={content.clients.badges.tagBadge}
+                          title={content.clients.badges.tagBadge}
+                          className={cn("grid size-9 place-items-center rounded-full", tag.shown ? BADGE_CLASS[tag.color ?? "amber"] : "text-muted hover:bg-subtle hover:text-fg")}
+                        >
+                          <Award className="size-4" aria-hidden />
+                        </button>
+                        {tag.shown ? (
+                          <button
+                            type="button"
+                            onClick={() => void setBadge(tag, { color: COLORS[(COLORS.indexOf(tag.color ?? "amber") + 1) % COLORS.length] })}
+                            aria-label={content.clients.badges.tagColour}
+                            title={content.clients.badges.tagColour}
+                            className={cn("size-6 shrink-0 rounded-full ring-2 ring-border", BADGE_CLASS[tag.color ?? "amber"])}
+                          />
+                        ) : null}
                         <button
                           type="button"
                           onClick={() => setEditing({ id: tag.id, name: tag.name })}

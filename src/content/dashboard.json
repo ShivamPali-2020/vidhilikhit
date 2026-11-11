@@ -28,7 +28,8 @@
     "site": "View site",
     "signOut": "Sign out",
     "requestsBadge": "{count} to confirm",
-    "reviewsBadge": "{count} waiting"
+    "reviewsBadge": "{count} waiting",
+    "plans": "Plans"
   },
   "app": {
     "get": "Get the app",
@@ -114,7 +115,9 @@
     "previous": "Previous page",
     "next": "Next page",
     "goTo": "Page {page}",
-    "pages": "Pages"
+    "pages": "Pages",
+    "comboMark": "Combo · {count}-in-1",
+    "comboShort": "{count}-in-1"
   },
   "gate": {
     "checking": "Checking your access…",
@@ -480,8 +483,10 @@
         "close": "Cancel",
         "loading": "Loading the details…",
         "saved": "Details saved.",
-        "error": "Couldn't save. Finish any birth details you started, then try again."
-      }
+        "error": "Couldn't save. Finish any birth details you started, then try again.",
+        "extra": "Extra questions"
+      },
+      "extra": "Your extra questions"
     },
     "payment": {
       "title": "Payment",
@@ -546,7 +551,9 @@
         "findIt": "Find it in {gateway}'s dashboard, under Offers.",
         "copy": "Copy {value}",
         "copied": "Copied"
-      }
+      },
+      "subscription": "Plan credit",
+      "subscriptionOpen": "Open the plan"
     },
     "refund": {
       "button": "Refund",
@@ -621,7 +628,8 @@
         "gateway_offer": "Paid less with an offer at the payment gateway: {offer}",
         "gateway_cashback": "Paid with a cashback offer at the payment gateway: {offer}",
         "calendar_moved": "Moved in Google Calendar to {from}; the session wasn't changed",
-        "calendar_removed": "Deleted from Google Calendar; the session wasn't changed"
+        "calendar_removed": "Deleted from Google Calendar; the session wasn't changed",
+        "meet_changed": "Meeting link changed"
       },
       "unnamedOffer": "no name given",
       "other": "Status changed",
@@ -679,11 +687,11 @@
       "add": "Add Google Meet",
       "adding": "Adding…",
       "paste": "Paste a link",
-      "pasteLabel": "Google Meet link",
-      "pastePlaceholder": "meet.google.com/abc-defg-hij",
+      "pasteLabel": "Meeting link",
+      "pastePlaceholder": "meet.google.com/abc-defg-hij or a Zoom link",
       "save": "Save and email the client",
       "back": "Back",
-      "badLink": "Paste a Google Meet link, like meet.google.com/abc-defg-hij.",
+      "badLink": "Paste a meeting link that starts with https:// (Google Meet, Zoom, Teams or another).",
       "notConnected": "Google Calendar isn't connected, so a Meet can't be made here. Connect it on Home, or paste a link.",
       "failed": "Google couldn't make the Meet just now. Try again, or paste a link.",
       "added": "Meet link added. The client is emailed it and invited in Google Calendar.",
@@ -692,6 +700,27 @@
         "en": "Namaste {name}! Your consultation is confirmed for {time} (India time).\n\nJoin on Google Meet: {meet}\n\nYour booking: {link}",
         "hi": "नमस्ते {name}! आपका परामर्श {time} (भारतीय समय) के लिए पक्का है।\n\nGoogle Meet से जुड़ें: {meet}\n\nआपकी बुकिंग: {link}",
         "mr": "नमस्कार {name}! तुमचा सल्ला {time} (भारतीय वेळ) साठी निश्चित झाला आहे.\n\nGoogle Meet वर सामील व्हा: {meet}\n\nतुमचे बुकिंग: {link}"
+      },
+      "titleOther": "Meeting link",
+      "joinOn": "Join {platform}",
+      "joinLink": "Join meeting",
+      "change": "Change link",
+      "changeTitle": "Change the meeting link",
+      "changeText": "Paste the new link: Google Meet, Zoom, Microsoft Teams or any https link. The calendar invitation is changed to it too.",
+      "changeLabel": "New meeting link",
+      "notify": "Email the client the new link",
+      "notifyHint": "They also see it on their booking page and in the app.",
+      "changeSave": "Save the new link",
+      "changing": "Saving…",
+      "changed": "Link changed and emailed to the client.",
+      "changedQuiet": "Link changed. The client wasn't emailed.",
+      "calendarNot": "The calendar invitation couldn't be changed, so tell the client the new link.",
+      "sendNew": "Send on WhatsApp",
+      "same": "That's the link already in use.",
+      "messageOther": {
+        "en": "Namaste {name}! Your consultation is confirmed for {time} (India time).\n\nJoin here: {meet}\n\nYour booking: {link}",
+        "hi": "नमस्ते {name}! आपका परामर्श {time} (भारतीय समय) के लिए पक्का है।\n\nयहाँ से जुड़ें: {meet}\n\nआपकी बुकिंग: {link}",
+        "mr": "नमस्कार {name}! तुमचा सल्ला {time} (भारतीय वेळ) साठी निश्चित झाला आहे.\n\nयेथे सामील व्हा: {meet}\n\nतुमचे बुकिंग: {link}"
       }
     },
     "madeByTeam": "Booked by the team",
@@ -765,7 +794,8 @@
       "hide": "Not now",
       "address": "Property address",
       "question": "Their question",
-      "note": "Anything else"
+      "note": "Anything else",
+      "extra": "Extra questions"
     },
     "payment": {
       "title": "Payment",
@@ -773,7 +803,8 @@
       "kinds": {
         "outside": "Already paid",
         "free": "Free",
-        "link": "Payment link"
+        "link": "Payment link",
+        "subscription": "Plan credit"
       },
       "outsideText": "They paid you directly (UPI, cash). The session is confirmed now.",
       "freeText": "No charge. The session is confirmed now.",
@@ -791,14 +822,17 @@
       "until": "Until {time}",
       "capped": "Until {time} (an hour before the session)",
       "note": "Note for the booking (optional)",
-      "notePlaceholder": "For example: Paid by UPI on 1 November."
+      "notePlaceholder": "For example: Paid by UPI on 1 November.",
+      "subscriptionText": "A session on their plan. Nothing is charged; one credit is used when you confirm.",
+      "plan": "On their {plan} · {left} left"
     },
     "notify": "Email the client",
     "notifyHint": "The confirmation with the Meet link, or the payment link.",
     "submit": {
       "outside": "Book and confirm",
       "free": "Book and confirm",
-      "link": "Book and send link"
+      "link": "Book and send link",
+      "subscription": "Book and confirm"
     },
     "working": "Booking…",
     "missing": {
@@ -971,6 +1005,64 @@
       "membersOne": "1 client",
       "members": "{count} clients",
       "more": "+{count}"
+    },
+    "badges": {
+      "title": "Loyalty badges",
+      "text": "Badges clients earn and see on their account. Change their name, colour and when they apply.",
+      "open": "Badges",
+      "close": "Done",
+      "kinds": {
+        "regular": {
+          "name": "Regular",
+          "hint": "When a client has had this many sessions."
+        },
+        "loyal": {
+          "name": "Loyal",
+          "hint": "When a client has had this many sessions."
+        },
+        "premium": {
+          "name": "Premium",
+          "hint": "While a client has a plan they paid for."
+        },
+        "longterm": {
+          "name": "Long-term",
+          "hint": "After this many months with a plan (or a renewal)."
+        }
+      },
+      "on": "On",
+      "threshold": "Sessions",
+      "thresholdMonths": "Months",
+      "name": "Name",
+      "colour": "Colour",
+      "saved": "Badge saved.",
+      "loading": "Loading…",
+      "tagBadge": "Show as a badge",
+      "tagBadgeHint": "Clients in this tag see it on their account.",
+      "tagColour": "Badge colour",
+      "tagName": "Shown name (optional)",
+      "tagNameHint": "The name clients see; the tag's own name when empty.",
+      "custom": {
+        "title": "Your own badges",
+        "text": "Badges you create (they're tags shown to clients). Add one here, then assign people and target them in campaigns or offers from Tags above.",
+        "add": "Add a badge",
+        "name": "Badge name",
+        "create": "Create badge",
+        "creating": "Creating…",
+        "empty": "No custom badges yet.",
+        "assignHint": "Assign people to a badge in Tags above; it can then be a campaign or offer audience.",
+        "remove": "Remove",
+        "created": "Badge created. Assign people to it in Tags.",
+        "removed": "Badge removed."
+      },
+      "colours": {
+        "gold": "Gold",
+        "indigo": "Indigo",
+        "emerald": "Emerald",
+        "violet": "Violet",
+        "rose": "Rose",
+        "sky": "Sky",
+        "amber": "Amber"
+      }
     }
   },
   "campaigns": {
@@ -1302,6 +1394,7 @@
     "every": "every consultation",
     "everySingle": "single consultations",
     "everyCombo": "every combo",
+    "everyPlan": "subscription plans",
     "some": "{count} consultations",
     "until": "until {date}",
     "noEnd": "no end date",
@@ -1343,6 +1436,7 @@
       "allServices": "Every consultation",
       "singlesOnly": "Single consultations",
       "combosOnly": "Combos only",
+      "plansOnly": "Subscription plans",
       "someServices": "Only some",
       "comboNote": "Combos already cost less than their parts; this offer takes more off them too.",
       "audience": "Who it's for",
@@ -1748,7 +1842,13 @@
       "preview": "Preview",
       "previewText": "Its card on the website, in the language you're editing.",
       "saved": "Saved. Publish to show it on the website.",
-      "invalid": "Some fields need fixing before you can save."
+      "invalid": "Some fields need fixing before you can save.",
+      "extra": {
+        "title": "Extra questions",
+        "text": "Your own questions for this consultation, asked after its usual form, with the same builder as a combo's. Changes apply to new bookings; earlier ones keep the questions they were booked with.",
+        "after": "Clients fill in its usual form first ({form}), then these.",
+        "empty": "No extra questions. Clients fill in only the usual form."
+      }
     },
     "addCombo": "New combo",
     "comboBadge": "Combo",
@@ -1918,7 +2018,10 @@
         "saves": "Saves {percent}%",
         "perConsultation": "{amount} per consultation",
         "worthLow": "Worth isn't above the price, so the card won't show a saving.",
-        "needWorth": "Fill in Worth to use these."
+        "needWorth": "Fill in Worth to use these.",
+        "parts": "What it covers",
+        "partsHint": "Optional. Pick the single consultations it includes: the card shows them, and its Worth becomes their current prices added up, so the crossed-out price is always a real one.",
+        "partsWorth": "Their prices added up. It follows when you change their prices."
       },
       "length": {
         "title": "Length",
@@ -2292,7 +2395,23 @@
       "notConfigured": "That gateway's keys aren't set on the backend yet.",
       "existing": "Bookings already paid keep their gateway for confirming and refunds. Payment links already sent can be paid until their deadline.",
       "changed": "Gateway chosen by {who} on {time}.",
-      "someone": "an owner"
+      "someone": "an owner",
+      "health": {
+        "title": "Gateway status",
+        "text": "Ping each gateway now to see which are up — so you can switch if the one in use is down.",
+        "check": "Check now",
+        "checking": "Checking…",
+        "up": "Up",
+        "down": "Down",
+        "noKeys": "No keys",
+        "inUse": "In use",
+        "live": "Live",
+        "test": "Test",
+        "latency": "{ms} ms",
+        "checkedAt": "Checked {time}",
+        "error": "Couldn't run the check.",
+        "retry": "Try again"
+      }
     },
     "saved": "Saved. Publish to show it on the website."
   },
@@ -2374,5 +2493,286 @@
     "retry": "Try again",
     "earlier": "Earlier days",
     "later": "Later days"
+  },
+  "plans": {
+    "title": "Plans",
+    "text": "Credits for consultations, for a set time: clients book with them without paying each time. Give one to a client, or (soon) let them buy it online.",
+    "tabs": {
+      "clients": "Clients with plans",
+      "plans": "Your plans"
+    },
+    "lists": {
+      "active": "Running",
+      "ending": "Ending in 30 days",
+      "ended": "Ended"
+    },
+    "search": "Search by name, email or plan",
+    "new": "New plan",
+    "assign": "Give a plan",
+    "loading": "Loading…",
+    "noPlans": "No plans yet. Start one from an idea: a family pack, a year with Siddhesh, a marriage season.",
+    "noClients": "Nobody here yet.",
+    "teamNote": "Plans and their prices are the owners'. You can see who has one, and give or take back credits.",
+    "states": {
+      "upcoming": "Starts {date}",
+      "active": "Running",
+      "ending": "Ends {date}",
+      "ended": "Ended",
+      "cancelled": "Cancelled"
+    },
+    "flags": {
+      "archived": "Archived",
+      "off": "Switched off",
+      "site": "On the website",
+      "link": "By link or given only"
+    },
+    "validity": {
+      "days": "{count} days",
+      "day": "1 day",
+      "months": "{count} months",
+      "month": "1 month"
+    },
+    "consultations": "{count} consultations",
+    "one": "1 consultation",
+    "line": "{count} × {service}",
+    "pool": "{count} of any: {services}",
+    "until": "until {date}",
+    "left": "{left} of {total} left",
+    "paidBy": {
+      "online": "Bought online",
+      "outside": "Paid directly",
+      "free": "Complimentary"
+    },
+    "open": "Open"
+  },
+  "plan": {
+    "back": "Plans",
+    "newTitle": "New plan",
+    "loading": "Loading the plan…",
+    "notFound": "This plan isn't here any more.",
+    "ideas": {
+      "title": "Start from an idea",
+      "text": "Each fills in the consultations and length; change anything after.",
+      "blank": "Start blank",
+      "list": [{"name": "Family pack", "text": "Birth charts for the whole family, over a year.", "lines": [{"services": ["complete-birth-chart-readings"], "credits": 4}], "validity": {"count": 12, "unit": "months"}}, {"name": "Marriage season", "text": "Match making for several proposals, and a birth chart.", "lines": [{"services": ["match-making"], "credits": 5}, {"services": ["complete-birth-chart-readings"], "credits": 1}], "validity": {"count": 6, "unit": "months"}}, {"name": "A year with Siddhesh", "text": "One consultation of their choice every month or so.", "lines": [{"services": ["career-consultation", "love-relationship-solutions", "prasna-analysis", "business-astrology"], "credits": 10}], "validity": {"count": 12, "unit": "months"}}, {"name": "Career boost", "text": "Career and business guidance through the year's big moves.", "lines": [{"services": ["career-consultation"], "credits": 3}, {"services": ["business-astrology"], "credits": 2}], "validity": {"count": 6, "unit": "months"}}]
+    },
+    "summary": {
+      "draft": "Give it a name and some consultations, and it says here what clients get.",
+      "lead": "Clients get {count} for {price}, to use within {validity}.",
+      "worth": "That's {save} less than booking them one by one ({percent}% off).",
+      "free": "It costs nothing: give it to clients as a gift."
+    },
+    "words": {
+      "title": "Words",
+      "text": "What clients see, in each language (English is needed; the others show English when empty).",
+      "name": "Name",
+      "nameHint": "Short and warm: \"Gold plan\", \"Family pack\".",
+      "description": "What it's for",
+      "descriptionHint": "One or two sentences, up to 400 characters.",
+      "ribbon": "Ribbon",
+      "ribbonHint": "Optional, up to 20 characters: \"Most loved\".",
+      "missing": "No {language} words yet: English shows."
+    },
+    "lines": {
+      "title": "Consultations in it",
+      "text": "Each line gives credits for one consultation, or for any of several (a pool). A client uses one credit per session.",
+      "add": "Add a line",
+      "pick": "For which consultations?",
+      "credits": "Credits",
+      "remove": "Remove this line",
+      "pool": "Pool: any of these",
+      "single": "Only this one",
+      "empty": "Add at least one line.",
+      "pickOne": "Pick at least one consultation.",
+      "worthLine": "Worth {worth}",
+      "total": "{count} consultations in all"
+    },
+    "price": {
+      "title": "Price and length",
+      "text": "What it costs, and how long clients have to use it from the day it starts.",
+      "price": "Price",
+      "priceHint": "₹0 makes it free (a gift).",
+      "worth": "Worth",
+      "worthHint": "Its credits at today's prices; a pool at its cheapest consultation. The website crosses it out above the price.",
+      "quick": "Price it at",
+      "percentOff": "{percent}% off",
+      "round": "End in 99",
+      "validity": "Valid for",
+      "unit": {
+        "days": "Days",
+        "months": "Months"
+      },
+      "presets": "Quick lengths"
+    },
+    "visibility": {
+      "title": "Who can get it",
+      "active": "Can be given and bought",
+      "activeHint": "Off: nobody new gets it; those who have it keep it.",
+      "shown": "On the website's plans page",
+      "shownHint": "Off: only by its link, or given by you. (The plans page comes with online buying.)"
+    },
+    "preview": {
+      "title": "As clients see it",
+      "text": "The card on the website and their account."
+    },
+    "ready": {
+      "title": "Ready to go live",
+      "name": "A name in English",
+      "lines": "At least one line of consultations",
+      "price": "A price",
+      "validity": "How long it lasts"
+    },
+    "danger": {
+      "title": "Remove",
+      "archive": "Archive",
+      "archiveText": "Nobody new gets it; clients who have it keep theirs, and its record stays.",
+      "restore": "Bring back",
+      "delete": "Delete",
+      "deleteText": "Only a plan nobody has had can be deleted.",
+      "deleteAsk": "Delete this plan for good?",
+      "archived": "Archived. Clients who have it keep it.",
+      "restored": "It's back.",
+      "deleted": "Deleted.",
+      "inUse": "Somebody has had this plan, so it can only be archived."
+    },
+    "saved": "Plan saved. Clients who already have it keep theirs as it was.",
+    "invalid": "Some things need fixing first (marked in red).",
+    "giveIt": "Give it to a client"
+  },
+  "assign": {
+    "title": "Give a plan",
+    "text": "It's theirs at once: their account shows it, and their bookings can use it.",
+    "back": "Plans",
+    "client": {
+      "title": "Who gets it",
+      "find": "Find a client",
+      "findHint": "Name, email or phone of someone who booked before; or type a new email.",
+      "email": "Email",
+      "emailHint": "The email they sign in with: the plan follows it.",
+      "name": "Name",
+      "language": "Language of their emails",
+      "change": "Change"
+    },
+    "plan": {
+      "title": "Which plan",
+      "none": "No plans yet. Make one first.",
+      "make": "Make a plan"
+    },
+    "dates": {
+      "title": "When",
+      "start": "First day",
+      "end": "Last day",
+      "endHint": "From the plan's length; change it for this client if you like.",
+      "today": "Today"
+    },
+    "credits": {
+      "title": "Credits for this client",
+      "text": "The plan's, unless you change them here (for this client only).",
+      "reset": "Back to the plan's"
+    },
+    "payment": {
+      "title": "Payment",
+      "outside": "Paid directly",
+      "free": "Complimentary",
+      "amount": "Amount paid",
+      "outsideText": "They paid you by UPI, cash or bank: it's recorded, nothing is charged.",
+      "freeText": "A gift: nothing to pay. Their email says so."
+    },
+    "note": {
+      "label": "Note (optional)",
+      "hint": "Why, or anything for the record. It's in their email too."
+    },
+    "notify": "Email them their plan",
+    "notifyHint": "What it includes, its dates, and how to book with it.",
+    "submit": "Give the plan",
+    "submitting": "Giving it…",
+    "missing": "Still needed: {items}",
+    "missingItems": {
+      "email": "an email",
+      "plan": "a plan",
+      "dates": "dates (the last day after the first)",
+      "amount": "the amount"
+    },
+    "done": "Plan given. It's on their account now.",
+    "error": "That didn't work. Please try again."
+  },
+  "subscription": {
+    "back": "Plans",
+    "loading": "Loading…",
+    "notFound": "This plan isn't here any more.",
+    "client": "Open the client",
+    "given": "Given {date} · {how}",
+    "bought": "Bought {date}",
+    "runs": "{start} to {end}",
+    "daysLeft": "{count} days left",
+    "dayLeft": "1 day left",
+    "startsIn": "Starts in {count} days",
+    "endedOn": "Ended {date}",
+    "cancelledOn": "Cancelled {date}",
+    "amount": "Paid {amount}",
+    "credits": {
+      "title": "Credits",
+      "text": "Requests hold a credit while waiting; confirmed, done and missed sessions use one. Declined and cancelled ones give it back.",
+      "left": "left",
+      "of": "of {total}",
+      "waiting": "{count} waiting",
+      "used": "{count} used",
+      "changed": "{count} changed by the team",
+      "give": "Give",
+      "take": "Take back",
+      "book": "Book with it"
+    },
+    "adjust": {
+      "title": "Change credits",
+      "give": "Give credits",
+      "take": "Take back credits",
+      "how": "How many",
+      "why": "Why",
+      "whyHint": "For the record, e.g. \"A free session for the trouble with the call\".",
+      "save": "Save",
+      "saving": "Saving…",
+      "below": "That would leave fewer credits than requests and sessions already hold.",
+      "noteNeeded": "Write why first.",
+      "done": "Credits changed."
+    },
+    "extend": {
+      "title": "Change the last day",
+      "button": "Change the last day",
+      "last": "Last day",
+      "why": "Why",
+      "save": "Save",
+      "saving": "Saving…",
+      "afterSession": "A session it holds is after that day: move the session first.",
+      "bad": "Pick a day after the first one.",
+      "done": "Last day changed."
+    },
+    "cancel": {
+      "button": "Cancel the plan",
+      "ask": "Cancel this plan now? No more bookings can use it; sessions already made stay.",
+      "yes": "Cancel the plan",
+      "no": "Keep it",
+      "why": "Why (optional)",
+      "done": "Plan cancelled."
+    },
+    "history": {
+      "title": "History",
+      "granted": "Given by {by}",
+      "adjustedUp": "+{count} credits on {line} · {by}",
+      "adjustedDown": "−{count} credits on {line} · {by}",
+      "extended": "Last day {from} → {to} · {by}",
+      "cancelled": "Cancelled · {by}",
+      "someone": "the team"
+    },
+    "bookings": {
+      "title": "Sessions with it",
+      "none": "No bookings with it yet."
+    },
+    "note": "Note: {note}"
+  },
+  "clientPlans": {
+    "title": "Plans",
+    "none": "No plan yet.",
+    "give": "Give a plan",
+    "open": "Open"
   }
 }

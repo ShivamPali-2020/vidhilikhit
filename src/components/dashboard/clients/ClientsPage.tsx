@@ -9,6 +9,7 @@ import { selectClass } from "@/components/common/form/styles";
 import { useDebounced } from "@/hooks/use-debounced";
 import { loadClientsPage, type ClientAnswerFilter, type ClientSort } from "@/lib/dashboard/clients-data";
 import { loadClientTypes } from "@/lib/dashboard/client-types-data";
+import { loadRunningPlans } from "@/lib/dashboard/subscriptions-data";
 import { createCampaign } from "@/lib/dashboard/marketing-data";
 import { fillTemplate, formatDateTime, formatPaise } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
@@ -18,6 +19,8 @@ import { IST } from "../parts";
 import { ChoiceChips } from "../ui/controls";
 import { Pager, usePaging } from "../ui/Pager";
 import { ClientTypeBadges } from "./ClientTypes";
+import { PlanBadge } from "../plans/PlanBadge";
+import { BadgeSettings } from "./BadgeSettings";
 import { TagsManager } from "./TagsManager";
 import { useToast } from "../ui/Toaster";
 
@@ -93,6 +96,20 @@ export function ClientsPage() {
   // While the next page comes, the last one stays (dimmed), so the table doesn't jump.
   const shown = load?.status === "ready" ? load : null;
   const clients = shown?.clients ?? [];
+  // The running plan each shown client has (owners), for the badge on the list.
+  const [runningPlans, setRunningPlans] = useState<Map<string, { name: { en: string } }>>(new Map());
+  const shownEmails = clients.map((client) => client.email).join(",");
+  useEffect(() => {
+    if (!isOwner || shownEmails === "") return;
+    let active = true;
+    loadRunningPlans(shownEmails.split(",")).then(
+      (map) => active && setRunningPlans(map),
+      () => undefined,
+    );
+    return () => {
+      active = false;
+    };
+  }, [shownEmails, isOwner]);
   const clientHref = (client: ClientRow) => `/dashboard/client/?email=${encodeURIComponent(client.email)}`;
   const sessionsText = (client: ClientRow) => (client.sessions === 0 ? c.noSessions : client.sessions === 1 ? c.sessionsOne : fillTemplate(c.sessions, { count: client.sessions }));
   const activity = (client: ClientRow) =>
@@ -197,6 +214,7 @@ export function ClientsPage() {
       </div>
 
       {isOwner ? <TagsManager types={types} onChange={setTypes} /> : null}
+      {isOwner ? <BadgeSettings types={types} onTypes={setTypes} /> : null}
 
       {isOwner && clients.length > 0 ? (
         <div className="flex flex-wrap items-center gap-2 rounded-3xl border border-border bg-surface p-3 pl-4">
@@ -273,6 +291,7 @@ export function ClientsPage() {
                             <Link href={clientHref(client)} onClick={(event) => event.stopPropagation()} className="truncate font-semibold text-fg hover:text-accent-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
                               {client.name}
                             </Link>
+                            {runningPlans.get(client.email) ? <PlanBadge name={runningPlans.get(client.email)!.name.en} compact /> : null}
                             {isSubscribed(client) ? <span className="shrink-0 rounded-full bg-emerald-600/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 dark:text-emerald-200">{m.subscribed}</span> : null}
                             <ClientTypeBadges loyal={client.loyal} tags={tagsOf(client)} labels={c.types} />
                           </span>
@@ -315,6 +334,7 @@ export function ClientsPage() {
                   <span className="min-w-0 flex-1">
                     <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                       <span className="truncate font-semibold text-fg">{client.name}</span>
+                      {runningPlans.get(client.email) ? <PlanBadge name={runningPlans.get(client.email)!.name.en} compact /> : null}
                       {isSubscribed(client) ? <span className="shrink-0 rounded-full bg-emerald-600/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 dark:text-emerald-200">{m.subscribed}</span> : null}
                       <ClientTypeBadges loyal={client.loyal} tags={tagsOf(client)} labels={c.types} />
                     </span>

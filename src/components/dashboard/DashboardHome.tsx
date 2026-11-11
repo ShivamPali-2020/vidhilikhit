@@ -15,7 +15,7 @@ import type { DashboardBooking } from "@/types";
 import type { ActionResult } from "./BookingActions";
 import { CalendarCard } from "./CalendarCard";
 import { useDashboard } from "./DashboardShell";
-import { IST, Notice } from "./parts";
+import { ComboMark, IST, Notice } from "./parts";
 import { RequestCard } from "./RequestCard";
 
 type Load =
@@ -33,7 +33,10 @@ function SessionRow({ booking, serviceName }: { booking: DashboardBooking; servi
       <span className="w-[4.5rem] shrink-0 font-semibold tabular-nums text-fg">{formatTime(booking.startsAt, "en", IST)}</span>
       <Link href={`/dashboard/booking/?id=${booking.id}`} className="min-w-0 flex-1 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
         <span className="block truncate font-medium text-fg">{booking.contactName}</span>
-        <span className="block truncate text-sm text-muted">{serviceName}</span>
+        <span className="flex min-w-0 items-center gap-1.5 text-sm text-muted">
+          {booking.combo ? <ComboMark compact label={fillTemplate(content.common.comboShort, { count: booking.combo.consultations })} /> : null}
+          <span className="truncate">{serviceName}</span>
+        </span>
       </Link>
       {booking.meetUrl ? (
         <a

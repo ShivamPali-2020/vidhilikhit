@@ -42,6 +42,12 @@ export type ServiceConfig = {
   asks: BookingAsks;
   /** Set on combos only (`docs/catalogs/SKILL.md` → Combos). */
   combo?: ComboConfig;
+  /**
+   * A single consultation's extra questions (Siddhesh's own, asked after its
+   * built-in form, made with the same form builder as a combo's). Combos
+   * never have them: their `combo.form` is the whole form.
+   */
+  questions?: ComboFormItem[];
 };
 
 /** Words Siddhesh types for a combo's form, in English and optionally Hindi and Marathi (English shows where those are empty). */
@@ -82,5 +88,11 @@ export type ComboConfig = {
   worthInr?: number;
   /** A short ribbon on the card ("Most loved", "Family"). */
   ribbon?: ComboWords;
+  /**
+   * The single consultations it covers (their slugs), optional. When set,
+   * its Worth is their current prices added up (`comboWorth`), so a crossed-out
+   * Worth is always a real price; `worthInr` is the typed fallback.
+   */
+  parts?: string[];
   form: ComboFormItem[];
 };

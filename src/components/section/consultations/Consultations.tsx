@@ -5,13 +5,14 @@ import { Reveal } from "@/components/common/motion/Reveal";
 import { SectionHeading } from "@/components/common/SectionHeading";
 import { serviceCategories } from "@/config/services.config";
 import { comboChecklist, formatDuration, serviceBookingHref, serviceBookingLabel } from "@/lib/booking";
-import { comboCardInfo } from "@/lib/combos/card";
+import { comboCardInfo, partNamesOf } from "@/lib/combos/card";
 import { getServices, getServicesCatalog } from "@/lib/catalog/get-catalog";
 import { formatInr } from "@/lib/format";
 import { getDictionary } from "@/lib/i18n/dictionary";
 import { cn } from "@/lib/utils/cn";
 import type { ConsultationsContent, SectionProps } from "@/types";
 import { ConsultationExplorer } from "./ConsultationExplorer";
+import { SubscriptionsBand } from "./SubscriptionsBand";
 import type { ConsultationCardData, ConsultationLabels } from "./types";
 
 /**
@@ -23,7 +24,9 @@ import type { ConsultationCardData, ConsultationLabels } from "./types";
 export async function Consultations({ id, content, variant, locale }: SectionProps<ConsultationsContent>) {
   const dict = await getDictionary(locale);
   const services = getServices(locale);
-  const { categories } = getServicesCatalog(locale);
+  const { categories, items } = getServicesCatalog(locale);
+  // Consultation names by slug (hidden ones too — a plan line may name one), for the plans band.
+  const serviceNames = Object.fromEntries(Object.entries(items).map(([slug, item]) => [slug, item.name]));
 
   const cards: ConsultationCardData[] = services.map((service) => ({
     slug: service.slug,
@@ -40,7 +43,10 @@ export async function Consultations({ id, content, variant, locale }: SectionPro
     // A combo has no page of its own: everything is on its card.
     detailHref: service.combo ? null : `/services/${service.slug}/`,
     ...(service.combo
-      ? { combo: comboCardInfo(service.combo, service.priceInr, locale, dict.services.combo), whatsappExtra: comboChecklist(service, locale, dict) || undefined }
+      ? {
+          combo: comboCardInfo(service.combo, service.priceInr, locale, dict.services.combo, partNamesOf(service.combo, services)),
+          whatsappExtra: comboChecklist(service, locale, dict) || undefined,
+        }
       : {}),
   }));
 
@@ -106,6 +112,10 @@ export async function Consultations({ id, content, variant, locale }: SectionPro
           locale={locale}
           opening={opening}
         />
+        {variant === "grid" ? (
+          // Subscriptions — the third band, after singles and combos; hides itself when there are no shown plans.
+          <SubscriptionsBand labels={dict.plans} offerLabels={dict.offers} names={serviceNames} locale={locale} />
+        ) : null}
         {content.cta ? (
           <Reveal className="mt-12 text-center">
             <ButtonLink href={content.cta.href} locale={locale} variant="secondary" size="lg">

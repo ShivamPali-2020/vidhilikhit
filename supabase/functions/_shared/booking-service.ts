@@ -3,6 +3,7 @@ import { settingsFromRow, withSettings, type AvailabilityRow } from "../../../sr
 import { cancellationTerms, confirmDeadline, type CancellationTerms } from "../../../src/lib/booking-rules/refunds.ts";
 import { bookingWindow, isOpenSlot, openSlots, type BusyInterval } from "../../../src/lib/booking-rules/slots.ts";
 import type {
+  AssignSubscriptionRequest,
   AvailabilityDay,
   BookingCheckoutResponse,
   BookingDetailsInput,
@@ -10,10 +11,15 @@ import type {
   CreateOrderResponse,
   CreateOwnerBookingRequest,
   CreateOwnerBookingResponse,
+  CreditAvailabilityResponse,
+  CreditBookingRequest,
   FreeRequestResponse,
   PaymentCheckResponse,
   PaymentGatewaysResponse,
+  PaymentHealth,
+  PaymentsHealthResponse,
   PublicBooking,
+  PublicPlan,
   QuoteRequest,
   QuoteResponse,
   RefundRequest,
@@ -25,8 +31,11 @@ import type { BookingRules } from "../../../src/types/booking.ts";
 import type { CalendarFlag, CalendarFlagAction, CalendarGoogleResponse, CalendarSettings, CalendarSettingsRequest, GoogleBlock } from "../../../src/types/calendar.ts";
 import type { BookedOffer, GatewayOfferDetails } from "../../../src/types/offers.ts";
 import type { BookingPaidBy, BookingStatus, PaymentStatus, SentFileRow } from "../../../src/types/database.ts";
-import type { ServiceConfig } from "../../../src/types/service.ts";
-import { checkAnswers, snapshotOf, type ComboSnapshot } from "../../../src/lib/combos/combo.ts";
+import type { ComboFormItem, ServiceConfig } from "../../../src/types/service.ts";
+import { checkAnswers, questionsOf, snapshotOf, type ComboSnapshot } from "../../../src/lib/combos/combo.ts";
+import { creditWindowEnd, lineBalance, pickCredit, type CreditSource } from "../../../src/lib/subscriptions/credits.ts";
+import { cleanPlanLines, cleanPlanWords, cleanSnapshot, cleanValidity, istMidnight, PLAN_LIMITS, planEndsAt, planWordsIn, planWorthPaise } from "../../../src/lib/subscriptions/plans.ts";
+import type { LineBalance, PlanSnapshot } from "../../../src/types/subscription.ts";
 import { createContent } from "./content.ts";
 import {
   bookingCancelledEmail,
@@ -35,6 +44,7 @@ import {
   bookingLocale,
   bookingMovedEmail,
   bookingReceivedEmail,
+  meetChangedEmail,
   meetLinkEmail,
   ownerCancelledEmail,
   ownerDetailsChangedEmail,
@@ -46,6 +56,8 @@ import {
   sessionReminderEmail,
   ownerNewBookingEmail,
   serviceName,
+  subscriptionEmail,
+  subscriptionNoticeEmail,
   type BookingLocale,
 } from "./emails/booking-emails.ts";
 import { sendEmail, toBase64 } from "./emails/send.ts";
@@ -107,6 +119,12 @@ export type BookingRow = {
   gateway_offer_details?: GatewayOfferDetails | null;
   /** A combo booking: how many consultations, and its form as it was (`ComboSnapshot`); the answers are in `details.answers`. */
   combo?: unknown;
+  /** A single consultation's extra questions as they were (a form list); the answers are in `details.answers`. */
+  questions?: unknown;
+  /** Paid with a credit of this subscription, from this line; the plan's name when booked. */
+  subscription_id?: string | null;
+  subscription_line?: string | null;
+  plan_label?: string | null;
   /** A waiting request's grey event in Google Calendar, and a session's event changed there (`CalendarFlag`). */
   request_event_id?: string | null;
   calendar_flag?: CalendarFlag | null;
@@ -178,24 +196,39 @@ const detailsComplete = (asks: ServiceConfig["asks"], details: BookingDetailsInp
 
 /**
  * What a booking keeps of what the client shared. A single consultation's
- * details as sent (its form type checked when `requireAll`). A combo's
- * answers checked against its form (only its own fields, each the right
- * kind; the required ones when `requireAll`; Siddhesh's New booking takes
- * what he has), with the form kept on the booking so later edits to it
- * never garble this one.
+ * details as sent (its form type checked when `requireAll`), and the answers
+ * to its extra questions checked against them (kept on the booking as
+ * `questions`). A combo's answers checked against its form (only its own
+ * fields, each the right kind; the required ones when `requireAll`;
+ * Siddhesh's New booking takes what he has), with the form kept on the
+ * booking so later edits to it never garble this one.
  */
 const sharedDetails = (
-  service: Pick<ServiceConfig, "asks" | "combo">,
+  service: Pick<ServiceConfig, "asks" | "combo" | "questions">,
   input: BookingDetailsInput,
   requireAll: boolean,
-): { details: BookingDetailsInput; combo: ComboSnapshot | null } => {
+): { details: BookingDetailsInput; combo: ComboSnapshot | null; questions: ComboFormItem[] | null } => {
   if (!service.combo) {
     if (requireAll && !detailsComplete(service.asks, input)) throw new BookingProblem(400, "missing_details", "Some details are missing.");
-    return { details: input, combo: null };
+    const { answers, ...own } = input;
+    const questions = service.questions?.length ? service.questions : null;
+    if (!questions) return { details: own, combo: null, questions: null };
+    const checked = checkAnswers(questions, answers, { requireAll });
+    if (!checked.ok) throw new BookingProblem(400, "missing_details", "Some details are missing.");
+    return { details: Object.keys(checked.answers).length > 0 ? { ...own, answers: checked.answers } : own, combo: null, questions };
   }
   const checked = checkAnswers(service.combo.form, input.answers, { requireAll });
   if (!checked.ok) throw new BookingProblem(400, "missing_details", "Some details are missing.");
-  return { details: { answers: checked.answers }, combo: { consultations: service.combo.consultations, form: service.combo.form } };
+  return { details: { answers: checked.answers }, combo: { consultations: service.combo.consultations, form: service.combo.form }, questions: null };
+};
+
+/** The form a booking was made with, for checking changed details: a combo's own, else the consultation's built-in one and the extra questions it was booked with. */
+const formOfBooking = (booking: BookingRow, live: ServiceConfig | undefined): Pick<ServiceConfig, "asks" | "combo" | "questions"> | undefined => {
+  const snapshot = snapshotOf(booking.combo);
+  if (snapshot) return { asks: "question", combo: { consultations: snapshot.consultations, form: snapshot.form } };
+  if (!live) return undefined;
+  const questions = questionsOf(booking.questions);
+  return { asks: live.asks, ...(questions ? { questions } : {}) };
 };
 
 /**
@@ -250,6 +283,22 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
         return known ? [{ id, configured: known.configured, canHold: known.canHold, live: known.live }] : [];
       }),
     };
+  };
+  /** Every gateway pinged now (a live authenticated probe), and which new orders use. For the Settings health card. */
+  const paymentsHealth = async (): Promise<Omit<PaymentsHealthResponse, "ok">> => {
+    const { gateway } = await chosenGateway();
+    const gateways = await Promise.all(
+      PROVIDER_IDS.map(async (id): Promise<PaymentHealth> => {
+        const known = gatewayById(id);
+        if (!known) return { id, ok: false, configured: false, live: false, latencyMs: 0, message: "Keys not set." };
+        const health = await known.health().catch((error: unknown) => {
+          console.error(`health probe failed for ${id}`, error);
+          return { ok: false, configured: known.configured, live: known.live, latencyMs: 0, message: "The health check itself failed." };
+        });
+        return { id, ...health };
+      }),
+    );
+    return { current: gateway.id, checkedAt: new Date(now()).toISOString(), gateways };
   };
   const google = createGoogle(env, fetcher, db);
   const content = createContent(db);
@@ -565,6 +614,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
     paidBy: booking.paid_by,
     payLink: payable(booking),
     consultations: snapshotOf(booking.combo)?.consultations ?? null,
+    plan: booking.paid_by === "subscription" ? (booking.plan_label ?? null) : null,
     pricePaise: booking.list_price_paise ?? booking.amount_paise + (booking.gateway_discount_paise ?? 0),
     offer: booking.offer_label && booking.offer_discount_paise ? { label: booking.offer_label, discountPaise: booking.offer_discount_paise } : null,
     gatewayOffer: booking.gateway_discount_paise ? { label: booking.gateway_offer ?? null, discountPaise: booking.gateway_discount_paise } : null,
@@ -684,6 +734,25 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
     return added;
   };
 
+  /** The sweep's subscription expiry emails: ending soon, an unused-credits nudge, or ended; each goes once. */
+  const sendPlanNotices = async (): Promise<number> => {
+    type NoticeRow = { id: string; email: string; contact_name: string; locale: string; snapshot: unknown; starts_at: string; ends_at: string; notice: "ending" | "nudge" | "ended"; credits_left: number };
+    const due = await db.rpc<NoticeRow[]>("claim_subscription_notices", { p_limit: 20 });
+    let sent = 0;
+    for (const row of due) {
+      const plan = cleanSnapshot(row.snapshot);
+      const name = plan ? planWordsIn(plan.name, row.locale) : "";
+      try {
+        await send(row.email, subscriptionNoticeEmail({ contact_name: row.contact_name, locale: row.locale, plan: name, ends_at: row.ends_at, credits_left: row.credits_left, notice: row.notice }, env.siteUrl), `plan-${row.notice}-${row.id}`);
+        sent += 1;
+      } catch (error) {
+        console.error(`plan notice not sent for ${row.id}`, error);
+        await db.rpc("release_subscription_notice", { p_id: row.id, p_notice: row.notice }).catch(() => undefined);
+      }
+    }
+    return sent;
+  };
+
   /** Saves where reading Google's changes got to (keeps the other settings). */
   const saveSync = (patch: Partial<CalendarSettingsRow>) => db.upsert("calendar_settings", { id: true, ...patch });
 
@@ -773,6 +842,53 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       bookingId: booking.id,
     });
   };
+
+  // ── Plans and credits (docs/subscriptions/SKILL.md) ──
+
+  type SubscriptionRow = {
+    id: string;
+    email: string;
+    contact_name: string;
+    locale: string;
+    plan_id: string | null;
+    snapshot: unknown;
+    starts_at: string;
+    ends_at: string;
+    status: "active" | "cancelled";
+    source: "purchased" | "assigned";
+    paid_by: "online" | "outside" | "free";
+    amount_paise: number;
+    note: string | null;
+    created_at: string;
+  };
+  type LineRow = { subscription_id: string; line_id: string; services: unknown; credits: number; adjusted: number; waiting: number; used: number };
+  type LiveSubscription = SubscriptionRow & { plan: PlanSnapshot | null; lines: LineBalance[] };
+
+  /** A client's active subscriptions that haven't ended, soonest end first, with their credits now. */
+  const subscriptionsOf = async (email: string): Promise<LiveSubscription[]> => {
+    const rows = await db.select<SubscriptionRow>(
+      `client_subscriptions?select=*&email=eq.${q(email.trim().toLowerCase())}&status=eq.active&ends_at=gt.${q(iso(now()))}&order=ends_at.asc`,
+    );
+    if (rows.length === 0) return [];
+    const lines = await db.rpc<LineRow[]>("subscription_line_table", { p_ids: rows.map((row) => row.id) });
+    return rows.map((row) => ({ ...row, plan: cleanSnapshot(row.snapshot), lines: lines.filter((line) => line.subscription_id === row.id).map(lineBalance) }));
+  };
+
+  const creditSources = (subscriptions: readonly LiveSubscription[]): CreditSource[] =>
+    subscriptions.map((subscription) => ({ id: subscription.id, status: subscription.status, startsAt: subscription.starts_at, endsAt: subscription.ends_at, lines: subscription.lines }));
+
+  /** The credit a booking uses (the subscription ending soonest that covers it then), or a refusal saying why there's none. */
+  const creditFor = async (email: string, slug: string, startsAt: string) => {
+    const subscriptions = await subscriptionsOf(email);
+    const picked = pickCredit(creditSources(subscriptions), slug, startsAt);
+    if ("reason" in picked) throw new BookingProblem(409, "no_credit", picked.reason);
+    const subscription = subscriptions.find((item) => item.id === picked.choice.subscriptionId);
+    if (!subscription) throw new BookingProblem(409, "no_credit", "no_plan");
+    return { subscription, lineId: picked.choice.lineId };
+  };
+
+  /** The database refused a credit (another booking took the last one a moment ago, or the plan just ended). */
+  const creditRefused = (error: unknown) => error instanceof DbError && /plan_(used_up|not_active|not_yours|outside_dates|not_for_this)/.test(error.message);
 
   /** A waiting request's grey "Requested" event in Google Calendar (never throws; nothing when not connected). */
   const addRequestEvent = async (booking: BookingRow) => {
@@ -1036,6 +1152,8 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
 
     paymentGateways,
 
+    paymentsHealth,
+
     /** An owner chooses the gateway new orders use (only one whose keys are set). Orders made before keep theirs. */
     choosePaymentGateway: async (id: string, email: string): Promise<Omit<PaymentGatewaysResponse, "ok">> => {
       const gateway = gatewayById(id);
@@ -1065,8 +1183,11 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       return openSlots({ rules, durationMinutes: service.durationMinutes, now: now(), ...(await busyTimes(rules)) });
     },
 
-    /** A combo's form as published now (null for a single consultation). */
-    comboForm: async (slug: string) => (await serviceOf(slug))?.combo?.form ?? null,
+    /** The form the booking page asks besides its built-in one, as published now: a combo's own, or a single consultation's extra questions (empty for none). */
+    liveForm: async (slug: string) => {
+      const service = await serviceOf(slug);
+      return service ? (service.combo?.form ?? service.questions ?? []) : null;
+    },
 
     /** Records the request and creates the gateway's order the client pays against (the time stays open to others). */
     /**
@@ -1083,6 +1204,39 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
 
     /** The sales running now for everyone (and codes in the banner), with each consultation's price with them. */
     liveOffers: async () => offers.live((await content.services()).filter((service) => !service.hidden)),
+
+    /**
+     * The plans shown on the website (docs/subscriptions/SKILL.md → Public
+     * plans): only ones Siddhesh marked "On the website" that are active and
+     * not archived, in his order, with each plan's Worth at today's prices.
+     * Public — no payment is involved; clients enquire on WhatsApp.
+     */
+    publicPlans: async (): Promise<PublicPlan[]> => {
+      const rows = await db.select<{ id: string; name: unknown; description: unknown; ribbon: unknown; price_paise: number; validity_count: number; validity_unit: string; lines: unknown }>(
+        "subscription_plans?select=id,name,description,ribbon,price_paise,validity_count,validity_unit,lines&shown=eq.true&active=eq.true&archived_at=is.null&order=position.asc,created_at.asc",
+      );
+      const prices = new Map((await content.services()).map((service) => [service.slug, service.priceInr * 100]));
+      const sales = await offers.planSales(rows.map((row) => ({ id: row.id, pricePaise: row.price_paise })));
+      const plans: PublicPlan[] = [];
+      for (const row of rows) {
+        const name = cleanPlanWords(row.name, PLAN_LIMITS.name);
+        const validity = cleanValidity({ count: row.validity_count, unit: row.validity_unit });
+        const lines = cleanPlanLines(row.lines);
+        if (!name || !validity || lines.length === 0) continue;
+        plans.push({
+          id: row.id,
+          name,
+          description: cleanPlanWords(row.description, PLAN_LIMITS.description),
+          ribbon: cleanPlanWords(row.ribbon, PLAN_LIMITS.ribbon),
+          pricePaise: row.price_paise,
+          worthPaise: planWorthPaise(lines, prices),
+          validity,
+          lines,
+          offer: sales[row.id] ?? null,
+        });
+      }
+      return plans;
+    },
 
     /**
      * A request for a time, priced by the backend (the best offer for the
@@ -1132,6 +1286,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
           locale: input.locale,
           details: shared.details,
           combo: shared.combo,
+          questions: shared.questions,
           list_price_paise: quote.pricePaise,
           offer_id: applied?.id ?? null,
           offer_label: applied?.label ?? null,
@@ -1186,6 +1341,184 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
         currency: "INR",
         holdExpiresAt: booking.hold_expires_at ?? iso(now()),
       };
+    },
+
+    /**
+     * Open times for booking with a plan's credit (signed in, docs/subscriptions/SKILL.md):
+     * the consultation's open times while a plan of theirs that covers it, with a
+     * credit left, runs (from its start to its end), the form besides the
+     * built-in one, and those plans. Works whatever the booking mode (no
+     * payment is involved). `no_credit` when none covers it.
+     */
+    creditAvailability: async (slug: string, email: string): Promise<Omit<CreditAvailabilityResponse, "ok">> => {
+      const service = await serviceOf(slug);
+      if (!service) throw new BookingProblem(404, "unknown_service", "No such consultation.");
+      const subscriptions = await subscriptionsOf(email);
+      const sources = creditSources(subscriptions);
+      const end = creditWindowEnd(sources, slug, now());
+      if (end === null) {
+        const picked = pickCredit(sources, slug, iso(now()));
+        throw new BookingProblem(409, "no_credit", "reason" in picked ? picked.reason : "no_plan");
+      }
+      const covering = subscriptions.filter((item) => item.lines.some((line) => line.services.includes(slug) && line.left > 0));
+      const from = Math.min(...covering.map((item) => Date.parse(item.starts_at)));
+      const rules = await loadRules();
+      const days = openSlots({ rules, durationMinutes: service.durationMinutes, now: now(), ...(await busyTimes(rules)) }).map((day) => ({
+        ...day,
+        slots: day.slots.filter((slot) => Date.parse(slot) >= from && Date.parse(slot) < end),
+      }));
+      return {
+        service: slug,
+        days,
+        form: service.combo?.form ?? service.questions ?? [],
+        plans: covering.map((item) => ({
+          subscriptionId: item.id,
+          name: planWordsIn(item.plan?.name, item.locale),
+          startsAt: item.starts_at,
+          endsAt: item.ends_at,
+          left: item.lines.filter((line) => line.services.includes(slug)).reduce((sum, line) => sum + line.left, 0),
+        })),
+      };
+    },
+
+    /**
+     * A booking paid with a plan's credit (signed in; the email is the
+     * account's): like a free request, it goes to Siddhesh to confirm, with
+     * no payment. The credit is the plan's ending soonest that covers it at
+     * that time (`pickCredit`); the database checks it again and locks the
+     * plan (`check_subscription_credit()`). Works whatever the booking mode.
+     */
+    bookWithCredit: async (input: CreditBookingRequest, visitor: { id: string; email: string }): Promise<FreeRequestResponse> => {
+      const service = await serviceOf(input.service);
+      if (!service) throw new BookingProblem(404, "unknown_service", "No such consultation.");
+      const email = visitor.email.trim().toLowerCase();
+      const shared = sharedDetails(service, input.details, true);
+      const credit = await creditFor(email, service.slug, input.startsAt);
+
+      await db.rpc("expire_stale_holds");
+      const rules = await loadRules();
+      if (!isOpenSlot({ rules, durationMinutes: service.durationMinutes, now: now(), ...(await busyTimes(rules)) }, input.startsAt)) {
+        throw new BookingProblem(409, "slot_taken", "That time is no longer available.");
+      }
+      const start = Date.parse(input.startsAt);
+      const plan = planWordsIn(credit.subscription.plan?.name, input.locale);
+      let booking: BookingRow;
+      try {
+        booking = await db.insert<BookingRow>("bookings", {
+          user_id: visitor.id,
+          service_slug: service.slug,
+          starts_at: iso(start),
+          ends_at: iso(start + service.durationMinutes * MINUTE),
+          gap_minutes: rules.gapMinutes,
+          status: "awaiting_approval",
+          hold_expires_at: null,
+          confirm_by: confirmDeadline(iso(start), now(), bookingConfig),
+          paid_by: "subscription",
+          contact_name: input.contact.name.trim(),
+          contact_email: email,
+          contact_phone: input.contact.phone,
+          locale: input.locale,
+          details: shared.details,
+          combo: shared.combo,
+          questions: shared.questions,
+          // No list price: the price adds up to what's paid (nothing), and the plan says how it's covered.
+          amount_paise: 0,
+          subscription_id: credit.subscription.id,
+          subscription_line: credit.lineId,
+          plan_label: plan || null,
+        });
+      } catch (error) {
+        if (creditRefused(error)) throw new BookingProblem(409, "no_credit", "used_up");
+        throw error;
+      }
+      await noteOn(booking.id, "plan_credit", plan || null);
+      if (input.marketing) await marketing.subscribeFromBooking(booking.contact_email, booking.contact_name, booking.locale);
+
+      const taken = Boolean(await confirmedIn(booking.id, start, Date.parse(booking.busy_until)));
+      const ctx = await context(booking);
+      await send(booking.contact_email, bookingReceivedEmail(ctx), `received-${booking.id}`);
+      await emailOwners((locale) => ownerNewBookingEmail({ ...ctx, locale, taken }), `owner-new-${booking.id}`);
+      await notifyStaff(booking, "request");
+      await addRequestEvent(booking);
+      return { ok: true, free: true, bookingId: booking.id, reference: booking.reference, amountPaise: 0 };
+    },
+
+    /**
+     * An owner gives a client a plan (docs/subscriptions/SKILL.md → Assigning):
+     * the plan as it is now, with this client's own start, last day and
+     * credits per line if changed, paid to him directly (the amount) or
+     * complimentary; recorded with who assigned it and their note, and the
+     * client emailed their plan when `notify`. It's theirs at once: their
+     * account page shows it and their bookings can use it.
+     */
+    assignSubscription: async (input: AssignSubscriptionRequest, adminId: string): Promise<string> => {
+      const [plan] = await db.select<{ id: string; name: unknown; description: unknown; ribbon: unknown; lines: unknown; validity_count: number; validity_unit: string; active: boolean; archived_at: string | null }>(
+        `subscription_plans?select=*&id=eq.${q(input.planId)}`,
+      );
+      if (!plan || plan.archived_at || !plan.active) throw new BookingProblem(404, "unknown_plan", "No such plan, or it's switched off.");
+      const name = cleanPlanWords(plan.name, PLAN_LIMITS.name);
+      const validity = cleanValidity({ count: plan.validity_count, unit: plan.validity_unit });
+      const lines = cleanPlanLines(plan.lines).map((line) => {
+        const own = input.credits?.find((item: { lineId: string; credits: number }) => item.lineId === line.id);
+        return own ? { ...line, credits: own.credits } : line;
+      });
+      if (!name || !validity || lines.length === 0) throw new BookingProblem(409, "unknown_plan", "This plan isn't complete.");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(input.startDate) || (input.lastDate !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(input.lastDate))) {
+        throw new BookingProblem(400, "bad_dates", "Check the dates.");
+      }
+      const startsAt = istMidnight(input.startDate);
+      const endsAt = input.lastDate ? istMidnight(input.lastDate) + 86_400_000 : planEndsAt(input.startDate, validity);
+      if (!(endsAt > startsAt) || endsAt <= now()) throw new BookingProblem(400, "bad_dates", "The last day must be after the first, and not in the past.");
+
+      const email = input.email.trim().toLowerCase();
+      const [latest] = await db.select<{ contact_name: string; locale: string }>(`bookings?select=contact_name,locale&contact_email=eq.${q(email)}&order=created_at.desc&limit=1`);
+      const locale = input.locale ?? bookingLocale(latest?.locale);
+      const snapshot: PlanSnapshot = { name, lines, validity };
+      const description = cleanPlanWords(plan.description, PLAN_LIMITS.description);
+      if (description) snapshot.description = description;
+      const ribbon = cleanPlanWords(plan.ribbon, PLAN_LIMITS.ribbon);
+      if (ribbon) snapshot.ribbon = ribbon;
+      const note = input.note?.trim().slice(0, 500) || null;
+      const subscription = await db.insert<SubscriptionRow>("client_subscriptions", {
+        email,
+        contact_name: (input.name?.trim() || latest?.contact_name || "").slice(0, 80),
+        locale,
+        plan_id: plan.id,
+        snapshot,
+        starts_at: iso(startsAt),
+        ends_at: iso(endsAt),
+        status: "active",
+        source: "assigned",
+        paid_by: input.payment.kind,
+        amount_paise: input.payment.kind === "outside" ? input.payment.amountPaise : 0,
+        assigned_by: adminId,
+        note,
+      });
+      const [admin] = await db.select<{ email: string }>(`profiles?select=email&id=eq.${q(adminId)}`);
+      const [team] = admin ? await db.select<{ name: string }>(`admin_emails?select=name&email=eq.${q(admin.email.toLowerCase())}`) : [];
+      await db.insert("subscription_events", {
+        subscription_id: subscription.id,
+        kind: "granted",
+        note,
+        by_user: adminId,
+        by_name: team?.name?.trim() || admin?.email || null,
+      });
+      if (input.notify) {
+        const names = await content.serviceNames();
+        await send(
+          email,
+          subscriptionEmail(
+            {
+              ...subscription,
+              plan: planWordsIn(name, locale),
+              lines: lines.map((line) => ({ credits: line.credits, services: line.services.map((slug) => serviceName(slug, locale, names)) })),
+            },
+            env.siteUrl,
+          ),
+          `plan-${subscription.id}`,
+        );
+      }
+      return subscription.id;
     },
 
     recordAuthorization,
@@ -1262,10 +1595,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
     updateDetailsByTeam: async (bookingId: string, input: BookingDetailsInput): Promise<PublicBooking> => {
       const booking = await bookingById(bookingId);
       if (!booking) throw new BookingProblem(404, "not_found", "No such booking.");
-      const snapshot = snapshotOf(booking.combo);
-      const service = snapshot
-        ? { asks: "question" as const, combo: { consultations: snapshot.consultations, form: snapshot.form } }
-        : (await content.services()).find((item) => item.slug === booking.service_slug);
+      const service = formOfBooking(booking, (await content.services()).find((item) => item.slug === booking.service_slug));
       const checked = service ? sharedDetails(service, input, false).details : input;
       const details = JSON.parse(JSON.stringify(checked)) as Record<string, unknown>;
       if (JSON.stringify(details) === JSON.stringify(booking.details)) return publicById(booking.id);
@@ -1287,11 +1617,8 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       if ((booking.status !== "awaiting_approval" && booking.status !== "confirmed") || Date.parse(booking.starts_at) <= now()) {
         throw new BookingProblem(409, "cannot_edit", "These details can't be changed any more.");
       }
-      // A combo's answers are checked against the form it was booked with.
-      const snapshot = snapshotOf(booking.combo);
-      const service = snapshot
-        ? { asks: "question" as const, combo: { consultations: snapshot.consultations, form: snapshot.form } }
-        : (await content.services()).find((item) => item.slug === booking.service_slug);
+      // Answers are checked against the form the booking was made with (a combo's, or the extra questions then).
+      const service = formOfBooking(booking, (await content.services()).find((item) => item.slug === booking.service_slug));
       const checked = service ? sharedDetails(service, input.details, true).details : input.details;
       const details = JSON.parse(JSON.stringify(checked)) as Record<string, unknown>;
       if (JSON.stringify(details) === JSON.stringify(booking.details) && input.phone === booking.contact_phone) return publicById(booking.id);
@@ -1391,9 +1718,11 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       if (link && (!(payBy >= now() + 10 * MINUTE) || payBy > start)) {
         throw new BookingProblem(400, "bad_deadline", "The time to pay by must be at least 10 minutes away, and before the session.");
       }
-      const amountPaise = input.payment.kind === "free" ? 0 : input.payment.amountPaise;
+      const amountPaise = input.payment.kind === "free" || input.payment.kind === "subscription" ? 0 : input.payment.amountPaise;
       const shared = sharedDetails(service, input.details, false);
       const email = input.contact.email.trim().toLowerCase();
+      // Paid with a credit of the client's plan: the one ending soonest that covers it at that time.
+      const credit = input.payment.kind === "subscription" ? await creditFor(email, service.slug, iso(start)) : null;
       const [account] = await db.select<{ id: string }>(`profiles?select=id&email=eq.${q(email)}`);
 
       let booking: BookingRow;
@@ -1412,12 +1741,21 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
           locale: input.locale,
           details: shared.details,
           combo: shared.combo,
+          questions: shared.questions,
           amount_paise: amountPaise,
           made_by: adminId,
           paid_by: link ? "online" : input.payment.kind,
+          ...(credit
+            ? {
+                subscription_id: credit.subscription.id,
+                subscription_line: credit.lineId,
+                plan_label: planWordsIn(credit.subscription.plan?.name, input.locale) || null,
+              }
+            : {}),
         });
       } catch (error) {
         if (error instanceof DbError && error.code === OVERLAP) throw new BookingProblem(409, "time_taken", "Another session was just confirmed at this time.");
+        if (creditRefused(error)) throw new BookingProblem(409, "no_credit", "used_up");
         throw error;
       }
       await db.insert("booking_events", {
@@ -1602,6 +1940,51 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       const updated = await saveMeet(booking, patch);
       if (!updated) throw new BookingProblem(409, "not_confirmed", "This booking just changed. Please reload.");
       return { booking: toPublic(updated, await shownPaymentOf(updated.id)), calendar: pasted ? "pasted" : "added" };
+    },
+
+    /**
+     * Siddhesh changes a confirmed session's meeting link (any https link,
+     * already cleaned by `meetingLink`): saved, noted in the history
+     * (`meet_changed`, with the new link), the calendar event's link changed
+     * (Google's own Meet taken off, so the invitation shows the new link only;
+     * Google tells the client), and the client emailed "Your meeting link has
+     * changed" with the app's notification when `notify`. A session without a
+     * link gets it as a pasted one (`addMeet`). The same link changes nothing.
+     */
+    changeMeet: async (bookingId: string, url: string, notify: boolean): Promise<{ booking: PublicBooking; calendar: "updated" | "not_connected" | "failed" | "pasted" }> => {
+      const booking = await bookingById(bookingId);
+      if (!booking) throw new BookingProblem(404, "not_found", "No such booking.");
+      if (booking.status !== "confirmed") throw new BookingProblem(409, "not_confirmed", "Only a confirmed session has a meeting link.");
+      if (Date.parse(booking.ends_at) <= now()) throw new BookingProblem(409, "ended", "This session has already ended.");
+      if (!booking.meet_url) {
+        const added = await saveMeet(booking, { meet_url: url });
+        if (!added) throw new BookingProblem(409, "not_confirmed", "This booking just changed. Please reload.");
+        return { booking: toPublic(added, await shownPaymentOf(added.id)), calendar: "pasted" };
+      }
+      if (booking.meet_url === url) return { booking: await publicById(booking.id), calendar: "pasted" };
+
+      const [updated] = await db.update<BookingRow>(`bookings?id=eq.${q(booking.id)}&status=eq.confirmed&meet_url=eq.${q(booking.meet_url)}`, { meet_url: url });
+      if (!updated) throw new BookingProblem(409, "not_confirmed", "This booking just changed. Please reload.");
+      await noteOn(updated.id, "meet_changed", url);
+
+      let calendar: "updated" | "not_connected" | "failed" | "pasted" = "pasted";
+      if (updated.calendar_event_id) {
+        if (!google.configured || !(await google.connected().catch(() => false))) calendar = "not_connected";
+        else {
+          try {
+            await google.setEventLink(updated.calendar_event_id, url, [`Vidhilikhit · ${updated.reference}`, updated.contact_phone, url].filter(Boolean).join("\n"));
+            calendar = "updated";
+          } catch (error) {
+            console.error("calendar event link not changed", error);
+            calendar = "failed";
+          }
+        }
+      }
+      if (notify) {
+        await send(updated.contact_email, meetChangedEmail(await context(updated)), `meet-changed-${updated.id}-${now()}`);
+        await notifyClient(updated, "meet");
+      }
+      return { booking: toPublic(updated, await shownPaymentOf(updated.id)), calendar };
     },
 
     /**
@@ -2039,7 +2422,8 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       const reminded = await sendReminders();
       const reviewsAsked = await askForReviews();
       const campaignEmails = await marketing.sendDue();
-      return { ok: true, expired, declined, completed, calendarFlags, meetLinks, reminded, reviewsAsked, campaignEmails };
+      const planNotices = await sendPlanNotices();
+      return { ok: true, expired, declined, completed, calendarFlags, meetLinks, reminded, reviewsAsked, campaignEmails, planNotices };
     },
   };
 };

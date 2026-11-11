@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Copy, RotateCw } from "lucide-react";
+import { ArrowLeft, Copy, ListChecks, RotateCw } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useState, type MouseEvent } from "react";
@@ -23,6 +23,8 @@ import { usePublish } from "../publish/PublishProvider";
 import { ChoiceChips, Panel, Segmented, Switch } from "../ui/controls";
 import { SaveBar } from "../ui/SaveBar";
 import { useToast } from "../ui/Toaster";
+import { fieldsOf, sectionsOf } from "@/lib/combos/combo";
+import { FormBuilder } from "./FormBuilder";
 import { ListEditor } from "./ListEditor";
 import { SmartText } from "../writing/SmartText";
 
@@ -68,6 +70,7 @@ const comparable = ({ service, texts }: Draft) =>
     asks: service.asks,
     featured: Boolean(service.featured),
     hidden: service.hidden,
+    questions: service.questions ?? [],
     texts: i18nConfig.locales.map((locale) => texts[locale]),
   });
 const draftsOf = (documents: Documents, key: string) => documents[key]?.draft ?? {};
@@ -189,7 +192,10 @@ export function ServiceEditor({ previews }: { previews: Record<Locale, CardPrevi
   // English is required; Hindi and Marathi too for the consultations the site started with, else optional (English shows).
   const languageOk = (locale: Locale) =>
     locale === "en" || isSeeded(service.slug) ? textOk(texts[locale]) : texts[locale] === null || textOk(texts[locale]);
-  const valid = priceOk && lengthOk && service.categories.length > 0 && !slugProblem && i18nConfig.locales.every(languageOk);
+  // Extra questions need their English words (Hindi and Marathi show English when empty).
+  const questions = service.questions ?? [];
+  const questionsOk = fieldsOf(questions).every((field) => field.label.en.trim()) && sectionsOf(questions).every((section) => section.title.en.trim());
+  const valid = priceOk && lengthOk && questionsOk && service.categories.length > 0 && !slugProblem && i18nConfig.locales.every(languageOk);
   const showProblems = tried;
 
   const setService = (change: Partial<LiveService>) => setDraft({ ...draft, service: { ...service, ...change } });
@@ -429,6 +435,23 @@ export function ServiceEditor({ previews }: { previews: Record<Locale, CardPrevi
                     <Switch checked={Boolean(service.featured)} onChange={(on) => setService({ featured: on })} label={e.featured} />
                   </label>
                 </div>
+              </div>
+            </Panel>
+          ) : null}
+          {isOwner ? (
+            <Panel title={e.extra.title} text={e.extra.text}>
+              <div className="space-y-4">
+                <p className="flex items-start gap-2 rounded-2xl bg-subtle px-4 py-3 text-sm text-muted">
+                  <ListChecks className="mt-0.5 size-4 shrink-0 text-accent-ink" aria-hidden />
+                  {fillTemplate(e.extra.after, { form: e.asksOptions[service.asks] })}
+                </p>
+                <FormBuilder
+                  form={service.questions ?? []}
+                  onChange={(questions) => setService({ questions })}
+                  language={language}
+                  labels={{ ...content.services.combo.form, empty: e.extra.empty }}
+                  showProblems={showProblems}
+                />
               </div>
             </Panel>
           ) : (

@@ -8,7 +8,10 @@ import { loadProfile } from "@/lib/account/account-data";
 import { clearEmailLink, readEmailLink, safeNext, verifyEmailLink } from "@/lib/account/auth";
 import { rememberProfile } from "@/lib/account/me";
 import { askForWelcome } from "@/lib/account/welcome";
-import type { AccountContent, Locale, UiDictionary } from "@/types";
+import type { BookingContent } from "@/components/section/booking/booking.schema";
+import type { AccountContent, Locale, PlanBookableService, UiDictionary } from "@/types";
+
+export type BookingLabels = { time: BookingContent["time"]; details: BookingContent["details"] };
 import { AccountHome } from "./AccountHome";
 import { SignInCard } from "./SignInCard";
 
@@ -22,6 +25,10 @@ export type AccountViewProps = {
   locale: Locale;
   /** Consultation names by slug. */
   serviceNames: Record<string, string>;
+  /** Consultations a plan credit can book (for the "Your plans" section). */
+  bookableServices: PlanBookableService[];
+  /** The booking page's time and details labels, for the plan booking flow. */
+  bookingLabels: BookingLabels;
   languages: { value: Locale; label: string }[];
   /** Rashi names in this language, Mesh first (the "For you" card). */
   rashiNames: string[];

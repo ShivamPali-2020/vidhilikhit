@@ -14,6 +14,8 @@ export const COMBO_LIMITS = {
   maxConsultations: 10,
   maxFields: 20,
   maxSections: 6,
+  /** Single consultations a combo can list as its parts. */
+  maxParts: 10,
   label: 80,
   ribbon: 20,
   text: 200,
@@ -27,6 +29,8 @@ type Lang = (typeof LOCALES)[number];
 
 /** Field and section ids: short, lowercase, stable. */
 const ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
+/** A consultation's slug (the same rule as `SLUG` in service-overrides). */
+const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -111,7 +115,47 @@ export const cleanCombo = (raw: unknown): ComboConfig | null => {
   if (wholeBetween(raw.worthInr, 1, 10_000_000)) combo.worthInr = raw.worthInr;
   const ribbon = cleanWords(raw.ribbon, COMBO_LIMITS.ribbon);
   if (ribbon) combo.ribbon = ribbon;
+  if (Array.isArray(raw.parts)) {
+    const parts = [...new Set(raw.parts.filter((slug): slug is string => typeof slug === "string" && slug.length <= 80 && SLUG.test(slug)))].slice(0, COMBO_LIMITS.maxParts);
+    if (parts.length > 0) combo.parts = parts;
+  }
   return combo;
+};
+
+/** A price the Worth can be worked out from: a consultation's slug, price, and whether it's a combo or hidden. */
+export type WorthSource = { slug: string; priceInr: number; combo?: unknown; hidden?: boolean };
+
+/**
+ * A combo's Worth: with parts listed, their current prices added up (only
+ * single consultations that are shown count, so it's always a price a client
+ * could pay); else the typed `worthInr`; undefined when there's neither.
+ */
+export const comboWorth = (combo: Pick<ComboConfig, "worthInr" | "parts">, services: readonly WorthSource[]): number | undefined => {
+  if (combo.parts?.length) {
+    const prices = combo.parts.flatMap((slug) => {
+      const part = services.find((service) => service.slug === slug);
+      return part && !part.combo && !part.hidden ? [part.priceInr] : [];
+    });
+    if (prices.length > 0) return prices.reduce((sum, price) => sum + price, 0);
+  }
+  return combo.worthInr;
+};
+
+/** Every combo with its Worth worked out from its parts (`comboWorth`); other consultations unchanged. */
+export const withComboWorth = <T extends WorthSource & { combo?: ComboConfig }>(services: readonly T[]): T[] =>
+  services.map((service) => {
+    if (!service.combo?.parts?.length) return service;
+    const worthInr = comboWorth(service.combo, services);
+    const combo: ComboConfig = { ...service.combo };
+    if (worthInr === undefined) delete combo.worthInr;
+    else combo.worthInr = worthInr;
+    return { ...service, combo };
+  });
+
+/** A single consultation's extra questions kept on a booking (`bookings.questions`), or null when it has none. */
+export const questionsOf = (raw: unknown): ComboFormItem[] | null => {
+  const form = cleanForm(raw);
+  return form.length > 0 ? form : null;
 };
 
 /** Every field of a form, sections opened up, in order. */

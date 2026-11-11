@@ -85,12 +85,17 @@ export const accountSchema = z.object({
       emptyCta: text,
     }),
     bookings: z.object({
+      /** A combo booking's mark: "{count}". */
+      combo: text,
       title: text,
       empty: text,
       emptyCta: ctaSchema,
       guestNote: text,
       /** "{reference}" is the booking code, e.g. VL-7K3Q9M. */
       reference: text,
+      /** "Join" for a link that isn't Google Meet: "{platform}" in `joinOn`. */
+      joinOn: text,
+      joinLink: text,
       join: text,
       statuses: statusesSchema,
       /** Opens the booking's status page. */
@@ -133,6 +138,8 @@ export const accountSchema = z.object({
         /** A combo's form: optional questions, and an accordion's progress ("{done} of {total} filled"). */
         optional: text,
         filled: text,
+        /** Above a single consultation's extra questions. */
+        extra: text,
         save: text,
         saving: text,
         close: text,
@@ -178,6 +185,28 @@ export const accountSchema = z.object({
     }),
     /** Marketing emails: the client's own yes or no (never on until they say so). */
     marketing: z.object({ title: text, text: text, on: text, off: text, isOn: text, working: text, failed: text }),
+    /** The loyalty "Your journey" card: "{count}", "{s}" (plural), "{badge}". */
+    journey: z.object({ title: text, none: text, badges: text, next: text, nextOne: text, milestones: text, years: text, year: text, nthSession: text, firstSession: text, firstPlan: text, sessionsDone: text }),
+    /** The client's plans (docs/subscriptions/SKILL.md): "{count}", "{date}", "{left}", "{total}", "{plan}" where shown. */
+    plans: z.object({
+      title: text,
+      none: z.string(),
+      loading: text,
+      daysLeft: text,
+      dayLeft: text,
+      endsOn: text,
+      endedOn: text,
+      cancelled: text,
+      left: text,
+      usedUp: text,
+      book: text,
+      book1: text,
+      choose: text,
+      how: text,
+      renew: text,
+      renewHint: text,
+      flow: z.object({ title: text, service: text, time: text, details: text, phone: text, confirm: text, sending: text, booked: text, noTimes: text, error: text, usedUp: text, close: text, viewBooking: text }),
+    }),
   }),
 });
 

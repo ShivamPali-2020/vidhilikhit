@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, MessageSquareQuote, Pencil, RotateCw } from "lucide-react";
+import { ArrowLeft, Crown, MessageSquareQuote, Pencil, RotateCw } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import { Button } from "@/components/common/Button";
@@ -22,7 +22,7 @@ import type { DashboardContent } from "./dashboard.schema";
 import { useDashboard } from "./DashboardShell";
 import { SessionNotes } from "./notes/SessionNotes";
 import { TeamNotes } from "./notes/TeamNotes";
-import { amountLabel, BookingFacts, ContactLinks, dotted, IST, Notice, StatusPill } from "./parts";
+import { amountLabel, BookingFacts, ComboMark, ContactLinks, dotted, IST, Notice, StatusPill } from "./parts";
 import { StandingChips } from "./RequestCard";
 
 type Loaded = {
@@ -39,6 +39,7 @@ type Load = { status: "waiting" } | { status: "loading" } | { status: "missing" 
 const paymentStatus = (booking: DashboardBooking, labels: DashboardContent["booking"]["payment"]) => {
   if (booking.paidBy === "outside") return labels.outside;
   if (booking.paidBy === "free") return labels.free;
+  if (booking.paidBy === "subscription") return labels.subscription;
   const payment = booking.payment;
   if (booking.status === "held" && booking.madeByTeam) return labels.link;
   if (!payment) return labels.created;
@@ -54,6 +55,7 @@ const paymentStatus = (booking: DashboardBooking, labels: DashboardContent["book
 const teamPaymentStatus = (booking: DashboardBooking, labels: DashboardContent["booking"]["payment"]): string | null => {
   if (booking.paidBy === "outside") return labels.outsideTeam;
   if (booking.paidBy === "free") return labels.free;
+  if (booking.paidBy === "subscription") return labels.subscription;
   switch (booking.status) {
     case "held":
       return booking.madeByTeam ? labels.link : labels.created;
@@ -224,6 +226,13 @@ export function BookingDetail({
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="min-w-0 break-words font-display text-2xl font-semibold text-fg sm:text-3xl">{booking.contactName}</h1>
           <StatusPill status={booking.status} labels={b.statuses} />
+          {booking.combo ? <ComboMark label={fillTemplate(content.common.comboMark, { count: booking.combo.consultations })} /> : null}
+          {booking.plan ? (
+            <Link href={`/dashboard/subscription/?id=${booking.plan.subscriptionId}`} className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-brand-gold to-accent px-2.5 py-0.5 text-xs font-semibold text-brand-indigo focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+              <Crown className="size-3.5" aria-hidden />
+              {booking.plan.label || b.payment.subscription}
+            </Link>
+          ) : null}
           {booking.madeByTeam ? <span className="rounded-full bg-subtle px-2.5 py-0.5 text-xs font-semibold text-muted">{b.madeByTeam}</span> : null}
         </div>
         <p className="mt-1 text-sm text-muted">

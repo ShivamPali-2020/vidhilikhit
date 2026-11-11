@@ -1,4 +1,4 @@
-import { bestOffer, coversService, discountFor, normalizeCode, notLiveReason } from "../../../../src/lib/offers/pricing.ts";
+import { bestOffer, coversPlan, coversService, discountFor, normalizeCode, notLiveReason } from "../../../../src/lib/offers/pricing.ts";
 import type { BookedOffer, OfferAppliesTo, OfferAudience, OfferCodeStatus, OfferDiscount, OfferKind, OfferQuote, OfferRule, PublicOffer } from "../../../../src/types/offers.ts";
 import type { Db } from "../supabase.ts";
 
@@ -146,6 +146,30 @@ export const createOffers = (db: Db, deps: { now: () => number }) => {
                 )
               : {},
         }));
+    },
+
+    /**
+     * The best public sale on each plan now (docs/offers/SKILL.md → Plans):
+     * `plans`-scope sales for everyone that are running, the one taking most
+     * off each plan. For the website's plans band (a display discount — plans
+     * are still given by hand). Keyed by plan id; plans with no sale are left out.
+     */
+    planSales: async (plans: { id: string; pricePaise: number }[]): Promise<Record<string, { label: string; offPaise: number }>> => {
+      const at = deps.now();
+      const rows = (await current()).filter((row) => row.kind === "sale" && row.audience === "all" && row.applies_to === "plans" && notLiveReason(ruleOf(row), at) === null);
+      if (rows.length === 0) return {};
+      const uses = await usesOf(rows, null);
+      const open = rows.filter((row) => limitReached(row, uses, null) === null);
+      const out: Record<string, { label: string; offPaise: number }> = {};
+      for (const plan of plans) {
+        const candidates = open
+          .filter((row) => coversPlan(ruleOf(row), plan.id))
+          .map((row) => ({ label: row.name, discountPaise: discountFor(discountOf(row), plan.pricePaise) }))
+          .filter((candidate) => candidate.discountPaise > 0);
+        const best = bestOffer(candidates);
+        if (best) out[plan.id] = { label: best.label, offPaise: best.discountPaise };
+      }
+      return out;
     },
 
     /**

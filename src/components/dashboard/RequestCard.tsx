@@ -7,7 +7,7 @@ import type { DashboardBooking, RequestStanding } from "@/types";
 import { BookingActions, type ActionResult } from "./BookingActions";
 import type { DashboardContent } from "./dashboard.schema";
 import { useDashboard } from "./DashboardShell";
-import { amountLabel, BookingFacts, ContactLinks, dotted, IST } from "./parts";
+import { amountLabel, BookingFacts, ContactLinks, ComboMark, dotted, IST } from "./parts";
 
 /** The chips under a request's time: its deadline, a clash with a confirmed session, other requests for the time. */
 export function StandingChips({ booking, standing, labels }: { booking: DashboardBooking; standing: RequestStanding; labels: DashboardContent["booking"] }) {
@@ -60,8 +60,9 @@ export function RequestCard({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="truncate text-lg font-semibold text-fg">{booking.contactName}</p>
-          <p className="text-sm text-muted">
-            {dotted(serviceName, amountLabel(booking, content.booking.payment.free))}
+          <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-muted">
+            {booking.combo ? <ComboMark compact label={fillTemplate(content.common.comboMark, { count: booking.combo.consultations })} /> : null}
+            <span className="min-w-0">{dotted(serviceName, amountLabel(booking, content.booking.payment.free))}</span>
           </p>
         </div>
         <Link

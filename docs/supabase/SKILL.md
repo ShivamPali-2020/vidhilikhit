@@ -110,6 +110,14 @@ The bookings migration enables `pg_cron` and `pg_net` and schedules **`booking-s
 
 `20261108090000_combos.sql`: `bookings.combo` (a combo booking's `{ consultations, form }` as it was when booked; the answers are in `details.answers`), readable like the booking's other details (team and the booking's client too); `offers.applies_to` (`all` / `singles` / `combos`, used when no consultations are picked; owners write it). The combos themselves live in the `services` content document (`docs/catalogs/SKILL.md` → Combos). Tests: `supabase/tests/combos.test.ts`.
 
+### Extra questions
+
+`20261112090000_booking_questions.sql`: `bookings.questions` (a single consultation's extra questions as they were when booked, a form list; the answers are in `details.answers`), readable like the booking's other details (the team and the booking's client). The questions themselves live in the `services` content document (`docs/catalogs/SKILL.md` → Extra questions). Tests: `supabase/tests/booking-questions.test.ts`.
+
+### Subscriptions
+
+`20261112100000_subscriptions.sql`: `subscription_plans` (owners only), `client_subscriptions` (by email, with a plan snapshot; the team and the client read them, the amount owners-only via `subscription_amounts()`), `subscription_events` (the team's changes), `bookings.subscription_id`/`subscription_line`/`plan_label` and `paid_by += 'subscription'`. The `check_subscription_credit()` trigger holds a credit per booking (locking the subscription). Functions for reading credits, the team's changes, the dashboard list and the sweep's expiry notices (`docs/subscriptions/SKILL.md`). Tests: `supabase/tests/subscriptions.test.ts`.
+
 ### Calendar
 
 `20261109090000_calendar.sql`: `calendar_settings` (one row, backend only: "Also invite", other calendars read for busy times, Google's sync token and when it last read); `bookings.request_event_id` (a request's grey Google event, backend only) and `bookings.calendar_flag` (a session moved or deleted in Google Calendar, readable by the team); `dashboard_calendar(p_from, p_to)` (the Calendar page: at most 62 days, the Bookings page's rows left out, amounts for owners only); and live updates: triggers on `bookings` and `time_off` call `realtime.send()` with only the id and status on the private topic `dashboard:bookings`, which only the team may hear (a policy on `realtime.messages`). Tests: `supabase/tests/calendar.test.ts` (the test database stubs `realtime.send()` and `messages`).

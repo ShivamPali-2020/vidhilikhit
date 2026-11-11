@@ -8,6 +8,7 @@ import servicesMr from "@/content/mr/services.json";
 import reviewsFile from "@/content/reviews.json";
 import { remediesConfig } from "@/config/remedies.config";
 import { servicesConfig } from "@/config/services.config";
+import { withComboWorth } from "@/lib/combos/combo";
 import { mergePatch } from "@/lib/content/patch";
 import { publishedChanges } from "@/lib/content/published";
 import type { Locale, Remedy, Review, Service, ServicesCatalog } from "@/types";
@@ -55,8 +56,8 @@ const requireText = <T>(items: Record<string, T>, key: string, file: string): T 
 export const getServicesCatalog = (locale: Locale): ServicesCatalog =>
   parseServices(mergePatch(servicesFiles[locale], publishedChanges(`services:${locale}`)));
 
-/** Every consultation with published changes, hidden ones included (marked), in display order. */
-export const getServiceConfigs = (): LiveService[] => applyServiceChanges(servicesConfig, publishedChanges("services"));
+/** Every consultation with published changes, hidden ones included (marked), in display order; a combo with parts has its Worth from their prices. */
+export const getServiceConfigs = (): LiveService[] => withComboWorth(applyServiceChanges(servicesConfig, publishedChanges("services")));
 
 /**
  * Every consultation shown on the site, in display order, with its text in

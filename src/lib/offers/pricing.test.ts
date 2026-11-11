@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bestOffer, coversService, discountFor, isLive, normalizeCode, notLiveReason } from "./pricing";
+import { bestOffer, coversPlan, coversService, discountFor, isLive, normalizeCode, notLiveReason } from "./pricing";
 
 const NOW = Date.parse("2026-11-07T12:00:00+05:30");
 const rule = { startsAt: "2026-11-06T00:00:00+05:30", endsAt: "2026-11-10T00:00:00+05:30", paused: false, archivedAt: null };
@@ -45,6 +45,18 @@ describe("offer pricing", () => {
     expect(coversService({ services: null, appliesTo: "combos" }, "career-consultation")).toBe(false);
     // Picked consultations win over the scope.
     expect(coversService({ services: ["family-pack"], appliesTo: "singles" }, "family-pack", true)).toBe(true);
+  });
+
+  it("keeps plan offers and consultation offers apart", () => {
+    // A plans-scope offer never covers a consultation.
+    expect(coversService({ services: null, appliesTo: "plans" }, "career-consultation")).toBe(false);
+    expect(coversService({ services: null, appliesTo: "plans" }, "family-pack", true)).toBe(false);
+    // Only a plans-scope offer covers a plan; a consultation-scope one never does.
+    expect(coversPlan({ services: null, appliesTo: "plans" }, "gold-plan")).toBe(true);
+    expect(coversPlan({ services: null, appliesTo: "all" }, "gold-plan")).toBe(false);
+    // A plans offer can name specific plans.
+    expect(coversPlan({ services: ["gold-plan"], appliesTo: "plans" }, "gold-plan")).toBe(true);
+    expect(coversPlan({ services: ["silver-plan"], appliesTo: "plans" }, "gold-plan")).toBe(false);
   });
 
   it("applies one offer: the one that takes most off, the first of equals", () => {

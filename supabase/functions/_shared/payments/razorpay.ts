@@ -172,5 +172,21 @@ export const createRazorpay = (env: BackendEnv, fetcher: Fetch): PaymentProvider
       }
       return events;
     },
+
+    health: async () => {
+      const configured = Boolean(env.razorpayKeyId && env.razorpayKeySecret);
+      const live = env.razorpayKeyId.startsWith("rzp_live_");
+      if (!configured) return { ok: false, configured: false, live, latencyMs: 0, message: "Keys not set." };
+      const started = Date.now();
+      try {
+        // Listing one payment is a cheap authenticated read: 200 means the keys are accepted.
+        await call("/payments?count=1");
+        return { ok: true, configured: true, live, latencyMs: Date.now() - started };
+      } catch (error) {
+        const latencyMs = Date.now() - started;
+        if (error instanceof PaymentError) return { ok: false, configured: true, live, latencyMs, message: error.message || "Razorpay refused the keys." };
+        return { ok: false, configured: true, live, latencyMs, message: "Could not reach Razorpay." };
+      }
+    },
   };
 };

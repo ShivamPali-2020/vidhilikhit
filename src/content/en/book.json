@@ -53,7 +53,8 @@
         "comboHint": "Siddhesh asks for these details for this combo.",
         "optional": "Optional",
         "filled": "{done} of {total} filled",
-        "comboEmpty": "Nothing to fill in: Siddhesh will ask in the session."
+        "comboEmpty": "Nothing to fill in: Siddhesh will ask in the session.",
+        "extra": "A few more questions from Siddhesh"
       },
       "contact": {
         "title": "Your contact details",
@@ -124,7 +125,9 @@
           "total": "Total",
           "save": "You save {amount}",
           "forYou": "for you",
-          "free": "Free"
+          "free": "Free",
+          "worth": "Worth of {count} consultations",
+          "comboPrice": "Combo price"
         },
         "free": {
           "button": "Send request",
@@ -232,7 +235,10 @@
         "whatsapp": "Message Siddhesh",
         "whatsappMessage": "Namaste Siddhesh, about my booking {reference}:",
         "bookAgain": "Book another time",
-        "localTime": "{time} your time"
+        "localTime": "{time} your time",
+        "combo": "Combo · {count} consultations in one sitting",
+        "joinOn": "Join {platform}",
+        "joinLink": "Join the meeting"
       }
     }
   }

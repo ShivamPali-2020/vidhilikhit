@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, CalendarPlus, ChevronRight, Info, Loader2, MessageCircle, Paperclip, PenLine, Sparkles, Video } from "lucide-react";
+import { CalendarDays, CalendarPlus, ChevronRight, Info, Layers, Loader2, MessageCircle, Paperclip, PenLine, Sparkles, Video } from "lucide-react";
 import { useState } from "react";
 import { ButtonLink } from "@/components/common/Button";
 import { LocalizedLink } from "@/components/common/LocalizedLink";
@@ -10,6 +10,7 @@ import { api } from "@/lib/api/client";
 import { whatsappHref } from "@/lib/booking";
 import { cancellationTerms } from "@/lib/booking-rules/refunds";
 import { fillTemplate, formatDateTime, formatInr, formatPaise } from "@/lib/format";
+import { joinWords } from "@/lib/booking-rules/meet";
 import { cn } from "@/lib/utils/cn";
 import type { AccountBooking, AccountContent, BookingStatus, Locale, PublicBooking, UiDictionary } from "@/types";
 import { EditBookingDetails } from "./EditBookingDetails";
@@ -177,7 +178,15 @@ export function AccountBookings({ bookings, content, serviceNames, locale, now, 
                 className={cn("rounded-2xl border border-border p-4", isUpcoming ? "bg-bg" : "bg-bg/40 opacity-90")}
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
-                  <p className="font-semibold text-fg">{serviceNames[booking.serviceSlug] ?? booking.serviceSlug}</p>
+                  <p className="flex min-w-0 flex-wrap items-center gap-2 font-semibold text-fg">
+                    {booking.consultations ? (
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand-indigo px-2 py-0.5 text-[11px] font-semibold text-brand-gold ring-1 ring-brand-gold/40">
+                        <Layers className="size-3" aria-hidden />
+                        {fillTemplate(content.combo, { count: booking.consultations })}
+                      </span>
+                    ) : null}
+                    <span className="min-w-0">{serviceNames[booking.serviceSlug] ?? booking.serviceSlug}</span>
+                  </p>
                   <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold", STATUS_TONES[booking.status])}>
                     {content.statuses[booking.status]}
                   </span>
@@ -231,7 +240,7 @@ export function AccountBookings({ bookings, content, serviceNames, locale, now, 
                       className="inline-flex h-10 items-center gap-2 rounded-full bg-emerald-700 px-4 text-sm font-medium text-white transition-colors hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                     >
                       <Video className="size-4" aria-hidden />
-                      {content.join}
+                      {joinWords(booking.meetUrl, { meet: content.join, on: content.joinOn, link: content.joinLink })}
                     </a>
                   ) : null}
                   {booking.payBy && Date.parse(booking.payBy) > now ? (

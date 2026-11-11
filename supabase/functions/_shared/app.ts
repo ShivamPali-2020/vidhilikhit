@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
-import type { ApiErrorBody, HealthResponse, LiveOffersResponse } from "../../../src/types/api.ts";
+import type { ApiErrorBody, HealthResponse, LiveOffersResponse, PublicPlansResponse } from "../../../src/types/api.ts";
 import { accountRoutes } from "./account.ts";
 import { BookingProblem, createBookingService } from "./booking-service.ts";
 import { bookingRoutes } from "./bookings.ts";
@@ -12,6 +12,7 @@ import { marketingRoutes } from "./marketing/routes.ts";
 import { googleCallbackRoutes, ownerRoutes } from "./owner.ts";
 import { publishRoutes } from "./publish.ts";
 import { pushRoutes } from "./push/routes.ts";
+import { subscriptionRoutes } from "./subscriptions/routes.ts";
 
 /**
  * Every route lives under `/api` — the Edge Function's name, which Supabase puts
@@ -62,8 +63,19 @@ export const createApp = (env: BackendEnv, fetcher: Fetch = fetch, now: () => nu
     return c.json({ ok: true, offers } satisfies LiveOffersResponse);
   });
 
+  // The plans shown on the website (the Subscriptions band and /plans/): public, kept a minute by browsers.
+  app.get("/plans", async (c) => {
+    const plans = await bookings.publicPlans().catch((error: unknown) => {
+      console.error("plans not readable", error);
+      return [];
+    });
+    c.header("Cache-Control", "public, max-age=60");
+    return c.json({ ok: true, plans } satisfies PublicPlansResponse);
+  });
+
   app.route("/account", accountRoutes(env, fetcher));
   app.route("/bookings", bookingRoutes(env, fetcher, bookings));
+  app.route("/subscriptions", subscriptionRoutes(env, fetcher, bookings));
   app.route("/admin", ownerRoutes(env, fetcher, bookings));
   app.route("/content", publishRoutes(env, fetcher));
   app.route("/google", googleCallbackRoutes(env, bookings));

@@ -1,7 +1,10 @@
-import { snapshotOf, type ComboSnapshot } from "@/lib/combos/combo";
+import { questionsOf, snapshotOf, type ComboSnapshot } from "@/lib/combos/combo";
+import { lineBalance } from "@/lib/subscriptions/credits";
+import type { BadgeColor, BadgeKind, BadgeSetting } from "@/lib/clients/badges";
+import { cleanSnapshot } from "@/lib/subscriptions/plans";
 import { isLocale } from "@/config/i18n.config";
 import { getSupabase } from "@/lib/supabase/client";
-import type { AccountBooking, AccountProfile, AccountRole, BirthDetails, BookingDetailsInput, Gender, Json, Locale, PaymentStatus, SavedKundli } from "@/types";
+import type { AccountBooking, AccountProfile, AccountRole, BirthDetails, BookingDetailsInput, ClientSubscription, ComboFormItem, Gender, Json, Locale, PaymentStatus, PlanWords, SavedKundli } from "@/types";
 import { birthFromJson, birthToJson } from "./birth-json";
 
 /**
@@ -21,7 +24,7 @@ export type AccountData = {
 };
 
 /** The amount isn't readable as a column; it comes from `booking_amounts()` (`loadAmounts`). */
-const BOOKING_COLUMNS = "id, reference, service_slug, starts_at, ends_at, status, meet_url, confirm_by, paid_by, made_by, hold_expires_at, offer_label";
+const BOOKING_COLUMNS = "id, reference, service_slug, starts_at, ends_at, status, meet_url, confirm_by, paid_by, made_by, hold_expires_at, offer_label, combo";
 
 type BookingRowLite = {
   id: string;
@@ -36,6 +39,7 @@ type BookingRowLite = {
   made_by: string | null;
   hold_expires_at: string | null;
   offer_label: string | null;
+  combo: Json | null;
 };
 
 type Payments = Map<string, { status: PaymentStatus; refundedPaise: number }>;
@@ -63,6 +67,7 @@ const bookingFrom = (row: BookingRowLite, payments: Payments, amounts: Amounts, 
   // Only a payment link Siddhesh sent can be paid from here (a client's own unfinished payment can't).
   payBy: row.status === "held" && row.made_by ? row.hold_expires_at : null,
   notes: notes.get(row.id) ?? null,
+  consultations: snapshotOf(row.combo)?.consultations ?? null,
 });
 
 /**
@@ -220,13 +225,16 @@ export const deleteKundli = async (id: string): Promise<void> => {
 /**
  * What the client shared for one of their bookings, and the WhatsApp number
  * on it (to change them before the session); for a combo, its form as it was
- * when booked.
+ * when booked, and for a single consultation its extra questions then.
  */
-export const loadBookingDetails = async (bookingId: string): Promise<{ details: BookingDetailsInput; phone: string; combo: ComboSnapshot | null }> => {
+export const loadBookingDetails = async (
+  bookingId: string,
+): Promise<{ details: BookingDetailsInput; phone: string; combo: ComboSnapshot | null; questions: ComboFormItem[] | null }> => {
   const supabase = await getSupabase();
-  const { data, error } = await supabase.from("bookings").select("details, contact_phone, combo").eq("id", bookingId).single();
+  const { data, error } = await supabase.from("bookings").select("details, contact_phone, combo, questions").eq("id", bookingId).single();
   if (error) throw error;
-  return { details: (data.details ?? {}) as BookingDetailsInput, phone: data.contact_phone ?? "", combo: snapshotOf(data.combo) };
+  const combo = snapshotOf(data.combo);
+  return { details: (data.details ?? {}) as BookingDetailsInput, phone: data.contact_phone ?? "", combo, questions: combo ? null : questionsOf(data.questions) };
 };
 
 /** Whether the signed-in person gets marketing emails (false until they say yes). */
@@ -243,4 +251,57 @@ export const saveMarketing = async (subscribed: boolean): Promise<boolean> => {
   const { data, error } = await supabase.rpc("set_my_marketing", { p_subscribed: subscribed });
   if (error) throw error;
   return data === true;
+};
+
+/** The signed-in client's subscriptions with their credits (their own, by row-level security). */
+export const loadMySubscriptions = async (): Promise<ClientSubscription[]> => {
+  const supabase = await getSupabase();
+  const { data, error } = await supabase
+    .from("client_subscriptions")
+    .select("id, email, contact_name, locale, plan_id, snapshot, starts_at, ends_at, status, source, paid_by, note, created_at")
+    .order("ends_at", { ascending: false });
+  if (error) throw error;
+  const rows = (data ?? []) as {
+    id: string; email: string; contact_name: string; locale: string; plan_id: string | null; snapshot: Json;
+    starts_at: string; ends_at: string; status: "active" | "cancelled"; source: "purchased" | "assigned"; paid_by: "online" | "outside" | "free"; note: string | null; created_at: string;
+  }[];
+  if (rows.length === 0) return [];
+  const { data: lines } = await supabase.rpc("subscription_lines", { p_ids: rows.map((row) => row.id) });
+  const lineRows = (lines ?? []) as { subscription_id: string; line_id: string; services: unknown; credits: number; adjusted: number; waiting: number; used: number }[];
+  return rows.flatMap((row): ClientSubscription[] => {
+    const plan = cleanSnapshot(row.snapshot);
+    if (!plan) return [];
+    return [{
+      id: row.id,
+      email: row.email,
+      contactName: row.contact_name,
+      locale: row.locale === "hi" || row.locale === "mr" ? row.locale : "en",
+      planId: row.plan_id,
+      plan,
+      startsAt: row.starts_at,
+      endsAt: row.ends_at,
+      status: row.status,
+      source: row.source,
+      paidBy: row.paid_by,
+      amountPaise: null,
+      note: row.note,
+      createdAt: row.created_at,
+      lines: lineRows.filter((line) => line.subscription_id === row.id).map(lineBalance),
+    }];
+  });
+};
+
+/** The badge settings and the signed-in client's shown tags (for the "Your journey" card). */
+export const loadMyBadges = async (): Promise<{ settings: BadgeSetting[]; tags: { name: PlanWords; color: BadgeColor }[] }> => {
+  const supabase = await getSupabase();
+  const [settings, tags] = await Promise.all([
+    supabase.from("badge_settings").select("kind, enabled, name, color, threshold"),
+    supabase.rpc("my_badge_tags"),
+  ]);
+  if (settings.error) throw settings.error;
+  const rows = (settings.data ?? []) as { kind: BadgeKind; enabled: boolean; name: Json; color: BadgeColor; threshold: number | null }[];
+  return {
+    settings: rows.map((row) => ({ kind: row.kind, enabled: row.enabled, name: (row.name ?? { en: "" }) as PlanWords, color: row.color, threshold: row.threshold })),
+    tags: ((tags.data ?? []) as { name: Json; color: BadgeColor }[]).map((row) => ({ name: (row.name ?? { en: "" }) as PlanWords, color: row.color })),
+  };
 };

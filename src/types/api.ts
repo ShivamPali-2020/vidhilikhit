@@ -8,6 +8,7 @@
 import type { BookingPaidBy, BookingStatus, PaymentStatus } from "./database.ts";
 import type { OfferQuote, PublicOffer } from "./offers.ts";
 import type { ComboFormItem } from "./service.ts";
+import type { PlanLine, PlanValidity, PlanWords } from "./subscription.ts";
 
 /** Response of `GET /api/health`. */
 export type HealthResponse = {
@@ -53,7 +54,11 @@ export type AvailabilityResponse = {
   ok: true;
   service: string;
   days: AvailabilityDay[];
-  /** A combo's form as published now (the booking page shows it, so it never sends answers to an older one). */
+  /**
+   * The form besides the built-in one, as published now: a combo's own, or a
+   * single consultation's extra questions (empty for none). The booking page
+   * shows it, so it never sends answers to an older one.
+   */
   form?: ComboFormItem[];
 };
 
@@ -77,7 +82,7 @@ export type BookingDetailsInput = {
   partner?: BirthJson;
   address?: string;
   question?: string;
-  /** A combo's form: the answers by field id (dates "YYYY-MM-DD", times "HH:MM", text, or a place). */
+  /** A combo's form, or a single consultation's extra questions: the answers by field id (dates "YYYY-MM-DD", times "HH:MM", text, or a place). */
   answers?: Record<string, unknown>;
 };
 
@@ -122,6 +127,29 @@ export type QuoteResponse = { ok: true } & OfferQuote;
 export type LiveOffersResponse = { ok: true; offers: PublicOffer[] };
 
 /**
+ * A plan as the website shows it publicly (`GET /api/plans`): only plans
+ * Siddhesh marked "On the website" (shown, active, not archived). No payment
+ * yet — clients enquire on WhatsApp and Siddhesh assigns it by hand.
+ */
+export type PublicPlan = {
+  id: string;
+  /** Words in English, optionally Hindi and Marathi ({ en, hi?, mr? }). */
+  name: PlanWords;
+  description: PlanWords | null;
+  ribbon: PlanWords | null;
+  pricePaise: number;
+  /** Its credits at today's prices (crossed out above the price when higher); null when no line has a known price. */
+  worthPaise: number | null;
+  validity: PlanValidity;
+  lines: PlanLine[];
+  /** A public sale running on this plan now (its name and what it takes off the price), or null. */
+  offer: { label: string; offPaise: number } | null;
+};
+
+/** Response of `GET /api/plans`: the plans shown on the website, in order. */
+export type PublicPlansResponse = { ok: true; plans: PublicPlan[] };
+
+/**
  * Response of `POST /api/bookings/order` when an offer made it free: no
  * payment, the request goes straight to Siddhesh (the status page shows it).
  */
@@ -158,6 +186,34 @@ export type PaymentGatewaysResponse = {
 
 /** Body of `POST /api/admin/payments/gateway`: the gateway new orders use from now on. */
 export type ChoosePaymentGatewayRequest = { provider: PaymentProviderId };
+
+/** One gateway's health, from a live authenticated probe (`docs/booking-payments/SKILL.md` → Health check). */
+export type PaymentHealth = {
+  id: PaymentProviderId;
+  /** Reachable and its keys were accepted just now. */
+  ok: boolean;
+  /** Its keys are set at all. */
+  configured: boolean;
+  /** Live keys (real money), not test keys. */
+  live: boolean;
+  /** How long the probe took, milliseconds. */
+  latencyMs: number;
+  /** Why it isn't ok, when it isn't (bad keys, unreachable). */
+  message?: string | null;
+};
+
+/**
+ * Response of `GET /api/admin/payments/health` (owners): every gateway pinged
+ * now, and which one new orders use — so Siddhesh can see if the active
+ * gateway is down and switch.
+ */
+export type PaymentsHealthResponse = {
+  ok: true;
+  current: PaymentProviderId;
+  /** When this check ran, ISO 8601. */
+  checkedAt: string;
+  gateways: PaymentHealth[];
+};
 
 /**
  * What the browser needs to open a gateway's payment window for an order
@@ -232,6 +288,8 @@ export type PublicBooking = {
   payLink: boolean;
   /** A combo: how many consultations the sitting covers (null for a single consultation). */
   consultations: number | null;
+  /** Paid with a credit of this plan (its name in the booking's language), else null. */
+  plan: string | null;
 };
 
 /** Response of `GET /api/bookings/:id/checkout`: the payment window for paying a payment link. */
@@ -287,8 +345,10 @@ export type OwnerActionResponse = {
    * Confirm and reschedule: the Google Calendar event was made (`added`, with
    * its Meet link) or moved (`moved`), Google isn't connected, or it failed.
    * Adding a meeting link: made in the calendar (`added`) or pasted (`pasted`).
+   * Changing it: the calendar event's link changed too (`updated`), or not
+   * (`not_connected`, `failed`, or no event: `pasted`).
    */
-  calendar?: "added" | "moved" | "not_connected" | "failed" | "pasted";
+  calendar?: "added" | "moved" | "not_connected" | "failed" | "pasted" | "updated";
 };
 
 /**
@@ -297,6 +357,12 @@ export type OwnerActionResponse = {
  */
 export type AddMeetRequest = {
   url?: string;
+};
+
+/** Body of `PUT /api/admin/bookings/:id/meet`: a confirmed session's new meeting link (any https link), and whether to email the client. */
+export type ChangeMeetRequest = {
+  url: string;
+  notify: boolean;
 };
 
 /**
@@ -332,7 +398,9 @@ export type RescheduleRequest = {
 export type OwnerBookingPayment =
   | { kind: "outside"; amountPaise: number }
   | { kind: "free" }
-  | { kind: "link"; amountPaise: number; payBy: string };
+  | { kind: "link"; amountPaise: number; payBy: string }
+  /** A credit of the client's plan (the one ending soonest that covers it at that time). */
+  | { kind: "subscription" };
 
 /** Body of `POST /api/admin/bookings`: a booking Siddhesh (or an admin) makes for a client. */
 export type CreateOwnerBookingRequest = {
@@ -486,6 +554,8 @@ export type SweepResponse = {
   reviewsAsked: number;
   /** Marketing emails sent (campaigns going out, within the daily limit). */
   campaignEmails: number;
+  /** Subscription expiry emails sent (ending soon, unused-credits nudges, ended). */
+  planNotices: number;
 };
 
 /** Body of `POST /api/admin/campaigns/:id/send` (owners): when to send it; now when left out. */
@@ -540,3 +610,47 @@ export type PushSubscribeRequest = {
 
 /** Body of `POST /api/push/unsubscribe`: the device that turns notifications off. */
 export type PushUnsubscribeRequest = { endpoint: string };
+
+/** A client's plan as the plan booking page needs it: its name, when it ends, and credits left for this consultation. */
+export type CreditPlanSummary = { subscriptionId: string; name: string; startsAt: string; endsAt: string; left: number };
+
+/**
+ * Response of `GET /api/subscriptions/availability?service=<slug>` (signed
+ * in): open times for booking with a plan's credit (only while a plan that
+ * covers it runs), the consultation's extra form as published now, and the
+ * plans that cover it.
+ */
+export type CreditAvailabilityResponse = {
+  ok: true;
+  service: string;
+  days: AvailabilityDay[];
+  form?: ComboFormItem[];
+  plans: CreditPlanSummary[];
+};
+
+/** Body of `POST /api/subscriptions/book` (signed in): a booking paid with a plan's credit. The email is the account's. */
+export type CreditBookingRequest = Omit<CreateOrderRequest, "code" | "expectPaise" | "contact"> & {
+  contact: { name: string; phone: string };
+};
+
+/** Body of `POST /api/admin/subscriptions` (owners): a plan assigned to a client. */
+export type AssignSubscriptionRequest = {
+  email: string;
+  /** The name to greet them by (else their latest booking's), and their emails' language (else their latest booking's). */
+  name?: string;
+  locale?: "en" | "hi" | "mr";
+  planId: string;
+  /** The first day, an Indian date "YYYY-MM-DD" (today or any other). */
+  startDate: string;
+  /** The last day it can be used ("YYYY-MM-DD"); the plan's validity when left out. */
+  lastDate?: string;
+  /** Credits per line, for this client only (lines left out keep the plan's). */
+  credits?: { lineId: string; credits: number }[];
+  payment: { kind: "outside"; amountPaise: number } | { kind: "free" };
+  note?: string;
+  /** Email the client their plan. */
+  notify: boolean;
+};
+
+/** Response of `POST /api/admin/subscriptions`. */
+export type AssignSubscriptionResponse = { ok: true; subscriptionId: string };

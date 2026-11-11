@@ -497,8 +497,9 @@ export function OfferEditor({ cards, cardLabels }: { cards: ConsultationCardData
             {/* With combos on the site: every consultation, the single ones, the combos, or picked ones. */}
             <ChoiceChips
               label={e.services}
-              value={draft.services !== null ? "some" : hasCombos ? draft.appliesTo : "all"}
-              onChange={(value) => (value === "some" ? set({ services: draft.services ?? [] }) : set({ services: null, appliesTo: value }))}
+              value={draft.services !== null ? "some" : draft.appliesTo}
+              // "Plans" takes the offer off the banner (it's a plans-scope sale, shown on the plans band, not the consultation banner).
+              onChange={(value) => (value === "some" ? set({ services: draft.services ?? [] }) : set({ services: null, appliesTo: value, ...(value === "plans" ? { banner: false } : {}) }))}
               choices={[
                 { value: "all" as const, label: e.allServices },
                 ...(hasCombos
@@ -507,6 +508,7 @@ export function OfferEditor({ cards, cardLabels }: { cards: ConsultationCardData
                       { value: "combos" as const, label: e.combosOnly },
                     ]
                   : []),
+                { value: "plans" as const, label: e.plansOnly },
                 { value: "some" as const, label: e.someServices },
               ]}
             />

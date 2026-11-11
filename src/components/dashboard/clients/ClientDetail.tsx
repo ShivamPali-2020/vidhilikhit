@@ -15,6 +15,7 @@ import { amountLabel, ContactLinks, dotted, IST, StatusPill } from "../parts";
 import { Panel } from "../ui/controls";
 import { ClientMarketing } from "./ClientMarketing";
 import { ClientTypes } from "./ClientTypes";
+import { ClientPlans } from "../plans/ClientPlans";
 import { EditClient } from "./EditClient";
 
 type Load =
@@ -205,6 +206,7 @@ export function ClientDetail({ serviceNames }: { serviceNames: Record<string, st
         </div>
         <div className="space-y-5">
           <ClientTypes key={`types-${summary.email}`} email={summary.email} name={summary.name} sessions={summary.sessions} />
+          <ClientPlans key={`plans-${summary.email}`} email={summary.email} />
           {isOwner ? <ClientMarketing key={summary.email} email={summary.email} name={summary.name} /> : null}
           <TeamNotes clientEmail={summary.email} references={references} />
           <Panel title={c.reviews}>

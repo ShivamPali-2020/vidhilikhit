@@ -6,6 +6,7 @@ import {
   CircleSlash,
   CreditCard,
   Hourglass,
+  Layers,
   Loader2,
   MessageCircle,
   RotateCcw,
@@ -21,6 +22,7 @@ import { isFeatureOn } from "@/config/features.config";
 import { siteConfig } from "@/config/site.config";
 import { ApiError, api } from "@/lib/api/client";
 import { whatsappHref } from "@/lib/booking";
+import { joinWords } from "@/lib/booking-rules/meet";
 import { openCheckout } from "@/lib/payments/checkout";
 import { fillTemplate, formatFullDateTime, formatPaise, formatTime } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
@@ -316,7 +318,7 @@ export function BookingStatusView({ content, serviceNames, locale }: BookingStat
                 className="inline-flex h-12 items-center gap-2 rounded-full bg-brand-gold px-6 font-semibold text-brand-indigo transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ivory"
               >
                 <Video className="size-5" aria-hidden />
-                {s.join}
+                {joinWords(booking.meetUrl, { meet: s.join, on: s.joinOn, link: s.joinLink })}
               </a>
               <a
                 href={calendarHref}
@@ -333,6 +335,12 @@ export function BookingStatusView({ content, serviceNames, locale }: BookingStat
       )}
 
       <div className="rounded-[2rem] border border-border bg-surface p-6 md:p-8">
+        {booking.consultations ? (
+          <p className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-brand-indigo px-3 py-1 text-xs font-semibold text-brand-gold ring-1 ring-brand-gold/40">
+            <Layers className="size-3.5" aria-hidden />
+            {fillTemplate(s.combo, { count: booking.consultations })}
+          </p>
+        ) : null}
         <p className="font-display text-xl font-semibold text-fg">{service}</p>
         <p className="mt-1 text-fg">{formatFullDateTime(booking.startsAt, locale, IST)}</p>
         <p className="text-xs text-muted">{content.time.zone}</p>

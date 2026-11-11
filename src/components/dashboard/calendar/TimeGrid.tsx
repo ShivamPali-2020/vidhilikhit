@@ -533,6 +533,8 @@ function ItemCard({
       className={cn(
         "group absolute z-[5] flex flex-col overflow-hidden rounded-xl border px-2 py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
         TONE_CLASS[tone],
+        // A combo: the gold edge it has everywhere.
+        booking.consultations && "ring-1 ring-inset ring-brand-gold/80",
         movable && "cursor-grab select-none active:cursor-grabbing [-webkit-touch-callout:none]",
       )}
       style={style}

@@ -1,4 +1,4 @@
-import { answerRows, snapshotOf } from "@/lib/combos/combo";
+import { answerRows, questionsOf, snapshotOf } from "@/lib/combos/combo";
 import { birthFromJson } from "@/lib/account/birth-json";
 import { bookedOfferFrom, gatewayOfferFrom } from "@/lib/offers/details";
 import { getSupabase } from "@/lib/supabase/client";
@@ -15,7 +15,7 @@ import { PAGE_SIZE, totalOf } from "./paging";
 
 /** The amount isn't readable as a column; owners get it from `booking_amounts()`. */
 const COLUMNS =
-  "id, reference, user_id, service_slug, starts_at, ends_at, busy_until, status, meet_url, confirm_by, created_at, locale, contact_name, contact_email, contact_phone, details, combo, made_by, paid_by, hold_expires_at, offer_id, offer_label, gateway_offer, calendar_flag";
+  "id, reference, user_id, service_slug, starts_at, ends_at, busy_until, status, meet_url, confirm_by, created_at, locale, contact_name, contact_email, contact_phone, details, combo, questions, subscription_id, subscription_line, plan_label, made_by, paid_by, hold_expires_at, offer_id, offer_label, gateway_offer, calendar_flag";
 
 type Row = {
   id: string;
@@ -36,6 +36,10 @@ type Row = {
   details: Json;
   /** Left out by the bookings list's search (`dashboard_bookings()`), which doesn't show answers. */
   combo?: Json | null;
+  questions?: Json | null;
+  subscription_id?: string | null;
+  subscription_line?: string | null;
+  plan_label?: string | null;
   /** Also left out by the list's search: shown on the booking's page. */
   calendar_flag?: Json | null;
   made_by: string | null;
@@ -54,6 +58,7 @@ const NO_MONEY: Money = { payments: new Map(), amounts: new Map() };
 const bookingFrom = (row: Row, money: Money): DashboardBooking => {
   const details = (row.details && typeof row.details === "object" && !Array.isArray(row.details) ? row.details : {}) as Record<string, Json | undefined>;
   const combo = snapshotOf(row.combo);
+  const questions = combo ? null : questionsOf(row.questions);
   return {
     id: row.id,
     reference: row.reference,
@@ -83,6 +88,9 @@ const bookingFrom = (row: Row, money: Money): DashboardBooking => {
     address: typeof details.address === "string" ? details.address : "",
     question: typeof details.question === "string" ? details.question : "",
     combo: combo ? { consultations: combo.consultations, answers: answerRows(combo.form, details.answers, "en") } : null,
+    extra: questions ? answerRows(questions, details.answers, "en") : [],
+    questions,
+    plan: row.subscription_id && row.subscription_line ? { subscriptionId: row.subscription_id, lineId: row.subscription_line, label: row.plan_label ?? "" } : null,
     payment: money.payments.get(row.id) ?? null,
     calendarFlag: (row.calendar_flag ?? null) as CalendarFlag | null,
   };
