@@ -31,7 +31,7 @@ type LoadState = { status: "loading" } | { status: "error" } | { status: "ready"
 
 /**
  * Fills this device's tool forms with the account's birth details, unless the
- * device already has its own — so signing in on a new phone brings them along.
+ * device already has its own - so signing in on a new phone brings them along.
  */
 const bringBirthToDevice = (birth: BirthDetails | null) => {
   if (birth && !loadDrafts(SAVED_KEYS.self, SELF)) saveDrafts(SAVED_KEYS.self, { self: birth });

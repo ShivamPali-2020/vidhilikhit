@@ -1,6 +1,6 @@
 ---
 name: vidhilikhit-deployment
-description: How Vidhilikhit is deployed — the test and production environments (branches, Cloudflare Workers, Supabase projects, Brevo, Google), the release pipeline, environment variables, headers and redirects, and the production set-up and go-live checklist.
+description: How Vidhilikhit is deployed - the test and production environments (branches, Cloudflare Workers, Supabase projects, Brevo, Google), the release pipeline, environment variables, headers and redirects, and the production set-up and go-live checklist.
 ---
 
 # Deployment

@@ -1,4 +1,4 @@
--- Phase 3 — accounts: profiles, admin emails, bookings (read side), saved kundlis.
+-- Phase 3 - accounts: profiles, admin emails, bookings (read side), saved kundlis.
 --
 -- Row-level security is on for every table:
 --   • people see and edit only their own rows;
@@ -372,7 +372,7 @@ create table public.saved_kundlis (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
   label text not null check (char_length(btrim(label)) between 1 and 80),
-  -- { name, date, time, place } — the same shape as the tools' share links.
+  -- { name, date, time, place } - the same shape as the tools' share links.
   birth jsonb not null check (
     jsonb_typeof(birth) = 'object'
     and birth ? 'date' and birth ? 'time' and birth ? 'place'

@@ -1,11 +1,11 @@
 ---
 name: vidhilikhit-section-consultations
-description: The consultations section — filterable price cards from the services catalog, What-you-get reveal, WhatsApp booking; carousel and grid variants.
+description: The consultations section - filterable price cards from the services catalog, What-you-get reveal, WhatsApp booking; carousel and grid variants.
 ---
 
 # Consultations (`consultations`)
 
-Files: `src/components/section/consultations/` — `Consultations.tsx` (server: loads catalog, formats prices, builds booking links), `ConsultationExplorer.tsx` (client: filter chips + list), `ConsultationCard.tsx` (client: card with "What you get" reveal), `types.ts`.
+Files: `src/components/section/consultations/` - `Consultations.tsx` (server: loads catalog, formats prices, builds booking links), `ConsultationExplorer.tsx` (client: filter chips + list), `ConsultationCard.tsx` (client: card with "What you get" reveal), `types.ts`.
 
 ## Content
 
@@ -34,7 +34,7 @@ Variants: `carousel` (home: on phones every consultation as a compact menu, `Con
 
 On `/services/` with the "All" chip selected the page reads in bands, in order: **Single consultations** → **Packages** (combos) → **Subscriptions** (plans, Phase B). Which bands show, and whether the singles band needs its heading, is the pure `sectionLayout({ singles, combos, plans })` in `src/lib/catalog/consultation-sections.ts` (tested).
 
-- A band shows **only when it has items** — no combos, no Packages band; no shown plans, no Subscriptions band.
+- A band shows **only when it has items** - no combos, no Packages band; no shown plans, no Subscriptions band.
 - The **"Single consultations" heading** shows only when another band sits below it; on its own the singles need no label.
-- The **Packages** band is a highlighted gold/indigo card (`Layers` seal, `combo.packages`/`packagesText`). Its cards are **one column on phones** (a vertical stack like the singles — no sideways scroll) and a 2-/3-column grid from `sm`.
+- The **Packages** band is a highlighted gold/indigo card (`Layers` seal, `combo.packages`/`packagesText`). Its cards are **one column on phones** (a vertical stack like the singles - no sideways scroll) and a 2-/3-column grid from `sm`.
 - Choosing a specific chip (a life area, or "Combos") drops the bands and shows just those cards in a plain grid.

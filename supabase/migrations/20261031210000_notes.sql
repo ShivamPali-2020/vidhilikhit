@@ -1,4 +1,4 @@
--- Phase 5 — notes: what the team keeps about clients, and what Siddhesh
+-- Phase 5 - notes: what the team keeps about clients, and what Siddhesh
 -- shares with a client after their session.
 --
 -- • team_notes: private notes about a client (by email) or one of their

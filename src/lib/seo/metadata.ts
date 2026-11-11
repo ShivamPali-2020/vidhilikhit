@@ -30,7 +30,7 @@ export const buildSiteMetadata = (locale: Locale, tagline: string): Metadata => 
   metadataBase: new URL(getPublicEnv().siteUrl),
   verification: verificationTags(),
   title: {
-    default: `${siteConfig.name} — ${tagline}`,
+    default: `${siteConfig.name} - ${tagline}`,
     template: `%s · ${siteConfig.name}`,
   },
   applicationName: siteConfig.name,

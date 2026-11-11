@@ -7,7 +7,7 @@ import { grahaOf, houseFrom } from "./zodiac";
  * (e.g. Mars in the 7th in Cancer or Capricorn). House → signs.
  */
 const HOUSE_SIGN_EXCEPTIONS: Readonly<Record<number, readonly number[]>> = {
-  1: [0, 7], // Aries, Scorpio — Mars's own signs
+  1: [0, 7], // Aries, Scorpio - Mars's own signs
   2: [2, 5], // Gemini, Virgo
   4: [0, 7], // Aries, Scorpio
   7: [3, 9], // Cancer, Capricorn

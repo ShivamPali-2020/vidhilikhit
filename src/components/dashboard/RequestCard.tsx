@@ -38,7 +38,7 @@ export function StandingChips({ booking, standing, labels }: { booking: Dashboar
 /**
  * A request on the home page: who, what and when, how its time stands
  * (deadline, already taken, other requests), what the client shared, ways to
- * reach them, and the actions — all without leaving the page.
+ * reach them, and the actions - all without leaving the page.
  */
 export function RequestCard({
   booking,

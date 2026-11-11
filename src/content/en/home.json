@@ -10,7 +10,7 @@
       "greeting": "Namaste, {name}. Welcome back",
       "title": "Let the stars guide you",
       "titleHighlight": "guide you",
-      "subtitle": "Personal Vedic astrology consultations with Siddhesh — 10+ years of practice, rooted in a family tradition of priests from East Maharashtra.",
+      "subtitle": "Personal Vedic astrology consultations with Siddhesh - 10+ years of practice, rooted in a family tradition of priests from East Maharashtra.",
       "primaryCta": {
         "label": "Book a consultation",
         "href": "/services/"
@@ -87,7 +87,7 @@
     "consultations": {
       "eyebrow": "Consultations",
       "title": "Guidance for every part of life",
-      "subtitle": "Career, love, marriage, money or home — choose what is on your mind. Every session is one-to-one with Siddhesh.",
+      "subtitle": "Career, love, marriage, money or home - choose what is on your mind. Every session is one-to-one with Siddhesh.",
       "showFilters": true,
       "cta": {
         "label": "See all consultations",
@@ -107,7 +107,7 @@
     "meet-siddhesh": {
       "eyebrow": "Meet your astrologer",
       "title": "Siddhesh",
-      "intro": "An engineer by profession and an astrologer by lineage. Siddhesh's ancestors served as priests in East Maharashtra, offering astrological guidance as their dharma-karya — and he carries that tradition forward for a new generation.",
+      "intro": "An engineer by profession and an astrologer by lineage. Siddhesh's ancestors served as priests in East Maharashtra, offering astrological guidance as their dharma-karya - and he carries that tradition forward for a new generation.",
       "image": {
         "src": "/images/siddhesh.webp",
         "alt": "Portrait of Siddhesh, Vedic astrologer"
@@ -212,7 +212,7 @@
         },
         {
           "question": "What do I need for a consultation?",
-          "answer": "Your date, exact time and place of birth — a time from your birth certificate is best. Prasna Analysis needs no birth details, and for Vastu please keep your floor plan ready."
+          "answer": "Your date, exact time and place of birth - a time from your birth certificate is best. Prasna Analysis needs no birth details, and for Vastu please keep your floor plan ready."
         },
         {
           "question": "I don't know my exact birth time. Can I still consult?",
@@ -220,7 +220,7 @@
         },
         {
           "question": "How are sessions held?",
-          "answer": "Online, one-to-one, on Google Meet — so you can consult from anywhere in India or abroad. Times are in Indian Standard Time (IST)."
+          "answer": "Online, one-to-one, on Google Meet - so you can consult from anywhere in India or abroad. Times are in Indian Standard Time (IST)."
         },
         {
           "question": "How do I book?",
@@ -236,14 +236,14 @@
         },
         {
           "question": "Will I have to buy expensive remedies?",
-          "answer": "No. Siddhesh suggests remedies only when they are genuinely useful, and many are simple practices — mantra, charity or habits — that cost nothing."
+          "answer": "No. Siddhesh suggests remedies only when they are genuinely useful, and many are simple practices - mantra, charity or habits - that cost nothing."
         }
       ]
     },
     "ask": {
       "eyebrow": "Ask the stars",
       "title": "Your question deserves a clear answer",
-      "subtitle": "Book a one-to-one consultation, or send Siddhesh a message on WhatsApp — in English, हिंदी or मराठी.",
+      "subtitle": "Book a one-to-one consultation, or send Siddhesh a message on WhatsApp - in English, हिंदी or मराठी.",
       "primaryCta": {
         "label": "Book a consultation",
         "href": "/services/"

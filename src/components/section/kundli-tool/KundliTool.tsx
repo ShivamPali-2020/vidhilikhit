@@ -29,7 +29,7 @@ type KundliToolProps = {
 };
 
 /**
- * Free Janam Kundli: birth details in, full chart out — calculated in the
+ * Free Janam Kundli: birth details in, full chart out - calculated in the
  * browser (the engine loads on first use). The details go into the URL hash
  * so the result can be shared, reopened, or arrive from the Quick Kundli card.
  */

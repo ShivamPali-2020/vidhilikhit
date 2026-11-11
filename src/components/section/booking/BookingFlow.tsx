@@ -102,7 +102,7 @@ const clock = (milliseconds: number) => {
 };
 
 /**
- * Booking in four steps — time, details, contact, pay — one open at a time,
+ * Booking in four steps - time, details, contact, pay - one open at a time,
  * finished steps folded into a line with "Change". Saved birth details,
  * the account's profile (or a guest's last contact details) fill the form.
  * Paying holds the time for 10 minutes and opens Razorpay; the money is only
@@ -858,7 +858,7 @@ export function BookingFlow({ service, content, formLabels, phoneLabels, duratio
                   >
                     {title}
                     {active ? (
-                      <span className="sr-only"> — {fillTemplate(c.stepOf, { current: index + 1, total: titles.length })}</span>
+                      <span className="sr-only"> - {fillTemplate(c.stepOf, { current: index + 1, total: titles.length })}</span>
                     ) : null}
                   </h2>
                   {done && summaries[index] ? <p className="truncate text-sm text-muted">{summaries[index]}</p> : null}

@@ -1,11 +1,11 @@
 ---
 name: vidhilikhit-section-rashifal-hub
-description: The Rashifal hub grid — twelve rashi cards with period tabs, baked at build time and refreshed in the browser.
+description: The Rashifal hub grid - twelve rashi cards with period tabs, baked at build time and refreshed in the browser.
 ---
 
 # Rashifal hub (`rashifal-hub`)
 
-Files: `src/components/section/rashifal-hub/` — `RashifalHub.tsx` (server: summaries for all four periods), `RashifalHubView.tsx` (client, via `.lazy.tsx`); cards are `components/common/astro/rashifal/RashifalCard.tsx`.
+Files: `src/components/section/rashifal-hub/` - `RashifalHub.tsx` (server: summaries for all four periods), `RashifalHubView.tsx` (client, via `.lazy.tsx`); cards are `components/common/astro/rashifal/RashifalCard.tsx`.
 
 ## Content
 

@@ -112,6 +112,12 @@ export const api = {
   /** Signed in: books a session with a plan's credit (a request for Siddhesh, no payment). */
   bookWithCredit: (body: CreditBookingRequest, token: string) =>
     request<FreeRequestResponse>("/subscriptions/book", { method: "POST", headers: { ...auth(token), "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+  /** Public (no sign-in): whether this email has a plan covering the consultation, and the open times. */
+  creditByEmail: (service: string, email: string) =>
+    request<CreditAvailabilityResponse>(`/subscriptions/covered?service=${encodeURIComponent(service)}&email=${encodeURIComponent(email)}`),
+  /** Public (no sign-in): books a session with the plan on that email (a request for Siddhesh, no payment). */
+  bookWithCreditByEmail: (body: CreditBookingRequest & { email: string }) =>
+    post<FreeRequestResponse>("/subscriptions/book-by-email", body),
   /** The sales running now (and codes in the banner), with each consultation's price with them. */
   liveOffers: () => request<LiveOffersResponse>("/offers"),
   /** The subscription plans shown on the website (the Subscriptions band and /plans/). */

@@ -15,7 +15,7 @@ import { pushRoutes } from "./push/routes.ts";
 import { subscriptionRoutes } from "./subscriptions/routes.ts";
 
 /**
- * Every route lives under `/api` — the Edge Function's name, which Supabase puts
+ * Every route lives under `/api` - the Edge Function's name, which Supabase puts
  * at the start of the path. Keeping it means the same paths work unchanged if
  * the app moves to Node.js or a Next.js route later.
  */

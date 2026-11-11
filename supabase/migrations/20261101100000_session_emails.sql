@@ -1,4 +1,4 @@
--- Phase 5 — emails around a session, sent by the backend's sweep: a reminder
+-- Phase 5 - emails around a session, sent by the backend's sweep: a reminder
 -- the day before a confirmed session, and after a completed one, a request
 -- for a review. Each claim function marks the bookings it returns in one
 -- step, so two sweeps never email the same client twice. The backend records

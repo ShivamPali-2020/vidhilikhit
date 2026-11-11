@@ -9,7 +9,7 @@ import { Plus_Jakarta_Sans, Poppins } from "next/font/google";
  *
  * `subsets` decides which files are *preloaded*; every script stays declared,
  * so Poppins's Devanagari files still load as soon as Hindi or Marathi text
- * (or the ₹ sign) appears — their `unicode-range` tells the browser when.
+ * (or the ₹ sign) appears - their `unicode-range` tells the browser when.
  * Preloading only Latin keeps the first paint fast on slow phone networks.
  *
  * Tailwind maps them to `font-display` and `font-sans` (tailwind.config.ts).

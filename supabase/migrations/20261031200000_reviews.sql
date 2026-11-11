@@ -1,4 +1,4 @@
--- Phase 5 — client reviews, managed in the dashboard.
+-- Phase 5 - client reviews, managed in the dashboard.
 --
 -- • Clients write one on the website's review page (`submit_review()`, open to
 --   anyone): it waits as `pending` until Siddhesh or his team approves it.

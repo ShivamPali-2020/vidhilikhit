@@ -1,6 +1,6 @@
 ---
 name: vidhilikhit-section-booking
-description: The booking page (/book/<slug>/) and booking status page (/book/status/?id=) in Vidhilikhit — the four-step flow, the time picker, filling in saved details, Razorpay Checkout and the time-to-pay countdown, the status card and timeline, and their content (book.json). Use before changing either page.
+description: The booking page (/book/<slug>/) and booking status page (/book/status/?id=) in Vidhilikhit - the four-step flow, the time picker, filling in saved details, Razorpay Checkout and the time-to-pay countdown, the status card and timeline, and their content (book.json). Use before changing either page.
 ---
 
 # Booking pages (page part)

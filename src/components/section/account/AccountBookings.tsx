@@ -108,8 +108,8 @@ function SharedNotes({ notes, content, locale }: { notes: NonNullable<AccountBoo
 /**
  * The account's bookings: upcoming first (soonest at the top), then past ones
  * (latest first). Each shows its status and payment, a link to its status
- * page, the Google Meet button once confirmed, and — while it can still be
- * cancelled — "Cancel booking", which first says exactly what goes back
+ * page, the Google Meet button once confirmed, and - while it can still be
+ * cancelled - "Cancel booking", which first says exactly what goes back
  * under the refund policy (under 24 hours: nothing, so it offers the free
  * move on WhatsApp first).
  */

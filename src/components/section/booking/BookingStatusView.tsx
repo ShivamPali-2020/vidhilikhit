@@ -93,7 +93,7 @@ const moneyLine = (booking: PublicBooking, labels: BookingContent["status"]["pay
 /**
  * A booking's status, read with its id from the address: a big status card
  * (it updates by itself while waiting for Siddhesh), the details, a
- * three-step timeline, and what to do next — join Meet, add it to a
+ * three-step timeline, and what to do next - join Meet, add it to a
  * calendar, manage it in the account, or message Siddhesh. While a payment
  * is on its way (the client's own booking, or a payment link just paid or
  * failed), "Checking your payment" takes the card's place for up to 3

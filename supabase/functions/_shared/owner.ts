@@ -279,7 +279,7 @@ export const ownerRoutes = (env: BackendEnv, fetcher: Fetch, service: BookingSer
     return c.json({ ok: true, ...(await service.paymentGateways()) } satisfies PaymentGatewaysResponse);
   });
 
-  /** An owner pings every gateway now (live authenticated probe) to see which are up — to switch if the active one is down. */
+  /** An owner pings every gateway now (live authenticated probe) to see which are up - to switch if the active one is down. */
   app.get("/payments/health", async (c) => {
     if (!c.get("owner")) return c.json(ownersOnly(), 403);
     return c.json({ ok: true, ...(await service.paymentsHealth()) } satisfies PaymentsHealthResponse);

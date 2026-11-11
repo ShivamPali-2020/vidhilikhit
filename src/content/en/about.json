@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "About Siddhesh — Vedic Astrologer",
+    "title": "About Siddhesh - Vedic Astrologer",
     "description": "Siddhesh is a Vedic astrologer from Pusad, Maharashtra, with 10+ years of practice, carrying forward his family's tradition of priests from East Maharashtra.",
     "breadcrumb": "About"
   },
@@ -13,7 +13,7 @@
     "story": {
       "eyebrow": "His story",
       "title": "Finding deeper meaning through astrology",
-      "intro": "Siddhesh is a Vedic astrologer from Pusad, Maharashtra, with more than ten years of practice — an engineer by training who reads every chart with method and honesty.",
+      "intro": "Siddhesh is a Vedic astrologer from Pusad, Maharashtra, with more than ten years of practice - an engineer by training who reads every chart with method and honesty.",
       "image": {
         "src": "/images/siddhesh.webp",
         "alt": "Portrait of Siddhesh, Vedic astrologer"
@@ -55,8 +55,8 @@
         "href": "/services/"
       },
       "story": [
-        "For generations, Siddhesh's family served as priests in East Maharashtra. They gave the greater part of their lives to astrological guidance, seeing it as a dharma-karya — a sacred duty and an expression of Hindu culture.",
-        "From his school days, Siddhesh was drawn to the same sky: analysing the horas, learning the nakshatras and studying the constellations. Alongside, he trained as an engineer, and that discipline shapes how he reads a chart — methodically, honestly, and with practical advice you can act on.",
+        "For generations, Siddhesh's family served as priests in East Maharashtra. They gave the greater part of their lives to astrological guidance, seeing it as a dharma-karya - a sacred duty and an expression of Hindu culture.",
+        "From his school days, Siddhesh was drawn to the same sky: analysing the horas, learning the nakshatras and studying the constellations. Alongside, he trained as an engineer, and that discipline shapes how he reads a chart - methodically, honestly, and with practical advice you can act on.",
         "Today, from Pusad in Maharashtra, he guides people across India and abroad, online, in English, Hindi and Marathi."
       ],
       "quote": "I consider myself blessed. I believe God has given me the duty to work in the field of astrology and the stars."
@@ -79,7 +79,7 @@
     "ask": {
       "eyebrow": "Ask the stars",
       "title": "Your question deserves a clear answer",
-      "subtitle": "Book a one-to-one consultation, or send Siddhesh a message on WhatsApp — in English, हिंदी or मराठी.",
+      "subtitle": "Book a one-to-one consultation, or send Siddhesh a message on WhatsApp - in English, हिंदी or मराठी.",
       "primaryCta": {
         "label": "Book a consultation",
         "href": "/services/"

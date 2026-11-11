@@ -1,7 +1,7 @@
 /**
  * For tests only (never imported by the app): an in-memory stand-in for
- * everything the backend calls — Supabase's REST API and Auth, Razorpay,
- * Google, Resend and Cloudflare's deploy hook — behind one `fetch`. The database part understands the
+ * everything the backend calls - Supabase's REST API and Auth, Razorpay,
+ * Google, Resend and Cloudflare's deploy hook - behind one `fetch`. The database part understands the
  * PostgREST filters the backend uses (eq, in, lt, gt), upserts and bulk inserts, and acts like the
  * migrations: confirmed sessions can't overlap (requests may), a booking's price adds up and its
  * offer's limits hold, and `move_booking` only moves from the expected status and can change the

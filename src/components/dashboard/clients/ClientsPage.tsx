@@ -30,8 +30,8 @@ type Load = { key: string; status: "error" } | { key: string; status: "ready"; c
 const NO_TYPES: ClientTypes = { tags: [], sizes: new Map(), members: new Map(), loyalty: new Map() };
 
 /**
- * Clients (`/dashboard/clients/`): everyone who booked, by email — sessions,
- * what they paid (owners only), their next or last session — searchable and
+ * Clients (`/dashboard/clients/`): everyone who booked, by email - sessions,
+ * what they paid (owners only), their next or last session - searchable and
  * sortable. The database searches, filters, sorts and adds up, and sends one
  * page (25, 50 or 100, page numbers below), so it stays quick with any number
  * of clients. A table on computers, cards on phones.

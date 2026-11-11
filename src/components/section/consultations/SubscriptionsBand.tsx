@@ -20,9 +20,9 @@ type SubscriptionsBandProps = {
   names: Record<string, string>;
   locale: Locale;
   /**
-   * `band`: a framed band with its heading (the Consultations page) — hidden
+   * `band`: a framed band with its heading (the Consultations page) - hidden
    * when there are no plans. `page`: just the grid for the standalone
-   * `/plans/` page (its own heading above) — shows the empty message instead.
+   * `/plans/` page (its own heading above) - shows the empty message instead.
    */
   variant?: "band" | "page";
 };

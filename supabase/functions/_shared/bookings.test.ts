@@ -1865,7 +1865,7 @@ describe("plans and credits", () => {
   });
 
   it("GET /plans lists only the plans shown on the website, with each one's Worth", async () => {
-    // One not shown, one switched off, one archived — all stay off the public list.
+    // One not shown, one switched off, one archived - all stay off the public list.
     world.tables.subscription_plans!.push({ ...gold, id: "0000000b-0000-4000-8000-00000000000b", name: { en: "Hidden" }, shown: false });
     world.tables.subscription_plans!.push({ ...gold, id: "0000000c-0000-4000-8000-00000000000c", name: { en: "Off" }, active: false });
     world.tables.subscription_plans!.push({ ...gold, id: "0000000d-0000-4000-8000-00000000000d", name: { en: "Archived" }, archived_at: "2026-10-01T00:00:00Z" });
@@ -2003,6 +2003,27 @@ describe("plans and credits", () => {
     expect(free).toBe(true);
     expect(bookingRow(bookingId)).toMatchObject({ status: "awaiting_approval", paid_by: "subscription", subscription_line: "any", plan_label: "Mix plan", amount_paise: 0 });
     expect(bookingRow(bookingId).combo).toBeTruthy();
+  });
+
+  it("books a free credit by email with no sign-in (the public path)", async () => {
+    await subscribed({ notify: false });
+    // Covered check by email, no token.
+    const covered = (await (await app.request("/api/subscriptions/covered?service=career-consultation&email=asha@example.com")).json()) as CreditAvailabilityResponse;
+    expect(covered.plans).toEqual([expect.objectContaining({ name: "Gold plan", left: 2 })]);
+    expect(covered.asks).toBe("birth");
+
+    // Booking by email, no token: a guest request (no user_id) that uses the credit.
+    const response = await post("/subscriptions/book-by-email", { ...creditBooking(), email: "Asha@Example.com" });
+    expect(response.status).toBe(200);
+    const { bookingId, free } = (await response.json()) as FreeRequestResponse;
+    expect(free).toBe(true);
+    expect(bookingRow(bookingId)).toMatchObject({ status: "awaiting_approval", paid_by: "subscription", plan_label: "Gold plan", user_id: null, contact_email: "asha@example.com" });
+  });
+
+  it("the public email path refuses a junk email or an uncovered one", async () => {
+    await subscribed({ notify: false });
+    expect((await app.request("/api/subscriptions/covered?service=career-consultation&email=not-an-email")).status).toBe(400);
+    expect(await errorCode(await app.request("/api/subscriptions/covered?service=career-consultation&email=nobody@example.com"))).toBe("no_credit");
   });
 
   it("needs a signed-in client whose own plan it is", async () => {

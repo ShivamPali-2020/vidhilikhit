@@ -3,7 +3,7 @@ import type { ApiErrorBody, HealthResponse } from "../../../src/types/api.ts";
 import { createApp } from "./app.ts";
 import { readEnv } from "./env.ts";
 
-// Runs the real backend app in Node — if anything Deno-only slips into
+// Runs the real backend app in Node - if anything Deno-only slips into
 // `_shared/`, these tests fail. That's what keeps the backend portable.
 const SITE = "https://vidhilikhit.shivampali.workers.dev";
 const app = createApp(readEnv({ ALLOWED_ORIGINS: `${SITE}, http://localhost:3000` }, "node"));

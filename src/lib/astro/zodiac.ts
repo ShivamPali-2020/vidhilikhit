@@ -3,7 +3,7 @@ import { at } from "@/lib/utils/at";
 import { NAKSHATRA_SPAN, norm360, PADA_SPAN } from "./angles";
 
 /**
- * Signs, nakshatras, lords and dignities — the fixed tables of Vedic astrology.
+ * Signs, nakshatras, lords and dignities - the fixed tables of Vedic astrology.
  * Signs are 0 = Aries (Mesha) … 11 = Pisces (Meena); nakshatras 0 = Ashwini … 26 = Revati.
  */
 
@@ -23,7 +23,7 @@ export const nakshatraOf = (longitude: number): NakshatraPosition => {
 
 /**
  * Navamsa (D9) sign. Each sign holds nine 3°20′ navamsas, counted on from Aries
- * for fire signs, Capricorn for earth, Libra for air and Cancer for water —
+ * for fire signs, Capricorn for earth, Libra for air and Cancer for water -
  * which is the same as counting navamsas from 0° Aries round the zodiac.
  */
 export const navamsaOf = (longitude: number): number => Math.floor(norm360(longitude) / PADA_SPAN) % 12;

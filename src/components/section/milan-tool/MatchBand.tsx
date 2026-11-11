@@ -78,7 +78,7 @@ function PersonCard({ person, kundli, names, labels, locale, className }: Person
 
 /**
  * Where the score falls on the traditional scale: low, acceptable (from 18),
- * good (25) and excellent (32), from `astroConfig.milanVerdicts`. Decorative —
+ * good (25) and excellent (32), from `astroConfig.milanVerdicts`. Decorative -
  * the score and verdict are already in the text.
  */
 function ScoreScale({ score, max, note }: { score: number; max: number; note: string }) {

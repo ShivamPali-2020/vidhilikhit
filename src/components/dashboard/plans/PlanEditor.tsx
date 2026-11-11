@@ -457,7 +457,7 @@ export function PlanEditor({ services, previews }: { services: PlanService[]; pr
               <div>
                 <span className={labelClass}>{e.price.worth}</span>
                 <p className="mt-1.5 flex h-12 items-center rounded-2xl border border-dashed border-accent-ink/40 bg-accent/[0.06] px-4 text-lg font-semibold tabular-nums text-fg">
-                  {worth !== null ? formatPaise(worth, "en") : "—"}
+                  {worth !== null ? formatPaise(worth, "en") : "-"}
                 </p>
                 <span className="mt-1.5 block text-xs text-muted">{e.price.worthHint}</span>
               </div>

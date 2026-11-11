@@ -110,7 +110,7 @@ const istDate = (instant: number) => new Date(instant + 330 * MINUTE).toISOStrin
  * (`/dashboard/booking/new/`): who (a past client from the search, or a new
  * one), which consultation (hidden ones too), when (an open time, or any
  * other time that doesn't clash), what they've shared so far (optional), and
- * how they pay — already paid to Siddhesh, free, or a payment link with a
+ * how they pay - already paid to Siddhesh, free, or a payment link with a
  * deadline. Paid or free bookings are confirmed at once; a link confirms
  * itself when paid. The backend checks it all again.
  */

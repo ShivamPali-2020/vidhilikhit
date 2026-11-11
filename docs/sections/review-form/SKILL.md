@@ -1,6 +1,6 @@
 ---
 name: vidhilikhit-section-review-form
-description: The review form section on /review/ — past clients share their experience in their own words, with consent; reviews wait for approval in the dashboard. Fields, link prefill, booking reference, spam guards.
+description: The review form section on /review/ - past clients share their experience in their own words, with consent; reviews wait for approval in the dashboard. Fields, link prefill, booking reference, spam guards.
 ---
 
 # Review form (`review-form`)

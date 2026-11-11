@@ -198,9 +198,9 @@
           "book": "Book a session",
           "book1": "Book",
           "choose": "Which consultation?",
-          "how": "One credit is used when Siddhesh confirms your time — nothing to pay. If he can't take it, or you cancel, it comes back.",
+          "how": "One credit is used when Siddhesh confirms your time - nothing to pay. If he can't take it, or you cancel, it comes back.",
           "renew": "Renew",
-          "renewHint": "Your plan ends soon — renew to keep your sessions going.",
+          "renewHint": "Your plan ends soon - renew to keep your sessions going.",
           "flow": {
             "title": "Book with your {plan}",
             "service": "Consultation",

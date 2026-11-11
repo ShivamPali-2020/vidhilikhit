@@ -1,6 +1,6 @@
 /**
- * Who is Loyal (docs/dashboard/SKILL.md → Client types): 10 sessions held —
- * completed, or confirmed and over; paid online, paid directly or free —
+ * Who is Loyal (docs/dashboard/SKILL.md → Client types): 10 sessions held -
+ * completed, or confirmed and over; paid online, paid directly or free -
  * unless an owner decided otherwise (`public.client_loyalty`). Pure, so the
  * dashboard and the backend (campaigns to Loyal clients) agree.
  */

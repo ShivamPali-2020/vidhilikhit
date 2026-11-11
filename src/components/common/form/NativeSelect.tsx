@@ -19,7 +19,7 @@ type NativeSelectProps = {
 
 /**
  * The browser's own dropdown, styled like the other fields. On phones it opens
- * the system wheel — the quickest way to pick a day, month or year there.
+ * the system wheel - the quickest way to pick a day, month or year there.
  */
 export function NativeSelect({ label, value, options, onChange, placeholder, invalid, disabled, className }: NativeSelectProps) {
   return (

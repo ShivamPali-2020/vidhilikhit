@@ -26,7 +26,7 @@ const TONES: Record<ManglikResult["level"], { badge: string; text: string }> = {
 /**
  * The headline of a Manglik check, on a night-sky band: the birth details,
  * a Mars badge in the verdict's colour, the verdict and what it means, and
- * — when it applies — why apps that count from the Moon may say otherwise.
+ * - when it applies - why apps that count from the Moon may say otherwise.
  */
 export function ManglikBand({ kundli, names, labels, locale }: ManglikBandProps) {
   const result = kundli.manglik;

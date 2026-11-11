@@ -31,7 +31,7 @@ export type ColorTokens = {
   primary: Hex;
   /** Text/icons drawn on `primary`. */
   "on-primary": Hex;
-  /** Decorative highlight fill (large shapes, glows) — never small text. */
+  /** Decorative highlight fill (large shapes, glows) - never small text. */
   accent: Hex;
   /** Text/icons drawn on `accent`. */
   "on-accent": Hex;
@@ -64,7 +64,7 @@ export const themeConfig = {
     ketu: "#A8826F",
   },
   colors: {
-    /** "Dawn" — ivory and indigo. */
+    /** "Dawn" - ivory and indigo. */
     light: {
       bg: "#FFFBF2",
       surface: "#FFFFFF",
@@ -78,7 +78,7 @@ export const themeConfig = {
       "on-accent": "#16003B",
       "accent-ink": "#8A5A00",
     },
-    /** "Midnight" — night-sky indigo and gold. */
+    /** "Midnight" - night-sky indigo and gold. */
     dark: {
       bg: "#0B0420",
       surface: "#160A33",

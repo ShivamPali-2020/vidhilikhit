@@ -49,7 +49,7 @@ describe("consultation drafts", () => {
 
   it.each([
     ["Numerology Reading", "numerology-reading"],
-    ["  Lal Kitab — Remedies! ", "lal-kitab-remedies"],
+    ["  Lal Kitab - Remedies! ", "lal-kitab-remedies"],
     ["Vāstu  Śāstra", "vastu-sastra"],
     ["अंक ज्योतिष", ""],
   ])("makes web addresses from names: %s", (name, slug) => {

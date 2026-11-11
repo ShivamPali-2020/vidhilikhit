@@ -17,7 +17,7 @@ type Load = { status: "loading" } | { status: "error" } | { status: "ready"; dat
  * Health check): pings every payment gateway live (`GET /admin/payments/health`,
  * an authenticated probe that moves no money) and shows which are **Up**,
  * **Down** or have **No keys**, with the round-trip time and which one new
- * orders use — so Siddhesh can tell at a glance if Cashfree is down and switch
+ * orders use - so Siddhesh can tell at a glance if Cashfree is down and switch
  * in the card above. Checks on open and on **Check now**.
  */
 export function GatewayHealth() {

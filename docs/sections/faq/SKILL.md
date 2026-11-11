@@ -1,6 +1,6 @@
 ---
 name: vidhilikhit-section-faq
-description: The FAQ section — native details/summary accordion with FAQPage structured data.
+description: The FAQ section - native details/summary accordion with FAQPage structured data.
 ---
 
 # FAQ (`faq`)

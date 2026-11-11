@@ -7,11 +7,14 @@ import { serviceCategories } from "@/config/services.config";
 import { comboChecklist, formatDuration, serviceBookingHref, serviceBookingLabel } from "@/lib/booking";
 import { comboCardInfo, partNamesOf } from "@/lib/combos/card";
 import { getServices, getServicesCatalog } from "@/lib/catalog/get-catalog";
+import { getPageContent } from "@/lib/content/get-page-content";
 import { formatInr } from "@/lib/format";
 import { getDictionary } from "@/lib/i18n/dictionary";
 import { cn } from "@/lib/utils/cn";
 import type { ConsultationsContent, SectionProps } from "@/types";
+import { bookingSchema } from "@/components/section/booking/booking.schema";
 import { ConsultationExplorer } from "./ConsultationExplorer";
+import type { PlanByEmailLabels } from "./PlanByEmailDialog";
 import { SubscriptionsBand } from "./SubscriptionsBand";
 import type { ConsultationCardData, ConsultationLabels } from "./types";
 
@@ -22,10 +25,19 @@ import type { ConsultationCardData, ConsultationLabels } from "./types";
  * title is the `<h1>` and everything sits closer together.
  */
 export async function Consultations({ id, content, variant, locale }: SectionProps<ConsultationsContent>) {
-  const dict = await getDictionary(locale);
+  const [dict, bookingPage] = await Promise.all([getDictionary(locale), getPageContent("book", locale)]);
   const services = getServices(locale);
   const { categories, items } = getServicesCatalog(locale);
-  // Consultation names by slug (hidden ones too — a plan line may name one), for the plans band.
+  // Labels for the no-login "Book free with your plan" dialog (booking page content + the ui dictionary).
+  const booking = bookingSchema.parse(bookingPage.sections.booking);
+  const planCredit: PlanByEmailLabels = {
+    labels: dict.booking.planCredit,
+    formLabels: dict.tools.form,
+    phoneLabels: dict.phone,
+    timeLabels: booking.time,
+    detailLabels: { required: booking.details.required, optional: booking.details.optional, filled: booking.details.filled, address: booking.details.address, question: booking.details.question, note: booking.details.note },
+  };
+  // Consultation names by slug (hidden ones too - a plan line may name one), for the plans band.
   const serviceNames = Object.fromEntries(Object.entries(items).map(([slug, item]) => [slug, item.name]));
 
   const cards: ConsultationCardData[] = services.map((service) => ({
@@ -111,9 +123,10 @@ export async function Consultations({ id, content, variant, locale }: SectionPro
           limit={content.limit}
           locale={locale}
           opening={opening}
+          planCredit={planCredit}
         />
         {variant === "grid" ? (
-          // Subscriptions — the third band, after singles and combos; hides itself when there are no shown plans.
+          // Subscriptions - the third band, after singles and combos; hides itself when there are no shown plans.
           <SubscriptionsBand labels={dict.plans} offerLabels={dict.offers} names={serviceNames} locale={locale} />
         ) : null}
         {content.cta ? (

@@ -1,14 +1,14 @@
 {
   "meta": {
-    "title": "Rashifal — Daily, Weekly & Monthly Horoscope for Every Rashi",
-    "description": "Free Rashifal for all 12 rashis — today, tomorrow, this week and this month — written from the real positions of the Moon and planets, in English, Hindi and Marathi.",
+    "title": "Rashifal - Daily, Weekly & Monthly Horoscope for Every Rashi",
+    "description": "Free Rashifal for all 12 rashis - today, tomorrow, this week and this month - written from the real positions of the Moon and planets, in English, Hindi and Marathi.",
     "breadcrumb": "Rashifal"
   },
   "sections": {
     "hero": {
       "eyebrow": "Daily · Weekly · Monthly",
       "title": "Rashifal",
-      "subtitle": "Readings for every Moon sign, worked out from where the Moon and planets really are — not copied from a book."
+      "subtitle": "Readings for every Moon sign, worked out from where the Moon and planets really are - not copied from a book."
     },
     "rashis": {
       "title": "Choose your rashi",

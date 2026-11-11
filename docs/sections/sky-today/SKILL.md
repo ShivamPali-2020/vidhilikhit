@@ -1,18 +1,18 @@
 ---
 name: vidhilikhit-section-sky-today
-description: "Today in the Sky" on the homepage — the day's tithi, nakshatra, yoga, sunrise, sunset and Rahu Kaal for Pusad, refreshed in the browser.
+description: "Today in the Sky" on the homepage - the day's tithi, nakshatra, yoga, sunrise, sunset and Rahu Kaal for Pusad, refreshed in the browser.
 ---
 
 # Today in the Sky (`sky-today`)
 
-Files: `src/components/section/sky-today/` — `SkyToday.tsx` (server: calculates the build day's panchang for `astroConfig.defaultPlace`), `SkyTodayStrip.tsx` (client, via `SkyTodayStrip.lazy.tsx`).
+Files: `src/components/section/sky-today/` - `SkyToday.tsx` (server: calculates the build day's panchang for `astroConfig.defaultPlace`), `SkyTodayStrip.tsx` (client, via `SkyTodayStrip.lazy.tsx`).
 
 ## Content
 
 | Field | Type | Notes |
 |---|---|---|
 | `title` | string | "Today in the Sky" |
-| `placeLine` | string | "for {place}" — `{place}` is the town's first name part |
+| `placeLine` | string | "for {place}" - `{place}` is the town's first name part |
 | `cta` | `{ label, href }` | Link to `/panchang/` |
 
 Values (tithi, nakshatra, yoga, sunrise, sunset, Rahu Kaal) come from the engine; labels from `ui.json` → `tools.panchang`, names from `astro.json`.

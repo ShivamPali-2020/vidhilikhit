@@ -1,6 +1,6 @@
 ---
 name: vidhilikhit-design-system
-description: Vidhilikhit design system — logo-derived colour tokens, light/dark themes (dark on laptops, light on phones by default), fonts for English/Hindi/Marathi, Tailwind usage rules, the Logo component, and Framer Motion conventions. Use for any styling, theming, animation or logo work.
+description: Vidhilikhit design system - logo-derived colour tokens, light/dark themes (dark on laptops, light on phones by default), fonts for English/Hindi/Marathi, Tailwind usage rules, the Logo component, and Framer Motion conventions. Use for any styling, theming, animation or logo work.
 ---
 
 # Design system
@@ -15,7 +15,7 @@ Source of truth: `src/config/theme.config.ts`. `tailwind.config.ts` turns each t
 | `fg`, `muted` | Main text, secondary text |
 | `border` | Hairlines, inputs |
 | `primary` / `on-primary` | Main CTA fill / its text (indigo in light, gold in dark) |
-| `accent` / `on-accent` | Decorative fills and glows — **never small text** |
+| `accent` / `on-accent` | Decorative fills and glows - **never small text** |
 | `accent-ink` | Gold that's safe as text (AA contrast on `bg`/`subtle`) |
 | `brand.indigo`, `brand.gold` | Fixed brand colours (logo, illustrations), same in both themes |
 | `brand.ivory`, `brand.lavender` | Text on the fixed indigo band (final call to action) |
@@ -41,10 +41,10 @@ Headings use `font-semibold`/`font-bold` with `tracking-tight` on large sizes. P
 
 Sizes after the switch from Cormorant (2026-10-25): page `<h1>` `text-[2.125rem] sm:text-5xl md:text-[3.25rem]`, section `<h2>` (`SectionHeading`) `text-3xl md:text-[2.625rem]`, home hero `text-[2.6rem] sm:text-6xl lg:text-[4.1rem]`.
 
-Performance: only Latin files are preloaded (Jakarta variable + Poppins 400/500/600 — 4 files). Poppins's Devanagari files are declared with `unicode-range` and load when Hindi/Marathi text (or ₹) appears. Add a weight only if the design really uses it.
+Performance: only Latin files are preloaded (Jakarta variable + Poppins 400/500/600 - 4 files). Poppins's Devanagari files are declared with `unicode-range` and load when Hindi/Marathi text (or ₹) appears. Add a weight only if the design really uses it.
 
 Header and menu (`components/common/layout/`):
-- **Desktop (from `lg`):** four links — Consultations, **Free tools ▾**, Remedies, About — then language, theme, the account button and "Book Now". "Free tools" opens `ToolsMenu`: a panel of tool tiles (indigo square with a gold icon, name, a one-line hint from `ui.json` → `menu.toolHints`) with "Book Now" as the last tile.
+- **Desktop (from `lg`):** four links - Consultations, **Free tools ▾**, Remedies, About - then language, theme, the account button and "Book Now". "Free tools" opens `ToolsMenu`: a panel of tool tiles (indigo square with a gold icon, name, a one-line hint from `ui.json` → `menu.toolHints`) with "Book Now" as the last tile.
 - **Below `lg`:** `MenuSheet`, a `<dialog>` that slides up from the bottom on phones (`animate-sheet-up`, grab handle, max 88dvh) and in from the right on tablets (`animate-sheet-left`). Top to bottom: the visitor (greeting, or "Sign in"), then "{rashi} today" once their rashi is known (found with Find my rashi, or from their profile; `useMyRashi`), the tools as a 3-column grid of tiles with booking last (gold), "More" links, WhatsApp and call, then language and theme. A tap on the dimmed page closes it.
 - **Phones** open the sheet from the tab bar's last item, "Menu" (`openMenu()` in `menu-events.ts`); the header shows only the logo, language and the account button. Tablets use the header's menu button.
 - **Account button** (`AccountButton`): a person icon, or once signed in a gold circle with the person's initial (`useMe`).
@@ -75,14 +75,14 @@ Traced once from the original 5000 px PNG into `public/brand/logo-sprite.svg` (s
 
 ## Motion
 
-- Library: `motion` (Framer Motion) via `LazyMotion` + `domAnimation`, **strict** — use `m.div`, never `motion.div`.
+- Library: `motion` (Framer Motion) via `LazyMotion` + `domAnimation`, **strict** - use `m.div`, never `motion.div`.
 - `MotionConfig reducedMotion="user"` respects the device setting; CSS animations use `motion-safe:`.
 - Presets: `components/common/motion/presets.ts` (`EASE_OUT_SOFT`, `riseVariants`, `inViewOnce`).
 - Components: `Reveal` (single block), `StaggerGroup` + `StaggerItem` (lists).
 - Above the fold, use CSS (`motion-safe:animate-rise` + `[animation-delay:…]`) so content shows before JavaScript.
 - Animate only `transform` and `opacity`.
-- Tailwind keyframes: `rise`, `settle` (rise without fade — use for the page `<h1>`, the LCP element), `twinkle`, `orbit-slow(er)`, `orbit-inner/middle/outer` (graha rings), `float`, `shimmer`, `scroll-cue`, `draw` (an SVG path with `pathLength={1}` and `strokeDasharray={1}` drawing itself — the hero's brush stroke), `nudge` (an arrow leaning on) and `halo` (a gold ring breathing out) — both on the journey cards — `sheet-up` / `sheet-left` (the menu sheet arriving), and the header logo's `bloom`, `logo-turn` (the mandala's full turn every 24 s, on every screen), `logo-name`, `logo-line`, `logo-sweep` and `logo-sweep-once` (`AnimatedLogo`).
+- Tailwind keyframes: `rise`, `settle` (rise without fade - use for the page `<h1>`, the LCP element), `twinkle`, `orbit-slow(er)`, `orbit-inner/middle/outer` (graha rings), `float`, `shimmer`, `scroll-cue`, `draw` (an SVG path with `pathLength={1}` and `strokeDasharray={1}` drawing itself - the hero's brush stroke), `nudge` (an arrow leaning on) and `halo` (a gold ring breathing out) - both on the journey cards - `sheet-up` / `sheet-left` (the menu sheet arriving), and the header logo's `bloom`, `logo-turn` (the mandala's full turn every 24 s, on every screen), `logo-name`, `logo-line`, `logo-sweep` and `logo-sweep-once` (`AnimatedLogo`).
 - 3D flips (remedy cards) use arbitrary properties (`[transform-style:preserve-3d]`, `[backface-visibility:hidden]`) and `motion-reduce:transition-none`.
 - Art lives in `components/common/art/` as SVG using `currentColor`, so it follows the theme. `ZodiacWheel` (hero): dial ticks, the twelve `RashiGlyph`s in a turning ring, `GrahaOrbits` inside and the logo mandala at the centre.
 - Tool drawings: rashi glyphs are our own SVGs (`components/common/astro/RashiGlyph.tsx`, never Unicode zodiac symbols, which phones show as emoji); toolkit tiles draw themselves once (`ToolArt`, `pathLength`); the Rashifal wheel turns on a spring the short way round.
-- Charts (`components/common/astro/charts/`) colour each part through `paint()`: theme classes + `currentColor` on screen, explicit light colours (`reportPalette`) in PDFs — the PDF renderer ignores CSS on shapes inside an `<svg>`. Anything a PDF report renders must use fixed columns (no `sm:`/`lg:`), and no `dark:` classes.
+- Charts (`components/common/astro/charts/`) colour each part through `paint()`: theme classes + `currentColor` on screen, explicit light colours (`reportPalette`) in PDFs - the PDF renderer ignores CSS on shapes inside an `<svg>`. Anything a PDF report renders must use fixed columns (no `sm:`/`lg:`), and no `dark:` classes.

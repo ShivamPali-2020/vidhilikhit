@@ -1,4 +1,4 @@
-# Vidhilikhit — Build Plan
+# Vidhilikhit - Build Plan
 
 Rebuild of https://www.vidhilikhit.in (Wix) as a fast, creative, multilingual astrology site for **Vidhilikhit by Nakshatra Astrology** (Siddhesh, Pusad, Maharashtra).
 Inspiration: https://astrotalk.com (structure and free-tool UX), adapted for a single astrologer.
@@ -23,7 +23,7 @@ Phases 1–2 are committed. In production, booking stays on WhatsApp until launc
 
 1. **User-friendly and creative.** Every section feels hand-crafted, animated with purpose, and works one-handed on a phone.
 2. **Bookings that just work.** Pick a slot → pay (Razorpay) → Siddhesh confirms → Google Meet link by email.
-3. **Free tools people come back for.** Kundli, Kundli Milan, Manglik check, Panchang, daily Rashifal — all downloadable as PDF.
+3. **Free tools people come back for.** Kundli, Kundli Milan, Manglik check, Panchang, daily Rashifal - all downloadable as PDF.
 4. **Strong SEO and readable by AI agents.** Every public page is pre-rendered HTML in English, Hindi and Marathi.
 5. **Config-driven.** All text, images, section order and services come from config/content, editable from Siddhesh's dashboard with live preview.
 6. **₹0 running cost** (only the domain renewal).
@@ -47,10 +47,10 @@ Phases 1–2 are committed. In production, booking stays on WhatsApp until launc
 | Horoscope | Today, tomorrow, weekly and monthly per rashi, generated from real planet positions + editable templates; no blog |
 | Theme | Light and dark toggle; light by default (the owner's choice, 2026-11-01); the visitor's choice is remembered |
 | Trust facts | Siddhesh has practised **10+ years**; current site photo reused; no invented numbers |
-| Cost | **Everything free for now** — see §17 |
+| Cost | **Everything free for now** - see §17 |
 | Shop | Dropped |
 | Backend | **Supabase Edge Functions** running one **Hono** app (TypeScript), written to be portable so it can later move to Node.js or Next.js route handlers without a rewrite (see §8) |
-| Hosting | Static Next.js site on Cloudflare + Supabase (database, login, storage, Edge Functions) + Resend — all free |
+| Hosting | Static Next.js site on Cloudflare + Supabase (database, login, storage, Edge Functions) + Resend - all free |
 | Razorpay | Developer's test account now, Siddhesh's live account later (keys only in env/secrets) |
 | Domain | Registered at Wix; move decided at launch |
 | Styling | Tailwind CSS **v3**, Framer Motion (`motion` package), light/dark themes (light by default) |
@@ -152,11 +152,11 @@ Admin lives outside the language tree at **`/dashboard`** (English UI). `/dashbo
   - Columns: Free Tools · Rashifal (12) · Consultations (9) · Company · Legal.
   - Contact block, trust badges (Secure payments by Razorpay · Private & confidential · Sessions on Google Meet), socials, language switcher.
 
-## 6. Home page — section by section
+## 6. Home page - section by section
 
 Order and visibility come from `home.config.ts`; Siddhesh can reorder or hide sections in the dashboard.
 
-1. **Hero — "Cosmic Lotus"**
+1. **Hero - "Cosmic Lotus"**
    - The logo mandala rotates slowly behind the headline, with the 9 grahas orbiting on thin gold rings, over a twinkling star field with gentle parallax.
    - Headline "Let the Stars Guide You", two CTAs: *Book a consultation* / *Get free Kundli*.
    - A glass **Quick Kundli** card (name, date, time, place) jumps straight to results.
@@ -188,7 +188,7 @@ Order and visibility come from `home.config.ts`; Siddhesh can reorder or hide se
    - Cards flip/reveal to a rewritten description and the matching consultation.
    - Links to the full `/remedies` page.
 10. **FAQ.** An accordion with matching FAQ structured data.
-11. **Final CTA — "Ask the Stars".** A dark band where stars join into the lotus, with Book + WhatsApp buttons.
+11. **Final CTA - "Ask the Stars".** A dark band where stars join into the lotus, with Book + WhatsApp buttons.
 
 Inner pages reuse the same section components with different configs (e.g. service pages = Hero variant + "What you get" + Journey + FAQ + CTA).
 
@@ -238,18 +238,18 @@ All four periods come from the same in-house engine, so they cost nothing.
 | Vastu-Shastra Consultation | 25 min | ₹15,599 |
 
 ### Booking flow (`/book/[slug]`)
-1. **Service** — confirm the service; price and duration shown.
-2. **Date & time** — calendar of open IST slots (working hours − existing bookings − Google busy times − minimum notice).
-3. **Details** — fields depend on the service:
+1. **Service** - confirm the service; price and duration shown.
+2. **Date & time** - calendar of open IST slots (working hours − existing bookings − Google busy times − minimum notice).
+3. **Details** - fields depend on the service:
    - Birth details for most services.
    - Two people for Match Making.
    - Property address for Vastu.
    - Just the question for Prasna.
    - Logged-in users get saved details pre-filled.
-4. **Contact** — name, email, phone (guest OK). The booking attaches to the account later by email.
-5. **Pay** — Razorpay Checkout. The slot is **held for 10 minutes** during payment, then released if unpaid.
+4. **Contact** - name, email, phone (guest OK). The booking attaches to the account later by email.
+5. **Pay** - Razorpay Checkout. The slot is **held for 10 minutes** during payment, then released if unpaid.
 
-Then a status page and email: *"Booking received — waiting for Siddhesh to confirm."*
+Then a status page and email: *"Booking received - waiting for Siddhesh to confirm."*
 
 ### Booking states
 `held` → `awaiting_approval` → `confirmed` → `completed` | `no_show`
@@ -287,12 +287,12 @@ The backend is written so it can leave Supabase Edge Functions without a rewrite
 ```
 supabase/functions/
   api/
-    index.ts        # Deno entry: Deno.serve(app.fetch) — the ONLY Deno-specific line
+    index.ts        # Deno entry: Deno.serve(app.fetch) - the ONLY Deno-specific line
     deno.json       # npm: dependencies (hono, zod, @supabase/supabase-js)
   _shared/          # all real backend code, runtime-neutral
     app.ts          # the Hono app: routes + middleware (auth, validation, errors)
     env.ts          # reads config from an injected env object, never Deno.env directly
-    services/       # booking, payments, google, email, content, cron — pure TypeScript
+    services/       # booking, payments, google, email, content, cron - pure TypeScript
 ```
 
 Rules:
@@ -349,7 +349,7 @@ The database, login and files stay on Supabase either way. What *doesn't* get ea
 
 ```
 src/
-  app/                          # routes only — thin, no business logic
+  app/                          # routes only - thin, no business logic
     [lang]/…                    # public pages (generateStaticParams for en/hi/mr)
     [lang]/account/…            # client area (loads in browser, data via RLS + backend)
     dashboard/…                 # admin (loads in browser, owner/admin checked by RLS + backend)
@@ -371,7 +371,7 @@ src/
       TimePicker, PlaceSearch), charts/ (NorthIndianChart, SouthIndianChart),
       icons/ (rashi, graha, yantra SVGs), SectionRenderer
     section/
-      hero/                     # one folder per section — everything it needs
+      hero/                     # one folder per section - everything it needs
         Hero.tsx                #   component ('use client' when animated)
         hero.schema.ts          #   zod schema of its content (also drives dashboard form)
         hero.motion.ts          #   animation variants
@@ -452,13 +452,13 @@ Row-level security on every table: clients see only their own rows; admin emails
 
 | # | Phase | Done when |
 |---|---|---|
-| 0 | **Foundation** — tokens, fonts, themes, motion setup, i18n routing, config + registry, `SectionRenderer`, docs skeleton, static export deployed to Cloudflare, Hono `api` function skeleton deployed to Supabase | Themed shell live on a Cloudflare URL in 3 languages; `GET /health` answers from Supabase **and** passes the same test in Node; lint passes |
-| 1 | **Public site** — header/footer/tab bar, all home sections, services, about, remedies, reviews, contact, policies (seed content) | Every page responsive, animated, Lighthouse SEO/a11y ≥ 95 |
-| 2 | **Astro engine + tools** — calculations + tests, Kundli, Milan, Manglik, Panchang, Rashifal, PDFs | Reference-chart tests pass; PDFs correct in all 3 languages |
-| 3 | **Supabase + auth** — schema, RLS, email code + Google, Resend SMTP, client account | Login works; guest bookings attach by email |
-| 4 | **Booking + payments** — availability, holds, Razorpay test, webhook, emails, Google Calendar + Meet | End-to-end test booking with test card/UPI |
-| 5 | **Dashboard** — all modules, live preview, publish, access control | Siddhesh can run the business without touching code |
-| 6 | **Launch prep** — redirects, llms.txt, JSON-LD audit, performance, Razorpay live keys, domain | Go-live checklist complete |
+| 0 | **Foundation** - tokens, fonts, themes, motion setup, i18n routing, config + registry, `SectionRenderer`, docs skeleton, static export deployed to Cloudflare, Hono `api` function skeleton deployed to Supabase | Themed shell live on a Cloudflare URL in 3 languages; `GET /health` answers from Supabase **and** passes the same test in Node; lint passes |
+| 1 | **Public site** - header/footer/tab bar, all home sections, services, about, remedies, reviews, contact, policies (seed content) | Every page responsive, animated, Lighthouse SEO/a11y ≥ 95 |
+| 2 | **Astro engine + tools** - calculations + tests, Kundli, Milan, Manglik, Panchang, Rashifal, PDFs | Reference-chart tests pass; PDFs correct in all 3 languages |
+| 3 | **Supabase + auth** - schema, RLS, email code + Google, Resend SMTP, client account | Login works; guest bookings attach by email |
+| 4 | **Booking + payments** - availability, holds, Razorpay test, webhook, emails, Google Calendar + Meet | End-to-end test booking with test card/UPI |
+| 5 | **Dashboard** - all modules, live preview, publish, access control | Siddhesh can run the business without touching code |
+| 6 | **Launch prep** - redirects, llms.txt, JSON-LD audit, performance, Razorpay live keys, domain | Go-live checklist complete |
 
 ## 16. Risks and mitigations
 

@@ -128,7 +128,7 @@ describe("content files", () => {
 describe("catalogs", () => {
   it("has text for every consultation in every language", () => {
     // The seed catalogs directly (not getServices), so combos published by Siddhesh
-    // in the dashboard — which legitimately add services — don't fail this check.
+    // in the dashboard - which legitimately add services - don't fail this check.
     const seedItems: Record<string, Record<string, { name?: string; summary?: string }>> = {
       en: servicesEn.items,
       hi: servicesHi.items,

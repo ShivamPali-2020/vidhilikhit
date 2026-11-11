@@ -18,7 +18,7 @@ comment on column public.profiles.welcomed_at is
 -- The website may change gender; welcomed_at only through the functions below.
 grant update (gender) on table public.profiles to authenticated;
 
--- Marks the signed-in person as welcomed and returns what the email needs —
+-- Marks the signed-in person as welcomed and returns what the email needs -
 -- once, and only after their email is proven. Returns no row otherwise.
 create or replace function public.claim_welcome()
 returns table (email text, full_name text, locale text, gender text)

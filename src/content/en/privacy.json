@@ -25,7 +25,7 @@
           "heading": "Information we collect",
           "list": [
             "Contact details you give us: name, phone number and email address.",
-            "Birth details — date, time and place of birth — and those of anyone you ask us to include, for example in match making.",
+            "Birth details - date, time and place of birth - and those of anyone you ask us to include, for example in match making.",
             "Your questions, and any documents you share, such as a floor plan for Vastu.",
             "Payment confirmations. Card and UPI details are handled by the payment provider; we never see or store them.",
             "If you create an account: your email address, the name, gender, phone and birth details you add to it, and kundlis you save.",
@@ -50,12 +50,12 @@
             "Depending on how you contact or book with us, your information may be processed by trusted providers, each only as needed to provide its service:"
           ],
           "list": [
-            "Cloudflare — hosting this website.",
-            "WhatsApp, email and phone — messages you send us.",
-            "Google — Google Meet sessions, the appointment calendar, and sign-in with Google if you choose it.",
-            "Supabase — your account, sign-in and secure storage of your details.",
-            "Razorpay and Cashfree Payments — online payments, when available.",
-            "Resend — sign-in codes, a one-time welcome email and, when available, booking emails."
+            "Cloudflare - hosting this website.",
+            "WhatsApp, email and phone - messages you send us.",
+            "Google - Google Meet sessions, the appointment calendar, and sign-in with Google if you choose it.",
+            "Supabase - your account, sign-in and secure storage of your details.",
+            "Razorpay and Cashfree Payments - online payments, when available.",
+            "Resend - sign-in codes, a one-time welcome email and, when available, booking emails."
           ]
         },
         {

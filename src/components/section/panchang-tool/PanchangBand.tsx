@@ -21,7 +21,7 @@ type Highlight = { icon: LucideIcon; label: string; value: string; detail: strin
 /**
  * The day at a glance, on a night-sky band: weekday, paksha and month; the
  * tithi and nakshatra in force at sunrise (with when they end), sunrise and
- * sunset; and the two times people look for most — Abhijit muhurta to use,
+ * sunset; and the two times people look for most - Abhijit muhurta to use,
  * Rahu Kaal to avoid. The full panchang follows below. In the page's first
  * HTML, so it doesn't fade in.
  */

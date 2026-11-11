@@ -1,11 +1,11 @@
 ---
 name: vidhilikhit-section-rashifal-wheel
-description: The homepage Rashifal wheel — twelve glyphs on a turning ring, today/tomorrow readings with meters and lucky colour, remembered rashi.
+description: The homepage Rashifal wheel - twelve glyphs on a turning ring, today/tomorrow readings with meters and lucky colour, remembered rashi.
 ---
 
 # Rashifal wheel (`rashifal-wheel`)
 
-Files: `src/components/section/rashifal-wheel/` — `RashifalWheel.tsx` (server: builds today's and tomorrow's readings), `RashifalWheelView.tsx` (client, via `.lazy.tsx`).
+Files: `src/components/section/rashifal-wheel/` - `RashifalWheel.tsx` (server: builds today's and tomorrow's readings), `RashifalWheelView.tsx` (client, via `.lazy.tsx`).
 
 ## Content
 

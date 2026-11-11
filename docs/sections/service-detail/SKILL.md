@@ -1,6 +1,6 @@
 ---
 name: vidhilikhit-section-service-detail
-description: The consultation page top — hero with price and length, description, sticky booking card with What you get and Keep ready, related consultations; built from the services catalog.
+description: The consultation page top - hero with price and length, description, sticky booking card with What you get and Keep ready, related consultations; built from the services catalog.
 ---
 
 # Consultation page (`service-detail`)

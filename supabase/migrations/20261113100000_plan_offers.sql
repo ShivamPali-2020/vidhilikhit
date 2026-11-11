@@ -2,7 +2,7 @@
 --
 -- `offers.applies_to` gains a fourth value, 'plans': such an offer is for
 -- subscription plans, not consultations. A `plans`-scope sale discounts a
--- plan's price on the website's plans band (a display discount — plans are
+-- plan's price on the website's plans band (a display discount - plans are
 -- still given by hand until online purchase is live). The other scopes
 -- ('all', 'singles', 'combos') never touch plans, and 'plans' never touches
 -- consultations (`coversService`/`coversPlan` in src/lib/offers/pricing.ts).

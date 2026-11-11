@@ -117,7 +117,7 @@ function ReviewCard({ review, serviceName, labels }: ReviewCardProps) {
  * Client stories, kept calm so they read as trustworthy: a plain grid of
  * cards (a swipeable row on phones), nothing that moves on its own, and one
  * invitation to share an experience (the review page). Only approved
- * reviews — never invented ones, ratings or counts.
+ * reviews - never invented ones, ratings or counts.
  */
 export async function Reviews({ id, content, variant, locale }: SectionProps<ReviewsContent>) {
   const dict = await getDictionary(locale);

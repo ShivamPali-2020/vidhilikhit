@@ -1,7 +1,7 @@
 /**
  * Saves report pages (A4-sized DOM nodes) as a PDF. Each page is drawn to an
  * image by the browser itself (`html-to-image`), so Hindi and Marathi text is
- * shaped exactly as on screen — PDF libraries break Devanagari conjuncts.
+ * shaped exactly as on screen - PDF libraries break Devanagari conjuncts.
  * Both libraries load only when someone actually downloads.
  */
 

@@ -7,7 +7,7 @@
  */
 import type { BookingPaidBy, BookingStatus, PaymentStatus } from "./database.ts";
 import type { OfferQuote, PublicOffer } from "./offers.ts";
-import type { ComboFormItem } from "./service.ts";
+import type { BookingAsks, ComboFormItem } from "./service.ts";
 import type { PlanLine, PlanValidity, PlanWords } from "./subscription.ts";
 
 /** Response of `GET /api/health`. */
@@ -129,7 +129,7 @@ export type LiveOffersResponse = { ok: true; offers: PublicOffer[] };
 /**
  * A plan as the website shows it publicly (`GET /api/plans`): only plans
  * Siddhesh marked "On the website" (shown, active, not archived). No payment
- * yet — clients enquire on WhatsApp and Siddhesh assigns it by hand.
+ * yet - clients enquire on WhatsApp and Siddhesh assigns it by hand.
  */
 export type PublicPlan = {
   id: string;
@@ -204,7 +204,7 @@ export type PaymentHealth = {
 
 /**
  * Response of `GET /api/admin/payments/health` (owners): every gateway pinged
- * now, and which one new orders use — so Siddhesh can see if the active
+ * now, and which one new orders use - so Siddhesh can see if the active
  * gateway is down and switch.
  */
 export type PaymentsHealthResponse = {
@@ -625,6 +625,8 @@ export type CreditAvailabilityResponse = {
   service: string;
   days: AvailabilityDay[];
   form?: ComboFormItem[];
+  /** The consultation's built-in form (null for a combo, which uses `form`), so a no-login dialog knows which fields to ask. */
+  asks?: BookingAsks | null;
   plans: CreditPlanSummary[];
 };
 

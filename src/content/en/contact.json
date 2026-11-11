@@ -52,7 +52,7 @@
         "submitLabel": "Continue in WhatsApp",
         "emailLabel": "Send by email instead",
         "template": "Namaste Siddhesh, I am {name}.\nTopic: {topic}\n\n{message}",
-        "note": "Nothing is stored on this website — your message is sent from your own WhatsApp or email."
+        "note": "Nothing is stored on this website - your message is sent from your own WhatsApp or email."
       }
     },
     "faq": {

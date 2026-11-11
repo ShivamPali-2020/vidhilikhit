@@ -25,7 +25,7 @@ export type AccountProfile = {
 
 /**
  * What this device remembers about the signed-in person, for small personal
- * touches (greeting, avatar, their rashi). A hint only — never used to decide
+ * touches (greeting, avatar, their rashi). A hint only - never used to decide
  * what anyone may see; the database does that.
  */
 export type Me = {

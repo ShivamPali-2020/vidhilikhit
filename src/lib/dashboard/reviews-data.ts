@@ -142,7 +142,7 @@ export const countPendingReviews = async (): Promise<number> => {
   return count ?? 0;
 };
 
-/** How many reviews changed since a time (null: ever) — changes the website shows only after a publish. */
+/** How many reviews changed since a time (null: ever) - changes the website shows only after a publish. */
 export const countReviewChangesSince = async (since: string | null): Promise<number> => {
   const supabase = await getSupabase();
   let query = supabase.from("reviews").select("id", { count: "exact", head: true }).neq("status", "pending");

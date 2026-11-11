@@ -266,7 +266,7 @@ export function SubscriptionDetail({ serviceNames }: { serviceNames: Record<stri
 
       <Panel title={d.history.title}>
         <ol className="space-y-3">
-          {events.length === 0 ? <li className="text-sm text-muted">—</li> : null}
+          {events.length === 0 ? <li className="text-sm text-muted">-</li> : null}
           {[...events].reverse().map((event) => (
             <li key={event.id} className="flex gap-3 text-sm">
               <span aria-hidden className="mt-1 size-2 shrink-0 rounded-full bg-accent-ink" />

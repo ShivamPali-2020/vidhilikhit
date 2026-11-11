@@ -2398,7 +2398,7 @@
       "someone": "an owner",
       "health": {
         "title": "Gateway status",
-        "text": "Ping each gateway now to see which are up — so you can switch if the one in use is down.",
+        "text": "Ping each gateway now to see which are up - so you can switch if the one in use is down.",
         "check": "Check now",
         "checking": "Checking…",
         "up": "Up",

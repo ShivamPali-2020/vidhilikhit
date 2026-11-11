@@ -1,6 +1,6 @@
 ---
 name: vidhilikhit-section-meet-siddhesh
-description: The Meet Siddhesh section — circular portrait in a turning gold mandala, 10+ years badge, lineage timeline, specialities; default and story variants.
+description: The Meet Siddhesh section - circular portrait in a turning gold mandala, 10+ years badge, lineage timeline, specialities; default and story variants.
 ---
 
 # Meet Siddhesh (`meet-siddhesh`)

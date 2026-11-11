@@ -17,7 +17,7 @@ import { remediesCatalogSchema, reviewsFileSchema, servicesCatalogSchema } from 
 
 /**
  * Reads the shared catalogs (consultations, remedies, reviews) for one
- * language. Used by Server Components only — the JSON for all languages is
+ * language. Used by Server Components only - the JSON for all languages is
  * imported here, so never import this module into a client component.
  *
  * Invalid or missing text throws, which fails the build. Consultations come

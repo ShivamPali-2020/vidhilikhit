@@ -13,10 +13,10 @@
         "monthly": "{rashi} Monthly Rashifal"
       },
       "metaTitles": {
-        "today": "{rashi} Rashifal Today — {western} Daily Horoscope",
-        "tomorrow": "{rashi} Rashifal Tomorrow — {western} Horoscope",
-        "weekly": "{rashi} Weekly Rashifal — {western} Horoscope This Week",
-        "monthly": "{rashi} Monthly Rashifal — {western} Horoscope This Month"
+        "today": "{rashi} Rashifal Today - {western} Daily Horoscope",
+        "tomorrow": "{rashi} Rashifal Tomorrow - {western} Horoscope",
+        "weekly": "{rashi} Weekly Rashifal - {western} Horoscope This Week",
+        "monthly": "{rashi} Monthly Rashifal - {western} Horoscope This Month"
       },
       "metaDescriptions": {
         "today": "Today's {rashi} ({western}) Rashifal: love, career, health and money, lucky colour and number, from the Moon's real transit.",

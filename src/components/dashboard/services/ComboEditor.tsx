@@ -531,7 +531,7 @@ export function ComboEditor({ previews, shareBase, servicesUrl }: { previews: Re
                     <div>
                       <span className={labelClass}>{e.price.worth}</span>
                       <p className="mt-1.5 flex h-12 items-center rounded-2xl border border-dashed border-accent-ink/40 bg-accent/[0.06] px-4 text-lg font-semibold tabular-nums text-fg">
-                        {worthInr ? formatInr(worthInr, "en") : "—"}
+                        {worthInr ? formatInr(worthInr, "en") : "-"}
                       </p>
                       <span className="mt-1.5 block text-xs text-muted">{e.price.partsWorth}</span>
                     </div>

@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "{service} — Vedic Astrology with Siddhesh",
+    "title": "{service} - Vedic Astrology with Siddhesh",
     "description": "A one-to-one Vedic astrology consultation with Siddhesh, online, in English, Hindi or Marathi."
   },
   "sections": {
@@ -42,11 +42,11 @@
       "items": [
         {
           "question": "What do I need for a consultation?",
-          "answer": "Your date, exact time and place of birth — a time from your birth certificate is best. Prasna Analysis needs no birth details, and for Vastu please keep your floor plan ready."
+          "answer": "Your date, exact time and place of birth - a time from your birth certificate is best. Prasna Analysis needs no birth details, and for Vastu please keep your floor plan ready."
         },
         {
           "question": "How are sessions held?",
-          "answer": "Online, one-to-one, on Google Meet — so you can consult from anywhere in India or abroad. Times are in Indian Standard Time (IST)."
+          "answer": "Online, one-to-one, on Google Meet - so you can consult from anywhere in India or abroad. Times are in Indian Standard Time (IST)."
         },
         {
           "question": "How do I pay?",
@@ -69,7 +69,7 @@
     "ask": {
       "eyebrow": "Ask the stars",
       "title": "Your question deserves a clear answer",
-      "subtitle": "Book a one-to-one consultation, or send Siddhesh a message on WhatsApp — in English, हिंदी or मराठी.",
+      "subtitle": "Book a one-to-one consultation, or send Siddhesh a message on WhatsApp - in English, हिंदी or मराठी.",
       "primaryCta": {
         "label": "Book a consultation",
         "href": "/services/"

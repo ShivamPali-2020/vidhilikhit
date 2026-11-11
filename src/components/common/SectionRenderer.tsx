@@ -14,7 +14,7 @@ type SectionRendererProps = {
  * Turns a page config into rendered sections: looks up each section type in the
  * registry, validates its content against that section's schema, and renders it.
  *
- * Invalid content throws, which fails the build — broken content never ships.
+ * Invalid content throws, which fails the build - broken content never ships.
  * Has no server-only code, so the dashboard can reuse it for live previews.
  */
 export function SectionRenderer({ sections, content, locale }: SectionRendererProps) {

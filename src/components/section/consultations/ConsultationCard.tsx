@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Check, ChevronDown, Clock, Layers, MessageCircle } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, Clock, Crown, Layers, MessageCircle } from "lucide-react";
 import { AnimatePresence, m } from "motion/react";
 import { useId, useState } from "react";
 import { ButtonLink } from "@/components/common/Button";
@@ -22,6 +22,9 @@ type ConsultationCardProps = {
   locale: Locale;
   /** A sale to show instead of the live one (the dashboard's offer preview); null shows none. */
   sale?: SaleView | null;
+  /** "Have a plan? Book free" — opens the no-login plan-credit dialog for this consultation (only where a plan can cover it). */
+  planTrigger?: string;
+  onBookWithPlan?: () => void;
 };
 
 /**
@@ -35,7 +38,7 @@ type ConsultationCardProps = {
  * save" (`HowYouSave`: its own saving and an offer on top), "What's
  * included", and Book only (no page of its own).
  */
-export function ConsultationCard({ card, labels, locale, sale }: ConsultationCardProps) {
+export function ConsultationCard({ card, labels, locale, sale, planTrigger, onBookWithPlan }: ConsultationCardProps) {
   const [open, setOpen] = useState(false);
   const listId = useId();
   const live = useSale(card.slug);
@@ -196,6 +199,16 @@ export function ConsultationCard({ card, labels, locale, sale }: ConsultationCar
           {card.bookHref.startsWith("/") ? <ArrowRight className="size-4" aria-hidden /> : null}
         </SaleBookLink>
       </div>
+      {planTrigger && onBookWithPlan ? (
+        <button
+          type="button"
+          onClick={onBookWithPlan}
+          className="mt-2 inline-flex items-center gap-1.5 self-start rounded-full px-1 text-xs font-semibold text-accent-ink underline-offset-2 transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          <Crown className="size-3.5" aria-hidden />
+          {planTrigger}
+        </button>
+      ) : null}
     </article>
   );
 

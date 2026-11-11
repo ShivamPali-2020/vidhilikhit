@@ -102,8 +102,8 @@ function Field({ label, value, onChange, invalid, hint, ...rest }: { label: stri
 }
 
 /**
- * Settings (`/dashboard/settings/`): how clients reach Siddhesh — phone,
- * WhatsApp, email, address and social profiles — saved as
+ * Settings (`/dashboard/settings/`): how clients reach Siddhesh - phone,
+ * WhatsApp, email, address and social profiles - saved as
  * a draft and shown on the website after Publish; the Google Calendar
  * connection; and a pointer to the Team page for booking emails.
  */

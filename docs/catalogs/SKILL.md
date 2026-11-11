@@ -1,6 +1,6 @@
 ---
 name: vidhilikhit-catalogs
-description: The shared catalogs on the Vidhilikhit site — consultations (services with prices and durations), remedies and client reviews. Where each fact lives, how pages read them, how WhatsApp booking links are built, and how to add or change an item.
+description: The shared catalogs on the Vidhilikhit site - consultations (services with prices and durations), remedies and client reviews. Where each fact lives, how pages read them, how WhatsApp booking links are built, and how to add or change an item.
 ---
 
 # Catalogs: consultations, remedies, reviews
@@ -9,9 +9,9 @@ Several pages show the same consultations, remedies and reviews, so they live in
 
 | Catalog | Language-independent facts | Words (per language) | Read with |
 |---|---|---|---|
-| Consultations | `src/config/services.config.ts` — slug, minutes, ₹ price, life areas, icon, `featured` | `src/content/<lang>/services.json` — name, summary, description, "What you get", "Keep ready", filter labels | `getServices(locale)`, `getService(locale, slug)`, `getServicesCatalog(locale)` |
-| Remedies | `src/config/remedies.config.ts` — id, related consultation | `src/content/<lang>/remedies.json` — name, tagline, description, practices | `getRemedies(locale)` |
-| Reviews | — | Approved in the dashboard (`public.reviews`), fetched before the build; until any are, `src/content/reviews.json` — the client's own words, in their language (`lang`) | `getReviews()` |
+| Consultations | `src/config/services.config.ts` - slug, minutes, ₹ price, life areas, icon, `featured` | `src/content/<lang>/services.json` - name, summary, description, "What you get", "Keep ready", filter labels | `getServices(locale)`, `getService(locale, slug)`, `getServicesCatalog(locale)` |
+| Remedies | `src/config/remedies.config.ts` - id, related consultation | `src/content/<lang>/remedies.json` - name, tagline, description, practices | `getRemedies(locale)` |
+| Reviews | - | Approved in the dashboard (`public.reviews`), fetched before the build; until any are, `src/content/reviews.json` - the client's own words, in their language (`lang`) | `getReviews()` |
 
 - Loaders: `src/lib/catalog/get-catalog.ts`; schemas: `src/lib/catalog/schemas.ts`; types: `src/types/catalog.ts`.
 - The loaders import every language's JSON, so call them **only from Server Components** (sections, pages, footer). Pass plain data to client components.
@@ -45,7 +45,7 @@ Siddhesh can add **his own questions to a single consultation**, asked after its
 - Feature `booking` **off** (now): a `wa.me` link to Siddhesh with a message naming the consultation, length and price (`ui.json` → `booking.whatsappMessage`, placeholders `{service}`, `{duration}`, `{price}`).
 - Feature `booking` **on** (Phase 4): `/book/<slug>/`.
 
-Prices: `formatInr()` (`src/lib/format.ts`) — `₹4,999`, Western digits in every language. Durations: `formatDuration()` — "25 min" / "25 मिनट" / "25 मिनिटे".
+Prices: `formatInr()` (`src/lib/format.ts`) - `₹4,999`, Western digits in every language. Durations: `formatDuration()` - "25 min" / "25 मिनट" / "25 मिनिटे".
 
 ## Common tasks
 
@@ -57,7 +57,7 @@ Prices: `formatInr()` (`src/lib/format.ts`) — `₹4,999`, Western digits in ev
 3. `npm test`. Its page `/services/<slug>/`, sitemap entry and footer link appear automatically.
 4. If it replaces an old Wix URL, add a 301 to `public/_redirects`.
 
-**Add a review**: in the dashboard (Reviews → Add a review, with the client's permission), then Publish. Before any review is managed there, they're appended to `src/content/reviews.json` with the client's permission (`id`, `name`, `text`, `lang`; optional `service` slug, `place`, and `highlight` — a phrase copied exactly from `text`). Replace the `sample-*` placeholders (`"sample": true`: badge on preview builds, left out of production) as real reviews arrive. Never invent or edit reviews to sound better. Reviews show in file order: the first six on the home and About pages, all of them on `/reviews/`.
+**Add a review**: in the dashboard (Reviews → Add a review, with the client's permission), then Publish. Before any review is managed there, they're appended to `src/content/reviews.json` with the client's permission (`id`, `name`, `text`, `lang`; optional `service` slug, `place`, and `highlight` - a phrase copied exactly from `text`). Replace the `sample-*` placeholders (`"sample": true`: badge on preview builds, left out of production) as real reviews arrive. Never invent or edit reviews to sound better. Reviews show in file order: the first six on the home and About pages, all of them on `/reviews/`.
 
 **Change a remedy's linked consultation**: edit `relatedService` in `remedies.config.ts`.
 

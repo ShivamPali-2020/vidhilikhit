@@ -1,6 +1,6 @@
 ---
 name: vidhilikhit-section-account
-description: The account page section — passwordless sign-in (email code or Google), then the client's bookings, saved kundlis and profile. Client-rendered, never indexed.
+description: The account page section - passwordless sign-in (email code or Google), then the client's bookings, saved kundlis and profile. Client-rendered, never indexed.
 ---
 
 # Account (`account`)
@@ -72,4 +72,4 @@ Also in `ui.json` → `tools.actions`: `saveToAccount`, `savingToAccount`, `save
 
 ## Personal touches (`Me`)
 
-`src/lib/account/me.ts` keeps a small note on the device — first name, initial, gender, Moon sign — written when the account loads or the profile is saved, and forgotten on sign-out. `useMe()` (`src/hooks/use-me.ts`) reads it without loading supabase-js, and only while a Supabase session is stored, so it vanishes on signing out anywhere. It is a hint for display, never for access. Used by: the header's initial, the menu sheet's greeting and "your rashi today", the home hero's greeting, the Rashifal wheel's starting rashi, the Rashifal grid's "Your rashi" badge, the "For you" card, and Kundli Milan's own side.
+`src/lib/account/me.ts` keeps a small note on the device - first name, initial, gender, Moon sign - written when the account loads or the profile is saved, and forgotten on sign-out. `useMe()` (`src/hooks/use-me.ts`) reads it without loading supabase-js, and only while a Supabase session is stored, so it vanishes on signing out anywhere. It is a hint for display, never for access. Used by: the header's initial, the menu sheet's greeting and "your rashi today", the home hero's greeting, the Rashifal wheel's starting rashi, the Rashifal grid's "Your rashi" badge, the "For you" card, and Kundli Milan's own side.

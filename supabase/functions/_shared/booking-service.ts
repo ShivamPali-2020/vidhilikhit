@@ -234,7 +234,7 @@ const formOfBooking = (booking: BookingRow, live: ServiceConfig | undefined): Pi
 /**
  * Everything a booking goes through, shared by the routes: open times, the
  * client's request and payment being authorised (held), the owner confirming
- * (charged, Google Calendar event with Meet) — at the asked time or another —
+ * (charged, Google Calendar event with Meet) - at the asked time or another -
  * declining or rescheduling, the client cancelling (refund under the policy),
  * refunds settling, and the scheduled sweep.
  *
@@ -1209,7 +1209,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
      * The plans shown on the website (docs/subscriptions/SKILL.md → Public
      * plans): only ones Siddhesh marked "On the website" that are active and
      * not archived, in his order, with each plan's Worth at today's prices.
-     * Public — no payment is involved; clients enquire on WhatsApp.
+     * Public - no payment is involved; clients enquire on WhatsApp.
      */
     publicPlans: async (): Promise<PublicPlan[]> => {
       const rows = await db.select<{ id: string; name: unknown; description: unknown; ribbon: unknown; price_paise: number; validity_count: number; validity_unit: string; lines: unknown }>(
@@ -1371,6 +1371,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
         service: slug,
         days,
         form: service.combo?.form ?? service.questions ?? [],
+        asks: service.combo ? null : service.asks,
         plans: covering.map((item) => ({
           subscriptionId: item.id,
           name: planWordsIn(item.plan?.name, item.locale),
@@ -1388,7 +1389,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
      * that time (`pickCredit`); the database checks it again and locks the
      * plan (`check_subscription_credit()`). Works whatever the booking mode.
      */
-    bookWithCredit: async (input: CreditBookingRequest, visitor: { id: string; email: string }): Promise<FreeRequestResponse> => {
+    bookWithCredit: async (input: CreditBookingRequest, visitor: { id: string | null; email: string }): Promise<FreeRequestResponse> => {
       const service = await serviceOf(input.service);
       if (!service) throw new BookingProblem(404, "unknown_service", "No such consultation.");
       const email = visitor.email.trim().toLowerCase();
@@ -2159,8 +2160,8 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
     /**
      * An owner corrects a client's contact details on every booking of theirs
      * (name, WhatsApp number, the language of their emails). A new email moves
-     * the bookings to it — into that email's account if it has one, else they
-     * wait for it to sign in — and the team's notes, their marketing
+     * the bookings to it - into that email's account if it has one, else they
+     * wait for it to sign in - and the team's notes, their marketing
      * subscription, tags and Loyal with them. Each booking's
      * history notes it; nobody is emailed.
      */

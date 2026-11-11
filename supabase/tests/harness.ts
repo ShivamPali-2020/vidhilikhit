@@ -12,7 +12,7 @@ import { pg_trgm } from "@electric-sql/pglite/contrib/pg_trgm";
  * and `service_role` roles, `auth.users`, `auth.uid()` (read from the request's
  * JWT `sub`, as Supabase does), Storage's buckets and objects (with
  * `storage.foldername()`), Realtime's `send()` and `messages`, and Supabase's default grants, which give the
- * API roles everything on new tables — so the tests also prove the migrations
+ * API roles everything on new tables - so the tests also prove the migrations
  * take those grants back. `pg_trgm` is loaded as on Supabase (the search indexes).
  */
 

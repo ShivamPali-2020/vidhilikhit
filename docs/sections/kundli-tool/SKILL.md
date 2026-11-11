@@ -1,11 +1,11 @@
 ---
 name: vidhilikhit-section-kundli-tool
-description: The free Janam Kundli tool — form, results (charts, planets, dasha, Manglik), share link and PDF.
+description: The free Janam Kundli tool - form, results (charts, planets, dasha, Manglik), share link and PDF.
 ---
 
 # Kundli tool (`kundli-tool`)
 
-Files: `src/components/section/kundli-tool/` — `KundliToolSection.tsx` (server: loads names and labels), `KundliTool.tsx` (client, via `.lazy.tsx`), `KundliBand.tsx` (headline), `KundliResults.tsx`, `KundliReport.tsx` (two A4 pages).
+Files: `src/components/section/kundli-tool/` - `KundliToolSection.tsx` (server: loads names and labels), `KundliTool.tsx` (client, via `.lazy.tsx`), `KundliBand.tsx` (headline), `KundliResults.tsx`, `KundliReport.tsx` (two A4 pages).
 
 ## Content
 

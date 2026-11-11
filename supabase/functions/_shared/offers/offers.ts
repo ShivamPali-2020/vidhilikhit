@@ -151,7 +151,7 @@ export const createOffers = (db: Db, deps: { now: () => number }) => {
     /**
      * The best public sale on each plan now (docs/offers/SKILL.md → Plans):
      * `plans`-scope sales for everyone that are running, the one taking most
-     * off each plan. For the website's plans band (a display discount — plans
+     * off each plan. For the website's plans band (a display discount - plans
      * are still given by hand). Keyed by plan id; plans with no sale are left out.
      */
     planSales: async (plans: { id: string; pricePaise: number }[]): Promise<Record<string, { label: string; offPaise: number }>> => {

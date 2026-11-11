@@ -1,6 +1,6 @@
 ---
 name: vidhilikhit-i18n
-description: Languages on the Vidhilikhit site (English, Hindi, Marathi) — URL structure, root redirect, language switcher, dictionaries, content parity test, Devanagari fonts, and how to add text or a language.
+description: Languages on the Vidhilikhit site (English, Hindi, Marathi) - URL structure, root redirect, language switcher, dictionaries, content parity test, Devanagari fonts, and how to add text or a language.
 ---
 
 # Languages (i18n)

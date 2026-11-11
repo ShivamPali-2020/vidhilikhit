@@ -182,7 +182,29 @@
     "whatsappMessage": "Namaste Siddhesh, I would like to book the {service} consultation ({duration}, {price}). Please let me know the available times.",
     "whatsappOffer": "Namaste Siddhesh, I would like to book the {service} consultation ({duration}) with the {offer}: {price} instead of {was}. Please let me know the available times.",
     "general": "Namaste Siddhesh, I would like to ask about a consultation.",
-    "whatsappChecklist": "Details to send: {fields}."
+    "whatsappChecklist": "Details to send: {fields}.",
+    "planCredit": {
+      "trigger": "Have a plan? Book free",
+      "title": "Book free with your plan",
+      "intro": "Enter the email your plan is on — no sign-in needed.",
+      "email": "Email",
+      "name": "Your name",
+      "check": "Find my plan",
+      "checking": "Checking…",
+      "none": "No plan on that email covers this consultation. You can still book it the usual way.",
+      "covered": "Covered by your {plan} — pick a time, no payment.",
+      "time": "Choose a time",
+      "details": "Your details",
+      "phone": "Phone (WhatsApp)",
+      "noTimes": "No open times just now. Please check again, or message Siddhesh.",
+      "send": "Send request",
+      "sending": "Sending…",
+      "booked": "Request sent — Siddhesh will confirm your time.",
+      "viewBooking": "See your request",
+      "error": "That didn't work. Please try again.",
+      "usedUp": "This plan's credits are used up.",
+      "close": "Close"
+    }
   },
   "reviews": {
     "sample": "Sample",
@@ -529,7 +551,7 @@
     "enquire": "Enquire on WhatsApp",
     "enquiry": "Hello Siddhesh, I'd like the {plan} plan ({price}). Please tell me how to subscribe.",
     "bandTitle": "Subscription plans",
-    "bandText": "Credits for several consultations, for a set time — book without paying each time.",
+    "bandText": "Credits for several consultations, for a set time - book without paying each time.",
     "pageTitle": "Subscription plans",
     "pageSubtitle": "Credits for several consultations over a set time. Enquire on WhatsApp and Siddhesh will set you up.",
     "empty": "No plans just now. Message Siddhesh on WhatsApp and he'll suggest one."

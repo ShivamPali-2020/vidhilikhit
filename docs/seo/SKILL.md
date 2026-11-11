@@ -1,13 +1,13 @@
 ---
 name: vidhilikhit-seo
-description: SEO and AI-agent readiness for Vidhilikhit — page metadata, canonical and hreflang, robots and sitemap, preview noindex, structured data (JSON-LD) and llms.txt plans. Use when adding pages or changing metadata.
+description: SEO and AI-agent readiness for Vidhilikhit - page metadata, canonical and hreflang, robots and sitemap, preview noindex, structured data (JSON-LD) and llms.txt plans. Use when adding pages or changing metadata.
 ---
 
 # SEO and AI agents
 
 ## In place (Phase 0)
 
-- **Pre-rendered HTML** for every page in all three languages — content is readable without JavaScript.
+- **Pre-rendered HTML** for every page in all three languages - content is readable without JavaScript.
 - **Metadata** (`src/lib/seo/metadata.ts`):
   - `buildSiteMetadata(locale, tagline)` in the language layout: `metadataBase`, title template `%s · Vidhilikhit`, robots, Open Graph site name/locale.
   - `buildPageMetadata(locale, path, meta)` in each page: title, description, canonical, `hreflang` for en/hi/mr + `x-default`, Open Graph URL.
@@ -38,13 +38,13 @@ description: SEO and AI-agent readiness for Vidhilikhit — page metadata, canon
 ## Brand search (2026-10-25)
 
 - Home page: `meta.fullTitle` ("Vidhilikhit by Nakshatra Astrology · Vedic Astrologer Siddhesh, Pusad"; Devanagari + Latin brand in hi/mr) replaces the "%s · Vidhilikhit" template, and the description starts with the brand. The hero's brand pill puts "Vidhilikhit by Nakshatra Astrology" in the visible text.
-- `WebSite` and `ProfessionalService` JSON-LD carry `alternateName` from `siteConfig.alternateNames` (Vidhilikhit by Nakshatra Astrology, विधिलिखित, Vidhi Likhit, Nakshatra Astrology Pusad) — Google reads `WebSite` `name`/`alternateName` for the site name in results.
+- `WebSite` and `ProfessionalService` JSON-LD carry `alternateName` from `siteConfig.alternateNames` (Vidhilikhit by Nakshatra Astrology, विधिलिखित, Vidhi Likhit, Nakshatra Astrology Pusad) - Google reads `WebSite` `name`/`alternateName` for the site name in results.
 - `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` / `NEXT_PUBLIC_BING_SITE_VERIFICATION` (optional) output the Search Console / Bing Webmaster ownership meta tags.
 - Why "Vidhilikhit" doesn't find the site today: vidhilikhit.in still serves the old Wix site, whose title is "Astrologer Near Me | Nakshatra Astrological Services" (no brand) and whose description points to vidhilikhit.com. The new site is on the workers.dev preview, which is `noindex` on purpose. Rankings move only after launch on the real domain (see the go-live checklist in `docs/deployment/SKILL.md`). Off-site: a Google Business Profile named "Vidhilikhit by Nakshatra Astrology" (Pusad) and social profiles linking to the site, then added to `siteConfig.social` (`sameAs`).
 
 ## Planned
 
-- **`/llms.txt` + `/llms-full.txt`** (Phase 6): generated from config — services, prices, booking steps, policies.
+- **`/llms.txt` + `/llms-full.txt`** (Phase 6): generated from config - services, prices, booking steps, policies.
 - Per-page share images (Phase 6), if useful.
 - Daily rebuild (00:05 IST, Supabase cron → Cloudflare deploy hook, Phase 3/4) so the Rashifal and Panchang HTML stay current for search engines; until then visitors still see today's readings (recalculated in the browser).
 - At launch: turn off Cloudflare's default AI-crawler block; set `NEXT_PUBLIC_SITE_ENV=production`.
