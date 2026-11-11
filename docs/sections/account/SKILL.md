@@ -36,11 +36,11 @@ Page `/account/` (`src/app/[lang]/account/page.tsx`, `noindex`, not in the sitem
   - `kundlis` (title, empty state + CTA, open, remove);
   - `profile` (field labels, `gender` + `genders` + `genderHint`, birth-details heading and note, save states).
 
-Also in `ui.json` → `tools.actions`: `saveToAccount`, `savingToAccount`, `savedToAccount`, `saveToAccountError`. The Kundli tool's button uses them.
+Also in `ui.json` → `tools.save`: the Kundli tool's **Keep your kundli** card (`common/astro/SaveKundliCard.tsx`) - title, text, CTA, reassurance, saved state, My-kundlis and booking links. It saves to `saved_kundlis`, and for a signed-out visitor it is also the entry point into creating an account (see `docs/sections/kundli-tool/SKILL.md`).
 
 ## Behaviour
 
-- **Rendering:** the server renders a "checking" state. The session is known only in the browser, so the rest is client-side. supabase-js downloads only on this page, or when "Save to my account" is pressed.
+- **Rendering:** the server renders a "checking" state. The session is known only in the browser, so the rest is client-side. supabase-js downloads only on this page, or when the Kundli tool's "Save my kundli" card is tapped.
 - **Signed out:** heading, benefits and the form card. On phones the form comes right after the heading.
   - The email is checked roughly before asking Supabase.
   - The code goes in one field (`inputMode="numeric"`, `autocomplete="one-time-code"`), which phones can fill from the email. It submits itself at 6 digits.

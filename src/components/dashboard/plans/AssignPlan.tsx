@@ -136,7 +136,7 @@ export function AssignPlan({ prices, previews }: { prices: Record<string, number
   if (!datesOk) missing.push(a.missingItems.dates);
   if (kind === "outside" && !(amountPaise >= 0)) missing.push(a.missingItems.amount);
 
-  // Already running the same plan (still active at the chosen start) — block it; a renewal starting later is fine.
+  // Already running the same plan (still active at the chosen start) - block it; a renewal starting later is fine.
   const startAt = Date.parse(startDate || istToday());
   const clash = plan ? activeSubs.find((row) => row.planId === plan.id && Date.parse(row.endsAt) > startAt) : undefined;
   const otherActive = plan ? activeSubs.filter((row) => row.planId !== plan.id).length : activeSubs.length;

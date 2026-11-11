@@ -22,7 +22,7 @@ type ConsultationCardProps = {
   locale: Locale;
   /** A sale to show instead of the live one (the dashboard's offer preview); null shows none. */
   sale?: SaleView | null;
-  /** "Have a plan? Book free" — opens the no-login plan-credit dialog for this consultation (only where a plan can cover it). */
+  /** "Have a plan? Book free" - opens the no-login plan-credit dialog for this consultation (only where a plan can cover it). */
   planTrigger?: string;
   onBookWithPlan?: () => void;
 };

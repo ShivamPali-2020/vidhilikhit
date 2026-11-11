@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { LineBalance } from "@/types";
 import { creditsLeft, creditWindowEnd, daysLeft, lineBalance, pickCredit, subscriptionState, type CreditSource } from "./credits";
-import { cleanPlanLines, cleanSnapshot, cleanValidity, lastDayOf, planEndsAt, planWordsIn, planWorthPaise, totalCredits } from "./plans";
+import { cleanPlanLines, cleanSnapshot, cleanValidity, lastDayOf, planEndsAt, planWordsIn, planWorth, planWorthPaise, totalCredits } from "./plans";
 
 const line = (id: string, services: string[], left: number, total = left): LineBalance => ({ id, services, total, adjusted: 0, waiting: 0, used: total - left, left });
 
@@ -64,6 +64,16 @@ describe("a plan's Worth", () => {
 
   it("is null when nothing can be priced", () => {
     expect(planWorthPaise([{ id: "l1", services: ["gone"], credits: 2 }], prices)).toBeNull();
+  });
+
+  it("planWorth prefers Siddhesh's typed Worth, and falls back to today's prices", () => {
+    const lines = [{ id: "l1", services: ["birth-chart"], credits: 2 }];
+    // A typed override (even 0) wins over the suggestion.
+    expect(planWorth(499_900, lines, prices)).toBe(499_900);
+    expect(planWorth(0, lines, prices)).toBe(0);
+    // No override: the suggestion from today's prices.
+    expect(planWorth(null, lines, prices)).toBe(2 * 329_900);
+    expect(planWorth(undefined, [{ id: "l1", services: ["gone"], credits: 2 }], prices)).toBeNull();
   });
 });
 

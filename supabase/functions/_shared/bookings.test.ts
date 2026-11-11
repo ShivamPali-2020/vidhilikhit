@@ -1920,6 +1920,13 @@ describe("plans and credits", () => {
     expect(plans[0]?.offer).toBeNull();
   });
 
+  it("GET /plans uses Siddhesh's typed Worth over today's prices when he set one", async () => {
+    world.tables.subscription_plans![0]!.worth_paise = 1_499_900;
+    const { plans } = (await (await app.request("/api/plans")).json()) as PublicPlansResponse;
+    // The typed Worth wins; the suggestion (819,700) is ignored.
+    expect(plans[0]?.worthPaise).toBe(1_499_900);
+  });
+
   it("GET /plans shows a plans-scope sale on each plan (a display discount)", async () => {
     world.tables.offers!.push({
       id: crypto.randomUUID(),

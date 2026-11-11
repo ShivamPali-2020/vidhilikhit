@@ -142,7 +142,7 @@
         },
         "credit": {
           "title": "Covered by your {plan}",
-          "note": "One credit from your plan will be used — there's nothing to pay.",
+          "note": "One credit from your plan will be used - there's nothing to pay.",
           "points": [
             "It's covered by your {plan}: one credit is used, with nothing to pay.",
             "Siddhesh confirms within 24 hours. If this time doesn't suit him, he'll get in touch to agree another.",

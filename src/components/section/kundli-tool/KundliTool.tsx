@@ -6,7 +6,7 @@ import type { ToolLabels } from "@/components/common/astro/kundli-view";
 import { ReportSheet } from "@/components/common/astro/report/ReportPage";
 import { usePdfDownload } from "@/components/common/astro/report/use-pdf-download";
 import { SavedDetailsBar } from "@/components/common/astro/SavedDetailsBar";
-import { SaveToAccount } from "@/components/common/astro/SaveToAccount";
+import { SaveKundliCard } from "@/components/common/astro/SaveKundliCard";
 import { ToolActions } from "@/components/common/astro/ToolActions";
 import { ToolCaution } from "@/components/common/astro/ToolCaution";
 import { ToolFormCard } from "@/components/common/astro/ToolFormCard";
@@ -92,20 +92,19 @@ export function KundliTool({ content, names, labels, locale }: KundliToolProps) 
                 download(`vidhilikhit-kundli-${fileSlug(result.kundli.birth.name)}.pdf`, title(result.kundli.birth.name))
               }
               onEdit={editDetails}
-              extra={
-                isFeatureOn("account") ? (
-                  // Keyed by the chart, so a new calculation shows the button fresh.
-                  <SaveToAccount
-                    key={`${result.kundli.birth.date}-${result.kundli.birth.time}-${result.kundli.birth.place.name}`}
-                    birth={result.kundli.birth}
-                    label={result.kundli.birth.name.trim() || formatLongDate(result.kundli.birth.date, locale)}
-                    labels={labels.actions}
-                    locale={locale}
-                  />
-                ) : null
-              }
             />
           </div>
+          {isFeatureOn("account") ? (
+            // The focus-pulling save card, right under the chart. Keyed by the chart, so a new calculation shows it fresh.
+            <SaveKundliCard
+              key={`${result.kundli.birth.date}-${result.kundli.birth.time}-${result.kundli.birth.place.name}`}
+              birth={result.kundli.birth}
+              label={result.kundli.birth.name.trim() || formatLongDate(result.kundli.birth.date, locale)}
+              labels={labels.save}
+              book={{ label: content.cta.label, href: content.cta.href }}
+              locale={locale}
+            />
+          ) : null}
           <KundliBand kundli={result.kundli} names={names} labels={labels} locale={locale} now={result.at} />
           <ToolCaution
             labels={labels.caution}

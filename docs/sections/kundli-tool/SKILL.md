@@ -33,6 +33,7 @@ All other labels: `ui.json` → `tools` (form, actions, kundli, manglik, pdf).
   7. Vimshottari dasha accordion (running period open, colour dots).
   8. Manglik summary and the booking card.
 - Download PDF renders `KundliReport` off screen and saves it; Share uses the share sheet or copies the link.
-- "Save to my account" (`common/astro/SaveToAccount.tsx`, behind the `account` flag):
-  - signed in: saves the chart to `saved_kundlis`;
-  - signed out: goes to `/account/?next=` this chart and comes back after sign-in.
+- **Keep your kundli** card (`common/astro/SaveKundliCard.tsx`, behind the `account` flag): an elevated, benefit-led card rendered right under the chart (not a toolbar button) to pull focus to saving - the account is just how the chart gets kept, so it sells the save, not the sign-up. A gentle shimmer on the CTA is dropped under `prefers-reduced-motion`.
+  - signed in: saves the chart to `saved_kundlis`, then shows a "saved" state with a link to My kundlis and a soft nudge to book a reading (`content.cta`);
+  - signed out: goes to `/account/?next=` this chart (Google or a one-time email code - this is also where the account is created) and comes back after sign-in, ready to tap again.
+  - Copy lives in `ui.json` → `tools.save` (all three languages). supabase-js loads only on tap.

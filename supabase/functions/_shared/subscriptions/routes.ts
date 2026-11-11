@@ -26,7 +26,7 @@ const publicBookBody = bookBody.extend({ email: z.string().trim().min(3).max(200
  * WhatsApp booking never stops them.
  * - Signed in (their verified email): `GET /subscriptions/availability?service=<slug>`
  *   and `POST /subscriptions/book`.
- * - **Public, no sign-in** (identified by the email they type — anyone who
+ * - **Public, no sign-in** (identified by the email they type - anyone who
  *   knows a subscriber's email can use the credit; Siddhesh still approves
  *   every request): `GET /subscriptions/covered?service=<slug>&email=<email>`
  *   and `POST /subscriptions/book-by-email`. For booking a free consultation
