@@ -212,7 +212,9 @@
     "readMore": "अधिक वाचा",
     "showLess": "कमी दाखवा",
     "featured": "विशेष कहाणी",
-    "count": "{count} खऱ्या ग्राहकांच्या कहाण्या"
+    "count": "{count} खऱ्या ग्राहकांच्या कहाण्या",
+    "showMore": "अजून {count} पहा",
+    "showing": "{total} पैकी {shown} दाखवत आहे"
   },
   "remedies": {
     "reveal": "जाणून घ्या",

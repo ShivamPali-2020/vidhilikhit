@@ -197,7 +197,7 @@ export function OfferEditor({ cards, cardLabels }: { cards: ConsultationCardData
   useEffect(() => {
     if (id === undefined) return;
     let active = true;
-    Promise.all([id ? loadOffer(id) : Promise.resolve(null), id ? loadOfferUses() : Promise.resolve(new Map<string, OfferUse>()), loadClientTypes(), loadLoyalCount(), loadOffers()]).then(
+    Promise.all([id ? loadOffer(id) : Promise.resolve(null), id ? loadOfferUses([id]) : Promise.resolve(new Map<string, OfferUse>()), loadClientTypes(), loadLoyalCount(), loadOffers()]).then(
       ([offer, uses, types, loyal, offers]) => {
         if (!active) return;
         if (id && !offer) return setLoad({ status: "missing" });

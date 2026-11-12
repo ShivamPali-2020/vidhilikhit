@@ -773,6 +773,23 @@ export type Database = {
         Returns: (Pick<ClientSubscriptionRow, "id" | "email" | "contact_name" | "starts_at" | "ends_at" | "status" | "source" | "paid_by" | "created_at"> & { plan_name: string; total: number })[];
       };
       dashboard_subscription_counts: { Args: Record<string, never>; Returns: { active: number; ending: number; ended: number }[] };
+      dashboard_reviews: {
+        Args: { p_tab?: string; p_query?: string | null; p_limit?: number; p_offset?: number };
+        Returns: (Omit<ReviewRow, "highlight" | "updated_by"> & { total: number })[];
+      };
+      dashboard_review_counts: { Args: Record<string, never>; Returns: { pending: number; approved: number; hidden: number }[] };
+      move_approved_review: { Args: { p_id: string; p_by: number }; Returns: boolean };
+      offer_usage_for: { Args: { p_ids: string[] }; Returns: { offer_id: string; uses: number; discount_paise: number; paid_paise: number }[] };
+      dashboard_offers: {
+        Args: { p_tab?: string; p_query?: string | null; p_limit?: number; p_offset?: number };
+        Returns: (OfferRow & { uses: number; discount_paise: number; paid_paise: number; total: number })[];
+      };
+      dashboard_offer_counts: { Args: Record<string, never>; Returns: { live: number; scheduled: number; ended: number }[] };
+      dashboard_campaigns: {
+        Args: { p_status?: string; p_query?: string | null; p_limit?: number; p_offset?: number };
+        Returns: (Omit<EmailCampaignRow, "created_by" | "updated_by" | "body" | "attachments"> & { total: number })[];
+      };
+      dashboard_campaign_counts: { Args: Record<string, never>; Returns: { total: number; draft: number; scheduled: number; sent: number; cancelled: number }[] };
     };
     Enums: { booking_status: BookingStatus; payment_status: PaymentStatus };
     CompositeTypes: { [_ in never]: never };

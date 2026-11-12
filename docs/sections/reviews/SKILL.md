@@ -5,7 +5,7 @@ description: The reviews section - real client reviews only (approved in the das
 
 # Reviews (`reviews`)
 
-Files: `src/components/section/reviews/` (`Reviews.tsx`, a Server Component - no client JavaScript). Reviews are the ones approved in the dashboard (fetched before the build), or `src/content/reviews.json` until any are (`docs/catalogs/SKILL.md`).
+Files: `src/components/section/reviews/` (`Reviews.tsx` Server Component, `ReviewCard.tsx`, and `ReviewsWall.tsx` for progressive reveal on `wall`). Reviews are the ones approved in the dashboard (fetched before the build), or `src/content/reviews.json` until any are (`docs/catalogs/SKILL.md`).
 
 ## Content
 
@@ -13,7 +13,7 @@ Files: `src/components/section/reviews/` (`Reviews.tsx`, a Server Component - no
 
 Variants (same layout, different number of reviews):
 - `showcase` (home, About): a featured story plus the next **6** reviews and the "Read all reviews" link (`SHOWCASE_LIMIT` = 7).
-- `wall` (`/reviews/`): every review.
+- `wall` (`/reviews/`): every review, revealed progressively by `ReviewsWall` (**12** in the initial SSR/SSG wall + **12** per "Show N more" click via `ui.json` → `reviews.showMore` / `showing`).
 
 ## Layout
 

@@ -876,6 +876,11 @@ export const dashboardSchema = z.object({
     new: text,
     creating: text,
     empty: text,
+    search: text,
+    /** "{query}". */
+    noMatch: text,
+    filterEmpty: text,
+    filters: z.object({ all: text, draft: text, scheduled: text, sent: text, cancelled: text }),
     kinds: z.object({ offer: text, greeting: text, newsletter: text, blog: text, update: text }),
     statuses: z.object({ draft: text, scheduled: text, sending: text, sent: text, cancelled: text }),
     untitled: text,
@@ -1101,6 +1106,10 @@ export const dashboardSchema = z.object({
     new: text,
     loading: text,
     empty: text,
+    search: text,
+    /** "{query}". */
+    noMatch: text,
+    tabEmpty: text,
     tabs: z.object({ live: text, scheduled: text, ended: text }),
     statuses: z.object({ live: text, scheduled: text, paused: text, ended: text, usedUp: text, archived: text }),
     kinds: z.object({ sale: text, code: text }),
@@ -1655,6 +1664,9 @@ export const dashboardSchema = z.object({
     title: text,
     text: text,
     loading: text,
+    search: text,
+    /** "{query}". */
+    noMatch: text,
     tabs: z.object({ pending: text, approved: text, hidden: text }),
     empty: z.object({ pending: text, approved: text, hidden: text }),
     share: z.object({ title: text, text: text, copy: text, copied: text, whatsapp: text, message: text }),

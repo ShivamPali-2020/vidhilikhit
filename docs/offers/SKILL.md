@@ -73,7 +73,7 @@ When it's less than the order asked, `payments.amount_paise` becomes what was ch
 
 ## Dashboard (owners)
 
-**Offers** (`/dashboard/offers/`, under Bookings after Campaigns): Running (paused too), Coming up, Ended (used up and archived too); each with its discount, consultations, who, until when, uses ("3 of 50 used") and money ("₹1,500 off · ₹8,397 paid"), added up by the database (`offer_usage()`).
+**Offers** (`/dashboard/offers/`, under Bookings after Campaigns): Running (paused too), Coming up, Ended (used up and archived too), searched and paged on the server via `dashboard_offers()` and `dashboard_offer_counts()`; each row comes with its discount, consultations, who, until when, uses ("3 of 50 used") and money ("₹1,500 off · ₹8,397 paid"), added up per offer by the database (single-offer editor usage uses `offer_usage_for()`).
 
 **One offer** (`/dashboard/offer/?id=…`, `?new=1`): name; Sale or Code (Make one: from the name, e.g. "DIWALIOFFER-7K2Q"); percentage (optional cap) or amount, with every consultation's new price ("Free" when it reaches ₹0); every consultation or some; who; start and optional end (India time); limits; the banner (everyone only); Paused. Beside it: the website's own card with the sale, the link to share (Copy, WhatsApp) for codes, and how it did. A used offer is **ended and archived** (its code is free again); an unused one deleted. Saved with the save bar. A note warns when another sale overlaps (the bigger applies) and about gateways' own offers.
 

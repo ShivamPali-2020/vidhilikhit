@@ -212,7 +212,9 @@
     "readMore": "Read more",
     "showLess": "Show less",
     "featured": "Featured story",
-    "count": "{count} stories from real clients"
+    "count": "{count} stories from real clients",
+    "showMore": "Show {count} more",
+    "showing": "Showing {shown} of {total}"
   },
   "remedies": {
     "reveal": "Discover",

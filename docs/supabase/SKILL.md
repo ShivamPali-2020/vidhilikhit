@@ -130,6 +130,9 @@ Supabase's API returns at most **1,000 rows per request** (`max_rows` in `supaba
 - **The database pages, searches, filters, sorts and adds up**, and returns one page (50 rows) with its totals:
   - `dashboard_bookings(tab, query, limit, offset)`: a tab in its order, or a search through every tab, with `total` for the page numbers. `dashboard_booking_counts()` gives each tab's count.
   - `dashboard_clients(query, sort, answer, type, limit, offset)`: everyone who booked, with sessions, paid (owners), Loyal, tags and their email answer (owners), and `total`. A search looks through every booking of theirs.
+  - `dashboard_reviews(tab, query, limit, offset)`, `dashboard_review_counts()`, and `move_approved_review(id, by)` (`20261116090000_dashboard_list_pagination.sql`): admins only (`is_admin()`), ordered by position on `approved` and newest first elsewhere, with atomic cross-page reordering.
+  - `dashboard_offers(tab, query, limit, offset)`, `dashboard_offer_counts()`, and `offer_usage_for(ids)` (`20261116090000_dashboard_list_pagination.sql`): owners only, with usage totals computed per row so the Offers page never loads unbounded history.
+  - `dashboard_campaigns(status, query, limit, offset)` and `dashboard_campaign_counts()` (`20261116090000_dashboard_list_pagination.sql`): owners only, newest first with status filter and counts; list rows leave out the (possibly large) `body` and `attachments`, which `loadCampaign()` fetches when a campaign is opened.
   - `dashboard_people(…)` and `dashboard_people_emails(…)`: who can be picked for a campaign, an offer or a tag; owners only.
   - `campaign_audience_summary(…)`: the editor's counts. `campaign_sends_page(…)` and `campaign_send_counts(…)`: a campaign's recipients and their counts. `subscribers_page(…)`: subscribers.
   - `offer_usage()`, `loyal_count()` and `client_tag_sizes()`: totals.
@@ -140,10 +143,11 @@ Supabase's API returns at most **1,000 rows per request** (`max_rows` in `supaba
 - **Every dashboard function checks the caller** (`is_admin()`, or `is_owner()` where it touches emails or money) and gives the team no money or email answers, as the tables' own rules do. They are `security definer`, because a search touches columns the team can't read.
 - **Search**: `pg_trgm` trigram indexes make "contains" searches fast at any size:
   - bookings: `booking_search_text(…)`, covering name, email, reference, our offer, the gateway's offer and code, and the phone's digits;
-  - subscribers: email and name.
+  - reviews: `review_search_text(…)`, covering name, text, town, email, social handle and consultation slug;
+  - offers (name and code), campaigns (subject and kind), subscribers (email and name).
   - What's typed is matched literally (`contains_pattern()`). A phone typed with spaces or dashes matches its digits (`digits_pattern()`).
-- **Small lists** (campaigns, offers, reviews, tags) are read in full, 1,000 at a time (`readAll()` in `src/lib/dashboard/paging.ts`).
-- **Add a list?** Give it a paged function like these, never a plain `select` of a whole table. Add it to `supabase/tests/lists-at-scale.test.ts`, which seeds more than 1,000 of everything.
+- **Small lists** (client tags) are read in full (`readAll()` in `src/lib/dashboard/paging.ts`).
+- **Add a list?** Give it a paged function like these, never a plain `select` of a whole table. Test in `supabase/tests/lists-at-scale.test.ts` or `supabase/tests/dashboard-list-pagination.test.ts`.
 
 ## Sign-in (website)
 

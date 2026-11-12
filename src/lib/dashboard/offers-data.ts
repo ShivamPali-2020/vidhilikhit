@@ -1,6 +1,6 @@
 import { getSupabase } from "@/lib/supabase/client";
-import { readAll } from "./paging";
-import type { Offer, OfferAppliesTo, OfferAudience, OfferKind, OfferRow } from "@/types";
+import { PAGE_SIZE, readAll, totalOf } from "./paging";
+import type { ListPage, Offer, OfferAppliesTo, OfferAudience, OfferKind, OfferRow } from "@/types";
 
 /**
  * Offers' reads and writes (docs/offers/SKILL.md), straight to Supabase under
@@ -146,10 +146,50 @@ export const deleteOffer = async (id: string): Promise<boolean> => {
 /** How an offer did: bookings that used it (held times and requests that didn't go ahead aren't counted), what it took off and what they paid. */
 export type OfferUse = { uses: number; discountPaise: number; paidPaise: number };
 
-/** Each offer's uses so far, by offer id, added up by the database (`offer_usage()`, owners). */
-export const loadOfferUses = async (): Promise<Map<string, OfferUse>> => {
+/** Dashboard tabs for offers. */
+export type OfferTab = "live" | "scheduled" | "ended";
+
+/** Per-tab counts for offers, computed by the database. */
+export type OfferCounts = Record<OfferTab, number>;
+
+/** An offer together with its aggregate usage from bookings. */
+export type DashboardOffer = { offer: Offer; use: OfferUse };
+
+/** One page of offers for a tab and search, with per-tab counts and bounded usage totals from the database. */
+export const loadOffersPage = async (
+  tab: OfferTab,
+  query = "",
+  offset = 0,
+  limit = PAGE_SIZE,
+): Promise<ListPage<DashboardOffer> & { counts: OfferCounts }> => {
   const supabase = await getSupabase();
-  const { data, error } = await supabase.rpc("offer_usage");
+  const [{ data, error }, countsResult] = await Promise.all([
+    supabase.rpc("dashboard_offers", { p_tab: tab, p_query: query.trim() || null, p_limit: limit, p_offset: offset }),
+    supabase.rpc("dashboard_offer_counts"),
+  ]);
+  if (error) throw error;
+  if (countsResult.error) throw countsResult.error;
+  const rows = data ?? [];
+  const rawCounts = countsResult.data?.[0];
+  return {
+    rows: rows.map((row) => ({
+      offer: offerFrom(row),
+      use: { uses: Number(row.uses), discountPaise: Number(row.discount_paise), paidPaise: Number(row.paid_paise) },
+    })),
+    total: totalOf(rows),
+    counts: {
+      live: Number(rawCounts?.live ?? 0),
+      scheduled: Number(rawCounts?.scheduled ?? 0),
+      ended: Number(rawCounts?.ended ?? 0),
+    },
+  };
+};
+
+/** Each offer's uses so far, by offer id (scoped to `ids` when given; `offer_usage_for()` / `offer_usage()`, owners). */
+export const loadOfferUses = async (ids?: string[]): Promise<Map<string, OfferUse>> => {
+  if (ids && ids.length === 0) return new Map();
+  const supabase = await getSupabase();
+  const { data, error } = ids ? await supabase.rpc("offer_usage_for", { p_ids: ids }) : await supabase.rpc("offer_usage");
   if (error) throw error;
   return new Map((data ?? []).map((row) => [row.offer_id, { uses: Number(row.uses), discountPaise: Number(row.discount_paise), paidPaise: Number(row.paid_paise) }]));
 };

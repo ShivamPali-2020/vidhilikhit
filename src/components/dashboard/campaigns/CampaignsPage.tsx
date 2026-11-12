@@ -6,19 +6,23 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/common/Button";
 import { useDebounced } from "@/hooks/use-debounced";
-import { createCampaign, loadCampaigns, loadSubscribersPage, setSubscription } from "@/lib/dashboard/marketing-data";
+import { createCampaign, loadCampaignsPage, loadSubscribersPage, setSubscription, type CampaignCounts, type CampaignStatusFilter } from "@/lib/dashboard/marketing-data";
 import { fillTemplate, formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
 import type { Campaign, Subscriber } from "@/types";
 import type { DashboardContent } from "../dashboard.schema";
 import { useDashboard } from "../DashboardShell";
 import { IST } from "../parts";
-import { PageHeader, Panel, Switch } from "../ui/controls";
+import { ChoiceChips, PageHeader, Panel, Switch } from "../ui/controls";
 import { LoadMore } from "../ui/LoadMore";
+import { Pager, usePaging } from "../ui/Pager";
 import { useToast } from "../ui/Toaster";
 
-type Load = { status: "loading" } | { status: "error" } | { status: "ready"; campaigns: Campaign[] };
+type Load =
+  | { key: string; status: "error" }
+  | { key: string; status: "ready"; rows: Campaign[]; total: number; counts: CampaignCounts };
 type Labels = DashboardContent["campaigns"];
+const STATUS_FILTERS: readonly CampaignStatusFilter[] = ["all", "draft", "scheduled", "sent", "cancelled"];
 
 const STATUS_CLASS: Record<Campaign["status"], string> = {
   draft: "bg-subtle text-muted",
@@ -162,20 +166,28 @@ export function CampaignsPage() {
   const c = content.campaigns;
   const router = useRouter();
   const toast = useToast();
-  const [load, setLoad] = useState<Load>({ status: "loading" });
+  const [load, setLoad] = useState<Load | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [creating, setCreating] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<CampaignStatusFilter>("all");
+  const [query, setQuery] = useState("");
+  const search = useDebounced(query.trim());
+  const paging = usePaging("campaigns");
+  const key = [statusFilter, search, paging.page, paging.size, attempt].join("|");
 
   useEffect(() => {
     let active = true;
-    loadCampaigns().then(
-      (campaigns) => active && setLoad({ status: "ready", campaigns }),
-      () => active && setLoad({ status: "error" }),
+    loadCampaignsPage(statusFilter, search, paging.offset, paging.size).then(
+      (page) => active && setLoad({ key, status: "ready", rows: page.rows, total: page.total, counts: page.counts }),
+      () => active && setLoad({ key, status: "error" }),
     );
     return () => {
       active = false;
     };
-  }, [attempt]);
+  }, [key, statusFilter, search, paging.offset, paging.size]);
+
+  const current = load?.key === key ? load : null;
+  const shown = load?.status === "ready" ? load : null;
 
   const create = async () => {
     setCreating(true);
@@ -200,11 +212,11 @@ export function CampaignsPage() {
         }
       />
 
-      {load.status === "loading" ? (
+      {!shown && current?.status !== "error" ? (
         <p role="status" className="py-16 text-center text-muted">
           {c.loading}
         </p>
-      ) : load.status === "error" ? (
+      ) : current?.status === "error" ? (
         <div role="alert" className="rounded-3xl border border-border bg-surface p-6 text-center">
           <p className="text-fg">{content.gate.error}</p>
           <Button variant="secondary" className="mt-4" onClick={() => setAttempt((count) => count + 1)}>
@@ -215,40 +227,79 @@ export function CampaignsPage() {
       ) : (
         <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
           <div className="space-y-3">
-            {load.campaigns.length === 0 ? (
+            {shown && shown.counts.all === 0 && !search ? (
               <p className="rounded-3xl border border-dashed border-border px-5 py-12 text-center text-muted">{c.empty}</p>
             ) : (
-              <ul className="divide-y divide-border overflow-hidden rounded-3xl border border-border bg-surface">
-                {load.campaigns.map((campaign) => (
-                  <li key={campaign.id}>
-                    <Link
-                      href={`/dashboard/campaign/?id=${campaign.id}`}
-                      className="group flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-subtle/60 focus-visible:bg-subtle focus-visible:outline-none sm:px-5"
-                    >
-                      <span className="grid size-11 shrink-0 place-items-center rounded-full bg-brand-indigo text-brand-gold" aria-hidden>
-                        <Megaphone className="size-5" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="flex flex-wrap items-center gap-2">
-                          <span className={cn("min-w-0 truncate font-semibold", campaign.subject.trim() ? "text-fg" : "italic text-muted")}>{campaign.subject.trim() || c.untitled}</span>
-                          <CampaignStatus status={campaign.status} labels={c} />
-                        </span>
-                        <span className="block truncate text-sm text-muted">
-                          {c.kinds[campaign.kind]} · {whenLine(campaign, c)}
-                        </span>
-                        {campaign.status === "sent" || campaign.status === "sending" || campaign.status === "cancelled" ? (
-                          <span className="mt-1 block text-xs tabular-nums text-muted">
-                            {c.stats.recipients} {campaign.recipients} · {c.stats.sent} {campaign.sent}
-                            {campaign.failed > 0 ? ` · ${c.stats.failed} ${campaign.failed}` : ""}
-                            {campaign.unsubscribed > 0 ? ` · ${c.stats.unsubscribed} ${campaign.unsubscribed}` : ""}
-                          </span>
-                        ) : null}
-                      </span>
-                      <ChevronRight className="size-4 shrink-0 text-muted transition-transform group-hover:translate-x-0.5" aria-hidden />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+              <>
+                <div className="flex flex-col gap-3 rounded-3xl border border-border/85 bg-surface p-3.5 shadow-[0_1px_2px_rgb(var(--c-fg)/0.04)] sm:p-4">
+                  <label className="relative block">
+                    <span className="sr-only">{c.search}</span>
+                    <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
+                    <input
+                      type="search"
+                      value={query}
+                      onChange={(event) => {
+                        setQuery(event.target.value);
+                        if (paging.page !== 1) paging.reset();
+                      }}
+                      placeholder={c.search}
+                      className="h-11 w-full rounded-full border border-border bg-bg pl-10 pr-4 text-base text-fg placeholder:text-muted/70 focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent/40 sm:text-sm"
+                    />
+                  </label>
+                  <ChoiceChips
+                    label={c.title}
+                    value={statusFilter}
+                    onChange={(next) => {
+                      setStatusFilter(next);
+                      if (paging.page !== 1) paging.reset();
+                    }}
+                    choices={STATUS_FILTERS.map((value) => ({
+                      value,
+                      label: shown ? `${c.filters[value]} (${shown.counts[value]})` : c.filters[value],
+                    }))}
+                  />
+                </div>
+                {!shown || shown.rows.length === 0 ? (
+                  <p className="rounded-3xl border border-dashed border-border px-5 py-12 text-center text-muted">
+                    {search ? fillTemplate(c.noMatch, { query: search }) : c.filterEmpty}
+                  </p>
+                ) : (
+                  <div aria-busy={!current} className={cn("transition-opacity", !current && "opacity-60")}>
+                    <ul className="divide-y divide-border overflow-hidden rounded-3xl border border-border bg-surface">
+                      {shown.rows.map((campaign) => (
+                        <li key={campaign.id}>
+                          <Link
+                            href={`/dashboard/campaign/?id=${campaign.id}`}
+                            className="group flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-subtle/60 focus-visible:bg-subtle focus-visible:outline-none sm:px-5"
+                          >
+                            <span className="grid size-11 shrink-0 place-items-center rounded-full bg-brand-indigo text-brand-gold" aria-hidden>
+                              <Megaphone className="size-5" />
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="flex flex-wrap items-center gap-2">
+                                <span className={cn("min-w-0 truncate font-semibold", campaign.subject.trim() ? "text-fg" : "italic text-muted")}>{campaign.subject.trim() || c.untitled}</span>
+                                <CampaignStatus status={campaign.status} labels={c} />
+                              </span>
+                              <span className="block truncate text-sm text-muted">
+                                {c.kinds[campaign.kind]} · {whenLine(campaign, c)}
+                              </span>
+                              {campaign.status === "sent" || campaign.status === "sending" || campaign.status === "cancelled" ? (
+                                <span className="mt-1 block text-xs tabular-nums text-muted">
+                                  {c.stats.recipients} {campaign.recipients} · {c.stats.sent} {campaign.sent}
+                                  {campaign.failed > 0 ? ` · ${c.stats.failed} ${campaign.failed}` : ""}
+                                  {campaign.unsubscribed > 0 ? ` · ${c.stats.unsubscribed} ${campaign.unsubscribed}` : ""}
+                                </span>
+                              ) : null}
+                            </span>
+                            <ChevronRight className="size-4 shrink-0 text-muted transition-transform group-hover:translate-x-0.5" aria-hidden />
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                    <Pager page={paging.page} size={paging.size} total={shown.total} onPage={paging.setPage} onSize={paging.setSize} className="mt-4" />
+                  </div>
+                )}
+              </>
             )}
             <p className="px-1 text-xs text-muted">{c.limit}</p>
           </div>

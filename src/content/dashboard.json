@@ -1086,6 +1086,16 @@
     "new": "New campaign",
     "creating": "Opening…",
     "empty": "No campaigns yet. Write your first one.",
+    "search": "Search campaigns",
+    "noMatch": "No campaigns match “{query}”.",
+    "filterEmpty": "No campaigns in this view.",
+    "filters": {
+      "all": "All",
+      "draft": "Drafts",
+      "scheduled": "Scheduled",
+      "sent": "Sent",
+      "cancelled": "Stopped"
+    },
     "kinds": {
       "offer": "Offer",
       "greeting": "Festival greeting",
@@ -1374,6 +1384,9 @@
     "new": "New offer",
     "loading": "Loading offers…",
     "empty": "No offers yet. A Diwali sale, a code for a campaign, a free session for family: make one here.",
+    "search": "Search offers or codes",
+    "noMatch": "No offers match “{query}”.",
+    "tabEmpty": "No offers here.",
     "tabs": {
       "live": "Running",
       "scheduled": "Coming up",
@@ -2245,6 +2258,8 @@
     "title": "Reviews",
     "text": "What clients say, in their own words. New ones wait here until you approve them; approved ones show on the website after you publish.",
     "loading": "Loading reviews…",
+    "search": "Search reviews",
+    "noMatch": "No reviews match “{query}”.",
     "tabs": {
       "pending": "Waiting",
       "approved": "On the website",

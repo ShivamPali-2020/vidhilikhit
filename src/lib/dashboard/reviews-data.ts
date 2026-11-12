@@ -1,6 +1,6 @@
 import { getSupabase } from "@/lib/supabase/client";
-import { readAll } from "./paging";
-import type { DashboardReview, ReviewStatus } from "@/types";
+import { PAGE_SIZE, totalOf } from "./paging";
+import type { DashboardReview, ListPage, ReviewStatus } from "@/types";
 
 /**
  * The Reviews page's reads and writes, straight to Supabase (admins only,
@@ -51,15 +51,46 @@ const reviewFrom = (row: Row): DashboardReview => ({
   updatedAt: row.updated_at,
 });
 
+/** Reviews waiting, shown on the website, or hidden (dashboard tab counts). */
+export type ReviewCounts = Record<ReviewStatus, number>;
+
 /** Approved reviews in website order: by position, then newest approved first. */
 export const websiteOrder = (a: DashboardReview, b: DashboardReview): number =>
   (a.position ?? Number.MAX_SAFE_INTEGER) - (b.position ?? Number.MAX_SAFE_INTEGER) || (b.approvedAt ?? "").localeCompare(a.approvedAt ?? "");
 
-/** Every review (newest first; the page sorts each tab). */
-export const loadReviews = async (): Promise<DashboardReview[]> => {
+/** One page of reviews for a tab and search, with per-tab counts from the database. */
+export const loadReviewsPage = async (
+  tab: ReviewStatus,
+  query = "",
+  offset = 0,
+  limit = PAGE_SIZE,
+): Promise<ListPage<DashboardReview> & { counts: ReviewCounts }> => {
   const supabase = await getSupabase();
-  const rows = await readAll((from, to) => supabase.from("reviews").select(COLUMNS).order("created_at", { ascending: false }).order("id").range(from, to));
-  return rows.map(reviewFrom);
+  const [{ data, error }, countsResult] = await Promise.all([
+    supabase.rpc("dashboard_reviews", { p_tab: tab, p_query: query.trim() || null, p_limit: limit, p_offset: offset }),
+    supabase.rpc("dashboard_review_counts"),
+  ]);
+  if (error) throw error;
+  if (countsResult.error) throw countsResult.error;
+  const rows = (data ?? []) as (Row & { total: number })[];
+  const rawCounts = countsResult.data?.[0];
+  return {
+    rows: rows.map(reviewFrom),
+    total: totalOf(rows),
+    counts: {
+      pending: Number(rawCounts?.pending ?? 0),
+      approved: Number(rawCounts?.approved ?? 0),
+      hidden: Number(rawCounts?.hidden ?? 0),
+    },
+  };
+};
+
+/** Moves an approved review up (-1) or down (+1) in website order, across any page. */
+export const moveApprovedReview = async (id: string, by: -1 | 1): Promise<boolean> => {
+  const supabase = await getSupabase();
+  const { data, error } = await supabase.rpc("move_approved_review", { p_id: id, p_by: by });
+  if (error) throw error;
+  return Boolean(data);
 };
 
 /** The fields the team may change. */
@@ -87,14 +118,6 @@ export const updateReview = async (id: string, change: ReviewChange): Promise<Da
   const { data, error } = await supabase.from("reviews").update(rowChange(change)).eq("id", id).select(COLUMNS).single();
   if (error) throw error;
   return reviewFrom(data);
-};
-
-/** Saves the website order of the approved reviews (their positions, 0 first). */
-export const saveOrder = async (ids: string[]): Promise<void> => {
-  const supabase = await getSupabase();
-  const results = await Promise.all(ids.map((id, position) => supabase.from("reviews").update({ position }).eq("id", id)));
-  const failed = results.find((result) => result.error);
-  if (failed?.error) throw failed.error;
 };
 
 /** A review a client sent another way (WhatsApp, Google), added with their permission; or ones from the old site. */
