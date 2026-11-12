@@ -109,13 +109,32 @@ export function DashboardHome({ serviceNames }: { serviceNames: Record<string, s
       : [];
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-3xl font-semibold text-fg">{firstName ? fillTemplate(h.greeting, { name: firstName }) : h.greetingNoName}</h1>
-        <Link href="/dashboard/booking/new/" className={buttonClasses({ variant: "secondary" })}>
-          <Plus className="size-4" aria-hidden />
-          {content.bookings.new}
-        </Link>
+    <div className="space-y-6 lg:flex lg:h-[calc(100dvh-9rem)] lg:flex-col lg:overflow-hidden">
+      <div className="space-y-6 lg:shrink-0">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="font-display text-3xl font-semibold text-fg">{firstName ? fillTemplate(h.greeting, { name: firstName }) : h.greetingNoName}</h1>
+          <Link href="/dashboard/booking/new/" className={buttonClasses({ variant: "secondary" })}>
+            <Plus className="size-4" aria-hidden />
+            {content.bookings.new}
+          </Link>
+        </div>
+        {load.status === "ready" ? (
+          <div className="grid grid-cols-3 gap-3">
+            {stats.map((stat) => (
+              <Link
+                key={stat.label}
+                href={stat.href}
+                className={cn(
+                  "rounded-3xl border p-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+                  stat.highlight ? "border-accent-ink/40 bg-accent/10 hover:bg-accent/15" : "border-border bg-surface hover:border-accent-ink/40",
+                )}
+              >
+                <span className="block font-display text-3xl font-semibold tabular-nums text-fg">{stat.value}</span>
+                <span className="mt-1 block text-xs font-medium text-muted sm:text-sm">{stat.label}</span>
+              </Link>
+            ))}
+          </div>
+        ) : null}
       </div>
 
       {load.status === "loading" ? (
@@ -135,26 +154,10 @@ export function DashboardHome({ serviceNames }: { serviceNames: Record<string, s
 
       {load.status === "ready" ? (
         <>
-          <div className="grid grid-cols-3 gap-3">
-            {stats.map((stat) => (
-              <Link
-                key={stat.label}
-                href={stat.href}
-                className={cn(
-                  "rounded-3xl border p-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
-                  stat.highlight ? "border-accent-ink/40 bg-accent/10 hover:bg-accent/15" : "border-border bg-surface hover:border-accent-ink/40",
-                )}
-              >
-                <span className="block font-display text-3xl font-semibold tabular-nums text-fg">{stat.value}</span>
-                <span className="mt-1 block text-xs font-medium text-muted sm:text-sm">{stat.label}</span>
-              </Link>
-            ))}
-          </div>
-
           {notice ? <Notice text={notice.text} error={notice.error} /> : null}
 
-          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-            <section id="requests" aria-labelledby="requests-title" className="scroll-mt-32">
+          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:min-h-0 lg:flex-1 lg:items-stretch lg:overflow-hidden">
+            <section id="requests" aria-labelledby="requests-title" className="scroll-mt-32 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
               <h2 id="requests-title" className="flex items-center gap-2 font-display text-xl font-semibold text-fg">
                 <Inbox className="size-5 text-accent-ink" aria-hidden />
                 {h.requests.title}
@@ -178,7 +181,7 @@ export function DashboardHome({ serviceNames }: { serviceNames: Record<string, s
               )}
             </section>
 
-            <div className="space-y-6">
+            <div className="space-y-6 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
               {load.links.length > 0 ? (
                 <section aria-labelledby="links-title" className="rounded-3xl border border-accent-ink/30 bg-accent/[0.06] p-5">
                   <h2 id="links-title" className="flex items-center gap-2 font-display text-xl font-semibold text-fg">

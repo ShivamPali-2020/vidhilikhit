@@ -137,7 +137,7 @@ export function SettingsPage() {
   }, [attempt]);
 
   const header = (
-    <header>
+    <header className="lg:shrink-0">
       <h1 className="font-display text-3xl font-semibold text-fg">{t.title}</h1>
       <p className="mt-1 max-w-2xl text-muted">{t.text}</p>
     </header>
@@ -193,10 +193,10 @@ export function SettingsPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 lg:flex lg:h-[calc(100dvh-9rem)] lg:flex-col lg:overflow-hidden">
       {header}
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-        <div className="space-y-6">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:min-h-0 lg:flex-1 lg:items-stretch lg:overflow-hidden">
+        <div className="space-y-6 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
           <Panel title={t.business}>
             <div className="grid gap-5 sm:grid-cols-2">
               <div className="min-w-0">
@@ -323,7 +323,7 @@ export function SettingsPage() {
           </Panel>
         </div>
 
-        <div className="space-y-6 lg:sticky lg:top-8">
+        <div className="space-y-6 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
           <HowClientsBook />
           <GatewayHealth />
           <CalendarCard />
