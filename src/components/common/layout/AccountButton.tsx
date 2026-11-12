@@ -35,7 +35,7 @@ export function AccountButton({ locale, dict, className }: AccountButtonProps) {
       title={label}
       aria-current={pathname.startsWith(localizedHref(locale, "/account/")) ? "page" : undefined}
       className={cn(
-        "inline-flex size-10 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-subtle hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent aria-[current=page]:text-accent-ink",
+        "inline-flex size-9 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-subtle hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent aria-[current=page]:text-accent-ink sm:size-10",
         className,
       )}
     >

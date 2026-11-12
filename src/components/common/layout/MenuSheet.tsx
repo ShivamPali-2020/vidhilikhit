@@ -267,7 +267,7 @@ export function MenuSheet({ locale, dict, tools, extras, cta, rashiNames, trigge
             <InstallApp labels={dict.app} look="row" className="mt-3 border border-border bg-surface" />
           </div>
 
-          <div className="flex shrink-0 items-center justify-between gap-3 border-t border-border px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
             <ul aria-label={dict.language.label} className="flex gap-1 rounded-full bg-subtle p-1">
               {i18nConfig.locales.map((option) => (
                 <li key={option}>
@@ -279,7 +279,7 @@ export function MenuSheet({ locale, dict, tools, extras, cta, rashiNames, trigge
                     aria-current={option === locale ? "true" : undefined}
                     onClick={() => rememberLocale(option)}
                     className={cn(
-                      "inline-flex h-9 items-center rounded-full px-3 text-sm font-medium transition-colors",
+                      "inline-flex h-8 items-center rounded-full px-2.5 text-xs font-medium transition-colors sm:h-9 sm:px-3 sm:text-sm",
                       option === locale ? "bg-surface text-fg shadow-sm" : "text-muted hover:text-fg",
                     )}
                   >
@@ -288,7 +288,7 @@ export function MenuSheet({ locale, dict, tools, extras, cta, rashiNames, trigge
                 </li>
               ))}
             </ul>
-            <ThemeToggle labels={dict.theme} />
+            <ThemeToggle labels={dict.theme} look="segmented" />
           </div>
         </div>
       </dialog>

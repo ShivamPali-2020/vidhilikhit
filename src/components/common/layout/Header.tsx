@@ -99,7 +99,10 @@ export function Header({ locale, dict, rashiNames }: HeaderProps) {
 
         <div className="flex items-center gap-1 sm:gap-2">
           <LanguageSwitcher locale={locale} label={dict.language.label} />
-          <ThemeToggle labels={dict.theme} className="hidden sm:inline-flex" />
+          <ThemeToggle
+            labels={dict.theme}
+            className="border border-border/60 bg-surface/65 backdrop-blur-sm sm:border-transparent sm:bg-transparent sm:backdrop-blur-none"
+          />
           {isFeatureOn("account") ? <AccountButton locale={locale} dict={dict} /> : null}
           {cta ? (
             <ButtonLink href={cta.href} locale={locale} size="md" className="ml-1 hidden whitespace-nowrap sm:inline-flex">

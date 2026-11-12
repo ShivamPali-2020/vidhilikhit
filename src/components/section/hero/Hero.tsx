@@ -61,7 +61,7 @@ export async function Hero({ id, content, locale }: SectionProps<HeroContent>) {
 
   return (
     // Clip sideways only, so a date picker opened in the card can hang below the section.
-    <section id={id} className="relative isolate flex min-h-[88svh] items-center overflow-x-clip pb-20 pt-28 md:pb-24 md:pt-32">
+    <section id={id} className="relative isolate flex min-h-[84svh] items-center overflow-x-clip pb-14 pt-24 sm:min-h-[88svh] sm:pb-20 sm:pt-28 md:pb-24 md:pt-32">
       <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
         {/* Dawn glow from the top, and two slow aurora clouds (indigo left, gold right). */}
         <div className="absolute inset-0 bg-[radial-gradient(70%_55%_at_50%_0%,rgb(var(--c-accent)/0.2),transparent_70%)]" />
@@ -72,26 +72,26 @@ export async function Hero({ id, content, locale }: SectionProps<HeroContent>) {
         <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-b from-transparent to-bg" />
       </div>
 
-      <Container className="grid items-center gap-14 lg:grid-cols-[1.08fr_0.92fr] lg:gap-8">
+      <Container className="grid items-center gap-9 sm:gap-12 lg:grid-cols-[1.08fr_0.92fr] lg:gap-8">
         <div className="flex flex-col items-center text-center lg:items-start lg:text-left">
           {eyebrow ? (
-            <p className="inline-flex items-center gap-2.5 rounded-full border border-accent-ink/20 bg-surface/70 py-1.5 pl-1.5 pr-4 text-sm font-medium text-fg shadow-[0_8px_24px_-16px_rgb(var(--c-primary)/0.5)] backdrop-blur motion-safe:animate-rise">
-              <span className="grid size-7 place-items-center rounded-full bg-brand-indigo">
-                <Logo variant="mark" markClassName="text-brand-gold" className="size-5" />
+            <p className="inline-flex items-center gap-2 rounded-full border border-accent-ink/20 bg-surface/75 py-1 pl-1 pr-3.5 text-xs font-medium text-fg shadow-[0_8px_24px_-16px_rgb(var(--c-primary)/0.5)] backdrop-blur motion-safe:animate-rise sm:gap-2.5 sm:py-1.5 sm:pl-1.5 sm:pr-4 sm:text-sm">
+              <span className="grid size-6 place-items-center rounded-full bg-brand-indigo sm:size-7">
+                <Logo variant="mark" markClassName="text-brand-gold" className="size-4 sm:size-5" />
               </span>
               <HeroGreeting eyebrow={eyebrow} greeting={greeting} />
             </p>
           ) : null}
 
-          <h1 className="mt-7 max-w-3xl text-balance font-display text-[2.6rem] font-bold leading-[1.08] tracking-tight text-fg motion-safe:animate-settle motion-safe:[animation-delay:90ms] sm:text-6xl lg:text-[4.1rem]">
+          <h1 className="mt-5 max-w-3xl text-balance font-display text-[2.25rem] font-bold leading-[1.1] tracking-tight text-fg motion-safe:animate-settle motion-safe:[animation-delay:90ms] sm:mt-7 sm:text-6xl sm:leading-[1.08] lg:text-[4.1rem]">
             <HeroTitle title={title} highlight={titleHighlight} />
           </h1>
 
-          <p className="mt-6 max-w-xl text-pretty text-lg leading-relaxed text-muted motion-safe:animate-rise motion-safe:[animation-delay:180ms]">
+          <p className="mt-4 max-w-xl text-pretty text-base leading-relaxed text-muted motion-safe:animate-rise motion-safe:[animation-delay:180ms] sm:mt-6 sm:text-lg">
             {subtitle}
           </p>
 
-          <div className="mt-9 flex w-full flex-col items-stretch gap-3 motion-safe:animate-rise motion-safe:[animation-delay:270ms] sm:w-auto sm:flex-row sm:items-center">
+          <div className="mt-6 flex w-full flex-col items-stretch gap-2.5 motion-safe:animate-rise motion-safe:[animation-delay:270ms] sm:mt-9 sm:w-auto sm:flex-row sm:items-center sm:gap-3">
             <ButtonLink href={primaryCta.href} locale={locale} size="lg" className="group">
               {primaryCta.label}
               <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
@@ -107,14 +107,14 @@ export async function Hero({ id, content, locale }: SectionProps<HeroContent>) {
           {stats.length > 0 ? (
             <dl
               className={cn(
-                "mt-12 grid w-full max-w-xl grid-cols-2 gap-px overflow-hidden rounded-3xl border border-border/80 bg-border/80 shadow-[0_20px_50px_-35px_rgb(var(--c-primary)/0.5)] motion-safe:animate-rise motion-safe:[animation-delay:360ms]",
+                "mt-7 grid w-full max-w-xl grid-cols-2 gap-px overflow-hidden rounded-2xl border border-border/80 bg-border/80 shadow-[0_20px_50px_-35px_rgb(var(--c-primary)/0.5)] motion-safe:animate-rise motion-safe:[animation-delay:360ms] sm:mt-12 sm:rounded-3xl",
                 stats.length > 2 && "sm:grid-cols-4",
               )}
             >
               {stats.map((stat) => (
-                <div key={stat.label} className="flex flex-col-reverse justify-end gap-1 bg-surface/80 px-4 py-4 backdrop-blur">
-                  <dt className="text-xs leading-snug text-muted">{stat.label}</dt>
-                  <dd className="font-display text-2xl font-bold tracking-tight text-fg">{stat.value}</dd>
+                <div key={stat.label} className="flex flex-col-reverse justify-end gap-0.5 bg-surface/80 px-3 py-3 backdrop-blur sm:gap-1 sm:px-4 sm:py-4">
+                  <dt className="text-[11px] leading-snug text-muted sm:text-xs">{stat.label}</dt>
+                  <dd className="font-display text-xl font-bold tracking-tight text-fg sm:text-2xl">{stat.value}</dd>
                 </div>
               ))}
             </dl>
@@ -124,7 +124,7 @@ export async function Hero({ id, content, locale }: SectionProps<HeroContent>) {
             <HeroApp
               content={app}
               labels={dict.app}
-              className={cn(stats.length > 0 ? "mt-4" : "mt-10", "motion-safe:animate-rise motion-safe:[animation-delay:450ms]")}
+              className={cn(stats.length > 0 ? "mt-4" : "mt-8 sm:mt-10", "motion-safe:animate-rise motion-safe:[animation-delay:450ms]")}
             />
           ) : null}
         </div>
@@ -139,6 +139,19 @@ export async function Hero({ id, content, locale }: SectionProps<HeroContent>) {
           />
           {card && dict ? (
             <div className="relative mx-auto max-w-md">
+              {card.badges.length > 0 ? (
+                <ul className="mb-3 flex flex-wrap justify-center gap-2 sm:hidden">
+                  {card.badges.map((badge, index) => (
+                    <li
+                      key={badge}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-surface/90 px-3 py-1.5 text-xs font-medium text-fg shadow-sm backdrop-blur"
+                    >
+                      <span className={cn("size-2 rounded-full", index === 0 ? "bg-graha-budh" : "bg-graha-surya")} />
+                      {badge}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
               {card.badges.map((badge, index) => (
                 <p
                   key={badge}
