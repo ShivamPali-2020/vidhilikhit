@@ -3,7 +3,7 @@
 import { Award, Sparkles, Star } from "lucide-react";
 import { useEffect, useState } from "react";
 import { loadMyBadges, loadMySubscriptions } from "@/lib/account/account-data";
-import { BADGE_CLASS, earnedBadges, nextBadge, type BadgeSetting, type ClientStanding, type EarnedBadge } from "@/lib/clients/badges";
+import { BADGE_CLASS, earnedBadges, nextBadge, type BadgeColor, type BadgeSetting, type ClientStanding, type EarnedBadge } from "@/lib/clients/badges";
 import { sessionHeld } from "@/lib/clients/loyalty";
 import { fillTemplate, formatMonthYearOf } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
@@ -11,14 +11,26 @@ import type { AccountBooking, AccountContent, ClientSubscription, Locale, PlanWo
 
 type Labels = AccountContent["account"]["journey"];
 
+export type AccountJourneyData = {
+  settings: BadgeSetting[];
+  tags: { name: PlanWords; color: BadgeColor }[];
+  plans: ClientSubscription[];
+};
+
 const MONTH = 30 * 86_400_000;
 
 /** A client's standing from their bookings and plans (sessions held, a paid plan, months with a plan, a renewal). */
-const standingOf = (bookings: readonly AccountBooking[], plans: readonly ClientSubscription[], now: number): ClientStanding => {
+export const standingOf = (bookings: readonly AccountBooking[], plans: readonly ClientSubscription[], now: number): ClientStanding => {
   const sessions = bookings.filter((booking) => sessionHeld(booking, now)).length;
   const paidPlan = plans.some((plan) => plan.status === "active" && plan.paidBy !== "free" && Date.parse(plan.endsAt) > now && Date.parse(plan.startsAt) <= now);
   const planMonths = Math.floor(plans.reduce((total, plan) => total + Math.max(0, Math.min(Date.parse(plan.endsAt), now) - Date.parse(plan.startsAt)), 0) / MONTH);
   return { sessions, paidPlan, planMonths, renewed: plans.length > 1 };
+};
+
+/** Whether the journey card has anything to celebrate yet. */
+export const hasJourneyStanding = (bookings: readonly AccountBooking[], plans: readonly ClientSubscription[], now: number): boolean => {
+  const standing = standingOf(bookings, plans, now);
+  return standing.sessions > 0 || plans.length > 0;
 };
 
 /**
@@ -27,21 +39,36 @@ const standingOf = (bookings: readonly AccountBooking[], plans: readonly ClientS
  * session). It makes continued association feel recognised, gently. Nothing
  * until they've had a session.
  */
-export function AccountJourney({ bookings, content, locale }: { bookings: AccountBooking[]; content: Labels; locale: Locale }) {
-  const [state, setState] = useState<{ settings: BadgeSetting[]; tags: { name: PlanWords; color: import("@/lib/clients/badges").BadgeColor }[]; plans: ClientSubscription[] } | null>(null);
+export function AccountJourney({
+  bookings,
+  content,
+  locale,
+  preloaded,
+  className,
+}: {
+  bookings: AccountBooking[];
+  content: Labels;
+  locale: Locale;
+  /** Preloaded badges and plans from `AccountHome`, avoiding a second fetch. */
+  preloaded?: AccountJourneyData | null;
+  className?: string;
+}) {
+  const [fetched, setFetched] = useState<AccountJourneyData | null>(null);
   const [now] = useState(() => Date.now());
 
   useEffect(() => {
+    if (preloaded !== undefined) return;
     let active = true;
     Promise.all([loadMyBadges(), loadMySubscriptions()]).then(
-      ([badges, plans]) => active && setState({ ...badges, plans }),
-      () => active && setState({ settings: [], tags: [], plans: [] }),
+      ([badges, plans]) => active && setFetched({ ...badges, plans }),
+      () => active && setFetched({ settings: [], tags: [], plans: [] }),
     );
     return () => {
       active = false;
     };
-  }, []);
+  }, [preloaded]);
 
+  const state = preloaded !== undefined ? preloaded : fetched;
   const standing = state ? standingOf(bookings, state.plans, now) : null;
   const badges: EarnedBadge[] = state && standing ? earnedBadges(state.settings, standing, state.tags, locale) : [];
   const next = state && standing ? nextBadge(state.settings, standing, locale) : null;
@@ -61,18 +88,36 @@ export function AccountJourney({ bookings, content, locale }: { bookings: Accoun
   const pct = next ? Math.min(100, Math.round((next.have / next.need) * 100)) : 100;
 
   return (
-    <section className="overflow-hidden rounded-3xl border border-accent-ink/30 bg-surface">
+    <section className={cn("flex h-full flex-col overflow-hidden rounded-[2rem] border border-accent-ink/30 bg-surface", className)}>
       <header className="flex items-center gap-2 border-b border-border bg-[radial-gradient(80%_120%_at_0%_0%,rgb(var(--c-accent)/0.12),transparent_60%)] px-5 py-4">
         <Award className="size-5 text-accent-ink" aria-hidden />
         <h2 className="font-display text-lg font-semibold text-fg">{content.title}</h2>
       </header>
-      <div className="space-y-5 p-5">
+      <div className="flex flex-1 flex-col justify-between gap-5 p-5">
         <div className="flex flex-wrap items-center gap-4">
           {next ? (
-            <div className="relative grid size-20 shrink-0 place-items-center" role="img" aria-label={fillTemplate(next.have + 1 >= next.need ? content.nextOne : content.next, { count: next.need - next.have, s: next.need - next.have === 1 ? "" : "s", badge: next.name })}>
+            <div
+              className="relative grid size-20 shrink-0 place-items-center"
+              role="img"
+              aria-label={fillTemplate(next.have + 1 >= next.need ? content.nextOne : content.next, {
+                count: next.need - next.have,
+                s: next.need - next.have === 1 ? "" : "s",
+                badge: next.name,
+              })}
+            >
               <svg viewBox="0 0 36 36" className="size-20 -rotate-90" aria-hidden>
                 <circle cx="18" cy="18" r="15.5" fill="none" className="stroke-subtle" strokeWidth="3" />
-                <circle cx="18" cy="18" r="15.5" fill="none" className="stroke-accent-ink motion-safe:transition-[stroke-dashoffset] motion-safe:duration-700" strokeWidth="3" strokeLinecap="round" strokeDasharray={97.4} strokeDashoffset={97.4 * (1 - pct / 100)} />
+                <circle
+                  cx="18"
+                  cy="18"
+                  r="15.5"
+                  fill="none"
+                  className="stroke-accent-ink motion-safe:transition-[stroke-dashoffset] motion-safe:duration-700"
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                  strokeDasharray={97.4}
+                  strokeDashoffset={97.4 * (1 - pct / 100)}
+                />
               </svg>
               <span className="absolute font-display text-lg font-semibold tabular-nums text-fg">
                 {next.have}
@@ -96,7 +141,13 @@ export function AccountJourney({ bookings, content, locale }: { bookings: Accoun
               </ul>
             ) : null}
             {next ? (
-              <p className="mt-2 text-sm text-muted">{fillTemplate(next.need - next.have === 1 ? content.nextOne : content.next, { count: next.need - next.have, s: next.need - next.have === 1 ? "" : "s", badge: next.name })}</p>
+              <p className="mt-2 text-sm text-muted">
+                {fillTemplate(next.need - next.have === 1 ? content.nextOne : content.next, {
+                  count: next.need - next.have,
+                  s: next.need - next.have === 1 ? "" : "s",
+                  badge: next.name,
+                })}
+              </p>
             ) : badges.length === 0 ? (
               <p className="text-sm text-muted">{fillTemplate(content.sessionsDone, { count: standing.sessions })}</p>
             ) : null}
@@ -106,12 +157,12 @@ export function AccountJourney({ bookings, content, locale }: { bookings: Accoun
         {milestones.length > 0 ? (
           <div className="border-t border-border pt-4">
             <p className="text-xs font-semibold uppercase tracking-wide text-muted">{content.milestones}</p>
-            <ul className="mt-2 space-y-1.5">
+            <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-1.5">
               {milestones.map((milestone, index) => {
                 const Icon = milestone.icon;
                 return (
                   <li key={index} className="flex items-center gap-2 text-sm text-fg">
-                    <Icon className="size-4 text-accent-ink" aria-hidden />
+                    <Icon className="size-4 shrink-0 text-accent-ink" aria-hidden />
                     {milestone.label}
                   </li>
                 );

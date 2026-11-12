@@ -53,8 +53,10 @@ export type AccountBooking = {
   confirmBy: string | null;
   /** Its online payment (held, charged, refunded), when there is one. */
   payment: { status: PaymentStatus; refundedPaise: number } | null;
-  /** Online (through the payment gateway), paid to Siddhesh directly, or free. */
+  /** Online (through the payment gateway), paid to Siddhesh directly, free, or covered by a plan credit. */
   paidBy: BookingPaidBy;
+  /** The plan name when booked with a subscription credit (`paidBy === "subscription"`). */
+  planLabel: string | null;
   /** Made by the client on the website (not by Siddhesh in the dashboard): a free one of theirs (an offer) they can cancel. */
   ownBooking: boolean;
   /** The offer it was booked with ("Diwali offer · DIWALI") and what it took off; what a gateway's offer took off. */

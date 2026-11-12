@@ -14,6 +14,8 @@ Page `/account/` (`src/app/[lang]/account/page.tsx`, `noindex`, not in the sitem
 - `AccountView.tsx` (client, via `.lazy.tsx`: picks sign-in or account, handles `?next=`)
 - `SignInCard.tsx`
 - `AccountHome.tsx`
+- `AccountHero.tsx` (the `NightBand` welcome banner + live Cosmic Pulse tiles)
+- `AccountOverview.tsx` (the Overview tab's Next-session spotlight + balanced 2-column Bento grid)
 - `AccountForYou.tsx`
 - `AccountBookings.tsx`
 - `AccountJourney.tsx` (loyalty badges + a progress ring and milestones; `docs/dashboard/SKILL.md` → Client types, `src/lib/clients/badges.ts`)
@@ -50,23 +52,14 @@ Also in `ui.json` → `tools.save`: the Kundli tool's **Keep your kundli** card 
   - "Continue with Google" uses Google's own "G" (`public/brand/google-g.svg`).
   - A failed return from Google (`?error=`, or a `?code=` that didn't sign in) shows `problems.googleFailed`, with Supabase's reason in small text under it (`reason`); the parameters are then taken out of the address.
 - **Signed in:**
-  1. A night-sky welcome band: initial, "Namaste, {first name}", email, a role badge for admins, and Sign out.
-  2. **For you:** the person's rashi (Moon sign from their profile's birth details, `RashiGlyph`) with today's Rashifal for it, their own Kundli and Kundli Milan. Without birth details, a line pointing to the profile form.
-  3. Bookings (only the person's own): by **session date & time, latest first** (`startsAt` desc); the "Upcoming" badge and cancel terms key off the session date per row. Each shows:
-     - a status pill, the IST date, reference, amount and payment (held / paid / refunded / released);
-     - Details (the status page), and a Google Meet button for a confirmed upcoming session;
-     - on a waiting or confirmed booking still to come, a note "Need a different time? Message Siddhesh…" with **Message on WhatsApp** (the pre-filled `moveMessage` with its reference; `changeTime`, `changeTimeLink`), hidden while the cancel panel is open;
-     - **Change details** (`EditBookingDetails.tsx`) until the session starts: what the booking form asked for (birth details, both people's, property or question), anything else for Siddhesh, and the WhatsApp number, with the booking page's own fields; saved through `POST /api/bookings/:id/details` (the team is emailed; the dashboard shows "Changed by the client"). Name, email and time stay (time changes go through WhatsApp);
-     - **Cancel booking**, which first says what goes back under the policy (with "Ask to move it" on WhatsApp when it's under 24 h);
-     - **From Siddhesh** (gold box) once he has shared notes from the session: his note (formatted as he wrote it: headings, lists, bold; `NoteView`) and one line per notes email naming the files he attached ("Sent to your email on 5 Nov: chart.pdf, remedies.pdf"): the files themselves are only in the client's email, never stored (`session_notes.body` and `.files`, read under row-level security; `loadNotes` in `account-data.ts`).
-
-  4. **Offers and festival greetings** (right column, under the profile; `MarketingToggle.tsx`): the client's own yes or no to marketing emails (`my_marketing()` / `set_my_marketing()`, proven email only; off until they say yes). Words: `account.json` → `account.marketing`.
-  5. **The app** (right column, under that): notifications on this device (`PushToggle`) and **Get the app** (`InstallApp`); docs/app/SKILL.md. Words: `ui.json` → `app`.
-
-     Owner and admins also get an **Open dashboard** button in the welcome band: bookings are managed in `/dashboard/` (`docs/dashboard/SKILL.md`).
-  4. Saved kundlis: Open goes to `/kundli/#…`; Remove.
-  5. Profile: name, gender (optional: male / female toggles; Kundli Milan puts their details on that side), WhatsApp number with its country code (`PhoneField`, see `docs/design-system/SKILL.md`; saved as "+919876543210", and a number saved earlier without a code opens on India), language for emails, and own birth details. Saving also fills this device's tool forms.
-  6. On load: the account claims guest bookings, copies the account's birth details to a device that has none, and remembers the person on this device (`Me`, below).
+  1. A night-sky Cosmic Hero (`AccountHero`, `NightBand`): initial + optional Moon-sign crest, "Namaste, {first name}", email, role badge, Book a session + Sign out, and live Cosmic Pulse tiles (Rashi / add birth details, next session, plan credits, loyalty journey) plus **Open dashboard** for owners/admins.
+  2. Workspace tabs (`Overview`, `Bookings`, `Plans` when they have plans, `Saved kundlis`, `Details & alerts`), synced with URL hashes (`#plans`, `#bookings`, `#kundlis`, `#details`).
+  3. **Overview** (`AccountOverview`): Next-session (or latest shared-notes) spotlight on top, then a balanced 2-column Bento grid pairing **For you**, **Your journey**, active **Your plans** summary, and recent **Saved kundlis** (or **My bookings** summary).
+  4. **Bookings** (`AccountBookings`): filter tabs (`Upcoming`, `Completed & notes`, `Past & incomplete`, `All`) with counts, Next-session spotlight on top of Upcoming, and a 2-column card grid on laptop. Shows status, IST date, reference, amount/offer or Plan credit badge, payment status, Google Meet button, WhatsApp move helper, **Change details** (`EditBookingDetails.tsx`), **Cancel booking**, and **From Siddhesh** (`NoteView` + emailed files).
+  5. **Plans** (`AccountPlans`): active/upcoming plans side-by-side with visual credit meters (`CreditMeter`) and **Book** / pool chooser (`PlanBookingFlow`), plus a collapsible drawer for ended/cancelled plans and **Renew** links.
+  6. **Saved kundlis** (`SavedKundlis`): responsive card grid with Open (`/kundli/#…`) and Remove.
+  7. **Details & alerts**: balanced 2-column split with **My details** (`ProfileForm`: name, gender, WhatsApp `PhoneField`, email language, own birth details), **Offers and festival greetings** (`MarketingToggle.tsx`), and **The app** (`PushToggle` + `InstallApp`, `docs/app/SKILL.md`).
+  8. On load: the account claims guest bookings, copies the account's birth details to a device that has none, and remembers the person on this device (`Me`, below).
 - **After signing in:** the page asks the backend for the welcome email (`askForWelcome`; sent once per account, see `docs/supabase/SKILL.md`). With `?next=` (our own paths only), the visitor goes straight there (their profile is loaded in the background for `Me`); otherwise Google's parameters are tidied out of the address.
 - **Links to it:** the header's account button (a person icon, or their initial once signed in) on every screen size, and the top of the menu sheet. All are behind the `account` feature flag.
 

@@ -33,7 +33,7 @@ export async function AccountSection({ id, content, locale }: SectionProps<Accou
     <section
       id={id}
       aria-labelledby={`${id}-title`}
-      className="relative isolate min-h-[70vh] scroll-mt-24 pb-16 pt-28 md:pb-24 md:pt-36"
+      className="relative isolate min-h-[70vh] scroll-mt-24 pb-24 pt-24 md:pb-24 md:pt-36"
     >
       <div
         aria-hidden

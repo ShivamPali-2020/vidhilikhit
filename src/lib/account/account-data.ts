@@ -24,7 +24,7 @@ export type AccountData = {
 };
 
 /** The amount isn't readable as a column; it comes from `booking_amounts()` (`loadAmounts`). */
-const BOOKING_COLUMNS = "id, reference, service_slug, starts_at, ends_at, status, meet_url, confirm_by, paid_by, made_by, hold_expires_at, offer_label, combo";
+const BOOKING_COLUMNS = "id, reference, service_slug, starts_at, ends_at, status, meet_url, confirm_by, paid_by, plan_label, made_by, hold_expires_at, offer_label, combo";
 
 type BookingRowLite = {
   id: string;
@@ -36,6 +36,7 @@ type BookingRowLite = {
   meet_url: string | null;
   confirm_by: string | null;
   paid_by: AccountBooking["paidBy"];
+  plan_label: string | null;
   made_by: string | null;
   hold_expires_at: string | null;
   offer_label: string | null;
@@ -61,6 +62,7 @@ const bookingFrom = (row: BookingRowLite, payments: Payments, amounts: Amounts, 
   confirmBy: row.confirm_by,
   payment: payments.get(row.id) ?? null,
   paidBy: row.paid_by,
+  planLabel: row.plan_label ?? null,
   ownBooking: row.made_by === null,
   offer: row.offer_label && amounts.get(row.id)?.offerDiscountPaise ? { label: row.offer_label, discountPaise: amounts.get(row.id)?.offerDiscountPaise ?? 0 } : null,
   gatewayDiscountPaise: amounts.get(row.id)?.gatewayDiscountPaise ?? 0,

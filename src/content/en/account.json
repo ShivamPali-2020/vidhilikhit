@@ -57,6 +57,21 @@
         "loading": "Loading your account…",
         "loadError": "Couldn't load your account. Check your connection and try again.",
         "retry": "Try again",
+        "tabs": {
+          "overview": "Overview",
+          "bookings": "Bookings",
+          "plans": "Plans",
+          "kundlis": "Saved kundlis",
+          "details": "Details & alerts"
+        },
+        "hero": {
+          "bookNow": "Book a session",
+          "nextSession": "Next session",
+          "creditsLeft": "{count} credits left",
+          "creditLeft": "1 credit left",
+          "addBirth": "Add birth details",
+          "seeAll": "View all"
+        },
         "forYou": {
           "title": "For you",
           "rashi": "Your rashi (Moon sign)",
@@ -139,8 +154,17 @@
             "outside": "Paid to Siddhesh",
             "free": "Free",
             "saved": "{offer} saved you {amount}",
-            "freeOffer": "Free with {offer}"
+            "freeOffer": "Free with {offer}",
+            "subscription": "Plan credit"
           },
+          "spotlight": "Next upcoming session",
+          "filters": {
+            "upcoming": "Upcoming",
+            "completed": "Completed & notes",
+            "past": "Past & incomplete",
+            "all": "All"
+          },
+          "emptyFilter": "No bookings in this view.",
           "combo": "Combo · {count}-in-1",
           "joinOn": "Join on {platform}",
           "joinLink": "Join the meeting"
@@ -184,6 +208,10 @@
           "working": "Saving…",
           "failed": "Couldn't save. Please try again."
         },
+        "preferences": {
+          "title": "Emails & app",
+          "text": "Choose how you hear from Siddhesh and get reminders on this device."
+        },
         "plans": {
           "title": "Your plans",
           "none": "",
@@ -201,6 +229,10 @@
           "how": "One credit is used when Siddhesh confirms your time - nothing to pay. If he can't take it, or you cancel, it comes back.",
           "renew": "Renew",
           "renewHint": "Your plan ends soon - renew to keep your sessions going.",
+          "activeSection": "Active plans",
+          "pastToggle": "Past & cancelled plans ({count})",
+          "explore": "See plans",
+          "waiting": "{count} awaiting confirmation",
           "flow": {
             "title": "Book with your {plan}",
             "service": "Consultation",

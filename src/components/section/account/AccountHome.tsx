@@ -1,23 +1,26 @@
 "use client";
 
 import type { Session } from "@supabase/supabase-js";
-import { LayoutDashboard, LogOut, RotateCw, ShieldCheck } from "lucide-react";
-import Link from "next/link";
-import { useEffect, useState } from "react";
-import { NightBand } from "@/components/common/astro/NightBand";
-import { loadDrafts, saveDrafts } from "@/components/common/astro/saved-birth";
-import { SAVED_KEYS, SELF } from "@/components/common/astro/use-saved-drafts";
+import { Bookmark, CalendarDays, Crown, LayoutGrid, RotateCw, SlidersHorizontal } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { InstallApp } from "@/components/common/app/InstallApp";
 import { PushToggle } from "@/components/common/app/PushToggle";
 import { Button } from "@/components/common/Button";
-import { loadAccount, type AccountData } from "@/lib/account/account-data";
+import { loadDrafts, saveDrafts } from "@/components/common/astro/saved-birth";
+import { SAVED_KEYS, SELF } from "@/components/common/astro/use-saved-drafts";
+import { useMe } from "@/hooks/use-me";
+import { loadAccount, loadMyBadges, loadMySubscriptions, type AccountData } from "@/lib/account/account-data";
 import { signOut } from "@/lib/account/auth";
 import { firstNameOf, rememberProfile } from "@/lib/account/me";
-import { fillTemplate } from "@/lib/format";
-import type { AccountBooking, AccountProfile, BirthDetails, SavedKundli } from "@/types";
+import type { BadgeColor, BadgeSetting } from "@/lib/clients/badges";
+import { cn } from "@/lib/utils/cn";
+import type { AccountBooking, AccountProfile, BirthDetails, ClientSubscription, PlanWords, SavedKundli } from "@/types";
 import { AccountBookings } from "./AccountBookings";
+import { isUpcomingBooking } from "./bookings-view";
 import { AccountForYou } from "./AccountForYou";
-import { AccountJourney } from "./AccountJourney";
+import { AccountHero, type AccountTab } from "./AccountHero";
+import type { AccountJourneyData } from "./AccountJourney";
+import { AccountOverview } from "./AccountOverview";
 import { AccountPlans } from "./AccountPlans";
 import type { AccountViewProps } from "./AccountView";
 import { AccountLoading } from "./AccountView";
@@ -27,7 +30,30 @@ import { SavedKundlis } from "./SavedKundlis";
 
 type AccountHomeProps = AccountViewProps & { session: Session };
 
-type LoadState = { status: "loading" } | { status: "error" } | { status: "ready"; data: AccountData; loadedAt: number };
+type BadgesState = { settings: BadgeSetting[]; tags: { name: PlanWords; color: BadgeColor }[] };
+
+type LoadState =
+  | { status: "loading" }
+  | { status: "error" }
+  | {
+      status: "ready";
+      data: AccountData;
+      plans: ClientSubscription[];
+      badges: BadgesState;
+      loadedAt: number;
+    };
+
+const EMPTY_BADGES: BadgesState = { settings: [], tags: [] };
+
+/** Loads profile/bookings/kundlis together with plans and loyalty badges in parallel. */
+const loadSanctuaryData = async (userId: string) => {
+  const [data, plans, badges] = await Promise.all([
+    loadAccount(userId),
+    loadMySubscriptions().catch(() => [] as ClientSubscription[]),
+    loadMyBadges().catch(() => EMPTY_BADGES),
+  ]);
+  return { data, plans, badges };
+};
 
 /**
  * Fills this device's tool forms with the account's birth details, unless the
@@ -37,7 +63,32 @@ const bringBirthToDevice = (birth: BirthDetails | null) => {
   if (birth && !loadDrafts(SAVED_KEYS.self, SELF)) saveDrafts(SAVED_KEYS.self, { self: birth });
 };
 
-/** The signed-in account: a welcome band, then bookings, saved kundlis, the profile form, offers by email, and the app (install, notifications). */
+/** Maps safe URL hashes (`#plans`, `#bookings`, `#account-profile`…) to a tab. */
+const tabFromHash = (hash: string): AccountTab | null => {
+  switch (hash.replace(/^#/, "").toLowerCase()) {
+    case "overview":
+      return "overview";
+    case "bookings":
+      return "bookings";
+    case "plans":
+      return "plans";
+    case "kundlis":
+    case "account-kundlis":
+      return "kundlis";
+    case "details":
+    case "profile":
+    case "account-profile":
+      return "details";
+    default:
+      return null;
+  }
+};
+
+/**
+ * The signed-in account sanctuary: a Cosmic `NightBand` hero with live pulse
+ * tiles, followed by workspace tabs (Overview, Bookings, Plans, Saved kundlis,
+ * Details & alerts) so every view fills the laptop width cleanly.
+ */
 export function AccountHome({
   session,
   titleId,
@@ -53,17 +104,22 @@ export function AccountHome({
   appLabels,
 }: AccountHomeProps) {
   const a = content.account;
+  const me = useMe();
   const [load, setLoad] = useState<LoadState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [signingOut, setSigningOut] = useState(false);
+  const [requestedTab, setRequestedTab] = useState<AccountTab>(() =>
+    typeof window === "undefined" ? "overview" : (tabFromHash(window.location.hash) ?? "overview"),
+  );
+  const panelRef = useRef<HTMLDivElement>(null);
   const userId = session.user.id;
 
   useEffect(() => {
     let active = true;
-    loadAccount(userId).then(
-      (data) => {
+    loadSanctuaryData(userId).then(
+      ({ data, plans, badges }) => {
         if (!active) return;
-        setLoad({ status: "ready", data, loadedAt: Date.now() });
+        setLoad({ status: "ready", data, plans, badges, loadedAt: Date.now() });
         bringBirthToDevice(data.profile.birthDetails);
         void rememberProfile(data.profile, data.role !== "client");
       },
@@ -74,9 +130,36 @@ export function AccountHome({
     };
   }, [userId, attempt]);
 
+  useEffect(() => {
+    const syncHash = () => {
+      const target = tabFromHash(window.location.hash);
+      if (target) setRequestedTab(target);
+    };
+    window.addEventListener("hashchange", syncHash);
+    return () => window.removeEventListener("hashchange", syncHash);
+  }, []);
+
+  const selectTab = (next: AccountTab, scrollToPanel = false) => {
+    setRequestedTab(next);
+    if (typeof window !== "undefined") {
+      const base = `${window.location.pathname}${window.location.search}`;
+      window.history.replaceState(null, "", next === "overview" ? base : `${base}#${next}`);
+    }
+    if (scrollToPanel && panelRef.current && panelRef.current.getBoundingClientRect().top < 84) {
+      panelRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
+
   const retry = () => {
     setLoad({ status: "loading" });
     setAttempt((count) => count + 1);
+  };
+
+  const refreshInBackground = () => {
+    void loadSanctuaryData(userId).then(
+      ({ data, plans, badges }) => setLoad({ status: "ready", data, plans, badges, loadedAt: Date.now() }),
+      () => undefined,
+    );
   };
 
   const bookingChanged = (booking: AccountBooking) =>
@@ -101,57 +184,62 @@ export function AccountHome({
   const firstName = firstNameOf(fullName);
   const email = session.user.email ?? "";
   const role = load.status === "ready" ? load.data.role : "client";
+  const moonSign = load.status === "ready" ? (load.data.profile.birthDetails ? (me?.moonSign ?? null) : null) : (me?.moonSign ?? null);
+
+  const hasPlans = load.status === "ready" && load.plans.length > 0;
+  const activeTab: AccountTab = requestedTab === "plans" && !hasPlans ? "overview" : requestedTab;
+
+  const upcomingCount =
+    load.status === "ready" ? load.data.bookings.filter((booking) => isUpcomingBooking(booking, load.loadedAt)).length : 0;
+
+  const tabs: { id: AccountTab; label: string; icon: typeof LayoutGrid; badge?: number }[] =
+    load.status === "ready"
+      ? [
+          { id: "overview", label: a.tabs.overview, icon: LayoutGrid },
+          {
+            id: "bookings",
+            label: a.tabs.bookings,
+            icon: CalendarDays,
+            badge: upcomingCount > 0 ? upcomingCount : load.data.bookings.length > 0 ? load.data.bookings.length : undefined,
+          },
+          ...(hasPlans ? [{ id: "plans" as const, label: a.tabs.plans, icon: Crown, badge: load.plans.length }] : []),
+          {
+            id: "kundlis",
+            label: a.tabs.kundlis,
+            icon: Bookmark,
+            badge: load.data.kundlis.length > 0 ? load.data.kundlis.length : undefined,
+          },
+          { id: "details", label: a.tabs.details, icon: SlidersHorizontal },
+        ]
+      : [];
+
+  const journeyData: AccountJourneyData | null =
+    load.status === "ready" ? { settings: load.badges.settings, tags: load.badges.tags, plans: load.plans } : null;
 
   return (
     <div className="space-y-6">
-      <NightBand>
-        <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex min-w-0 items-center gap-4">
-            <span
-              aria-hidden
-              className="grid size-14 shrink-0 place-items-center rounded-full bg-brand-gold font-display text-2xl font-bold text-brand-indigo ring-4 ring-brand-ivory/10 md:size-16"
-            >
-              {(Array.from(firstName || email)[0] ?? "").toUpperCase()}
-            </span>
-            <div className="min-w-0">
-              <h1 id={titleId} className="break-words font-display text-2xl font-semibold leading-tight text-brand-ivory md:text-3xl">
-                {firstName ? fillTemplate(a.greeting, { name: firstName }) : a.greetingNoName}
-              </h1>
-              <p className="mt-1 break-all text-sm text-brand-lavender">{fillTemplate(a.signedInAs, { email })}</p>
-              {role !== "client" ? (
-                <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-brand-gold/15 px-2.5 py-0.5 text-xs font-semibold text-brand-gold ring-1 ring-brand-gold/30">
-                  <ShieldCheck className="size-3.5" aria-hidden />
-                  {a.roles[role]}
-                </span>
-              ) : null}
-            </div>
-          </div>
-          <button
-            type="button"
-            disabled={signingOut}
-            onClick={async () => {
-              setSigningOut(true);
-              await signOut();
-            }}
-            className="inline-flex h-11 shrink-0 items-center justify-center gap-2 self-start rounded-full border border-brand-ivory/30 px-5 text-sm font-medium text-brand-ivory transition-colors hover:border-brand-ivory/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold disabled:opacity-60 sm:self-auto"
-          >
-            <LogOut className="size-4" aria-hidden />
-            {a.signOut}
-          </button>
-        </div>
-        {role !== "client" ? (
-          <div className="mt-6 flex flex-col gap-3 rounded-2xl bg-brand-ivory/[0.06] px-4 py-3 ring-1 ring-brand-ivory/10 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm text-brand-lavender">{a.adminNote}</p>
-            <Link
-              href="/dashboard/"
-              className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-brand-gold px-5 text-sm font-semibold text-brand-indigo transition-colors hover:bg-brand-gold/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ivory"
-            >
-              <LayoutDashboard className="size-4" aria-hidden />
-              {a.openDashboard}
-            </Link>
-          </div>
-        ) : null}
-      </NightBand>
+      <AccountHero
+        titleId={titleId}
+        content={a}
+        locale={locale}
+        firstName={firstName}
+        email={email}
+        role={role}
+        moonSign={moonSign}
+        rashiNames={rashiNames}
+        bookings={load.status === "ready" ? load.data.bookings : []}
+        plans={load.status === "ready" ? load.plans : null}
+        badges={load.status === "ready" ? load.badges : null}
+        serviceNames={serviceNames}
+        now={load.status === "ready" ? load.loadedAt : 0}
+        ready={load.status === "ready"}
+        signingOut={signingOut}
+        onSignOut={async () => {
+          setSigningOut(true);
+          await signOut();
+        }}
+        onSelectTab={selectTab}
+      />
 
       {load.status === "loading" ? <AccountLoading label={a.loading} /> : null}
       {load.status === "error" ? (
@@ -163,64 +251,161 @@ export function AccountHome({
           </Button>
         </div>
       ) : null}
+
       {load.status === "ready" ? (
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-          <div className="space-y-6">
-            <AccountJourney bookings={load.data.bookings} content={a.journey} locale={locale} />
-            <AccountPlans
-              content={a.plans}
-              services={bookableServices}
-              serviceNames={serviceNames}
-              bookingLabels={bookingLabels}
-              contact={{ name: load.data.profile.fullName, phone: load.data.profile.phone }}
-              savedBirth={load.data.profile.birthDetails}
-              locale={locale}
-              token={session.access_token}
-              formLabels={formLabels}
-              phoneLabels={phoneLabels}
-            />
-            <AccountForYou
-              birth={load.data.profile.birthDetails}
-              content={a.forYou}
-              rashiNames={rashiNames}
-              locale={locale}
-            />
-            <AccountBookings
-              bookings={load.data.bookings}
-              content={a.bookings}
-              serviceNames={serviceNames}
-              locale={locale}
-              now={load.loadedAt}
-              token={session.access_token}
-              onChange={bookingChanged}
-              formLabels={formLabels}
-              phoneLabels={phoneLabels}
-            />
-            <SavedKundlis
-              kundlis={load.data.kundlis}
-              onChange={setKundlis}
-              content={a.kundlis}
-              formLabels={formLabels}
-              locale={locale}
-            />
-          </div>
-          <div className="space-y-6">
-            <ProfileForm
-              profile={load.data.profile}
-              content={a.profile}
-              formLabels={formLabels}
-              phoneLabels={phoneLabels}
-              locale={locale}
-              languages={languages}
-              onSaved={profileSaved}
-            />
-            <div className="rounded-3xl border border-border bg-surface p-5 empty:hidden">
-              <MarketingToggle labels={a.marketing} />
-            </div>
-            <div className="space-y-4 rounded-3xl border border-border bg-surface p-5 empty:hidden">
-              <PushToggle labels={appLabels.notifications} token={session.access_token} locale={locale} />
-              <InstallApp labels={appLabels} className="w-full sm:w-auto" />
-            </div>
+        <div className="space-y-6">
+          <nav
+            role="tablist"
+            aria-label={a.tabs.overview}
+            className="grid grid-cols-2 gap-2 rounded-[1.5rem] border border-border bg-surface p-2 md:flex md:flex-wrap md:items-center md:gap-1.5 md:rounded-2xl md:p-1.5"
+          >
+            {tabs.map((tab, index) => {
+              const Icon = tab.icon;
+              const selected = activeTab === tab.id;
+              const spanOddLast = tabs.length % 2 === 1 && index === tabs.length - 1;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  id={`account-tab-${tab.id}`}
+                  aria-selected={selected}
+                  aria-controls={`account-panel-${tab.id}`}
+                  onClick={() => selectTab(tab.id)}
+                  className={cn(
+                    "inline-flex min-h-[44px] min-w-0 items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:text-sm md:flex-1 md:justify-center md:border-transparent md:px-4 md:py-2.5",
+                    spanOddLast && "col-span-2 md:col-span-1",
+                    selected
+                      ? "border-primary bg-primary text-on-primary shadow-sm"
+                      : "border-border/60 bg-bg/70 text-fg/80 hover:bg-subtle hover:text-fg md:bg-transparent md:text-muted",
+                  )}
+                >
+                  <span className="flex min-w-0 items-center gap-2">
+                    <Icon className="size-4 shrink-0" aria-hidden />
+                    <span className="leading-snug">{tab.label}</span>
+                  </span>
+                  {tab.badge !== undefined ? (
+                    <span
+                      className={cn(
+                        "shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums",
+                        selected ? "bg-on-primary/15 text-on-primary" : "bg-subtle text-muted",
+                      )}
+                    >
+                      {tab.badge}
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </nav>
+
+          <div
+            ref={panelRef}
+            role="tabpanel"
+            id={`account-panel-${activeTab}`}
+            aria-labelledby={`account-tab-${activeTab}`}
+            className="scroll-mt-24"
+          >
+            {activeTab === "overview" ? (
+              <AccountOverview
+                content={a}
+                profile={load.data.profile}
+                bookings={load.data.bookings}
+                kundlis={load.data.kundlis}
+                plans={load.plans}
+                journeyData={journeyData}
+                serviceNames={serviceNames}
+                bookableServices={bookableServices}
+                bookingLabels={bookingLabels}
+                rashiNames={rashiNames}
+                formLabels={formLabels}
+                phoneLabels={phoneLabels}
+                locale={locale}
+                token={session.access_token}
+                now={load.loadedAt}
+                onKundlisChange={setKundlis}
+                onPlansReload={refreshInBackground}
+                onSelectTab={(tab) => selectTab(tab, true)}
+              />
+            ) : null}
+
+            {activeTab === "bookings" ? (
+              <AccountBookings
+                bookings={load.data.bookings}
+                content={a.bookings}
+                serviceNames={serviceNames}
+                locale={locale}
+                now={load.loadedAt}
+                token={session.access_token}
+                onChange={bookingChanged}
+                formLabels={formLabels}
+                phoneLabels={phoneLabels}
+              />
+            ) : null}
+
+            {activeTab === "plans" && hasPlans ? (
+              <AccountPlans
+                content={a.plans}
+                services={bookableServices}
+                serviceNames={serviceNames}
+                bookingLabels={bookingLabels}
+                contact={{ name: load.data.profile.fullName, phone: load.data.profile.phone }}
+                savedBirth={load.data.profile.birthDetails}
+                locale={locale}
+                token={session.access_token}
+                formLabels={formLabels}
+                phoneLabels={phoneLabels}
+                plans={load.plans}
+                onReload={refreshInBackground}
+              />
+            ) : null}
+
+            {activeTab === "kundlis" ? (
+              <SavedKundlis
+                kundlis={load.data.kundlis}
+                onChange={setKundlis}
+                content={a.kundlis}
+                formLabels={formLabels}
+                locale={locale}
+              />
+            ) : null}
+
+            {activeTab === "details" ? (
+              <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+                <ProfileForm
+                  profile={load.data.profile}
+                  content={a.profile}
+                  formLabels={formLabels}
+                  phoneLabels={phoneLabels}
+                  locale={locale}
+                  languages={languages}
+                  onSaved={profileSaved}
+                />
+                <div className="space-y-6">
+                  <section aria-labelledby="account-preferences" className="space-y-5 rounded-[2rem] border border-border bg-surface p-5 md:p-6">
+                    <div>
+                      <h2 id="account-preferences" className="font-display text-xl font-semibold text-fg">
+                        {a.preferences.title}
+                      </h2>
+                      <p className="mt-1 text-sm text-muted">{a.preferences.text}</p>
+                    </div>
+                    <div className="space-y-5 border-t border-border pt-5">
+                      <MarketingToggle labels={a.marketing} />
+                      <PushToggle labels={appLabels.notifications} token={session.access_token} locale={locale} />
+                      <InstallApp labels={appLabels} className="w-full sm:w-auto" />
+                    </div>
+                  </section>
+                  {load.data.profile.birthDetails ? (
+                    <AccountForYou
+                      birth={load.data.profile.birthDetails}
+                      content={a.forYou}
+                      rashiNames={rashiNames}
+                      locale={locale}
+                    />
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
           </div>
         </div>
       ) : null}
