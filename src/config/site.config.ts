@@ -36,7 +36,7 @@ export const baseSiteConfig = {
   // Empty until Siddhesh shares his profiles; typed so code can read it before then.
   social: [] as SiteConfig["social"],
   since: 2026,
-  credit: { name: "Shivam Pali", url: "https://www.linkedin.com/in/shivam-pali/" },
+  credit: { name: "Shivam Ramesh Pali", url: "https://www.linkedin.com/in/shivam-pali/" },
 } as const satisfies SiteConfig;
 
 /** Brand and business facts with the dashboard's published changes (fetched before the build). */
