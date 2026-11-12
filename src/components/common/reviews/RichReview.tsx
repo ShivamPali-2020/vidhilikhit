@@ -2,8 +2,9 @@ import { Fragment, type ReactNode } from "react";
 import { markSegments, parseReviewBlocks, type Span } from "@/lib/reviews/rich-text";
 import { cn } from "@/lib/utils/cn";
 
-/** The gold highlighter under the phrases the team picked (each copied exactly from the text). */
-const MARK = "rounded-sm bg-[linear-gradient(transparent_60%,rgb(var(--c-accent)/0.38)_60%)] text-fg";
+/** Bottom-edge gold highlighter stroke under highlighted phrases (`bg-transparent` clears browser `<mark>` yellow). */
+const MARK =
+  "rounded-sm bg-transparent bg-[linear-gradient(transparent_58%,rgb(var(--c-accent)/0.38)_58%)] px-0.5 text-fg [box-decoration-break:clone]";
 
 /** Plain text with any highlighted phrases under the gold marker. */
 function withHighlights(text: string, highlights: readonly string[]): ReactNode {
