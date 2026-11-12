@@ -9,7 +9,7 @@ import type { DashboardReview, ReviewStatus } from "@/types";
  */
 
 const COLUMNS =
-  "id, name, text, lang, service_slug, place, highlight, status, source, email, booking_id, position, approved_at, social_network, social_handle, social_public, created_at, updated_at";
+  "id, name, text, lang, service_slug, place, highlights, status, source, email, booking_id, position, approved_at, social_network, social_handle, social_public, created_at, updated_at";
 
 type Row = {
   id: string;
@@ -18,7 +18,7 @@ type Row = {
   lang: DashboardReview["lang"];
   service_slug: string | null;
   place: string | null;
-  highlight: string | null;
+  highlights: string[] | null;
   status: ReviewStatus;
   source: DashboardReview["source"];
   email: string | null;
@@ -39,7 +39,7 @@ const reviewFrom = (row: Row): DashboardReview => ({
   lang: row.lang,
   serviceSlug: row.service_slug,
   place: row.place,
-  highlight: row.highlight,
+  highlights: row.highlights ?? [],
   status: row.status,
   source: row.source,
   email: row.email,
@@ -63,7 +63,7 @@ export const loadReviews = async (): Promise<DashboardReview[]> => {
 };
 
 /** The fields the team may change. */
-export type ReviewChange = Partial<Pick<DashboardReview, "name" | "text" | "lang" | "serviceSlug" | "place" | "highlight" | "status" | "position" | "social">>;
+export type ReviewChange = Partial<Pick<DashboardReview, "name" | "text" | "lang" | "serviceSlug" | "place" | "highlights" | "status" | "position" | "social">>;
 
 /** A social account as the table keeps it (none: all three cleared). */
 const socialRow = (social: DashboardReview["social"]) =>
@@ -75,7 +75,7 @@ const rowChange = (change: ReviewChange) => ({
   ...(change.lang !== undefined ? { lang: change.lang } : {}),
   ...(change.serviceSlug !== undefined ? { service_slug: change.serviceSlug } : {}),
   ...(change.place !== undefined ? { place: change.place?.trim() || null } : {}),
-  ...(change.highlight !== undefined ? { highlight: change.highlight || null } : {}),
+  ...(change.highlights !== undefined ? { highlights: change.highlights } : {}),
   ...(change.status !== undefined ? { status: change.status } : {}),
   ...(change.position !== undefined ? { position: change.position } : {}),
   ...(change.social !== undefined ? socialRow(change.social) : {}),
@@ -99,7 +99,7 @@ export const saveOrder = async (ids: string[]): Promise<void> => {
 
 /** A review a client sent another way (WhatsApp, Google), added with their permission; or ones from the old site. */
 export const addReviews = async (
-  reviews: (Pick<DashboardReview, "name" | "text" | "lang" | "serviceSlug" | "place" | "highlight"> & {
+  reviews: (Pick<DashboardReview, "name" | "text" | "lang" | "serviceSlug" | "place" | "highlights"> & {
     source: "added" | "imported";
     position?: number;
     social?: DashboardReview["social"];
@@ -115,7 +115,7 @@ export const addReviews = async (
         lang: review.lang,
         service_slug: review.serviceSlug,
         place: review.place?.trim() || null,
-        highlight: review.highlight || null,
+        highlights: review.highlights ?? [],
         source: review.source,
         status: "approved" as const,
         ...(review.social ? socialRow(review.social) : {}),

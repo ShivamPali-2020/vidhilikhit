@@ -210,7 +210,9 @@
     "sample": "Sample",
     "booked": "Booked a consultation",
     "readMore": "Read more",
-    "showLess": "Show less"
+    "showLess": "Show less",
+    "featured": "Featured story",
+    "count": "{count} stories from real clients"
   },
   "remedies": {
     "reveal": "Discover",

@@ -14,7 +14,7 @@ const services = getServices("en").map((service) => ({ slug: service.slug, name:
 const seed: SeedReview[] = reviewsFileSchema
   .parse(reviewsFile)
   .reviews.filter((review) => !review.sample)
-  .map(({ name, text, lang, service, place, highlight }) => ({ name, text, lang, service, place, highlight }));
+  .map(({ name, text, lang, service, place, highlights }) => ({ name, text, lang, service, place, highlights }));
 
 /** Client reviews: waiting, on the website, hidden. */
 export default function DashboardReviewsPage() {

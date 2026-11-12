@@ -210,7 +210,9 @@
     "sample": "नमुना",
     "booked": "सल्ला घेतला",
     "readMore": "अधिक वाचा",
-    "showLess": "कमी दाखवा"
+    "showLess": "कमी दाखवा",
+    "featured": "विशेष कहाणी",
+    "count": "{count} खऱ्या ग्राहकांच्या कहाण्या"
   },
   "remedies": {
     "reveal": "जाणून घ्या",

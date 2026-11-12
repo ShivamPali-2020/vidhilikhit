@@ -179,7 +179,8 @@ export type DashboardReview = {
   lang: "en" | "hi" | "mr";
   serviceSlug: string | null;
   place: string | null;
-  highlight: string | null;
+  /** Phrases copied exactly from the text, each shown under a gold marker on the website. */
+  highlights: string[];
   status: ReviewStatus;
   source: "client" | "added" | "imported";
   /** Private: only the team sees it. */

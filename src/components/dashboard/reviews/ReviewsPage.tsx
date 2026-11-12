@@ -21,12 +21,13 @@ import { usePublish } from "../publish/PublishProvider";
 import { PageHeader, Panel, Segmented } from "../ui/controls";
 import { useToast } from "../ui/Toaster";
 import { SmartText } from "../writing/SmartText";
+import { RichReview } from "@/components/common/reviews/RichReview";
 
 type Labels = DashboardContent["reviews"];
 type Load = { status: "loading" } | { status: "error" } | { status: "ready"; reviews: DashboardReview[] };
 
 /** A review from the website's files (the seed), for bringing them into the dashboard. */
-export type SeedReview = { name: string; text: string; lang: Locale; service?: string; place?: string; highlight?: string; social?: DashboardReview["social"] };
+export type SeedReview = { name: string; text: string; lang: Locale; service?: string; place?: string; highlights?: string[]; social?: DashboardReview["social"] };
 
 type ReviewsPageProps = {
   services: { slug: string; name: string }[];
@@ -37,20 +38,11 @@ type ReviewsPageProps = {
 const TABS: ReviewStatus[] = ["pending", "approved", "hidden"];
 const MIN_WORDS = 10;
 
-/** The review's words with its highlight under a soft gold marker. */
-function Words({ review }: { review: Pick<DashboardReview, "text" | "highlight" | "lang"> }) {
-  const at = review.highlight ? review.text.indexOf(review.highlight) : -1;
+/** The review's words, shown exactly as the website formats them (paragraphs, bold, bullets) with the gold highlights. */
+function Words({ review }: { review: Pick<DashboardReview, "text" | "highlights" | "lang"> }) {
   return (
-    <blockquote lang={review.lang} className="whitespace-pre-line text-pretty leading-relaxed text-fg">
-      {at < 0 || !review.highlight ? (
-        review.text
-      ) : (
-        <>
-          {review.text.slice(0, at)}
-          <mark className="rounded-sm bg-transparent bg-[linear-gradient(transparent_55%,rgb(var(--c-accent)/0.4)_55%)] text-fg">{review.highlight}</mark>
-          {review.text.slice(at + review.highlight.length)}
-        </>
-      )}
+    <blockquote lang={review.lang}>
+      <RichReview text={review.text} highlights={review.highlights} className="text-fg" />
     </blockquote>
   );
 }
@@ -77,19 +69,19 @@ function EditReview({
     place: review.place ?? "",
     serviceSlug: review.serviceSlug ?? "",
     lang: review.lang,
-    highlight: review.highlight ?? "",
+    highlights: review.highlights,
   });
   const [social, setSocial] = useState<SocialDraft>(socialDraftOf(review.social));
   const [saving, setSaving] = useState(false);
-  const highlightOk = !draft.highlight || draft.text.includes(draft.highlight);
+  const highlightOk = draft.highlights.every((phrase) => draft.text.includes(phrase));
   const account = socialToSave(social);
   const valid = draft.name.trim().length > 0 && draft.text.trim().length >= MIN_WORDS && highlightOk && account !== "invalid";
 
   const useSelection = () => {
     const area = words.current;
     if (!area) return;
-    const picked = area.value.slice(area.selectionStart, area.selectionEnd).trim();
-    if (picked.length >= 2) setDraft({ ...draft, highlight: picked.slice(0, 200) });
+    const picked = area.value.slice(area.selectionStart, area.selectionEnd).trim().slice(0, 200);
+    if (picked.length >= 2 && !draft.highlights.includes(picked) && draft.highlights.length < 6) setDraft({ ...draft, highlights: [...draft.highlights, picked] });
   };
 
   const submit = async (event: FormEvent) => {
@@ -102,7 +94,7 @@ function EditReview({
       place: draft.place,
       serviceSlug: draft.serviceSlug || null,
       lang: draft.lang,
-      highlight: draft.highlight || null,
+      highlights: draft.highlights,
       social: account,
     });
     setSaving(false);
@@ -124,19 +116,31 @@ function EditReview({
           maxLength={1500}
           className={cn(fieldClass, "resize-y leading-relaxed")}
         />
+        <span className="mt-1.5 block text-xs text-muted">{e.formatHint}</span>
       </label>
       <div>
         <p className={labelClass}>{e.highlight}</p>
         <div className="mt-1.5 flex flex-wrap items-center gap-2">
-          <span className={cn("min-w-0 flex-1 truncate rounded-xl px-3 py-2 text-sm", draft.highlight ? "bg-accent/15 text-fg" : "bg-subtle text-muted")}>{draft.highlight || e.noHighlight}</span>
-          <Button variant="secondary" className="h-10 px-4" onMouseDown={(event) => event.preventDefault()} onClick={useSelection}>
+          {draft.highlights.length === 0 ? (
+            <span className="rounded-xl bg-subtle px-3 py-2 text-sm text-muted">{e.noHighlight}</span>
+          ) : (
+            draft.highlights.map((phrase, index) => (
+              <span key={`${phrase}-${index}`} className="inline-flex max-w-full items-center gap-1.5 rounded-xl bg-accent/15 py-2 pl-3 pr-2 text-sm text-fg">
+                <span className="truncate">{phrase}</span>
+                <button
+                  type="button"
+                  aria-label={e.removeHighlight}
+                  onClick={() => setDraft({ ...draft, highlights: draft.highlights.filter((_, item) => item !== index) })}
+                  className="grid size-5 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-rose-600/10 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                >
+                  <X className="size-3.5" aria-hidden />
+                </button>
+              </span>
+            ))
+          )}
+          <Button variant="secondary" className="h-10 px-4" disabled={draft.highlights.length >= 6} onMouseDown={(event) => event.preventDefault()} onClick={useSelection}>
             {e.useSelection}
           </Button>
-          {draft.highlight ? (
-            <Button variant="ghost" className="h-10 px-3" onClick={() => setDraft({ ...draft, highlight: "" })}>
-              {e.removeHighlight}
-            </Button>
-          ) : null}
         </div>
         <p className={cn("mt-1.5 text-xs", highlightOk ? "text-muted" : "text-rose-700 dark:text-rose-300")}>{highlightOk ? e.highlightHint : e.highlightMissing}</p>
       </div>
@@ -561,7 +565,7 @@ export function ReviewsPage({ services, seed }: ReviewsPageProps) {
   const add = async (review: SeedReview) => {
     try {
       const [created] = await addReviews([
-        { name: review.name, text: review.text, lang: review.lang, serviceSlug: review.service || null, place: review.place || null, highlight: null, source: "added", social: review.social ?? null },
+        { name: review.name, text: review.text, lang: review.lang, serviceSlug: review.service || null, place: review.place || null, highlights: review.highlights ?? [], source: "added", social: review.social ?? null },
       ]);
       if (created) setLoad({ status: "ready", reviews: [created, ...reviews] });
       setTab("approved");
@@ -584,7 +588,7 @@ export function ReviewsPage({ services, seed }: ReviewsPageProps) {
           lang: review.lang,
           serviceSlug: review.service ?? null,
           place: review.place ?? null,
-          highlight: review.highlight ?? null,
+          highlights: review.highlights ?? [],
           source: "imported",
           position,
         })),

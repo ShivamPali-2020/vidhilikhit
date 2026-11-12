@@ -107,7 +107,7 @@ const approvedReviews = (): Review[] | null => {
     lang: row.lang,
     ...(row.service_slug ? { service: row.service_slug } : {}),
     ...(row.place ? { place: row.place } : {}),
-    ...(row.highlight ? { highlight: row.highlight } : {}),
+    ...(Array.isArray(row.highlights) && row.highlights.length > 0 ? { highlights: row.highlights as string[] } : row.highlight ? { highlight: row.highlight } : {}),
     ...(row.booked ? { booked: true } : {}),
     ...(row.social_network && row.social_handle ? { social: { network: row.social_network, handle: row.social_handle } } : {}),
   }));

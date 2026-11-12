@@ -1703,6 +1703,7 @@ export const dashboardSchema = z.object({
       note: text,
       name: text,
       words: text,
+      formatHint: text,
       place: text,
       service: text,
       language: text,

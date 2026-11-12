@@ -216,7 +216,10 @@ type ReviewRow = {
   lang: "en" | "hi" | "mr";
   service_slug: string | null;
   place: string | null;
+  /** Legacy single highlight (no longer written); the list below is what shows. */
   highlight: string | null;
+  /** Phrases shown under the gold marker on the website, each copied exactly from the text. */
+  highlights: string[];
   status: ReviewStatus;
   /** client: through the review page; added: typed in by the team with permission; imported: from the old site. */
   source: "client" | "added" | "imported";
@@ -542,8 +545,8 @@ export type Database = {
       reviews: {
         Row: ReviewRow;
         Insert: Pick<ReviewRow, "name" | "text"> &
-          Partial<Pick<ReviewRow, "lang" | "service_slug" | "place" | "highlight" | "status" | "source" | "position" | "social_network" | "social_handle" | "social_public">>;
-        Update: Partial<Pick<ReviewRow, "name" | "text" | "lang" | "service_slug" | "place" | "highlight" | "status" | "position" | "social_network" | "social_handle" | "social_public">>;
+          Partial<Pick<ReviewRow, "lang" | "service_slug" | "place" | "highlights" | "status" | "source" | "position" | "social_network" | "social_handle" | "social_public">>;
+        Update: Partial<Pick<ReviewRow, "name" | "text" | "lang" | "service_slug" | "place" | "highlights" | "status" | "position" | "social_network" | "social_handle" | "social_public">>;
         Relationships: [];
       };
       subscription_plans: {
@@ -744,7 +747,7 @@ export type Database = {
           lang: "en" | "hi" | "mr";
           service_slug: string | null;
           place: string | null;
-          highlight: string | null;
+          highlights: string[];
           booked: boolean;
           /** Only when the reviewer agreed to show it. */
           social_network: ReviewRow["social_network"];
