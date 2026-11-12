@@ -4,11 +4,11 @@ import { ArrowRight, CalendarDays, CalendarPlus, ChevronRight, Crown, Layers, Sp
 import type { ReactNode } from "react";
 import { ButtonLink } from "@/components/common/Button";
 import { LocalizedLink } from "@/components/common/LocalizedLink";
+import type { AccountBookingsSummary } from "@/lib/account/account-data";
 import { joinWords } from "@/lib/booking-rules/meet";
 import { fillTemplate, formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
 import type {
-  AccountBooking,
   AccountContent,
   AccountProfile,
   ClientSubscription,
@@ -18,7 +18,7 @@ import type {
   UiDictionary,
 } from "@/types";
 import { SharedNotes, STATUS_TONES } from "./AccountBookings";
-import { bookingChargeText, nextUpcomingBooking } from "./bookings-view";
+import { bookingChargeText } from "./bookings-view";
 import { AccountForYou } from "./AccountForYou";
 import type { AccountTab } from "./AccountHero";
 import { AccountJourney, hasJourneyStanding, type AccountJourneyData } from "./AccountJourney";
@@ -36,7 +36,7 @@ const IST = "Asia/Kolkata";
 export function AccountOverview({
   content,
   profile,
-  bookings,
+  bookingsSummary,
   kundlis,
   plans,
   journeyData,
@@ -55,7 +55,7 @@ export function AccountOverview({
 }: {
   content: AccountContent["account"];
   profile: AccountProfile;
-  bookings: AccountBooking[];
+  bookingsSummary: AccountBookingsSummary;
   kundlis: SavedKundli[];
   plans: ClientSubscription[] | null;
   journeyData: AccountJourneyData | null;
@@ -72,9 +72,9 @@ export function AccountOverview({
   onPlansReload: () => void;
   onSelectTab: (tab: AccountTab) => void;
 }) {
-  const upcoming = nextUpcomingBooking(bookings, now);
-  const latestWithNotes = upcoming ? null : (bookings.find((booking) => Boolean(booking.notes)) ?? null);
-  const showJourney = Boolean(journeyData && hasJourneyStanding(bookings, journeyData.plans, now, journeyData, locale));
+  const upcoming = bookingsSummary.spotlight;
+  const latestWithNotes = upcoming ? null : bookingsSummary.latestWithNotes;
+  const showJourney = Boolean(journeyData && hasJourneyStanding(bookingsSummary, journeyData.plans, now, journeyData, locale));
 
   const bentoCards: { key: string; node: ReactNode }[] = [
     {
@@ -94,7 +94,7 @@ export function AccountOverview({
   if (showJourney && journeyData) {
     bentoCards.push({
       key: "journey",
-      node: <AccountJourney bookings={bookings} content={content.journey} locale={locale} preloaded={journeyData} />,
+      node: <AccountJourney summary={bookingsSummary} content={content.journey} locale={locale} preloaded={journeyData} />,
     });
   }
 
@@ -140,7 +140,7 @@ export function AccountOverview({
   });
 
   if (!upcoming && !latestWithNotes) {
-    const latestBooking = bookings[0] ?? null;
+    const latestBooking = bookingsSummary.latest;
     bentoCards.push({
       key: "bookings-summary",
       node: (
@@ -154,7 +154,7 @@ export function AccountOverview({
                 <CalendarDays className="size-5 text-accent-ink" aria-hidden />
                 {content.bookings.title}
               </h2>
-              {bookings.length > 0 ? (
+              {bookingsSummary.counts.all > 0 ? (
                 <button
                   type="button"
                   onClick={() => onSelectTab("bookings")}

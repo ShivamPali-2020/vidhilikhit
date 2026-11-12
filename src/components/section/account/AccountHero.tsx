@@ -6,13 +6,13 @@ import { NightBand } from "@/components/common/astro/NightBand";
 import { RashiGlyph } from "@/components/common/astro/RashiGlyph";
 import { LocalizedLink } from "@/components/common/LocalizedLink";
 import { rashiSlugs } from "@/config/horoscope.config";
+import type { AccountBookingsSummary } from "@/lib/account/account-data";
 import { earnedBadges, nextBadge, type BadgeColor, type BadgeOverrides, type BadgeSetting } from "@/lib/clients/badges";
 import { fillTemplate, formatDateTime } from "@/lib/format";
 import { creditsLeft, subscriptionState } from "@/lib/subscriptions/credits";
 import { at } from "@/lib/utils/at";
 import { cn } from "@/lib/utils/cn";
-import type { AccountBooking, AccountContent, AccountRole, ClientSubscription, Locale, PlanWords } from "@/types";
-import { nextUpcomingBooking } from "./bookings-view";
+import type { AccountContent, AccountRole, ClientSubscription, Locale, PlanWords } from "@/types";
 import { standingOf } from "./AccountJourney";
 
 export type AccountTab = "overview" | "bookings" | "plans" | "kundlis" | "details";
@@ -45,7 +45,7 @@ export function AccountHero({
   role,
   moonSign,
   rashiNames,
-  bookings,
+  bookingsSummary,
   plans,
   badges,
   serviceNames,
@@ -63,7 +63,7 @@ export function AccountHero({
   role: AccountRole;
   moonSign: number | null;
   rashiNames: string[];
-  bookings: AccountBooking[];
+  bookingsSummary: AccountBookingsSummary | null;
   plans: ClientSubscription[] | null;
   badges: { settings: BadgeSetting[]; tags: { name: PlanWords; color: BadgeColor }[]; overrides?: BadgeOverrides } | null;
   serviceNames: Record<string, string>;
@@ -75,7 +75,7 @@ export function AccountHero({
 }) {
   const pulseItems: PulseItem[] = [];
 
-  if (ready) {
+  if (ready && bookingsSummary) {
     if (moonSign !== null) {
       pulseItems.push({
         kind: "link",
@@ -97,7 +97,7 @@ export function AccountHero({
       });
     }
 
-    const upcoming = nextUpcomingBooking(bookings, now);
+    const upcoming = bookingsSummary.spotlight;
     if (upcoming) {
       pulseItems.push({
         kind: "tab",
@@ -108,14 +108,14 @@ export function AccountHero({
         value: serviceNames[upcoming.serviceSlug] ?? upcoming.serviceSlug,
         sub: formatDateTime(upcoming.startsAt, locale, "Asia/Kolkata"),
       });
-    } else if (bookings.length > 0) {
+    } else if (bookingsSummary.counts.all > 0) {
       pulseItems.push({
         kind: "tab",
         key: "bookings-link",
         tab: "bookings",
         icon: CalendarDays,
         label: content.bookings.title,
-        value: `${bookings.length} · ${content.hero.seeAll}`,
+        value: `${bookingsSummary.counts.all} · ${content.hero.seeAll}`,
       });
     }
 
@@ -142,7 +142,7 @@ export function AccountHero({
     }
 
     if (plans && badges) {
-      const standing = standingOf(bookings, plans, now);
+      const standing = standingOf(bookingsSummary, plans, now);
       const earned = earnedBadges(badges.settings, standing, badges.tags, locale, badges.overrides);
       const next = nextBadge(badges.settings, standing, locale, badges.overrides);
       if (standing.sessions > 0 || plans.length > 0 || earned.length > 0) {

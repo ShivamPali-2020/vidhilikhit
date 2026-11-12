@@ -4,7 +4,8 @@ import type { BadgeColor, BadgeKind, BadgeOverrides, BadgeSetting } from "@/lib/
 import { cleanSnapshot } from "@/lib/subscriptions/plans";
 import { isLocale } from "@/config/i18n.config";
 import { getSupabase } from "@/lib/supabase/client";
-import type { AccountBooking, AccountProfile, AccountRole, BirthDetails, BookingDetailsInput, ClientSubscription, ComboFormItem, Gender, Json, Locale, PaymentStatus, PlanWords, SavedKundli } from "@/types";
+import type { AccountBooking, AccountProfile, AccountRole, BirthDetails, BookingDetailsInput, ClientSubscription, ComboFormItem, Gender, Json, ListPage, Locale, PaymentStatus, PlanWords, SavedKundli } from "@/types";
+import type { BookingFilter } from "@/components/section/account/bookings-view";
 import { birthFromJson, birthToJson } from "./birth-json";
 
 /**
@@ -14,12 +15,24 @@ import { birthFromJson, birthToJson } from "./birth-json";
  * retry message.
  */
 
-/** Everything the account page shows. */
+/** Bookings shown per page on the customer's Account → Bookings list. */
+export const BOOKINGS_PAGE_SIZE = 10;
+
+/** Database summary of the signed-in customer's bookings across all tabs. */
+export type AccountBookingsSummary = {
+  counts: { upcoming: number; completed: number; past: number; all: number };
+  heldSessions: number;
+  firstHeldAt: string | null;
+  spotlight: AccountBooking | null;
+  latest: AccountBooking | null;
+  latestWithNotes: AccountBooking | null;
+};
+
+/** Everything the account page shows on initial load. */
 export type AccountData = {
   profile: AccountProfile;
   role: AccountRole;
-  /** The person's own bookings. */
-  bookings: AccountBooking[];
+  bookingsSummary: AccountBookingsSummary;
   kundlis: SavedKundli[];
 };
 
@@ -147,32 +160,88 @@ export const loadProfile = async (userId: string): Promise<AccountProfile> => {
   return profileFrom(data);
 };
 
+/** Hydrates raw booking rows with their payments, private amounts, and session notes. */
+const hydrateBookings = async (rows: BookingRowLite[]): Promise<AccountBooking[]> => {
+  if (rows.length === 0) return [];
+  const ids = rows.map((row) => row.id);
+  const [payments, amounts, notes] = await Promise.all([loadPayments(ids), loadAmounts(ids), loadNotes(rows)]);
+  return rows.map((row) => bookingFrom(row, payments, amounts, notes));
+};
+
+/** Loads summary counts, held-session standing, and up to 3 hydrated overview bookings. */
+export const loadAccountBookingsSummary = async (): Promise<AccountBookingsSummary> => {
+  const supabase = await getSupabase();
+  const { data: summaryRows, error } = await supabase.rpc("my_bookings_summary");
+  if (error) throw error;
+  const raw = summaryRows?.[0];
+  const ids = [...new Set([raw?.spotlight_id, raw?.latest_id, raw?.latest_notes_id].filter((id): id is string => Boolean(id)))];
+
+  const hydratedById = new Map<string, AccountBooking>();
+  if (ids.length > 0) {
+    const { data: bookingRows, error: rowsError } = await supabase.from("bookings").select(BOOKING_COLUMNS).in("id", ids);
+    if (rowsError) throw rowsError;
+    for (const item of await hydrateBookings((bookingRows ?? []) as BookingRowLite[])) hydratedById.set(item.id, item);
+  }
+
+  return {
+    counts: {
+      upcoming: Number(raw?.upcoming ?? 0),
+      completed: Number(raw?.completed ?? 0),
+      past: Number(raw?.past ?? 0),
+      all: Number(raw?.total ?? 0),
+    },
+    heldSessions: Number(raw?.held_sessions ?? 0),
+    firstHeldAt: raw?.first_held_at ?? null,
+    spotlight: raw?.spotlight_id ? (hydratedById.get(raw.spotlight_id) ?? null) : null,
+    latest: raw?.latest_id ? (hydratedById.get(raw.latest_id) ?? null) : null,
+    latestWithNotes: raw?.latest_notes_id ? (hydratedById.get(raw.latest_notes_id) ?? null) : null,
+  };
+};
+
+/** One server-paginated page (`limit = 10`) of the signed-in customer's bookings. */
+export const loadMyBookingsPage = async (
+  filter: BookingFilter,
+  offset = 0,
+  limit = BOOKINGS_PAGE_SIZE,
+  excludeId: string | null = null,
+): Promise<ListPage<AccountBooking>> => {
+  const supabase = await getSupabase();
+  const { data, error } = await supabase.rpc("my_bookings_page", {
+    p_filter: filter,
+    p_limit: limit,
+    p_offset: offset,
+    p_exclude_id: excludeId,
+  });
+  if (error) throw error;
+  const rows = (data ?? []) as (BookingRowLite & { total: number })[];
+  return {
+    rows: await hydrateBookings(rows),
+    total: Number(rows[0]?.total ?? 0),
+  };
+};
+
 /**
  * Loads the account. First claims any guest bookings made with this verified
- * email since the last visit, so they appear in the list straight away.
+ * email since the last visit, so they appear in the summary straight away.
  */
 export const loadAccount = async (userId: string): Promise<AccountData> => {
   const supabase = await getSupabase();
   const claimed = await supabase.rpc("claim_my_bookings");
   if (claimed.error) throw claimed.error;
 
-  const [profile, role, bookings, kundlis] = await Promise.all([
+  const [profile, role, bookingsSummary, kundlis] = await Promise.all([
     supabase.from("profiles").select(PROFILE_COLUMNS).eq("id", userId).single(),
     supabase.rpc("my_role"),
-    // Only the person's own: admins can read every booking, which belong in the dashboard instead. Latest session first (the list shows the latest date & time on top).
-    supabase.from("bookings").select(BOOKING_COLUMNS).eq("user_id", userId).order("starts_at", { ascending: false }),
+    loadAccountBookingsSummary(),
     supabase.from("saved_kundlis").select("id, label, birth, created_at").order("created_at", { ascending: false }),
   ]);
-  for (const result of [profile, role, bookings, kundlis]) if (result.error) throw result.error;
+  for (const result of [profile, role, kundlis]) if (result.error) throw result.error;
   if (!profile.data) throw new Error("profile missing");
-
-  const ids = (bookings.data ?? []).map((row) => row.id);
-  const [payments, amounts, notes] = await Promise.all([loadPayments(ids), loadAmounts(ids), loadNotes(bookings.data ?? [])]);
 
   return {
     profile: profileFrom(profile.data),
     role: role.data ?? "client",
-    bookings: (bookings.data ?? []).map((row) => bookingFrom(row, payments, amounts, notes)),
+    bookingsSummary,
     kundlis: (kundlis.data ?? []).flatMap((row) => {
       const birth = birthFromJson(row.birth);
       return birth ? [{ id: row.id, label: row.label, birth, createdAt: row.created_at }] : [];

@@ -790,6 +790,40 @@ export type Database = {
         Returns: (Omit<EmailCampaignRow, "created_by" | "updated_by" | "body" | "attachments"> & { total: number })[];
       };
       dashboard_campaign_counts: { Args: Record<string, never>; Returns: { total: number; draft: number; scheduled: number; sent: number; cancelled: number }[] };
+      my_bookings_summary: {
+        Args: Record<string, never>;
+        Returns: {
+          upcoming: number;
+          completed: number;
+          past: number;
+          total: number;
+          held_sessions: number;
+          first_held_at: string | null;
+          spotlight_id: string | null;
+          latest_id: string | null;
+          latest_notes_id: string | null;
+        }[];
+      };
+      my_bookings_page: {
+        Args: { p_filter?: string; p_limit?: number; p_offset?: number; p_exclude_id?: string | null };
+        Returns: (Pick<
+          BookingRow,
+          | "id"
+          | "reference"
+          | "service_slug"
+          | "starts_at"
+          | "ends_at"
+          | "status"
+          | "meet_url"
+          | "confirm_by"
+          | "paid_by"
+          | "plan_label"
+          | "made_by"
+          | "hold_expires_at"
+          | "offer_label"
+          | "combo"
+        > & { total: number })[];
+      };
     };
     Enums: { booking_status: BookingStatus; payment_status: PaymentStatus };
     CompositeTypes: { [_ in never]: never };

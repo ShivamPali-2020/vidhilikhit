@@ -165,6 +165,14 @@
             "all": "सर्व"
           },
           "emptyFilter": "या विभागात कोणतीही बुकिंग नाही.",
+          "pagination": {
+            "previous": "मागील",
+            "next": "पुढील",
+            "showing": "{total} पैकी {from}–{to} दाखवत आहे",
+            "pageOf": "पृष्ठ {page} / {pages}",
+            "loading": "बुकिंग लोड होत आहेत…",
+            "error": "तुमच्या बुकिंग लोड होऊ शकल्या नाहीत."
+          },
           "combo": "कॉम्बो · {count}-इन-1",
           "joinOn": "{platform} वर सामील व्हा",
           "joinLink": "मीटिंगमध्ये सामील व्हा"

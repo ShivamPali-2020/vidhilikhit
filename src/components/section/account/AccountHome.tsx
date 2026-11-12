@@ -9,14 +9,13 @@ import { Button } from "@/components/common/Button";
 import { loadDrafts, saveDrafts } from "@/components/common/astro/saved-birth";
 import { SAVED_KEYS, SELF } from "@/components/common/astro/use-saved-drafts";
 import { useMe } from "@/hooks/use-me";
-import { loadAccount, loadMyBadges, loadMySubscriptions, type AccountData } from "@/lib/account/account-data";
+import { loadAccount, loadAccountBookingsSummary, loadMyBadges, loadMySubscriptions, type AccountBookingsSummary, type AccountData } from "@/lib/account/account-data";
 import { signOut } from "@/lib/account/auth";
 import { firstNameOf, rememberProfile } from "@/lib/account/me";
 import type { BadgeColor, BadgeOverrides, BadgeSetting } from "@/lib/clients/badges";
 import { cn } from "@/lib/utils/cn";
-import type { AccountBooking, AccountProfile, BirthDetails, ClientSubscription, PlanWords, SavedKundli } from "@/types";
+import type { AccountProfile, BirthDetails, ClientSubscription, PlanWords, SavedKundli } from "@/types";
 import { AccountBookings } from "./AccountBookings";
-import { isUpcomingBooking } from "./bookings-view";
 import { AccountForYou } from "./AccountForYou";
 import { AccountHero, type AccountTab } from "./AccountHero";
 import type { AccountJourneyData } from "./AccountJourney";
@@ -162,12 +161,14 @@ export function AccountHome({
     );
   };
 
-  const bookingChanged = (booking: AccountBooking) =>
+  const summaryChanged = (next: AccountBookingsSummary) =>
     setLoad((current) =>
-      current.status === "ready"
-        ? { ...current, data: { ...current.data, bookings: current.data.bookings.map((item) => (item.id === booking.id ? booking : item)) } }
-        : current,
+      current.status === "ready" ? { ...current, data: { ...current.data, bookingsSummary: next }, loadedAt: Date.now() } : current,
     );
+
+  const refreshBookingsSummary = () => {
+    void loadAccountBookingsSummary().then(summaryChanged, () => undefined);
+  };
 
   const setKundlis = (update: (kundlis: SavedKundli[]) => SavedKundli[]) =>
     setLoad((current) =>
@@ -189,8 +190,9 @@ export function AccountHome({
   const hasPlans = load.status === "ready" && load.plans.length > 0;
   const activeTab: AccountTab = requestedTab === "plans" && !hasPlans ? "overview" : requestedTab;
 
-  const upcomingCount =
-    load.status === "ready" ? load.data.bookings.filter((booking) => isUpcomingBooking(booking, load.loadedAt)).length : 0;
+  const summary = load.status === "ready" ? load.data.bookingsSummary : null;
+  const upcomingCount = summary?.counts.upcoming ?? 0;
+  const totalBookingsCount = summary?.counts.all ?? 0;
 
   const tabs: { id: AccountTab; label: string; icon: typeof LayoutGrid; badge?: number }[] =
     load.status === "ready"
@@ -200,7 +202,7 @@ export function AccountHome({
             id: "bookings",
             label: a.tabs.bookings,
             icon: CalendarDays,
-            badge: upcomingCount > 0 ? upcomingCount : load.data.bookings.length > 0 ? load.data.bookings.length : undefined,
+            badge: upcomingCount > 0 ? upcomingCount : totalBookingsCount > 0 ? totalBookingsCount : undefined,
           },
           ...(hasPlans ? [{ id: "plans" as const, label: a.tabs.plans, icon: Crown, badge: load.plans.length }] : []),
           {
@@ -229,7 +231,7 @@ export function AccountHome({
         role={role}
         moonSign={moonSign}
         rashiNames={rashiNames}
-        bookings={load.status === "ready" ? load.data.bookings : []}
+        bookingsSummary={summary}
         plans={load.status === "ready" ? load.plans : null}
         badges={load.status === "ready" ? load.badges : null}
         serviceNames={serviceNames}
@@ -312,7 +314,7 @@ export function AccountHome({
               <AccountOverview
                 content={a}
                 profile={load.data.profile}
-                bookings={load.data.bookings}
+                bookingsSummary={load.data.bookingsSummary}
                 kundlis={load.data.kundlis}
                 plans={load.plans}
                 journeyData={journeyData}
@@ -333,13 +335,14 @@ export function AccountHome({
 
             {activeTab === "bookings" ? (
               <AccountBookings
-                bookings={load.data.bookings}
+                summary={load.data.bookingsSummary}
                 content={a.bookings}
+                retryLabel={a.retry}
                 serviceNames={serviceNames}
                 locale={locale}
                 now={load.loadedAt}
                 token={session.access_token}
-                onChange={bookingChanged}
+                onSummaryRefresh={refreshBookingsSummary}
                 formLabels={formLabels}
                 phoneLabels={phoneLabels}
               />

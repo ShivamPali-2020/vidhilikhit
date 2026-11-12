@@ -164,6 +164,15 @@ export const accountSchema = z.object({
       spotlight: text,
       filters: z.object({ upcoming: text, completed: text, past: text, all: text }),
       emptyFilter: text,
+      /** Server-paged bookings controls (page size 10): "{from}", "{to}", "{total}", "{page}", "{pages}". */
+      pagination: z.object({
+        previous: text,
+        next: text,
+        showing: text,
+        pageOf: text,
+        loading: text,
+        error: text,
+      }),
     }),
     kundlis: z.object({
       title: text,

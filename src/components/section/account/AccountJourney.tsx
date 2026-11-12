@@ -2,7 +2,7 @@
 
 import { Award, Sparkles, Star } from "lucide-react";
 import { useEffect, useState } from "react";
-import { loadMyBadges, loadMySubscriptions } from "@/lib/account/account-data";
+import { loadMyBadges, loadMySubscriptions, type AccountBookingsSummary } from "@/lib/account/account-data";
 import { BADGE_CLASS, earnedBadges, nextBadge, standingFromPlans, type BadgeColor, type BadgeOverrides, type BadgeSetting, type ClientStanding, type EarnedBadge } from "@/lib/clients/badges";
 import { sessionHeld } from "@/lib/clients/loyalty";
 import { fillTemplate, formatMonthYearOf } from "@/lib/format";
@@ -18,19 +18,28 @@ export type AccountJourneyData = {
   plans: ClientSubscription[];
 };
 
-/** A client's standing from their bookings and plans (sessions held, a paid plan, months with a plan, a renewal). */
-export const standingOf = (bookings: readonly AccountBooking[], plans: readonly ClientSubscription[], now: number): ClientStanding =>
-  standingFromPlans(bookings.filter((booking) => sessionHeld(booking, now)).length, plans, now);
+/** A client's standing from precomputed server summary or an array of bookings. */
+export const standingOf = (
+  bookingsOrSummary: readonly AccountBooking[] | Pick<AccountBookingsSummary, "heldSessions" | "firstHeldAt">,
+  plans: readonly ClientSubscription[],
+  now: number,
+): ClientStanding => {
+  const heldCount =
+    "heldSessions" in bookingsOrSummary
+      ? bookingsOrSummary.heldSessions
+      : bookingsOrSummary.filter((booking) => sessionHeld(booking, now)).length;
+  return standingFromPlans(heldCount, plans, now);
+};
 
 /** Whether the journey card has anything to celebrate yet (sessions, plans, or an assigned badge). */
 export const hasJourneyStanding = (
-  bookings: readonly AccountBooking[],
+  bookingsOrSummary: readonly AccountBooking[] | Pick<AccountBookingsSummary, "heldSessions" | "firstHeldAt">,
   plans: readonly ClientSubscription[],
   now: number,
   badgesData?: Pick<AccountJourneyData, "settings" | "tags" | "overrides"> | null,
   locale = "en",
 ): boolean => {
-  const standing = standingOf(bookings, plans, now);
+  const standing = standingOf(bookingsOrSummary, plans, now);
   if (standing.sessions > 0 || plans.length > 0) return true;
   if (!badgesData) return false;
   return earnedBadges(badgesData.settings, standing, badgesData.tags, locale, badgesData.overrides).length > 0;
@@ -42,13 +51,15 @@ export const hasJourneyStanding = (
  * Siddhesh, their Nth session). Nothing until they've had a session, plan, or badge.
  */
 export function AccountJourney({
-  bookings,
+  bookings = [],
+  summary,
   content,
   locale,
   preloaded,
   className,
 }: {
-  bookings: AccountBooking[];
+  bookings?: AccountBooking[];
+  summary?: Pick<AccountBookingsSummary, "heldSessions" | "firstHeldAt">;
   content: Labels;
   locale: Locale;
   /** Preloaded badges and plans from `AccountHome`, avoiding a second fetch. */
@@ -71,7 +82,8 @@ export function AccountJourney({
   }, [preloaded]);
 
   const state = preloaded !== undefined ? preloaded : fetched;
-  const standing = state ? standingOf(bookings, state.plans, now) : null;
+  const standingSource = summary ?? bookings;
+  const standing = state ? standingOf(standingSource, state.plans, now) : null;
   const badges: EarnedBadge[] = state && standing ? earnedBadges(state.settings, standing, state.tags, locale, state.overrides) : [];
   const next = state && standing ? nextBadge(state.settings, standing, locale, state.overrides) : null;
 
@@ -79,12 +91,12 @@ export function AccountJourney({
   if (!state || !standing || (standing.sessions === 0 && state.plans.length === 0 && badges.length === 0)) return null;
 
   const held = [...bookings].filter((booking) => sessionHeld(booking, now)).sort((a, b) => Date.parse(a.endsAt) - Date.parse(b.endsAt));
-  const firstHeld = held[0];
-  const years = firstHeld ? Math.floor((now - Date.parse(firstHeld.endsAt)) / (365 * 86_400_000)) : 0;
+  const firstHeldAt = summary?.firstHeldAt ?? held[0]?.endsAt ?? null;
+  const years = firstHeldAt ? Math.floor((now - Date.parse(firstHeldAt)) / (365 * 86_400_000)) : 0;
   const milestones: { icon: typeof Star; label: string }[] = [];
   if (years >= 1) milestones.push({ icon: Sparkles, label: years === 1 ? content.year : fillTemplate(content.years, { count: years }) });
   if (standing.sessions >= 5) milestones.push({ icon: Star, label: fillTemplate(content.nthSession, { count: standing.sessions }) });
-  else if (firstHeld) milestones.push({ icon: Star, label: `${content.firstSession} · ${formatMonthYearOf(firstHeld.endsAt, locale)}` });
+  else if (firstHeldAt) milestones.push({ icon: Star, label: `${content.firstSession} · ${formatMonthYearOf(firstHeldAt, locale)}` });
   if (state.plans.length > 0) milestones.push({ icon: Award, label: content.firstPlan });
 
   const pct = next ? Math.min(100, Math.round((next.have / next.need) * 100)) : 100;

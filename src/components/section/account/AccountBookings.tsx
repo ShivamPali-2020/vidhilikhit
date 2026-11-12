@@ -1,11 +1,12 @@
 "use client";
 
-import { CalendarDays, CalendarPlus, ChevronRight, Crown, Info, Layers, Loader2, MessageCircle, Paperclip, PenLine, Sparkles, Video } from "lucide-react";
-import { useState } from "react";
-import { ButtonLink } from "@/components/common/Button";
+import { CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, Crown, Info, Layers, Loader2, MessageCircle, Paperclip, PenLine, RotateCw, Sparkles, Video } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Button, ButtonLink } from "@/components/common/Button";
 import { LocalizedLink } from "@/components/common/LocalizedLink";
 import { NoteView } from "@/components/common/NoteView";
 import { bookingConfig } from "@/config/booking.config";
+import { BOOKINGS_PAGE_SIZE, loadMyBookingsPage, type AccountBookingsSummary } from "@/lib/account/account-data";
 import { api } from "@/lib/api/client";
 import { whatsappHref } from "@/lib/booking";
 import { joinWords } from "@/lib/booking-rules/meet";
@@ -19,19 +20,28 @@ import { EditBookingDetails } from "./EditBookingDetails";
 export { bookingBucket, bookingChargeText, isUpcomingBooking, nextUpcomingBooking, type BookingFilter };
 
 type AccountBookingsProps = {
-  bookings: AccountBooking[];
+  summary: AccountBookingsSummary;
   content: AccountContent["account"]["bookings"];
+  retryLabel: string;
   serviceNames: Record<string, string>;
   locale: Locale;
   /** When the list was loaded (splits upcoming from past, and sets what a cancellation returns). */
   now: number;
   /** The visitor's access token, for cancelling. */
   token: string;
-  /** A booking changed (cancelled, or its details). */
-  onChange: (booking: AccountBooking) => void;
+  /** Re-syncs the server summary (tab counts & spotlight) after a booking is modified. */
+  onSummaryRefresh: () => void;
   /** For changing details: the birth details' and phone field's labels. */
   formLabels: UiDictionary["tools"]["form"];
   phoneLabels: UiDictionary["phone"];
+};
+
+/** Compact numbered page strip with ellipses (matching `Pager` ergonomics). */
+const pageNumbers = (current: number, pages: number): (number | "gap")[] => {
+  if (pages <= 7) return Array.from({ length: pages }, (_, index) => index + 1);
+  const shown = new Set([1, pages, current - 1, current, current + 1].filter((n) => n >= 1 && n <= pages));
+  const sorted = [...shown].sort((a, b) => a - b);
+  return sorted.flatMap<number | "gap">((n, index) => (index > 0 && n - sorted[index - 1]! > 1 ? ["gap", n] : [n]));
 };
 
 /** Status pill colours: green when it's on, gold while waiting, rose when it isn't happening, grey when done. */
@@ -116,42 +126,81 @@ export function SharedNotes({
   );
 }
 
+type PageLoad = { key: string; status: "error" } | { key: string; status: "ready"; rows: AccountBooking[]; total: number };
+
 /**
  * The account's bookings split cleanly into Upcoming (with a Next-session
- * spotlight), Completed & notes, Past & incomplete, and All, laid out in a
- * balanced 2-column grid on laptop so nothing stretches into a long column.
+ * spotlight), Completed & notes, Past & incomplete, and All, fetched a page at
+ * a time (10 items per page) from Postgres so it scales to any history.
  */
-export function AccountBookings({ bookings, content, serviceNames, locale, now, token, onChange, formLabels, phoneLabels }: AccountBookingsProps) {
-  const counts = {
-    upcoming: bookings.filter((booking) => bookingBucket(booking, now) === "upcoming").length,
-    completed: bookings.filter((booking) => bookingBucket(booking, now) === "completed").length,
-    past: bookings.filter((booking) => bookingBucket(booking, now) === "past").length,
-    all: bookings.length,
-  };
-
+export function AccountBookings({ summary, content, retryLabel, serviceNames, locale, now, token, onSummaryRefresh, formLabels, phoneLabels }: AccountBookingsProps) {
+  const { counts } = summary;
   const [filter, setFilter] = useState<BookingFilter>(() => (counts.upcoming > 0 ? "upcoming" : "all"));
+  const [page, setPage] = useState(1);
+  const [attempt, setAttempt] = useState(0);
+  const [pageLoad, setPageLoad] = useState<PageLoad | null>(null);
+  const [spotlightOverride, setSpotlightOverride] = useState<AccountBooking | null>(null);
   const [cancelling, setCancelling] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ id: string; text: string; error: boolean } | null>(null);
 
-  const spotlight = nextUpcomingBooking(bookings, now);
-  const showSpotlight = filter === "upcoming" && spotlight !== null;
+  const spotlight =
+    spotlightOverride && summary.spotlight && spotlightOverride.id === summary.spotlight.id
+      ? spotlightOverride
+      : summary.spotlight;
+  // The soonest upcoming booking is featured on page 1 and kept out of the paged list on every upcoming page.
+  const hasSpotlight = filter === "upcoming" && spotlight !== null;
+  const excludeId = hasSpotlight ? spotlight.id : null;
+  const key = [filter, page, excludeId ?? "", attempt].join("|");
 
-  const filtered = bookings
-    .filter((booking) => {
-      if (filter === "all") return true;
-      if (showSpotlight && spotlight && booking.id === spotlight.id) return false;
-      return bookingBucket(booking, now) === filter;
-    })
-    .sort((a, b) => (filter === "upcoming" ? a.startsAt.localeCompare(b.startsAt) : b.startsAt.localeCompare(a.startsAt)));
+  useEffect(() => {
+    if (counts.all === 0) return;
+    let active = true;
+    loadMyBookingsPage(filter, (page - 1) * BOOKINGS_PAGE_SIZE, BOOKINGS_PAGE_SIZE, excludeId).then(
+      (result) => active && setPageLoad({ key, status: "ready", rows: result.rows, total: result.total }),
+      () => active && setPageLoad({ key, status: "error" }),
+    );
+    return () => {
+      active = false;
+    };
+  }, [key, counts.all, filter, page, excludeId]);
+
+  const current = pageLoad?.key === key ? pageLoad : null;
+  const shown = pageLoad?.status === "ready" ? pageLoad : null;
+  const rows = shown?.rows ?? [];
+  const total = shown?.total ?? 0;
+  const totalPages = Math.max(1, Math.ceil(total / BOOKINGS_PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+
+  // If a fresh load reveals fewer pages than the current index (e.g. after cancellations
+  // shrink a filter), snap back to the last real page instead of showing an empty list.
+  // Adjusting state during render is React's recommended pattern here: it re-renders
+  // immediately (no committed empty page) and can't loop since the guard then fails.
+  if (shown && page > totalPages) setPage(totalPages);
+
+  // The featured spotlight counts as item #1 of the upcoming set, so the tab badge and
+  // the "showing N of M" line agree; it is rendered only on the first page.
+  const showSpotlight = hasSpotlight && safePage === 1;
+  const spotlightOffset = hasSpotlight ? 1 : 0;
+  const displayTotal = total + spotlightOffset;
+
+  const applyUpdate = (updated: AccountBooking) => {
+    if (spotlight?.id === updated.id) setSpotlightOverride(updated);
+    setPageLoad((prev) =>
+      prev?.status === "ready"
+        ? { ...prev, rows: prev.rows.map((item) => (item.id === updated.id ? updated : item)) }
+        : prev,
+    );
+    onSummaryRefresh();
+  };
 
   const cancel = async (booking: AccountBooking) => {
     setBusy(true);
     setNotice(null);
     try {
       const result = await api.cancelBooking(booking.id, token);
-      onChange(merged(booking, result.booking));
+      applyUpdate(merged(booking, result.booking));
       setNotice({ id: booking.id, text: content.cancelDone, error: false });
       setCancelling(null);
     } catch {
@@ -159,6 +208,22 @@ export function AccountBookings({ bookings, content, serviceNames, locale, now, 
     } finally {
       setBusy(false);
     }
+  };
+
+  const pickFilter = (next: BookingFilter) => {
+    setFilter(next);
+    setPage(1);
+    setEditing(null);
+    setCancelling(null);
+  };
+
+  const goToPage = (next: number) => {
+    const clamped = Math.max(1, Math.min(totalPages, next));
+    if (clamped === page) return;
+    setPage(clamped);
+    setEditing(null);
+    setCancelling(null);
+    document.getElementById("account-bookings")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   const filterTabs: { id: BookingFilter; label: string; count: number }[] = [
@@ -169,7 +234,11 @@ export function AccountBookings({ bookings, content, serviceNames, locale, now, 
   ];
 
   // Keep cancel feedback visible even when cancelling moves the booking out of the active filter.
-  const noticeInView = notice !== null && ((showSpotlight && spotlight?.id === notice.id) || filtered.some((item) => item.id === notice.id));
+  const noticeInView = notice !== null && ((showSpotlight && spotlight?.id === notice.id) || rows.some((item) => item.id === notice.id));
+
+  const listStart = (safePage - 1) * BOOKINGS_PAGE_SIZE;
+  const fromItem = displayTotal === 0 ? 0 : showSpotlight ? 1 : listStart + 1 + spotlightOffset;
+  const toItem = listStart + rows.length + spotlightOffset;
 
   return (
     <section aria-labelledby="account-bookings" className="space-y-5">
@@ -179,7 +248,7 @@ export function AccountBookings({ bookings, content, serviceNames, locale, now, 
             <CalendarDays className="size-5 text-accent-ink" aria-hidden />
             {content.title}
           </h2>
-          {bookings.length > 0 ? (
+          {counts.all > 0 ? (
             <ButtonLink href={content.emptyCta.href} locale={locale} variant="secondary" className="h-10 px-4">
               <CalendarPlus className="size-3.5" aria-hidden />
               {content.emptyCta.label}
@@ -187,7 +256,7 @@ export function AccountBookings({ bookings, content, serviceNames, locale, now, 
           ) : null}
         </div>
 
-        {bookings.length > 0 ? (
+        {counts.all > 0 ? (
           <div role="tablist" aria-label={content.title} className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
             {filterTabs.map((item) => {
               const selected = filter === item.id;
@@ -197,7 +266,7 @@ export function AccountBookings({ bookings, content, serviceNames, locale, now, 
                   type="button"
                   role="tab"
                   aria-selected={selected}
-                  onClick={() => setFilter(item.id)}
+                  onClick={() => pickFilter(item.id)}
                   className={cn(
                     "inline-flex min-h-[42px] min-w-0 items-center justify-between gap-2 rounded-2xl border px-3 py-2 text-left text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:rounded-full sm:px-3.5 sm:text-sm",
                     selected
@@ -233,7 +302,7 @@ export function AccountBookings({ bookings, content, serviceNames, locale, now, 
         ) : null}
       </div>
 
-      {bookings.length === 0 ? (
+      {counts.all === 0 ? (
         <div className="rounded-[2rem] border border-border bg-surface px-5 py-10 text-center">
           <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-accent/15 text-accent-ink">
             <CalendarPlus className="size-6" aria-hidden />
@@ -253,7 +322,7 @@ export function AccountBookings({ bookings, content, serviceNames, locale, now, 
               locale={locale}
               now={now}
               token={token}
-              onChange={onChange}
+              onChange={applyUpdate}
               formLabels={formLabels}
               phoneLabels={phoneLabels}
               editing={editing === spotlight.id}
@@ -268,7 +337,7 @@ export function AccountBookings({ bookings, content, serviceNames, locale, now, 
               onStopEdit={(updated) => {
                 setEditing(null);
                 if (updated) {
-                  onChange(updated);
+                  applyUpdate(updated);
                   setNotice({ id: spotlight.id, text: content.edit.saved, error: false });
                 }
               }}
@@ -283,47 +352,122 @@ export function AccountBookings({ bookings, content, serviceNames, locale, now, 
             />
           ) : null}
 
-          {filtered.length > 0 ? (
-            <ul className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
-              {filtered.map((booking) => (
-                <li key={booking.id}>
-                  <BookingCard
-                    booking={booking}
-                    content={content}
-                    serviceNames={serviceNames}
-                    locale={locale}
-                    now={now}
-                    token={token}
-                    onChange={onChange}
-                    formLabels={formLabels}
-                    phoneLabels={phoneLabels}
-                    editing={editing === booking.id}
-                    cancelling={cancelling === booking.id}
-                    busy={busy}
-                    notice={notice?.id === booking.id ? notice : null}
-                    onStartEdit={() => {
-                      setEditing(booking.id);
-                      setCancelling(null);
-                      setNotice(null);
-                    }}
-                    onStopEdit={(updated) => {
-                      setEditing(null);
-                      if (updated) {
-                        onChange(updated);
-                        setNotice({ id: booking.id, text: content.edit.saved, error: false });
-                      }
-                    }}
-                    onStartCancel={() => {
-                      setCancelling(booking.id);
-                      setEditing(null);
-                      setNotice(null);
-                    }}
-                    onStopCancel={() => setCancelling(null)}
-                    onConfirmCancel={() => void cancel(booking)}
-                  />
-                </li>
-              ))}
-            </ul>
+          {!shown && current?.status !== "error" ? (
+            <p role="status" className="rounded-[2rem] border border-border bg-surface px-5 py-10 text-center text-sm text-muted">
+              {content.pagination.loading}
+            </p>
+          ) : current?.status === "error" ? (
+            <div role="alert" className="rounded-[2rem] border border-border bg-surface p-6 text-center">
+              <p className="text-fg">{content.pagination.error}</p>
+              <Button variant="secondary" className="mt-4" onClick={() => setAttempt((count) => count + 1)}>
+                <RotateCw className="size-4" aria-hidden />
+                {retryLabel}
+              </Button>
+            </div>
+          ) : rows.length > 0 ? (
+            <div aria-busy={!current} className={cn("space-y-5 transition-opacity", !current && "opacity-60")}>
+              <ul className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+                {rows.map((booking) => (
+                  <li key={booking.id}>
+                    <BookingCard
+                      booking={booking}
+                      content={content}
+                      serviceNames={serviceNames}
+                      locale={locale}
+                      now={now}
+                      token={token}
+                      onChange={applyUpdate}
+                      formLabels={formLabels}
+                      phoneLabels={phoneLabels}
+                      editing={editing === booking.id}
+                      cancelling={cancelling === booking.id}
+                      busy={busy}
+                      notice={notice?.id === booking.id ? notice : null}
+                      onStartEdit={() => {
+                        setEditing(booking.id);
+                        setCancelling(null);
+                        setNotice(null);
+                      }}
+                      onStopEdit={(updated) => {
+                        setEditing(null);
+                        if (updated) {
+                          applyUpdate(updated);
+                          setNotice({ id: booking.id, text: content.edit.saved, error: false });
+                        }
+                      }}
+                      onStartCancel={() => {
+                        setCancelling(booking.id);
+                        setEditing(null);
+                        setNotice(null);
+                      }}
+                      onStopCancel={() => setCancelling(null)}
+                      onConfirmCancel={() => void cancel(booking)}
+                    />
+                  </li>
+                ))}
+              </ul>
+
+              {totalPages > 1 ? (
+                <nav
+                  aria-label={content.title}
+                  className="flex flex-col items-center justify-between gap-3 rounded-3xl border border-border bg-surface px-4 py-3 sm:flex-row sm:px-5"
+                >
+                  <p className="text-xs tabular-nums text-muted sm:text-sm">
+                    {fillTemplate(content.pagination.showing, { from: fromItem, to: toItem, total: displayTotal })}
+                  </p>
+                  <div className="flex flex-wrap items-center justify-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={safePage <= 1}
+                      onClick={() => goToPage(safePage - 1)}
+                      className="inline-flex h-9 items-center gap-1 rounded-full border border-border bg-bg px-3 text-xs font-medium text-fg transition-colors hover:border-accent-ink/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:pointer-events-none disabled:opacity-40 sm:text-sm"
+                    >
+                      <ChevronLeft className="size-4" aria-hidden />
+                      <span>{content.pagination.previous}</span>
+                    </button>
+
+                    <span className="px-2 text-xs font-medium tabular-nums text-muted sm:hidden">
+                      {fillTemplate(content.pagination.pageOf, { page: safePage, pages: totalPages })}
+                    </span>
+
+                    <div className="hidden items-center gap-1 sm:flex">
+                      {pageNumbers(safePage, totalPages).map((entry, index) =>
+                        entry === "gap" ? (
+                          <span key={`gap-${index}`} aria-hidden className="px-1.5 text-sm text-muted">
+                            …
+                          </span>
+                        ) : (
+                          <button
+                            key={entry}
+                            type="button"
+                            onClick={() => goToPage(entry)}
+                            aria-current={entry === safePage ? "page" : undefined}
+                            className={cn(
+                              "inline-flex size-9 items-center justify-center rounded-full text-sm font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+                              entry === safePage
+                                ? "bg-primary text-on-primary shadow-sm"
+                                : "text-muted hover:bg-subtle hover:text-fg",
+                            )}
+                          >
+                            {entry}
+                          </button>
+                        ),
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={safePage >= totalPages}
+                      onClick={() => goToPage(safePage + 1)}
+                      className="inline-flex h-9 items-center gap-1 rounded-full border border-border bg-bg px-3 text-xs font-medium text-fg transition-colors hover:border-accent-ink/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:pointer-events-none disabled:opacity-40 sm:text-sm"
+                    >
+                      <span>{content.pagination.next}</span>
+                      <ChevronRight className="size-4" aria-hidden />
+                    </button>
+                  </div>
+                </nav>
+              ) : null}
+            </div>
           ) : !showSpotlight ? (
             <div className="rounded-[2rem] border border-border bg-surface px-5 py-10 text-center">
               <p className="text-sm text-muted">{content.emptyFilter}</p>

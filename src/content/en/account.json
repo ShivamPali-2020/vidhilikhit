@@ -165,6 +165,14 @@
             "all": "All"
           },
           "emptyFilter": "No bookings in this view.",
+          "pagination": {
+            "previous": "Previous",
+            "next": "Next",
+            "showing": "Showing {from}–{to} of {total}",
+            "pageOf": "Page {page} of {pages}",
+            "loading": "Loading bookings…",
+            "error": "Couldn't load your bookings."
+          },
           "combo": "Combo · {count}-in-1",
           "joinOn": "Join on {platform}",
           "joinLink": "Join the meeting"
