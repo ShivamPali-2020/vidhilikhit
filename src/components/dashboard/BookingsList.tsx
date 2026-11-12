@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils/cn";
 import type { DashboardBooking } from "@/types";
 import { useDashboard } from "./DashboardShell";
 import { amountLabel, ComboMark, dotted, IST, StatusPill } from "./parts";
+import { PageHeader } from "./ui/controls";
 import { Pager, usePaging } from "./ui/Pager";
 
 type Tab = BookingsTab;
@@ -111,28 +112,21 @@ export function BookingsList({ serviceNames }: { serviceNames: Record<string, st
   const href = (booking: DashboardBooking) => `/dashboard/booking/?id=${booking.id}`;
   const showAmounts = shown?.status === "ready" && shown.bookings.some((booking) => amountLabel(booking, content.booking.payment.free) !== null);
 
-  const heading = (
-    <>
-      <div className="min-w-0">
-        <h1 className="font-display text-2xl font-semibold text-fg lg:text-3xl">{t.title}</h1>
-        <p className="mt-1 hidden text-sm text-muted sm:block">{t.text}</p>
-      </div>
-      <Link href="/dashboard/booking/new/" className={buttonClasses()}>
-        <Plus className="size-4" aria-hidden />
-        {t.new}
-      </Link>
-    </>
-  );
-
   return (
-    <div>
-      {/* Phones: the title scrolls away, so the pinned part stays small. */}
-      <div className="flex flex-wrap items-end justify-between gap-3 lg:hidden">{heading}</div>
-      {/* Search and tabs (and on computers the title) stay at the top, under the phone's bar, while the list scrolls. */}
-      <div className="sticky top-14 z-20 -mx-4 border-b border-border/60 bg-bg/95 px-4 pb-3 pt-3 backdrop-blur lg:-mx-8 lg:top-0 lg:px-8 lg:pt-6">
-        <div className="hidden flex-wrap items-end justify-between gap-3 lg:flex">{heading}</div>
+    <div className="space-y-5">
+      <PageHeader
+        title={t.title}
+        text={t.text}
+        actions={
+          <Link href="/dashboard/booking/new/" className={buttonClasses()}>
+            <Plus className="size-4" aria-hidden />
+            {t.new}
+          </Link>
+        }
+      />
 
-        <div className="relative lg:mt-3">
+      <div className="rounded-3xl border border-border/85 bg-surface/95 p-3.5 shadow-[0_1px_2px_rgb(var(--c-fg)/0.04)] sm:p-4">
+        <div className="relative">
           <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
           {current === null && load !== null && searching ? (
             <Loader2 className="pointer-events-none absolute right-4 top-1/2 size-4 -translate-y-1/2 animate-spin text-muted" aria-hidden />
@@ -141,7 +135,7 @@ export function BookingsList({ serviceNames }: { serviceNames: Record<string, st
         </div>
 
         {!searching ? (
-          <div role="tablist" aria-label={t.title} className="mt-3 grid grid-cols-4 gap-1 rounded-3xl bg-subtle p-1 sm:flex sm:rounded-full">
+          <div role="tablist" aria-label={t.title} className="mt-3 grid grid-cols-2 gap-1 rounded-2xl bg-subtle p-1 sm:grid-cols-4 sm:rounded-full">
             {TABS.map((item) => (
               <button
                 key={item}
@@ -150,14 +144,13 @@ export function BookingsList({ serviceNames }: { serviceNames: Record<string, st
                 aria-selected={tab === item}
                 onClick={() => choose(item)}
                 className={cn(
-                  // Phones: the count under the name, so all four fit; wider screens: side by side.
-                  "inline-flex h-12 min-w-0 flex-1 flex-col items-center justify-center whitespace-nowrap rounded-2xl px-1 text-[13px] font-medium leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:h-10 sm:flex-row sm:gap-1.5 sm:rounded-full sm:px-3 sm:text-sm",
+                  "inline-flex h-10 min-w-0 items-center justify-center gap-1.5 rounded-xl px-3 text-sm font-medium leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:rounded-full",
                   tab === item ? "bg-surface text-fg shadow-sm" : "text-muted hover:text-fg",
                 )}
               >
-                {t.tabs[item]}
+                <span className="truncate">{t.tabs[item]}</span>
                 {counts ? (
-                  <span className={cn("rounded-full px-1 text-[11px] tabular-nums sm:px-1.5 sm:text-xs", item === "requests" && counts[item] > 0 ? "bg-accent/20 text-accent-ink" : "text-muted")}>
+                  <span className={cn("shrink-0 rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums", item === "requests" && counts[item] > 0 ? "bg-accent text-on-accent" : "bg-bg text-muted")}>
                     {counts[item].toLocaleString("en-IN")}
                   </span>
                 ) : null}
@@ -167,7 +160,7 @@ export function BookingsList({ serviceNames }: { serviceNames: Record<string, st
         ) : null}
       </div>
 
-      <div className="mt-4">
+      <div>
         {current?.status === "error" ? (
           <div role="alert" className="rounded-3xl border border-border bg-surface p-6 text-center">
             <p className="text-fg">{content.gate.error}</p>
@@ -184,18 +177,18 @@ export function BookingsList({ serviceNames }: { serviceNames: Record<string, st
           <p className="rounded-3xl border border-dashed border-border px-5 py-10 text-center text-muted">{searching ? fillTemplate(t.noMatch, { query: search }) : t.empty}</p>
         ) : shown.status === "ready" ? (
           <div aria-busy={!current} className={cn("transition-opacity", !current && "opacity-60")}>
-            {/* Computers: a table; the whole row opens the booking (the name is its link, for the keyboard). */}
-            <div className="hidden overflow-hidden rounded-3xl border border-border bg-surface md:block">
-              <table className="w-full table-fixed text-left text-sm">
+            {/* Desktop (xl+): crisp aligned table. Tablets & compact laptops (<xl): structured card list. */}
+            <div className="hidden overflow-hidden rounded-3xl border border-border/85 bg-surface shadow-[0_1px_2px_rgb(var(--c-fg)/0.04)] xl:block">
+              <table className="w-full text-left text-sm">
                 <thead className="border-b border-border bg-subtle/60 text-xs font-semibold uppercase tracking-wide text-muted">
                   <tr>
-                    <th scope="col" className="w-[26%] px-5 py-3">{t.columns.client}</th>
-                    <th scope="col" className="w-[19%] px-3 py-3">{t.columns.when}</th>
-                    <th scope="col" className="px-3 py-3">{t.columns.consultation}</th>
-                    <th scope="col" className="w-[15%] px-3 py-3">{t.columns.status}</th>
-                    {showAmounts ? <th scope="col" className="w-[10%] px-3 py-3 text-right">{t.columns.amount}</th> : null}
-                    <th scope="col" className="w-[12%] px-3 py-3">{t.columns.reference}</th>
-                    <th scope="col" className="w-10 py-3" aria-hidden />
+                    <th scope="col" className="px-5 py-3.5">{t.columns.client}</th>
+                    <th scope="col" className="whitespace-nowrap px-3 py-3.5">{t.columns.when}</th>
+                    <th scope="col" className="px-3 py-3.5">{t.columns.consultation}</th>
+                    <th scope="col" className="whitespace-nowrap px-3 py-3.5">{t.columns.status}</th>
+                    {showAmounts ? <th scope="col" className="whitespace-nowrap px-3 py-3.5 text-right">{t.columns.amount}</th> : null}
+                    <th scope="col" className="whitespace-nowrap px-3 py-3.5">{t.columns.reference}</th>
+                    <th scope="col" className="w-9 py-3.5" aria-hidden />
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -203,26 +196,26 @@ export function BookingsList({ serviceNames }: { serviceNames: Record<string, st
                     const coupons = couponsOf(booking);
                     return (
                       <tr key={booking.id} onClick={() => router.push(href(booking))} className="cursor-pointer align-middle transition-colors hover:bg-subtle/60">
-                        <td className="px-5 py-3">
+                        <td className="max-w-[14rem] px-5 py-3.5">
                           <Link href={href(booking)} className="block truncate font-semibold text-fg hover:text-accent-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" onClick={(event) => event.stopPropagation()}>
                             {booking.contactName}
                           </Link>
                           <span className="block truncate text-xs text-muted">{booking.contactEmail}</span>
                         </td>
-                        <td className="px-3 py-3 text-fg">{formatWeekdayDateTime(booking.startsAt, "en", IST)}</td>
-                        <td className="px-3 py-3">
+                        <td className="whitespace-nowrap px-3 py-3.5 tabular-nums text-fg">{formatWeekdayDateTime(booking.startsAt, "en", IST)}</td>
+                        <td className="max-w-[15rem] px-3 py-3.5">
                           <span className="flex min-w-0 items-center gap-1.5">
                             {booking.combo ? <ComboMark compact label={fillTemplate(content.common.comboShort, { count: booking.combo.consultations })} /> : null}
                             <span className="truncate text-fg">{serviceNames[booking.serviceSlug] ?? booking.serviceSlug}</span>
                           </span>
                           {coupons ? <span className="mt-1 flex"><CouponChip text={coupons} /></span> : null}
                         </td>
-                        <td className="px-3 py-3">
+                        <td className="whitespace-nowrap px-3 py-3.5">
                           <StatusPill status={booking.status} labels={content.booking.statuses} />
                         </td>
-                        {showAmounts ? <td className="px-3 py-3 text-right tabular-nums text-fg">{amountLabel(booking, content.booking.payment.free)}</td> : null}
-                        <td className="px-3 py-3 font-mono text-xs text-muted">{booking.reference}</td>
-                        <td className="py-3 pr-3">
+                        {showAmounts ? <td className="whitespace-nowrap px-3 py-3.5 text-right font-medium tabular-nums text-fg">{amountLabel(booking, content.booking.payment.free)}</td> : null}
+                        <td className="whitespace-nowrap px-3 py-3.5 font-mono text-xs text-muted">{booking.reference}</td>
+                        <td className="py-3.5 pr-3">
                           <ChevronRight className="size-4 text-muted" aria-hidden />
                         </td>
                       </tr>
@@ -232,24 +225,26 @@ export function BookingsList({ serviceNames }: { serviceNames: Record<string, st
               </table>
             </div>
 
-            {/* Phones: cards. */}
-            <ul className="divide-y divide-border overflow-hidden rounded-3xl border border-border bg-surface md:hidden">
+            {/* Phones, tablets & compact laptops (<xl): clean two-sided rows. */}
+            <ul className="divide-y divide-border overflow-hidden rounded-3xl border border-border/85 bg-surface shadow-[0_1px_2px_rgb(var(--c-fg)/0.04)] xl:hidden">
               {shown.bookings.map((booking) => {
                 const coupons = couponsOf(booking);
                 return (
                   <li key={booking.id}>
-                    <Link href={href(booking)} className="flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-subtle focus-visible:bg-subtle focus-visible:outline-none">
-                      <div className="min-w-0 flex-1">
+                    <Link href={href(booking)} className="flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-subtle/70 focus-visible:bg-subtle focus-visible:outline-none sm:px-5">
+                      <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                           <span className="truncate font-semibold text-fg">{booking.contactName}</span>
                           <StatusPill status={booking.status} labels={content.booking.statuses} />
                           {booking.combo ? <ComboMark compact label={fillTemplate(content.common.comboShort, { count: booking.combo.consultations })} /> : null}
                           {coupons ? <CouponChip text={coupons} /> : null}
                         </div>
-                        <p className="mt-0.5 text-sm text-fg">{formatWeekdayDateTime(booking.startsAt, "en", IST)}</p>
-                        <p className="truncate text-sm text-muted">
-                          {dotted(serviceNames[booking.serviceSlug] ?? booking.serviceSlug, amountLabel(booking, content.booking.payment.free), booking.reference)}
-                        </p>
+                        <div className="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                          <p className="truncate text-sm text-fg">{formatWeekdayDateTime(booking.startsAt, "en", IST)}</p>
+                          <p className="truncate text-xs tabular-nums text-muted sm:text-sm">
+                            {dotted(serviceNames[booking.serviceSlug] ?? booking.serviceSlug, amountLabel(booking, content.booking.payment.free), booking.reference)}
+                          </p>
+                        </div>
                       </div>
                       <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden />
                     </Link>

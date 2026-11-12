@@ -16,7 +16,7 @@ Design: `docs/PLAN.md` §10. Booking rules and the backend side: `docs/booking-p
 - The request count (`countRequests()`) refreshes on every page change, when the tab regains focus, and after an action (`refreshRequests()` from `useDashboard()`).
 - **Toasts** (`ui/Toaster.tsx`, `useToast()`): a short message after an action, optionally with **Undo**; they stay while hovered or focused.
 - **Save bar** (`ui/SaveBar.tsx`): slides up while a page has unsaved changes (Discard / Save) and asks before the tab is closed.
-- **Controls** (`ui/controls.tsx`): `Switch`, `ChoiceChips` (one choice as pills), `Segmented` (two or three modes), `Panel` (a titled card).
+- **Controls** (`ui/controls.tsx`): `Switch`, `ChoiceChips` (one choice as pills), `Segmented` (two or three modes; wraps cleanly on compact phones without horizontal scrolling), `BackLink`, `PageHeader` (consistent page header with optional back link, badge, subtitle, and right-aligned actions), `Panel` (a titled card). Most two-column detail/editor workspaces stack up to `lg` and switch to a balanced two-column sticky layout from `xl` (`1280px`) upward so `1024px–1279px` laptops are never cramped beside the sidebar.
 
 ## Pages
 

@@ -46,6 +46,20 @@ export function SmartText({ value, onChange, language, single, fieldRef, onKeyDo
     caretAfter.current = null;
   });
 
+  // Auto-size multi-line textareas to their wrapped content so bullets and blurbs never clip vertically.
+  useLayoutEffect(() => {
+    const node = field.current;
+    if (single || !(node instanceof HTMLTextAreaElement)) return;
+    const fit = () => {
+      node.style.height = "auto";
+      node.style.height = `${node.scrollHeight + 2}px`;
+    };
+    fit();
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(fit) : null;
+    observer?.observe(node);
+    return () => observer?.disconnect();
+  }, [value, language, single]);
+
   /** Replaces `start…end` with `text`; the cursor stays where it was (moved by the change) unless `caret` says. */
   const replace = (start: number, end: number, text: string, caret?: number) => {
     const current = latest.current;

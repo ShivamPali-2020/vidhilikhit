@@ -19,7 +19,7 @@ import { GatewayHealth } from "./GatewayHealth";
 import { HowClientsBook } from "./HowClientsBook";
 import { useDashboard } from "../DashboardShell";
 import { usePublish } from "../publish/PublishProvider";
-import { Panel } from "../ui/controls";
+import { PageHeader, Panel } from "../ui/controls";
 import { SaveBar } from "../ui/SaveBar";
 import { useToast } from "../ui/Toaster";
 
@@ -136,12 +136,7 @@ export function SettingsPage() {
     };
   }, [attempt]);
 
-  const header = (
-    <header className="lg:shrink-0">
-      <h1 className="font-display text-3xl font-semibold text-fg">{t.title}</h1>
-      <p className="mt-1 max-w-2xl text-muted">{t.text}</p>
-    </header>
-  );
+  const header = <PageHeader title={t.title} text={t.text} />;
 
   if (load.status !== "ready" || !form) {
     return (
@@ -193,10 +188,10 @@ export function SettingsPage() {
   };
 
   return (
-    <div className="space-y-6 lg:flex lg:h-[calc(100dvh-9rem)] lg:flex-col lg:overflow-hidden">
+    <div className="space-y-6">
       {header}
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:min-h-0 lg:flex-1 lg:items-stretch lg:overflow-hidden">
-        <div className="space-y-6 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+        <div className="min-w-0 space-y-6">
           <Panel title={t.business}>
             <div className="grid gap-5 sm:grid-cols-2">
               <div className="min-w-0">
@@ -321,13 +316,13 @@ export function SettingsPage() {
               </button>
             ) : null}
           </Panel>
+          <CalendarCard />
         </div>
 
-        <div className="space-y-6 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
+        <div className="space-y-6 xl:sticky xl:top-8 xl:self-start">
           <HowClientsBook />
           <GatewayHealth />
-          <CalendarCard />
-          <section className="rounded-3xl border border-border bg-surface p-5">
+          <section className="rounded-3xl border border-border/85 bg-surface p-5 shadow-[0_1px_2px_rgb(var(--c-fg)/0.04)]">
             <div className="flex items-start gap-3">
               <Mail className="mt-0.5 size-5 shrink-0 text-accent-ink" aria-hidden />
               <div className="min-w-0">

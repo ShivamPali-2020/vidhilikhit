@@ -1,8 +1,7 @@
 "use client";
 
-import { ArrowDown, ArrowLeft, ArrowUp, RotateCw } from "lucide-react";
+import { ArrowDown, ArrowUp, RotateCw } from "lucide-react";
 import { m } from "motion/react";
-import Link from "next/link";
 import { useEffect, useEffectEvent, useState } from "react";
 import { Button } from "@/components/common/Button";
 import { applyLayout, type PageLayoutDoc } from "@/lib/content/page-layout";
@@ -16,7 +15,7 @@ import type { ContentDocument, HideableFeature, PagesDocument } from "@/types";
 import type { DashboardContent } from "../dashboard.schema";
 import { useDashboard } from "../DashboardShell";
 import { usePublish } from "../publish/PublishProvider";
-import { Panel, Switch } from "../ui/controls";
+import { BackLink, Panel, Switch } from "../ui/controls";
 import { SaveBar } from "../ui/SaveBar";
 import { useToast } from "../ui/Toaster";
 
@@ -126,12 +125,7 @@ export function PageSections() {
     };
   }, [pageName, attempt]);
 
-  const back = (
-    <Link href="/dashboard/pages/" className="inline-flex items-center gap-1.5 text-sm font-medium text-muted transition-colors hover:text-fg">
-      <ArrowLeft className="size-4" aria-hidden />
-      {p.editor.back}
-    </Link>
-  );
+  const back = <BackLink href="/dashboard/pages/" label={p.editor.back} />;
 
   if (load.status !== "ready") {
     return (
@@ -202,7 +196,7 @@ export function PageSections() {
   const discard = () => setLoad({ ...load, layout: { ...layout, draft: layout.saved }, shown: shown ? { ...shown, draft: shown.saved } : null });
 
   return (
-    <div className="max-w-2xl space-y-5">
+    <div className="max-w-3xl space-y-5">
       {back}
       <header>
         <h1 className="font-display text-3xl font-semibold text-fg">{name}</h1>

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Crown, MessageSquareQuote, Pencil, RotateCw } from "lucide-react";
+import { Crown, MessageSquareQuote, Pencil, RotateCw } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import { Button } from "@/components/common/Button";
@@ -24,6 +24,7 @@ import { SessionNotes } from "./notes/SessionNotes";
 import { TeamNotes } from "./notes/TeamNotes";
 import { amountLabel, BookingFacts, ComboMark, ContactLinks, dotted, IST, Notice, StatusPill } from "./parts";
 import { StandingChips } from "./RequestCard";
+import { BackLink } from "./ui/controls";
 
 type Loaded = {
   booking: DashboardBooking;
@@ -172,12 +173,7 @@ export function BookingDetail({
     refreshRequests();
   };
 
-  const back = (
-    <Link href="/dashboard/bookings/" className="inline-flex items-center gap-1.5 text-sm font-medium text-muted transition-colors hover:text-fg">
-      <ArrowLeft className="size-4" aria-hidden />
-      {b.back}
-    </Link>
-  );
+  const back = <BackLink href="/dashboard/bookings/" label={b.back} />;
 
   if (load.status === "waiting" || load.status === "loading") {
     return (
@@ -222,23 +218,29 @@ export function BookingDetail({
     <div className="space-y-5">
       {back}
 
-      <section className="rounded-3xl border border-border bg-surface p-5 sm:p-6">
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="min-w-0 break-words font-display text-2xl font-semibold text-fg sm:text-3xl">{booking.contactName}</h1>
-          <StatusPill status={booking.status} labels={b.statuses} />
-          {booking.combo ? <ComboMark label={fillTemplate(content.common.comboMark, { count: booking.combo.consultations })} /> : null}
-          {booking.plan ? (
-            <Link href={`/dashboard/subscription/?id=${booking.plan.subscriptionId}`} className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-brand-gold to-accent px-2.5 py-0.5 text-xs font-semibold text-brand-indigo focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
-              <Crown className="size-3.5" aria-hidden />
-              {booking.plan.label || b.payment.subscription}
-            </Link>
-          ) : null}
-          {booking.madeByTeam ? <span className="rounded-full bg-subtle px-2.5 py-0.5 text-xs font-semibold text-muted">{b.madeByTeam}</span> : null}
+      <section className="rounded-3xl border border-border/85 bg-surface p-5 shadow-[0_1px_2px_rgb(var(--c-fg)/0.04)] sm:p-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0 space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="min-w-0 break-words font-display text-2xl font-semibold text-fg sm:text-3xl">{booking.contactName}</h1>
+              <StatusPill status={booking.status} labels={b.statuses} />
+              {booking.combo ? <ComboMark label={fillTemplate(content.common.comboMark, { count: booking.combo.consultations })} /> : null}
+              {booking.plan ? (
+                <Link href={`/dashboard/subscription/?id=${booking.plan.subscriptionId}`} className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-brand-gold to-accent px-2.5 py-0.5 text-xs font-semibold text-brand-indigo focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+                  <Crown className="size-3.5" aria-hidden />
+                  {booking.plan.label || b.payment.subscription}
+                </Link>
+              ) : null}
+              {booking.madeByTeam ? <span className="rounded-full bg-subtle px-2.5 py-0.5 text-xs font-semibold text-muted">{b.madeByTeam}</span> : null}
+            </div>
+            <p className="text-sm text-muted">
+              {dotted(serviceNames[booking.serviceSlug] ?? booking.serviceSlug, amountLabel(booking, b.payment.free), booking.reference)}
+            </p>
+          </div>
+          <p className="shrink-0 rounded-2xl bg-subtle/80 px-4 py-2 font-display text-base font-semibold text-fg sm:text-right sm:text-lg">
+            {formatWeekdayDateTime(booking.startsAt, "en", IST)}
+          </p>
         </div>
-        <p className="mt-1 text-sm text-muted">
-          {dotted(serviceNames[booking.serviceSlug] ?? booking.serviceSlug, amountLabel(booking, b.payment.free), booking.reference)}
-        </p>
-        <p className="mt-4 font-display text-xl font-semibold text-fg">{formatWeekdayDateTime(booking.startsAt, "en", IST)}</p>
         {isRequest ? (
           <div className="mt-2">
             <StandingChips booking={booking} standing={standing} labels={b} />
@@ -271,7 +273,7 @@ export function BookingDetail({
         </div>
       </section>
 
-      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
         <div className="space-y-5">
           <Card
             title={b.details.title}
@@ -280,9 +282,9 @@ export function BookingDetail({
                 <button
                   type="button"
                   onClick={() => setEditingDetails(true)}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-accent-ink transition-colors hover:bg-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                  className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-sm font-semibold text-accent-ink transition-colors hover:bg-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 >
-                  <Pencil className="size-4" aria-hidden />
+                  <Pencil className="size-4 shrink-0" aria-hidden />
                   {b.details.change}
                 </button>
               )
@@ -318,7 +320,7 @@ export function BookingDetail({
           </Card>
         </div>
 
-        <div className="space-y-5">
+        <div className="space-y-5 xl:sticky xl:top-8 xl:self-start">
           <Card title={b.contact.title}>
             <Link href={`/dashboard/client/?email=${encodeURIComponent(booking.contactEmail)}`} className="font-semibold text-fg underline-offset-4 hover:text-accent-ink hover:underline">
               {booking.contactName}

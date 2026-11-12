@@ -180,7 +180,7 @@ export function FormBuilder({ form, onChange, language, labels: f, showProblems 
   };
 
   const palette = (sectionId?: string) => (
-    <div className={cn("grid gap-2", sectionId ? "grid-cols-3 sm:grid-cols-5" : "grid-cols-2 sm:grid-cols-3")}>
+    <div className={cn("grid gap-2", sectionId ? "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5" : "grid-cols-1 sm:grid-cols-2")}>
       {TYPES.map((type) => {
         const Icon = TYPE_ICONS[type];
         return (
@@ -213,7 +213,7 @@ export function FormBuilder({ form, onChange, language, labels: f, showProblems 
             <UserRound className="size-5 shrink-0 text-accent-ink transition-transform group-hover:scale-110" aria-hidden />
             <span className="min-w-0">
               <span className="block text-sm font-semibold text-fg">{f.birth}</span>
-              <span className="block truncate text-xs text-muted">{f.birthHint}</span>
+              <span className="block text-xs leading-snug text-muted">{f.birthHint}</span>
             </span>
           </button>
           <button

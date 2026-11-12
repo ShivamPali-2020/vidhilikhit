@@ -11,7 +11,7 @@ import { formatPaise } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
 import type { SubscriptionPlan } from "@/types";
 import { useDashboard } from "../DashboardShell";
-import { Segmented } from "../ui/controls";
+import { PageHeader, Segmented } from "../ui/controls";
 import { Pager, usePaging } from "../ui/Pager";
 import { consultationsText, lineText, stateOf, STATE_CLASS, validityText } from "./plan-words";
 import { PlanBadge } from "./PlanBadge";
@@ -74,30 +74,32 @@ export function PlansPage({ serviceNames }: { serviceNames: Record<string, strin
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="flex items-center gap-2 font-display text-3xl font-semibold text-fg">
+      <PageHeader
+        title={
+          <span className="flex items-center gap-2">
             <Crown className="size-7 text-accent-ink" aria-hidden />
             {p.title}
-          </h1>
-          <p className="mt-1 max-w-2xl text-muted">{isOwner ? p.text : p.teamNote}</p>
-        </div>
-        {isOwner ? (
-          <div className="flex flex-wrap gap-2">
-            <Link href="/dashboard/subscription/new/" className={buttonClasses({ variant: "secondary" })}>
-              <Gift className="size-4" aria-hidden />
-              {p.assign}
-            </Link>
-            <Link href="/dashboard/plan/?new=1" className={buttonClasses()}>
-              <Plus className="size-4" aria-hidden />
-              {p.new}
-            </Link>
-          </div>
-        ) : null}
-      </header>
+          </span>
+        }
+        text={isOwner ? p.text : p.teamNote}
+        actions={
+          isOwner ? (
+            <>
+              <Link href="/dashboard/subscription/new/" className={buttonClasses({ variant: "secondary" })}>
+                <Gift className="size-4" aria-hidden />
+                {p.assign}
+              </Link>
+              <Link href="/dashboard/plan/?new=1" className={buttonClasses()}>
+                <Plus className="size-4" aria-hidden />
+                {p.new}
+              </Link>
+            </>
+          ) : undefined
+        }
+      />
 
       {isOwner ? (
-        <div className="max-w-full overflow-x-auto">
+        <div>
           <Segmented
             label={p.title}
             value={view}
@@ -170,21 +172,19 @@ export function PlansPage({ serviceNames }: { serviceNames: Record<string, strin
         )
       ) : (
         <div className="space-y-4">
-          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-            <div className="max-w-full overflow-x-auto">
-              <Segmented
-                label={p.tabs.clients}
-                value={list}
-                onChange={(value) => {
-                  setList(value);
-                  paging.reset();
-                }}
-                options={(["active", "ending", "ended"] as const).map((value) => ({
-                  value,
-                  label: page.status === "ready" ? `${p.lists[value]} (${page.counts[value]})` : p.lists[value],
-                }))}
-              />
-            </div>
+          <div className="flex flex-col gap-3 rounded-3xl border border-border/85 bg-surface p-3.5 shadow-[0_1px_2px_rgb(var(--c-fg)/0.04)] md:flex-row md:items-center md:justify-between md:p-4">
+            <Segmented
+              label={p.tabs.clients}
+              value={list}
+              onChange={(value) => {
+                setList(value);
+                paging.reset();
+              }}
+              options={(["active", "ending", "ended"] as const).map((value) => ({
+                value,
+                label: page.status === "ready" ? `${p.lists[value]} (${page.counts[value]})` : p.lists[value],
+              }))}
+            />
             <label className="relative block md:w-80">
               <span className="sr-only">{p.search}</span>
               <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
@@ -196,7 +196,7 @@ export function PlansPage({ serviceNames }: { serviceNames: Record<string, strin
                   paging.reset();
                 }}
                 placeholder={p.search}
-                className="h-11 w-full rounded-full border border-border bg-surface pl-10 pr-4 text-base text-fg placeholder:text-muted/70 focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent/40 sm:text-sm"
+                className="h-11 w-full rounded-full border border-border bg-bg pl-10 pr-4 text-base text-fg placeholder:text-muted/70 focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent/40 sm:text-sm"
               />
             </label>
           </div>

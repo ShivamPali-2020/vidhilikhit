@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, CalendarClock, Crown, Loader2, Minus, Plus, RotateCw, User, X } from "lucide-react";
+import { CalendarClock, Crown, Loader2, Minus, Plus, RotateCw, User, X } from "lucide-react";
 import { AnimatePresence, m } from "motion/react";
 import Link from "next/link";
 import { useEffect, useEffectEvent, useState } from "react";
@@ -15,7 +15,7 @@ import type { LineBalance, SubscriptionEvent } from "@/types";
 import { ApiError } from "@/lib/api/client";
 import { useDashboard } from "../DashboardShell";
 import { Ask } from "../ui/Ask";
-import { Panel } from "../ui/controls";
+import { BackLink, Panel } from "../ui/controls";
 import { StatusPill } from "../parts";
 import { useToast } from "../ui/Toaster";
 import { CreditMeter } from "./CreditMeter";
@@ -64,12 +64,7 @@ export function SubscriptionDetail({ serviceNames }: { serviceNames: Record<stri
     };
   }, [id, attempt]);
 
-  const back = (
-    <Link href="/dashboard/plans/" className="inline-flex items-center gap-1.5 text-sm font-medium text-accent-ink hover:underline">
-      <ArrowLeft className="size-4" aria-hidden />
-      {d.back}
-    </Link>
-  );
+  const back = <BackLink href="/dashboard/plans/" label={d.back} />;
   const reload = () => setAttempt((value) => value + 1);
 
   if (load.status !== "ready") {
@@ -147,7 +142,9 @@ export function SubscriptionDetail({ serviceNames }: { serviceNames: Record<stri
         </div>
       </section>
 
-      <Panel title={d.credits.title} text={d.credits.text}>
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        <div className="min-w-0 space-y-6">
+          <Panel title={d.credits.title} text={d.credits.text}>
         <ul className="space-y-5">
           {subscription.lines.map((line) => (
             <li key={line.id} className="space-y-3">
@@ -164,7 +161,7 @@ export function SubscriptionDetail({ serviceNames }: { serviceNames: Record<stri
                     </span>
                   ) : null,
                 )}
-                <span className="ml-auto flex items-center gap-1.5">
+                <div className="flex w-full flex-wrap items-center justify-end gap-1.5 pt-1 sm:ml-auto sm:w-auto sm:pt-0">
                   <button
                     type="button"
                     onClick={() => setAdjusting({ lineId: line.id, sign: 1 })}
@@ -188,7 +185,7 @@ export function SubscriptionDetail({ serviceNames }: { serviceNames: Record<stri
                       {d.credits.book}
                     </Link>
                   ) : null}
-                </span>
+                </div>
               </div>
               <AnimatePresence>
                 {adjusting?.lineId === line.id ? (
@@ -216,6 +213,30 @@ export function SubscriptionDetail({ serviceNames }: { serviceNames: Record<stri
         </p>
       </Panel>
 
+      {isOwner && subscription.status === "active" ? (
+        <Panel title={d.cancel.button}>
+          {cancelling ? (
+            <Ask text={d.cancel.ask} yes={d.cancel.yes} no={d.cancel.no} danger onNo={() => setCancelling(false)} onYes={async () => {
+              try {
+                await cancelSubscription(subscription.id, d.cancel.button);
+                toast({ text: d.cancel.done });
+                setCancelling(false);
+                reload();
+              } catch {
+                toast({ text: content.common.error, tone: "error" });
+              }
+            }} />
+          ) : (
+            <Button variant="ghost" onClick={() => setCancelling(true)}>
+              <X className="size-4" aria-hidden />
+              {d.cancel.button}
+            </Button>
+          )}
+        </Panel>
+      ) : null}
+        </div>
+
+        <div className="space-y-6 xl:sticky xl:top-8 xl:self-start">
       <Panel title={d.extend.title}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="min-w-0 flex-1 basis-56 text-sm text-muted">
@@ -279,28 +300,8 @@ export function SubscriptionDetail({ serviceNames }: { serviceNames: Record<stri
           ))}
         </ol>
       </Panel>
-
-      {isOwner && subscription.status === "active" ? (
-        <Panel title={d.cancel.button}>
-          {cancelling ? (
-            <Ask text={d.cancel.ask} yes={d.cancel.yes} no={d.cancel.no} danger onNo={() => setCancelling(false)} onYes={async () => {
-              try {
-                await cancelSubscription(subscription.id, d.cancel.button);
-                toast({ text: d.cancel.done });
-                setCancelling(false);
-                reload();
-              } catch {
-                toast({ text: content.common.error, tone: "error" });
-              }
-            }} />
-          ) : (
-            <Button variant="ghost" onClick={() => setCancelling(true)}>
-              <X className="size-4" aria-hidden />
-              {d.cancel.button}
-            </Button>
-          )}
-        </Panel>
-      ) : null}
+        </div>
+      </div>
     </div>
   );
 }

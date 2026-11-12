@@ -13,16 +13,15 @@ export function CreditMeter({ line, label, left, of }: { line: LineBalance; labe
   return (
     <div>
       <div className="flex items-baseline justify-between gap-3">
-        <p className="min-w-0 truncate text-sm font-medium text-fg">{label}</p>
+        <p className="min-w-0 text-sm font-medium text-fg">{label}</p>
         <p className="shrink-0 text-sm tabular-nums">
-          <span className="font-semibold text-accent-ink">{line.left}</span> <span className="text-muted">{left}</span>
+          <span className="font-semibold text-accent-ink">{line.left}</span> <span className="text-muted">{left} · {of}</span>
         </p>
       </div>
       <div className="mt-1.5 flex h-2.5 overflow-hidden rounded-full bg-subtle" role="img" aria-label={of}>
         <span className="h-full bg-brand-indigo" style={{ width: `${usedPct}%` }} />
         <span className="h-full bg-accent/50 [background-image:repeating-linear-gradient(45deg,transparent,transparent_3px,rgb(var(--c-accent)/0.6)_3px,rgb(var(--c-accent)/0.6)_6px)]" style={{ width: `${waitingPct}%` }} />
       </div>
-      <p className="mt-1 text-xs text-muted">{of}</p>
     </div>
   );
 }

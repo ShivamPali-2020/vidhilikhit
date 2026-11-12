@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Check, Crown, Gift, Loader2, Search, X } from "lucide-react";
+import { Check, Crown, Gift, Loader2, Search, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useId, useState, type FormEvent } from "react";
@@ -17,7 +17,7 @@ import { looksLikeEmail } from "@/lib/account/auth";
 import { cn } from "@/lib/utils/cn";
 import type { ClientSubscription, ClientSummary, Locale, PlanLabels, OfferLabels, SubscriptionPlan } from "@/types";
 import { useDashboard } from "../DashboardShell";
-import { ChoiceChips, Panel, Segmented } from "../ui/controls";
+import { ChoiceChips, PageHeader, Panel, Segmented } from "../ui/controls";
 import { useToast } from "../ui/Toaster";
 import { consultationsText, validityText } from "./plan-words";
 import { PlanBadge } from "./PlanBadge";
@@ -174,20 +174,19 @@ export function AssignPlan({ prices, previews }: { prices: Record<string, number
   const preview = previews[locale];
 
   return (
-    <form onSubmit={submit} className="space-y-6 pb-24">
-      <Link href="/dashboard/plans/" className="inline-flex items-center gap-1.5 text-sm font-medium text-accent-ink hover:underline">
-        <ArrowLeft className="size-4" aria-hidden />
-        {a.back}
-      </Link>
-      <header>
-        <h1 className="flex items-center gap-2 font-display text-3xl font-semibold text-fg">
-          <Gift className="size-7 text-accent-ink" aria-hidden />
-          {a.title}
-        </h1>
-        <p className="mt-1 max-w-2xl text-muted">{a.text}</p>
-      </header>
+    <form onSubmit={submit} className="space-y-6">
+      <PageHeader
+        back={{ href: "/dashboard/plans/", label: a.back }}
+        title={
+          <span className="flex items-center gap-2">
+            <Gift className="size-7 text-accent-ink" aria-hidden />
+            {a.title}
+          </span>
+        }
+        text={a.text}
+      />
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0 space-y-6">
           <Panel title={a.client.title}>
             {picked ? (
@@ -377,14 +376,14 @@ export function AssignPlan({ prices, previews }: { prices: Record<string, number
           {problem ? <p role="alert" className="rounded-2xl bg-rose-600/10 px-4 py-3 text-sm text-rose-800 dark:text-rose-200">{problem}</p> : null}
 
           <div className="flex flex-wrap items-center gap-3">
-            <Button type="submit" size="lg" disabled={busy || Boolean(clash)}>
+            <Button type="submit" size="lg" disabled={busy || Boolean(clash)} className="w-full sm:w-auto">
               {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Gift className="size-4" aria-hidden />}
               {busy ? a.submitting : a.submit}
             </Button>
           </div>
         </div>
 
-        <aside className="space-y-4 lg:sticky lg:top-6 lg:self-start">
+        <aside className="space-y-4 xl:sticky xl:top-8 xl:self-start">
           {plan ? (
             <>
               <PlanCard
@@ -408,10 +407,12 @@ export function AssignPlan({ prices, previews }: { prices: Record<string, number
               ) : null}
             </>
           ) : (
-            <Link href="/dashboard/plan/?new=1" className={cn(buttonClasses({ variant: "secondary" }), "w-full")}>
-              <Crown className="size-4" aria-hidden />
-              {a.plan.make}
-            </Link>
+            <Panel title={a.plan.make} text={plans && plans.length === 0 ? a.plan.none : undefined}>
+              <Link href="/dashboard/plan/?new=1" className={cn(buttonClasses({ variant: "secondary" }), "w-full")}>
+                <Crown className="size-4" aria-hidden />
+                {a.plan.make}
+              </Link>
+            </Panel>
           )}
         </aside>
       </div>

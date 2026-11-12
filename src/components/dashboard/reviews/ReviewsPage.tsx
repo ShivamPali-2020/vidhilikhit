@@ -18,7 +18,7 @@ import type { DashboardContent } from "../dashboard.schema";
 import { useDashboard } from "../DashboardShell";
 import { IST } from "../parts";
 import { usePublish } from "../publish/PublishProvider";
-import { Panel, Segmented } from "../ui/controls";
+import { PageHeader, Panel, Segmented } from "../ui/controls";
 import { useToast } from "../ui/Toaster";
 import { SmartText } from "../writing/SmartText";
 
@@ -265,7 +265,7 @@ function ReviewCard({ review, services, labels, first, last, onChange, onMove, o
       </div>
 
       {editing ? null : (
-        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border pt-3">
+        <div className="mt-4 flex flex-col gap-2.5 border-t border-border pt-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
           <p className="min-w-0 flex-1 text-xs text-muted">
             {c.sources[review.source]} · {fillTemplate(c.received, { time: formatDateTime(review.createdAt, "en", IST) })}
             {review.email ? (
@@ -284,21 +284,21 @@ function ReviewCard({ review, services, labels, first, last, onChange, onMove, o
               </>
             ) : null}
           </p>
-          <div className="flex flex-wrap items-center gap-1">
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
             {review.status !== "approved" ? (
-              <Button className="h-9 px-4" onClick={() => onChange({ status: "approved" }, c.approved)}>
-                <Check className="size-4" aria-hidden />
+              <Button className="h-9 px-3 text-xs sm:px-4 sm:text-sm" onClick={() => onChange({ status: "approved" }, c.approved)}>
+                <Check className="size-3.5 sm:size-4" aria-hidden />
                 {review.status === "hidden" ? c.show : c.approve}
               </Button>
             ) : null}
             {review.status !== "hidden" ? (
-              <Button variant="ghost" className="h-9 px-3" onClick={() => onChange({ status: "hidden" }, c.hidden)}>
-                <EyeOff className="size-4" aria-hidden />
+              <Button variant="ghost" className="h-9 px-2.5 text-xs sm:px-3 sm:text-sm" onClick={() => onChange({ status: "hidden" }, c.hidden)}>
+                <EyeOff className="size-3.5 sm:size-4" aria-hidden />
                 {c.hide}
               </Button>
             ) : null}
-            <Button variant="ghost" className="h-9 px-3" onClick={() => setEditing(true)}>
-              <Pencil className="size-4" aria-hidden />
+            <Button variant="ghost" className="h-9 px-2.5 text-xs sm:px-3 sm:text-sm" onClick={() => setEditing(true)}>
+              <Pencil className="size-3.5 sm:size-4" aria-hidden />
               {c.edit}
             </Button>
             {review.status !== "approved" ? (
@@ -469,18 +469,18 @@ export function ReviewsPage({ services, seed }: ReviewsPageProps) {
   }, [attempt]);
 
   const header = (
-    <header className="flex flex-wrap items-end justify-between gap-3">
-      <div className="min-w-0">
-        <h1 className="font-display text-3xl font-semibold text-fg">{r.title}</h1>
-        <p className="mt-1 max-w-2xl text-muted">{r.text}</p>
-      </div>
-      {adding ? null : (
-        <Button onClick={() => setAdding(true)}>
-          <Plus className="size-4" aria-hidden />
-          {r.add.button}
-        </Button>
-      )}
-    </header>
+    <PageHeader
+      title={r.title}
+      text={r.text}
+      actions={
+        adding ? undefined : (
+          <Button onClick={() => setAdding(true)}>
+            <Plus className="size-4" aria-hidden />
+            {r.add.button}
+          </Button>
+        )
+      }
+    />
   );
 
   if (load.status !== "ready") {
@@ -604,9 +604,9 @@ export function ReviewsPage({ services, seed }: ReviewsPageProps) {
     <div className="space-y-6">
       {header}
       <AnimatePresence>{adding ? <AddReview key="add" services={services} labels={r} onAdd={add} onClose={() => setAdding(false)} /> : null}</AnimatePresence>
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
         <div className="space-y-4">
-          <div role="tablist" aria-label={r.title} className="flex gap-1 overflow-x-auto rounded-full bg-subtle p-1 [scrollbar-width:none]">
+          <div role="tablist" aria-label={r.title} className="grid grid-cols-2 gap-1 rounded-2xl bg-subtle p-1 sm:grid-cols-3 sm:gap-0 sm:rounded-full">
             {TABS.map((status) => {
               const count = of(status).length;
               const selected = tab === status;
@@ -618,12 +618,12 @@ export function ReviewsPage({ services, seed }: ReviewsPageProps) {
                   aria-selected={selected}
                   onClick={() => setTab(status)}
                   className={cn(
-                    "inline-flex h-10 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[13px] font-medium sm:gap-2 sm:px-4 sm:text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+                    "inline-flex h-10 min-w-0 items-center justify-center gap-1.5 rounded-xl px-3 text-sm font-medium transition-colors last:odd:col-span-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:rounded-full sm:last:odd:col-span-1 sm:px-4",
                     selected ? "bg-surface text-fg shadow-sm" : "text-muted hover:text-fg",
                   )}
                 >
-                  {r.tabs[status]}
-                  <span className={cn("rounded-full px-1.5 text-xs tabular-nums", status === "pending" && count > 0 ? "bg-accent text-on-accent" : "bg-bg text-muted")}>{count}</span>
+                  <span className="truncate">{r.tabs[status]}</span>
+                  <span className={cn("shrink-0 rounded-full px-1.5 text-xs tabular-nums", status === "pending" && count > 0 ? "bg-accent text-on-accent" : "bg-bg text-muted")}>{count}</span>
                 </button>
               );
             })}
@@ -650,7 +650,7 @@ export function ReviewsPage({ services, seed }: ReviewsPageProps) {
             </ul>
           )}
         </div>
-        <div className="space-y-6 lg:sticky lg:top-8">
+        <div className="space-y-6 xl:sticky xl:top-8 xl:self-start">
           {canImport ? (
             <Panel title={r.import.title} text={seed.length === 1 ? r.import.textOne : fillTemplate(r.import.text, { count: seed.length })}>
               <Button variant="secondary" disabled={importing} onClick={bringIn}>

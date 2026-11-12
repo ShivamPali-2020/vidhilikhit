@@ -2,7 +2,6 @@
 
 import { ArrowLeft, Loader2, RotateCw, Send, TestTube2, Trash2, X } from "lucide-react";
 import { AnimatePresence } from "motion/react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { Button } from "@/components/common/Button";
@@ -23,7 +22,7 @@ import { useDashboard } from "../DashboardShell";
 import { NoteField } from "../notes/NoteField";
 import type { RichTools } from "../notes/NoteEditor";
 import { IST } from "../parts";
-import { ChoiceChips, Panel, Segmented } from "../ui/controls";
+import { BackLink, ChoiceChips, Panel, Segmented } from "../ui/controls";
 import { CampaignAudience } from "./CampaignAudience";
 import { CampaignFiles } from "./CampaignFiles";
 import { CampaignPreview } from "./CampaignPreview";
@@ -168,12 +167,7 @@ export function CampaignEditor() {
     return () => window.clearInterval(timer);
   }, [sending]);
 
-  const back = (
-    <Link href="/dashboard/campaigns/" className="inline-flex items-center gap-1.5 text-sm font-medium text-muted transition-colors hover:text-fg">
-      <ArrowLeft className="size-4" aria-hidden />
-      {e.back}
-    </Link>
-  );
+  const back = <BackLink href="/dashboard/campaigns/" label={e.back} />;
 
   if (load.status !== "ready" || !draft) {
     return (
@@ -331,7 +325,7 @@ export function CampaignEditor() {
   const see = (send: CampaignSend | null) => {
     setViewing(send);
     // On phones the email is above the list: bring it into view.
-    if (send && window.matchMedia("(max-width: 1023px)").matches) {
+    if (send && window.matchMedia("(max-width: 1279px)").matches) {
       const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       requestAnimationFrame(() => previewBox.current?.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" }));
     }
@@ -385,7 +379,7 @@ export function CampaignEditor() {
       </header>
 
       {!editable ? (
-        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
           <div className="space-y-5">
             <Panel title={c.kinds[campaign.kind]} text={fillTemplate(e.locked, { status: c.statuses[campaign.status].toLowerCase() })}>
               <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -446,7 +440,7 @@ export function CampaignEditor() {
             <p className="px-1 text-xs text-muted">{c.limit}</p>
           </div>
           {/* The email first on phones: it's what an owner opens a sent campaign to see. */}
-          <div ref={previewBox} className="order-first scroll-mt-4 space-y-2 lg:sticky lg:top-8 lg:order-none">
+          <div ref={previewBox} className="order-first scroll-mt-4 space-y-2 xl:sticky xl:top-8 xl:order-none xl:self-start">
             {viewing ? (
               <button
                 type="button"
@@ -461,7 +455,7 @@ export function CampaignEditor() {
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
           <div className="space-y-5">
             {empty && !blank ? (
               <CampaignTemplates
@@ -523,7 +517,7 @@ export function CampaignEditor() {
                 />
               </div>
               {when === "later" ? (
-                <div className="mt-4 grid max-w-md grid-cols-2 gap-3">
+                <div className="mt-4 grid max-w-md grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <label htmlFor={ids.date} className={labelClass}>
                       {e.date}
@@ -569,7 +563,7 @@ export function CampaignEditor() {
               <p className="mt-4 text-xs text-muted">{c.limit}</p>
             </Panel>
           </div>
-          <div className="lg:sticky lg:top-8">{preview}</div>
+          <div className="xl:sticky xl:top-8 xl:self-start">{preview}</div>
         </div>
       )}
 

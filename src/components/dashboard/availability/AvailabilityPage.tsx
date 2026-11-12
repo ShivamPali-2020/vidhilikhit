@@ -14,7 +14,7 @@ import type { AvailabilitySettings, DashboardBooking, SavedAvailability, TimeOff
 import { CalendarCard } from "../CalendarCard";
 import { useDashboard } from "../DashboardShell";
 import { IST } from "../parts";
-import { Panel } from "../ui/controls";
+import { PageHeader, Panel } from "../ui/controls";
 import { SaveBar } from "../ui/SaveBar";
 import { useToast } from "../ui/Toaster";
 import { OpenTimesPreview, type PreviewService } from "./OpenTimesPreview";
@@ -66,18 +66,18 @@ export function AvailabilityPage({ services }: { services: PreviewService[] }) {
   }, [attempt]);
 
   const header = (
-    <header className="flex flex-wrap items-end justify-between gap-3">
-      <div className="min-w-0">
-        <h1 className="font-display text-3xl font-semibold text-fg">{a.title}</h1>
-        <p className="mt-1 max-w-2xl text-muted">{a.text}</p>
-      </div>
-      {load.status === "ready" ? (
-        <p className="inline-flex items-center gap-1.5 rounded-full bg-subtle px-3 py-1.5 text-xs font-medium text-muted">
-          <Clock3 className="size-3.5 text-accent-ink" aria-hidden />
-          {load.saved.saved && load.saved.updatedAt ? fillTemplate(a.savedAt, { time: formatDateTime(load.saved.updatedAt, "en", IST) }) : a.fromFile}
-        </p>
-      ) : null}
-    </header>
+    <PageHeader
+      title={a.title}
+      text={a.text}
+      actions={
+        load.status === "ready" ? (
+          <p className="inline-flex items-center gap-1.5 rounded-full bg-subtle px-3 py-1.5 text-xs font-medium text-muted">
+            <Clock3 className="size-3.5 text-accent-ink" aria-hidden />
+            {load.saved.saved && load.saved.updatedAt ? fillTemplate(a.savedAt, { time: formatDateTime(load.saved.updatedAt, "en", IST) }) : a.fromFile}
+          </p>
+        ) : undefined
+      }
+    />
   );
 
   if (load.status !== "ready" || !draft) {
@@ -177,14 +177,14 @@ export function AvailabilityPage({ services }: { services: PreviewService[] }) {
   return (
     <div className="space-y-6">
       {header}
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
-        <Panel title={a.hours.title} text={a.hours.text} className="lg:col-start-1">
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
+        <Panel title={a.hours.title} text={a.hours.text} className="xl:col-start-1">
           <WeeklyHours hours={draft.hours} onChange={(hours) => change({ hours })} onCopy={copyDay} labels={a.hours} />
         </Panel>
-        <Panel title={a.rules.title} className="lg:col-start-1">
+        <Panel title={a.rules.title} className="xl:col-start-1">
           <SessionRules settings={draft} onChange={change} labels={a.rules} />
         </Panel>
-        <div className="space-y-6 lg:sticky lg:top-8 lg:col-start-2 lg:row-span-3 lg:row-start-1">
+        <div className="space-y-6 xl:sticky xl:top-8 xl:col-start-2 xl:row-span-3 xl:row-start-1">
           <Panel title={a.preview.title} text={a.preview.text}>
             <OpenTimesPreview
               settings={draft}
@@ -199,7 +199,7 @@ export function AvailabilityPage({ services }: { services: PreviewService[] }) {
           </Panel>
           <CalendarCard />
         </div>
-        <div className="lg:col-start-1">
+        <div className="xl:col-start-1">
           <TimeOffCard
             entries={timeOff}
             bookings={bookings}

@@ -21,6 +21,9 @@ type TagsManagerProps = {
   onChange: (next: ClientTypes) => void;
   /** Syncs the Clients list rows immediately when a client is tagged or untagged. */
   onMembershipChange?: (tagId: string, email: string, on: boolean) => void;
+  open?: boolean;
+  onToggle?: () => void;
+  render?: "trigger" | "panel" | "all";
 };
 
 /**
@@ -30,12 +33,14 @@ type TagsManagerProps = {
  * comes off every client, and campaigns to it go to nobody). Tags can also
  * be added on a client's page and in a campaign.
  */
-export function TagsManager({ types, onChange, onMembershipChange }: TagsManagerProps) {
+export function TagsManager({ types, onChange, onMembershipChange, open: controlledOpen, onToggle, render = "all" }: TagsManagerProps) {
   const { content } = useDashboard();
   const t = content.clients.types;
   const toast = useToast();
   const newId = useId();
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = controlledOpen ?? internalOpen;
+  const toggleOpen = onToggle ?? (() => setInternalOpen((current) => !current));
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
   const setBadge = async (tag: { id: string; shown?: boolean; color?: BadgeColor; label?: { en: string; hi?: string; mr?: string } | null }, change: { shown?: boolean; color?: BadgeColor }) => {
     const shown = change.shown ?? tag.shown ?? false;
@@ -125,12 +130,19 @@ export function TagsManager({ types, onChange, onMembershipChange }: TagsManager
     }
   };
 
+  const trigger = (
+    <Button variant={open ? "secondary" : "ghost"} className="h-9 px-3" aria-expanded={open} onClick={toggleOpen}>
+      <Tags className="size-4" aria-hidden />
+      {fillTemplate(t.manage, { count: types.tags.length })}
+      <ChevronDown className={cn("size-4 transition-transform", open && "rotate-180")} aria-hidden />
+    </Button>
+  );
+
+  if (render === "trigger") return trigger;
+
   return (
-    <div>
-      <Button variant="ghost" className="h-9 px-3" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <Tags className="size-4" aria-hidden />
-        {fillTemplate(t.manage, { count: types.tags.length })}
-      </Button>
+    <div className={render === "panel" ? "w-full" : undefined}>
+      {render === "all" ? trigger : null}
       <AnimatePresence initial={false}>
         {open ? (
           <m.section
@@ -138,7 +150,7 @@ export function TagsManager({ types, onChange, onMembershipChange }: TagsManager
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
             aria-label={t.manageTitle}
-            className="mt-2 rounded-3xl border border-border bg-surface p-5"
+            className={cn("rounded-3xl border border-border bg-surface p-5", render === "all" && "mt-2")}
           >
             <p className="font-display text-lg font-semibold text-fg">{t.manageTitle}</p>
             <p className="mt-1 text-sm text-muted">{types.tags.length === 0 ? t.manageEmpty : t.manageText}</p>

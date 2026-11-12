@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Check, CircleDashed, Copy, CopyPlus, Layers, Link2, Minus, Plus, RotateCw, Sparkles, Video, Wand2 } from "lucide-react";
+import { Check, CircleDashed, Copy, CopyPlus, Layers, Link2, Minus, Plus, RotateCw, Sparkles, Video, Wand2 } from "lucide-react";
 import { AnimatePresence, m } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -27,7 +27,7 @@ import { cn } from "@/lib/utils/cn";
 import type { ComboConfig, ComboWords, ContentDocument, Locale, ServiceCategory, ServiceText, UiDictionary } from "@/types";
 import { useDashboard } from "../DashboardShell";
 import { usePublish } from "../publish/PublishProvider";
-import { ChoiceChips, Panel, Segmented, Switch } from "../ui/controls";
+import { BackLink, ChoiceChips, Panel, Segmented, Switch } from "../ui/controls";
 import { SaveBar } from "../ui/SaveBar";
 import { useToast } from "../ui/Toaster";
 import { SmartText } from "../writing/SmartText";
@@ -169,12 +169,7 @@ export function ComboEditor({ previews, shareBase, servicesUrl }: { previews: Re
     };
   }, [address, attempt, e.share.copyOf]);
 
-  const back = (
-    <Link href="/dashboard/services/" className="inline-flex items-center gap-1.5 text-sm font-medium text-muted transition-colors hover:text-fg">
-      <ArrowLeft className="size-4" aria-hidden />
-      {e.back}
-    </Link>
-  );
+  const back = <BackLink href="/dashboard/services/" label={e.back} />;
 
   if (load.status !== "ready" || !draft) {
     return (
@@ -447,12 +442,14 @@ export function ComboEditor({ previews, shareBase, servicesUrl }: { previews: Re
             </p>
             <h1 className="break-words font-display text-2xl font-semibold sm:text-3xl">{title}</h1>
           </div>
-          <Segmented
-            label={e.words.title}
-            value={language}
-            onChange={setLanguage}
-            options={i18nConfig.locales.map((locale) => ({ value: locale, label: `${languageName(locale)}${tried && !languageOk(locale) ? " •" : ""}` }))}
-          />
+          <div className="w-full sm:ml-auto sm:w-auto">
+            <Segmented
+              label={e.words.title}
+              value={language}
+              onChange={setLanguage}
+              options={i18nConfig.locales.map((locale) => ({ value: locale, label: `${languageName(locale)}${tried && !languageOk(locale) ? " •" : ""}` }))}
+            />
+          </div>
         </div>
         <p className="relative mt-4 flex items-start gap-2 rounded-2xl bg-white/10 px-4 py-3 text-sm leading-relaxed text-white/90">
           <Sparkles className="mt-0.5 size-4 shrink-0 text-brand-gold" aria-hidden />
@@ -460,7 +457,7 @@ export function ComboEditor({ previews, shareBase, servicesUrl }: { previews: Re
         </p>
       </header>
 
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
         <div className="space-y-6">
           {isOwner ? (
             <>
@@ -799,7 +796,7 @@ export function ComboEditor({ previews, shareBase, servicesUrl }: { previews: Re
           ) : null}
         </div>
 
-        <div className="space-y-6 lg:sticky lg:top-8">
+        <div className="space-y-6 xl:sticky xl:top-8 xl:self-start">
           <Panel
             title={e.preview.title}
             text={e.preview.text}

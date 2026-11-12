@@ -2,8 +2,7 @@
 
 import { answersFrom, ComboFields, type ComboDraft, type ComboFieldLabels } from "@/components/common/combo/ComboFields";
 import { checkAnswers } from "@/lib/combos/combo";
-import { ArrowLeft, Check, Crown, Loader2, Search, X } from "lucide-react";
-import Link from "next/link";
+import { Check, Crown, Loader2, Search, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useId, useState, type FormEvent } from "react";
 import { BirthFields, completeBirth, emptyBirth, type BirthDraft } from "@/components/common/astro/BirthFields";
@@ -38,7 +37,7 @@ import type {
 } from "@/types";
 import { useDashboard } from "../DashboardShell";
 import { IST, Notice } from "../parts";
-import { ChoiceChips, Panel, Segmented } from "../ui/controls";
+import { ChoiceChips, PageHeader, Panel, Segmented } from "../ui/controls";
 import { useToast } from "../ui/Toaster";
 
 type Kind = OwnerBookingPayment["kind"];
@@ -347,17 +346,12 @@ export function NewBooking({ services, formLabels, comboLabels }: { services: Bo
   const errorLine = (show: boolean, text: string) => (show ? <p className="mt-1.5 text-xs text-red-700 dark:text-red-300">{text}</p> : null);
 
   return (
-    <form onSubmit={submit} noValidate className="mx-auto max-w-3xl space-y-5">
-      <Link href="/dashboard/bookings/" className="inline-flex items-center gap-1.5 text-sm font-medium text-muted transition-colors hover:text-fg">
-        <ArrowLeft className="size-4" aria-hidden />
-        {t.back}
-      </Link>
-      <header>
-        <h1 className="font-display text-3xl font-semibold text-fg">{t.title}</h1>
-        <p className="mt-1 text-muted">{t.text}</p>
-      </header>
+    <form onSubmit={submit} noValidate className="space-y-6">
+      <PageHeader back={{ href: "/dashboard/bookings/", label: t.back }} title={t.title} text={t.text} />
 
-      <Panel title={t.client.title}>
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_21rem]">
+        <div className="min-w-0 space-y-5">
+          <Panel title={t.client.title}>
         <div className="mt-4 space-y-4">
           {picked ? (
             <p className="flex flex-wrap items-center gap-2 rounded-2xl bg-accent/10 px-4 py-3 text-sm text-fg">
@@ -442,7 +436,7 @@ export function NewBooking({ services, formLabels, comboLabels }: { services: Bo
           <label htmlFor={ids.service} className={labelClass}>
             {t.service.label}
           </label>
-          <select id={ids.service} value={draft.service} onChange={(event) => chooseService(event.target.value)} aria-invalid={(tried && !service) || undefined} className={cn(fieldClass, "cursor-pointer dark:[color-scheme:dark]")}>
+          <select id={ids.service} value={draft.service} onChange={(event) => chooseService(event.target.value)} aria-invalid={(tried && !service) || undefined} className={cn(fieldClass, "cursor-pointer pr-9 dark:[color-scheme:dark]")}>
             <option value="">{t.service.choose}</option>
             {services.map((item) => (
               <option key={item.slug} value={item.slug}>
@@ -627,7 +621,7 @@ export function NewBooking({ services, formLabels, comboLabels }: { services: Bo
                   <label htmlFor={ids.hours} className={labelClass}>
                     {t.payment.payBy}
                   </label>
-                  <select id={ids.hours} value={draft.hours} onChange={(event) => set({ hours: event.target.value as Hours })} className={cn(fieldClass, "cursor-pointer dark:[color-scheme:dark]")}>
+                  <select id={ids.hours} value={draft.hours} onChange={(event) => set({ hours: event.target.value as Hours })} className={cn(fieldClass, "cursor-pointer pr-9 dark:[color-scheme:dark]")}>
                     {HOURS.map((hours) => (
                       <option key={hours} value={hours}>
                         {t.payment.hours[hours]}
@@ -661,8 +655,8 @@ export function NewBooking({ services, formLabels, comboLabels }: { services: Bo
 
       {tried && missing.length > 0 ? <Notice text={missing.join(" ")} error /> : null}
       {problem ? <Notice text={problem} error /> : null}
-      <div className="flex flex-wrap items-center gap-3 pb-4">
-        <Button type="submit" size="lg" disabled={busy}>
+      <div className="flex flex-wrap items-center gap-3 pb-4 xl:hidden">
+        <Button type="submit" size="lg" disabled={busy} className="w-full sm:w-auto">
           {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Check className="size-4" aria-hidden />}
           {busy ? t.working : t.submit[draft.kind]}
         </Button>
@@ -672,6 +666,40 @@ export function NewBooking({ services, formLabels, comboLabels }: { services: Bo
             {draft.kind === "free" || draft.kind === "subscription" ? (draft.kind === "subscription" ? t.payment.kinds.subscription : content.booking.payment.free) : formatInr(amountPaise / 100 || 0, "en")}
           </p>
         ) : null}
+      </div>
+        </div>
+
+        <aside className="hidden space-y-4 rounded-3xl border border-border/85 bg-surface p-5 shadow-[0_1px_2px_rgb(var(--c-fg)/0.04)] xl:sticky xl:top-8 xl:block">
+          <p className="font-display text-lg font-semibold text-fg">{t.submit[draft.kind]}</p>
+          <dl className="divide-y divide-border text-sm">
+            <div className="flex items-start justify-between gap-3 py-2.5 first:pt-0">
+              <dt className="text-muted">{t.client.title}</dt>
+              <dd className="min-w-0 text-right font-medium text-fg [overflow-wrap:anywhere]">{draft.name.trim() || "—"}</dd>
+            </div>
+            <div className="flex items-start justify-between gap-3 py-2.5">
+              <dt className="text-muted">{t.service.title}</dt>
+              <dd className="min-w-0 text-right font-medium text-fg">{service?.name || "—"}</dd>
+            </div>
+            <div className="flex items-start justify-between gap-3 py-2.5">
+              <dt className="text-muted">{t.time.title}</dt>
+              <dd className="min-w-0 text-right font-medium text-fg">{startsAt && !Number.isNaN(start) ? formatWeekdayDateTime(startsAt, "en", IST) : "—"}</dd>
+            </div>
+            <div className="flex items-start justify-between gap-3 py-2.5 last:pb-0">
+              <dt className="text-muted">{t.payment.title}</dt>
+              <dd className="min-w-0 text-right font-semibold tabular-nums text-fg">
+                {draft.kind === "free" || draft.kind === "subscription"
+                  ? draft.kind === "subscription"
+                    ? t.payment.kinds.subscription
+                    : content.booking.payment.free
+                  : `${t.payment.kinds[draft.kind]} · ${formatInr(amountPaise / 100 || 0, "en")}`}
+              </dd>
+            </div>
+          </dl>
+          <Button type="submit" size="lg" disabled={busy} className="w-full">
+            {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Check className="size-4" aria-hidden />}
+            {busy ? t.working : t.submit[draft.kind]}
+          </Button>
+        </aside>
       </div>
     </form>
   );

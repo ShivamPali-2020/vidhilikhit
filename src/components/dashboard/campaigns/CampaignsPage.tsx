@@ -13,7 +13,7 @@ import type { Campaign, Subscriber } from "@/types";
 import type { DashboardContent } from "../dashboard.schema";
 import { useDashboard } from "../DashboardShell";
 import { IST } from "../parts";
-import { Panel, Switch } from "../ui/controls";
+import { PageHeader, Panel, Switch } from "../ui/controls";
 import { LoadMore } from "../ui/LoadMore";
 import { useToast } from "../ui/Toaster";
 
@@ -189,16 +189,16 @@ export function CampaignsPage() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-display text-3xl font-semibold text-fg">{c.title}</h1>
-          <p className="mt-1 max-w-2xl text-muted">{c.text}</p>
-        </div>
-        <Button onClick={create} disabled={creating}>
-          {creating ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Plus className="size-4" aria-hidden />}
-          {creating ? c.creating : c.new}
-        </Button>
-      </header>
+      <PageHeader
+        title={c.title}
+        text={c.text}
+        actions={
+          <Button onClick={create} disabled={creating}>
+            {creating ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Plus className="size-4" aria-hidden />}
+            {creating ? c.creating : c.new}
+          </Button>
+        }
+      />
 
       {load.status === "loading" ? (
         <p role="status" className="py-16 text-center text-muted">
@@ -213,7 +213,7 @@ export function CampaignsPage() {
           </Button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
           <div className="space-y-3">
             {load.campaigns.length === 0 ? (
               <p className="rounded-3xl border border-dashed border-border px-5 py-12 text-center text-muted">{c.empty}</p>
@@ -252,7 +252,9 @@ export function CampaignsPage() {
             )}
             <p className="px-1 text-xs text-muted">{c.limit}</p>
           </div>
-          <Subscribers labels={c} />
+          <div className="xl:sticky xl:top-8 xl:self-start">
+            <Subscribers labels={c} />
+          </div>
         </div>
       )}
     </div>

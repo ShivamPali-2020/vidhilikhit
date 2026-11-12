@@ -17,6 +17,7 @@ import { CalendarCard } from "./CalendarCard";
 import { useDashboard } from "./DashboardShell";
 import { ComboMark, IST, Notice } from "./parts";
 import { RequestCard } from "./RequestCard";
+import { PageHeader } from "./ui/controls";
 
 type Load =
   | { status: "loading" }
@@ -109,33 +110,39 @@ export function DashboardHome({ serviceNames }: { serviceNames: Record<string, s
       : [];
 
   return (
-    <div className="space-y-6 lg:flex lg:h-[calc(100dvh-9rem)] lg:flex-col lg:overflow-hidden">
-      <div className="space-y-6 lg:shrink-0">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="font-display text-3xl font-semibold text-fg">{firstName ? fillTemplate(h.greeting, { name: firstName }) : h.greetingNoName}</h1>
-          <Link href="/dashboard/booking/new/" className={buttonClasses({ variant: "secondary" })}>
+    <div className="space-y-6">
+      <PageHeader
+        title={firstName ? fillTemplate(h.greeting, { name: firstName }) : h.greetingNoName}
+        actions={
+          <Link href="/dashboard/booking/new/" className={buttonClasses()}>
             <Plus className="size-4" aria-hidden />
             {content.bookings.new}
           </Link>
+        }
+      />
+
+      {load.status === "ready" ? (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {stats.map((stat) => (
+            <Link
+              key={stat.label}
+              href={stat.href}
+              className={cn(
+                "group relative flex items-center justify-between gap-3 rounded-3xl border p-4 transition-all duration-200 last:odd:col-span-2 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:p-5 sm:last:odd:col-span-1",
+                stat.highlight
+                  ? "border-accent-ink/45 bg-gradient-to-br from-accent/15 via-surface to-surface shadow-[0_12px_30px_-22px_rgb(var(--c-accent)/0.75)]"
+                  : "border-border/85 bg-surface hover:border-accent-ink/40",
+              )}
+            >
+              <div className="min-w-0">
+                <span className="block font-display text-3xl font-semibold tabular-nums tracking-tight text-fg sm:text-4xl">{stat.value}</span>
+                <span className="mt-1 block truncate text-xs font-medium text-muted sm:text-sm">{stat.label}</span>
+              </div>
+              <ChevronRight className="size-4 shrink-0 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-accent-ink" aria-hidden />
+            </Link>
+          ))}
         </div>
-        {load.status === "ready" ? (
-          <div className="grid grid-cols-3 gap-3">
-            {stats.map((stat) => (
-              <Link
-                key={stat.label}
-                href={stat.href}
-                className={cn(
-                  "rounded-3xl border p-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
-                  stat.highlight ? "border-accent-ink/40 bg-accent/10 hover:bg-accent/15" : "border-border bg-surface hover:border-accent-ink/40",
-                )}
-              >
-                <span className="block font-display text-3xl font-semibold tabular-nums text-fg">{stat.value}</span>
-                <span className="mt-1 block text-xs font-medium text-muted sm:text-sm">{stat.label}</span>
-              </Link>
-            ))}
-          </div>
-        ) : null}
-      </div>
+      ) : null}
 
       {load.status === "loading" ? (
         <p role="status" className="py-16 text-center text-muted">
@@ -156,15 +163,24 @@ export function DashboardHome({ serviceNames }: { serviceNames: Record<string, s
         <>
           {notice ? <Notice text={notice.text} error={notice.error} /> : null}
 
-          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:min-h-0 lg:flex-1 lg:items-stretch lg:overflow-hidden">
-            <section id="requests" aria-labelledby="requests-title" className="scroll-mt-32 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
-              <h2 id="requests-title" className="flex items-center gap-2 font-display text-xl font-semibold text-fg">
-                <Inbox className="size-5 text-accent-ink" aria-hidden />
-                {h.requests.title}
-              </h2>
-              <p className="mt-1 text-sm text-muted">{h.requests.text}</p>
+          <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
+            <section id="requests" aria-labelledby="requests-title" className="scroll-mt-24 rounded-3xl border border-border/85 bg-surface p-5 shadow-[0_1px_2px_rgb(var(--c-fg)/0.04)] sm:p-6">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h2 id="requests-title" className="flex items-center gap-2 font-display text-xl font-semibold text-fg">
+                    <Inbox className="size-5 text-accent-ink" aria-hidden />
+                    {h.requests.title}
+                  </h2>
+                  <p className="mt-1 text-sm text-muted">{h.requests.text}</p>
+                </div>
+                {load.requests.length > 0 ? (
+                  <span className="inline-flex h-7 min-w-7 shrink-0 items-center justify-center rounded-full bg-accent px-2 text-xs font-bold tabular-nums text-on-accent">
+                    {load.requests.length}
+                  </span>
+                ) : null}
+              </div>
               {load.requests.length === 0 ? (
-                <p className="mt-4 rounded-3xl border border-dashed border-border px-5 py-10 text-center text-muted">{h.requests.empty}</p>
+                <p className="mt-4 rounded-2xl border border-dashed border-border px-5 py-10 text-center text-muted">{h.requests.empty}</p>
               ) : (
                 <ul className="mt-4 space-y-4">
                   {load.requests.map((booking) => (
@@ -181,7 +197,7 @@ export function DashboardHome({ serviceNames }: { serviceNames: Record<string, s
               )}
             </section>
 
-            <div className="space-y-6 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
+            <div className="space-y-6 xl:sticky xl:top-8 xl:self-start">
               {load.links.length > 0 ? (
                 <section aria-labelledby="links-title" className="rounded-3xl border border-accent-ink/30 bg-accent/[0.06] p-5">
                   <h2 id="links-title" className="flex items-center gap-2 font-display text-xl font-semibold text-fg">

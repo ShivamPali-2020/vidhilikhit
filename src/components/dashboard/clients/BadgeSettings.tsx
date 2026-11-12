@@ -35,6 +35,9 @@ type BadgeSettingsProps = {
   onMembershipChange?: (tagId: string, email: string, on: boolean) => void;
   /** Syncs the Clients list rows when Loyal is granted or cleared. */
   onLoyalChange?: () => void;
+  open?: boolean;
+  onToggle?: () => void;
+  render?: "trigger" | "panel" | "all";
 };
 
 const EMPTY_GRANTS: Record<BadgeKind, Set<string>> = { regular: new Set(), loyal: new Set(), premium: new Set(), longterm: new Set() };
@@ -46,13 +49,15 @@ const EMPTY_GRANTS: Record<BadgeKind, Set<string>> = { regular: new Set(), loyal
  * own badges** where owners can create, edit, assign/unassign, or remove
  * custom badges.
  */
-export function BadgeSettings({ types, onTypes, onMembershipChange, onLoyalChange }: BadgeSettingsProps) {
+export function BadgeSettings({ types, onTypes, onMembershipChange, onLoyalChange, open: controlledOpen, onToggle, render = "all" }: BadgeSettingsProps) {
   const { content } = useDashboard();
   const b = content.clients.badges;
   const cu = b.custom;
   const t = content.clients.types;
   const toast = useToast();
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = controlledOpen ?? internalOpen;
+  const toggleOpen = onToggle ?? (() => setInternalOpen((current) => !current));
   const [settings, setSettings] = useState<BadgeSetting[] | null>(null);
   const [grantedByKind, setGrantedByKind] = useState<Record<BadgeKind, Set<string>>>(EMPTY_GRANTS);
   const [assigningKind, setAssigningKind] = useState<BadgeKind | null>(null);
@@ -198,16 +203,22 @@ export function BadgeSettings({ types, onTypes, onMembershipChange, onLoyalChang
     }
   };
 
+  const trigger = (
+    <Button variant={open ? "secondary" : "ghost"} className="h-9 px-3" aria-expanded={open} onClick={toggleOpen}>
+      <Award className="size-4" aria-hidden />
+      {b.title}
+      <ChevronDown className={cn("size-4 transition-transform", open && "rotate-180")} aria-hidden />
+    </Button>
+  );
+
+  if (render === "trigger") return trigger;
+
   return (
-    <div>
-      <Button variant="ghost" className="h-9 px-3" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <Award className="size-4" aria-hidden />
-        {b.title}
-        <ChevronDown className={cn("size-4 transition-transform", open && "rotate-180")} aria-hidden />
-      </Button>
+    <div className={render === "panel" ? "w-full" : undefined}>
+      {render === "all" ? trigger : null}
       <AnimatePresence initial={false}>
         {open ? (
-          <m.section initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} aria-label={b.title} className="mt-2 rounded-3xl border border-border bg-surface p-5 sm:p-6">
+          <m.section initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} aria-label={b.title} className={cn("rounded-3xl border border-border bg-surface p-5 sm:p-6", render === "all" && "mt-2")}>
             <div className="flex flex-wrap items-start justify-between gap-3">
               <p className="max-w-prose text-sm text-muted">{b.text}</p>
               <Segmented label={b.name} value={language} onChange={setLanguage} options={i18nConfig.locales.map((locale) => ({ value: locale, label: content.booking.languages[locale] }))} />

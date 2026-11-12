@@ -18,7 +18,7 @@ export function BadgeColorPicker({
   labels: DashboardContent["clients"]["badges"]["colours"];
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
       {BADGE_COLORS.map((color) => (
         <button
           key={color}
@@ -27,12 +27,12 @@ export function BadgeColorPicker({
           aria-pressed={value === color}
           onClick={() => onChange(color)}
           className={cn(
-            "grid size-8 place-items-center rounded-full ring-2 transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-accent",
+            "grid size-7 place-items-center rounded-full ring-2 transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-accent sm:size-8",
             BADGE_CLASS[color],
             value === color ? "ring-fg" : "ring-transparent",
           )}
         >
-          {value === color ? <Check className="size-4" aria-hidden /> : null}
+          {value === color ? <Check className="size-3.5 sm:size-4" aria-hidden /> : null}
         </button>
       ))}
     </div>

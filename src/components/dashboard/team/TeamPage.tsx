@@ -12,7 +12,7 @@ import { fillTemplate } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
 import type { TeamMember } from "@/types";
 import { useDashboard } from "../DashboardShell";
-import { Panel, Switch } from "../ui/controls";
+import { PageHeader, Panel, Switch } from "../ui/controls";
 import { useToast } from "../ui/Toaster";
 
 type Load = { status: "loading" } | { status: "error" } | { status: "ready"; team: TeamMember[] };
@@ -122,7 +122,7 @@ function AddMember({ team, onAdded }: { team: TeamMember[]; onAdded: (email: str
 
   return (
     <Panel title={t.title}>
-      <form onSubmit={submit} noValidate className="grid gap-3 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] sm:items-end">
+      <form onSubmit={submit} noValidate className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
         <label className="block">
           <span className={labelClass}>{t.email}</span>
           <input
@@ -141,7 +141,7 @@ function AddMember({ team, onAdded }: { team: TeamMember[]; onAdded: (email: str
           <span className={labelClass}>{t.name}</span>
           <input value={name} maxLength={60} onChange={(event) => setName(event.target.value)} placeholder={t.namePlaceholder} className={fieldClass} />
         </label>
-        <Button type="submit" className="h-12" disabled={saving}>
+        <Button type="submit" className="h-11 sm:col-span-2 xl:col-span-1 xl:w-full" disabled={saving}>
           {saving ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <UserPlus className="size-4" aria-hidden />}
           {t.button}
         </Button>
@@ -235,7 +235,20 @@ function MemberRow({ member, me, canEdit, canRemove, ownerChange, now, onNotify,
             </form>
           ) : (
             <p className="flex flex-wrap items-center gap-2">
-              <span className="truncate font-semibold text-fg">{shown}</span>
+              <span className="inline-flex min-w-0 items-center gap-1">
+                <span className="truncate font-semibold text-fg">{shown}</span>
+                {canEdit ? (
+                  <button
+                    type="button"
+                    onClick={() => setRenaming(true)}
+                    aria-label={fillTemplate(t.rename, { name: shown })}
+                    title={fillTemplate(t.rename, { name: shown })}
+                    className="grid size-7 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-subtle hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                  >
+                    <Pencil className="size-3.5" aria-hidden />
+                  </button>
+                ) : null}
+              </span>
               {member.isOwner ? (
                 <span className="inline-flex items-center gap-1 rounded-full bg-accent/15 px-2 py-0.5 text-[11px] font-semibold text-accent-ink">
                   <Crown className="size-3" aria-hidden />
@@ -245,17 +258,6 @@ function MemberRow({ member, me, canEdit, canRemove, ownerChange, now, onNotify,
                 <span className="rounded-full bg-subtle px-2 py-0.5 text-[11px] font-semibold text-muted">{t.member}</span>
               )}
               {me ? <span className="rounded-full bg-subtle px-2 py-0.5 text-[11px] font-semibold text-muted">{t.you}</span> : null}
-              {canEdit ? (
-                <button
-                  type="button"
-                  onClick={() => setRenaming(true)}
-                  aria-label={fillTemplate(t.rename, { name: shown })}
-                  title={fillTemplate(t.rename, { name: shown })}
-                  className="grid size-7 place-items-center rounded-full text-muted transition-colors hover:bg-subtle hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                >
-                  <Pencil className="size-3.5" aria-hidden />
-                </button>
-              ) : null}
             </p>
           )}
           {member.name && !renaming ? <p className="truncate text-sm text-muted">{member.email}</p> : null}
@@ -266,14 +268,14 @@ function MemberRow({ member, me, canEdit, canRemove, ownerChange, now, onNotify,
             <button
               type="button"
               onClick={() => setConfirming("owner")}
-              className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-accent-ink underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className="mt-1.5 inline-flex items-center gap-1 text-left text-xs font-semibold text-accent-ink underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               <Crown className="size-3" aria-hidden />
               {t[ownerChange]}
             </button>
           ) : null}
         </div>
-        <div className="flex w-full items-center gap-3 pl-14 sm:w-auto sm:pl-0">
+        <div className="flex w-full items-center gap-3 border-t border-border/60 pt-3 sm:w-auto sm:border-0 sm:pt-0">
           <label className="flex min-w-0 flex-1 items-center justify-between gap-3 sm:flex-none sm:justify-end">
             <span className="min-w-0 sm:text-right">
               <span className="block text-sm font-medium text-fg">{t.emails}</span>
@@ -445,10 +447,7 @@ export function TeamPage() {
 
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="font-display text-3xl font-semibold text-fg">{t.title}</h1>
-        <p className="mt-1 max-w-2xl text-muted">{t.text}</p>
-      </header>
+      <PageHeader title={t.title} text={t.text} />
 
       {load.status === "loading" ? (
         <p role="status" className="py-16 text-center text-muted">
@@ -466,9 +465,17 @@ export function TeamPage() {
       ) : null}
 
       {load.status === "ready" ? (
-        <>
-          {isOwner ? <AddMember team={load.team} onAdded={add} /> : null}
-          <Panel title={t.title}>
+        <div className={cn("grid grid-cols-1 items-start gap-6", isOwner ? "xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]" : "max-w-4xl")}>
+          {isOwner ? (
+            <div className="space-y-4 xl:sticky xl:top-8 xl:order-2">
+              <AddMember team={load.team} onAdded={add} />
+              <div className="space-y-2 rounded-3xl border border-border/85 bg-surface p-5 text-xs leading-relaxed text-muted">
+                <p>{t.roles}</p>
+                <p>{t.ownersNote}</p>
+              </div>
+            </div>
+          ) : null}
+          <Panel title={t.title} className={isOwner ? "xl:order-1" : undefined}>
             <ul className="divide-y divide-border">
               <AnimatePresence initial={false}>
                 {load.team.map((member) => (
@@ -488,12 +495,14 @@ export function TeamPage() {
                 ))}
               </AnimatePresence>
             </ul>
-            <div className="mt-5 space-y-2 border-t border-border pt-4 text-xs text-muted">
-              <p>{t.roles}</p>
-              <p>{isOwner ? t.ownersNote : t.ownerOnly}</p>
-            </div>
+            {!isOwner ? (
+              <div className="mt-5 space-y-2 border-t border-border pt-4 text-xs text-muted">
+                <p>{t.roles}</p>
+                <p>{t.ownerOnly}</p>
+              </div>
+            ) : null}
           </Panel>
-        </>
+        </div>
       ) : null}
     </div>
   );

@@ -128,7 +128,7 @@ export function CalendarPage({ serviceNames, astroNames }: { serviceNames: Recor
     };
   }, []);
 
-  const currentView: CalendarView = view ?? "three";
+  const currentView: CalendarView = wide && view === "three" ? "week" : !wide && view === "week" ? "three" : (view ?? (wide ? "week" : "three"));
   const dates = useMemo(() => viewDates(currentView, anchor), [currentView, anchor]);
   const { from, to } = rangeOf(dates);
   const key = `${from}|${to}`;
@@ -326,102 +326,106 @@ export function CalendarPage({ serviceNames, astroNames }: { serviceNames: Recor
 
   return (
     <div className="space-y-4">
-      {/* The header: where we are, Today, back and forth, the view. */}
-      <header className="flex flex-wrap items-center gap-2">
-        <div className="relative">
-          <button
-            type="button"
-            onClick={() => setPicking(!picking)}
-            aria-expanded={picking}
-            aria-label={labels.pickDate}
-            className="flex items-center gap-1.5 rounded-full px-1 py-1 font-display text-2xl font-semibold text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:text-3xl lg:pointer-events-none"
-          >
-            {titleOf(currentView, dates, anchor)}
-            <ChevronDown className={cn("size-5 text-muted transition-transform lg:hidden", picking && "rotate-180")} aria-hidden />
-          </button>
-        </div>
-        <span className="ml-auto flex items-center gap-1.5">
-          {live ? (
-            <span className="hidden items-center gap-1 rounded-full bg-emerald-600/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 sm:inline-flex">
-              <Radio className="size-3" aria-hidden />
-              {labels.live}
-            </span>
+      {/* The header + toolbar: crisp navigation and view switcher without horizontal scroll. */}
+      <div className="rounded-3xl border border-border/85 bg-surface p-4 shadow-[0_1px_2px_rgb(var(--c-fg)/0.04)] sm:p-5">
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <div className="relative min-w-0">
+            <button
+              type="button"
+              onClick={() => setPicking(!picking)}
+              aria-expanded={picking}
+              aria-label={labels.pickDate}
+              className="flex items-center gap-1.5 rounded-full px-1 py-1 font-display text-2xl font-semibold text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:text-3xl xl:pointer-events-none"
+            >
+              <span className="truncate">{titleOf(currentView, dates, anchor)}</span>
+              <ChevronDown className={cn("size-5 shrink-0 text-muted transition-transform xl:hidden", picking && "rotate-180")} aria-hidden />
+            </button>
+          </div>
+          <div className="flex items-center gap-1.5">
+            {live ? (
+              <span className="hidden items-center gap-1 rounded-full bg-emerald-600/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 sm:inline-flex">
+                <Radio className="size-3" aria-hidden />
+                {labels.live}
+              </span>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => go(today)}
+              className="h-10 rounded-full border border-border bg-bg px-4 text-sm font-semibold text-fg transition-colors hover:border-accent-ink/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              {labels.today}
+            </button>
+            <button type="button" onClick={() => go(stepAnchor(currentView, anchor, -1), -1)} aria-label={labels.previous} className="grid size-10 place-items-center rounded-full text-fg hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+              <ChevronLeft className="size-5" aria-hidden />
+            </button>
+            <button type="button" onClick={() => go(stepAnchor(currentView, anchor, 1), 1)} aria-label={labels.next} className="grid size-10 place-items-center rounded-full text-fg hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+              <ChevronRight className="size-5" aria-hidden />
+            </button>
+          </div>
+        </header>
+
+        <AnimatePresence initial={false}>
+          {picking ? (
+            <m.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="mt-3 overflow-hidden rounded-2xl border border-border bg-bg p-3 xl:hidden">
+              <MiniMonth
+                month={miniMonth}
+                onMonth={setMiniMonth}
+                selected={dates}
+                today={today}
+                marked={new Set(bookings.map((booking) => istDateOf(booking.startsAt)))}
+                labels={labels}
+                onPick={(date) => {
+                  go(date);
+                  setPicking(false);
+                }}
+              />
+            </m.div>
           ) : null}
-          <button
-            type="button"
-            onClick={() => go(today)}
-            className="h-10 rounded-full border border-border bg-surface px-4 text-sm font-semibold text-fg transition-colors hover:border-accent-ink/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-          >
-            {labels.today}
-          </button>
-          <button type="button" onClick={() => go(stepAnchor(currentView, anchor, -1), -1)} aria-label={labels.previous} className="grid size-10 place-items-center rounded-full text-fg hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
-            <ChevronLeft className="size-5" aria-hidden />
-          </button>
-          <button type="button" onClick={() => go(stepAnchor(currentView, anchor, 1), 1)} aria-label={labels.next} className="grid size-10 place-items-center rounded-full text-fg hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
-            <ChevronRight className="size-5" aria-hidden />
-          </button>
-        </span>
-      </header>
+        </AnimatePresence>
 
-      <AnimatePresence initial={false}>
-        {picking ? (
-          <m.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden rounded-3xl border border-border bg-surface p-3 lg:hidden">
-            <MiniMonth
-              month={miniMonth}
-              onMonth={setMiniMonth}
-              selected={dates}
-              today={today}
-              marked={new Set(bookings.map((booking) => istDateOf(booking.startsAt)))}
-              labels={labels}
-              onPick={(date) => {
-                go(date);
-                setPicking(false);
-              }}
-            />
-          </m.div>
-        ) : null}
-      </AnimatePresence>
-
-      {/* Views and layers. */}
-      <div className="flex flex-wrap items-center gap-2">
-        <div role="radiogroup" aria-label={labels.view} className="flex max-w-full overflow-x-auto rounded-full bg-subtle p-1">
-          {viewsHere.map((option) => (
-            <label key={option} className="relative flex h-9 shrink-0 cursor-pointer items-center rounded-full px-3.5 text-sm font-medium has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent">
-              <input type="radio" name="calendar-view" className="sr-only" checked={currentView === option} onChange={() => changeView(option)} />
-              {currentView === option ? <m.span layoutId="calendar-view" className="absolute inset-0 rounded-full bg-surface shadow-sm" transition={{ type: "spring", stiffness: 480, damping: 36 }} /> : null}
-              <span className={cn("relative", currentView === option ? "text-fg" : "text-muted")}>{labels.views[option]}</span>
-            </label>
-          ))}
-        </div>
-        <button
-          type="button"
-          onClick={() => setShowLayers(!showLayers)}
-          aria-expanded={showLayers}
-          className={cn("inline-flex h-10 items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium transition-colors", showLayers ? "border-primary bg-primary/10 text-fg" : "border-border bg-surface text-fg hover:border-accent-ink/50")}
-        >
-          <Eye className="size-4" aria-hidden />
-          {labels.show}
-        </button>
-        <Link href="/dashboard/booking/new/" className="ml-auto hidden h-10 items-center gap-1.5 rounded-full bg-primary px-4 text-sm font-semibold text-on-primary shadow-[0_10px_30px_-12px_rgb(var(--c-primary)/0.7)] sm:inline-flex">
-          <Plus className="size-4" aria-hidden />
-          {labels.newBooking}
-        </Link>
-      </div>
-
-      <AnimatePresence initial={false}>
-        {showLayers ? (
-          <m.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
-            <ul className="grid gap-2 rounded-3xl border border-border bg-surface p-4 sm:grid-cols-2 lg:grid-cols-3">
-              {(["google", "timeOff", "closed", "panchang", "rahu"] as const).map((layer) => (
-                <li key={layer} className="flex items-center justify-between gap-3 rounded-2xl px-2 py-1.5">
-                  <span className="text-sm text-fg">{labels.layers[layer]}</span>
-                  <Switch checked={layers[layer]} onChange={(on) => changeLayers({ [layer]: on })} label={labels.layers[layer]} />
-                </li>
+        {/* Views and layers: 2x2 grid on phones, inline bar on tablets/desktops. */}
+        <div className="mt-3 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+            <div role="radiogroup" aria-label={labels.view} className="grid w-full grid-cols-2 gap-1 rounded-2xl bg-subtle p-1 sm:inline-flex sm:w-auto sm:gap-0 sm:rounded-full">
+              {viewsHere.map((option) => (
+                <label key={option} className="relative flex h-9 cursor-pointer items-center justify-center rounded-xl px-3.5 text-sm font-medium has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent sm:rounded-full">
+                  <input type="radio" name="calendar-view" className="sr-only" checked={currentView === option} onChange={() => changeView(option)} />
+                  {currentView === option ? <m.span layoutId="calendar-view" className="absolute inset-0 rounded-xl bg-surface shadow-sm sm:rounded-full" transition={{ type: "spring", stiffness: 480, damping: 36 }} /> : null}
+                  <span className={cn("relative", currentView === option ? "text-fg" : "text-muted")}>{labels.views[option]}</span>
+                </label>
               ))}
-            </ul>
-          </m.div>
-        ) : null}
-      </AnimatePresence>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowLayers(!showLayers)}
+              aria-expanded={showLayers}
+              className={cn("inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-full border px-3.5 text-sm font-medium transition-colors sm:w-auto", showLayers ? "border-primary bg-primary/10 text-fg" : "border-border bg-bg text-fg hover:border-accent-ink/50")}
+            >
+              <Eye className="size-4" aria-hidden />
+              {labels.show}
+            </button>
+          </div>
+          <Link href="/dashboard/booking/new/" className="hidden h-10 items-center gap-1.5 rounded-full bg-primary px-4 text-sm font-semibold text-on-primary shadow-[0_10px_30px_-12px_rgb(var(--c-primary)/0.7)] sm:inline-flex">
+            <Plus className="size-4" aria-hidden />
+            {labels.newBooking}
+          </Link>
+        </div>
+
+        <AnimatePresence initial={false}>
+          {showLayers ? (
+            <m.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="mt-3 overflow-hidden">
+              <ul className="grid gap-2 rounded-2xl border border-border bg-bg p-3.5 sm:grid-cols-2 xl:grid-cols-3">
+                {(["google", "timeOff", "closed", "panchang", "rahu"] as const).map((layer) => (
+                  <li key={layer} className="flex items-center justify-between gap-3 rounded-xl px-2 py-1.5">
+                    <span className="text-sm text-fg">{labels.layers[layer]}</span>
+                    <Switch checked={layers[layer]} onChange={(on) => changeLayers({ [layer]: on })} label={labels.layers[layer]} />
+                  </li>
+                ))}
+              </ul>
+            </m.div>
+          ) : null}
+        </AnimatePresence>
+      </div>
 
       {/* Today at a glance. */}
       <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -463,9 +467,9 @@ export function CalendarPage({ serviceNames, astroNames }: { serviceNames: Recor
       ) : null}
       {googleNow?.unavailable || (google?.key === key && google.response === null) ? <p className="rounded-2xl bg-amber-500/10 px-4 py-2.5 text-xs text-amber-800 dark:text-amber-200">{labels.googleDown}</p> : null}
 
-      <div className="lg:flex lg:items-start lg:gap-5">
-        {/* Computers: a month to jump around, and what the colours mean. */}
-        <aside className="hidden w-64 shrink-0 space-y-4 lg:block">
+      <div className="xl:flex xl:items-start xl:gap-6">
+        {/* Desktops (xl+): sticky mini-month sidebar & colour legend. Smaller laptops use the inline picker in the header. */}
+        <aside className="hidden w-64 shrink-0 space-y-4 xl:sticky xl:top-8 xl:block">
           <div className="rounded-3xl border border-border bg-surface p-3">
             <MiniMonth month={miniMonth} onMonth={setMiniMonth} selected={dates} today={today} marked={new Set(bookings.map((booking) => istDateOf(booking.startsAt)))} labels={labels} onPick={(date) => go(date)} />
           </div>

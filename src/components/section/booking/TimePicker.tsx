@@ -17,6 +17,8 @@ type TimePickerProps = {
   locale: Locale;
   /** The visitor's own time zone when it isn't India's (to show their time too). */
   visitorZone: string | null;
+  /** Narrower sidebar preview container (uses fewer columns per row so times never clip). */
+  compact?: boolean;
 };
 
 const IST = "Asia/Kolkata";
@@ -39,7 +41,7 @@ const groupOf = (slot: string): "morning" | "afternoon" | "evening" => {
  * evening. Times are India time; visitors abroad also see their own clock
  * for the time they pick.
  */
-export function TimePicker({ days, date, onDate, slot, onSlot, labels, locale, visitorZone }: TimePickerProps) {
+export function TimePicker({ days, date, onDate, slot, onSlot, labels, locale, visitorZone, compact = false }: TimePickerProps) {
   const stripRef = useRef<HTMLDivElement>(null);
   const day = days.find((item) => item.date === date);
   const groups = (["morning", "afternoon", "evening"] as const)
@@ -130,7 +132,7 @@ export function TimePicker({ days, date, onDate, slot, onSlot, labels, locale, v
           {groups.map(({ group, slots }) => (
             <div key={group} role="group" aria-label={labels[group]}>
               <p className="text-xs font-semibold text-muted [:lang(en)_&]:uppercase [:lang(en)_&]:tracking-[0.14em]">{labels[group]}</p>
-              <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-5">
+              <div className={cn("mt-2 grid gap-2", compact ? "grid-cols-2 sm:grid-cols-3 xl:grid-cols-2 2xl:grid-cols-3" : "grid-cols-3 sm:grid-cols-4 lg:grid-cols-5")}>
                 {slots.map((item) => (
                   <button
                     key={item}
@@ -138,7 +140,7 @@ export function TimePicker({ days, date, onDate, slot, onSlot, labels, locale, v
                     aria-pressed={item === slot}
                     onClick={() => onSlot(item)}
                     className={cn(
-                      "h-11 rounded-xl border text-sm font-semibold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+                      "h-11 whitespace-nowrap rounded-xl border px-2 text-[13px] font-semibold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:text-sm",
                       item === slot
                         ? "border-transparent bg-primary text-on-primary"
                         : "border-border bg-bg text-fg hover:border-accent-ink/60 hover:bg-subtle",

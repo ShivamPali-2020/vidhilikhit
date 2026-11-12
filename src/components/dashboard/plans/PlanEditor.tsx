@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, ArrowLeft, Check, CircleDashed, Gift, Layers, Minus, Plus, RotateCcw, RotateCw, Sparkles, Trash2, Wand2, X } from "lucide-react";
+import { Archive, Check, CircleDashed, Gift, Layers, Minus, Plus, RotateCcw, RotateCw, Sparkles, Trash2, Wand2, X } from "lucide-react";
 import { AnimatePresence, m } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils/cn";
 import type { Locale, OfferLabels, PlanLabels, PlanLine, PlanWords } from "@/types";
 import { useDashboard } from "../DashboardShell";
 import { Ask } from "../ui/Ask";
-import { Panel, Segmented, Switch } from "../ui/controls";
+import { BackLink, Panel, Segmented, Switch } from "../ui/controls";
 import { SaveBar } from "../ui/SaveBar";
 import { useToast } from "../ui/Toaster";
 import { validityText } from "./plan-words";
@@ -138,12 +138,7 @@ export function PlanEditor({ services, previews }: { services: PlanService[]; pr
     };
   }, [address, attempt]);
 
-  const back = (
-    <Link href="/dashboard/plans/?view=plans" className="inline-flex items-center gap-1.5 text-sm font-medium text-accent-ink hover:underline">
-      <ArrowLeft className="size-4" aria-hidden />
-      {e.back}
-    </Link>
-  );
+  const back = <BackLink href="/dashboard/plans/?view=plans" label={e.back} />;
 
   if (load.status !== "ready" || !draft) {
     return (
@@ -344,20 +339,22 @@ export function PlanEditor({ services, previews }: { services: PlanService[]; pr
   };
 
   return (
-    <div className="space-y-6 pb-24">
+    <div className="space-y-6">
       {back}
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="font-display text-3xl font-semibold text-fg">{draft.name.en.trim() || e.newTitle}</h1>
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0 flex-1">
+          <h1 className="font-display text-2xl font-semibold text-fg sm:text-3xl">{draft.name.en.trim() || e.newTitle}</h1>
           <p className="mt-2 max-w-2xl rounded-2xl bg-accent/10 px-4 py-2.5 text-sm text-fg" aria-live="polite">
             <Sparkles className="mr-1.5 inline size-4 text-accent-ink" aria-hidden />
             {summary}
           </p>
         </div>
-        <Segmented label={e.words.title} value={language} onChange={setLanguage} options={i18nConfig.locales.map((locale) => ({ value: locale, label: content.booking.languages[locale] }))} />
+        <div className="sm:shrink-0">
+          <Segmented label={e.words.title} value={language} onChange={setLanguage} options={i18nConfig.locales.map((locale) => ({ value: locale, label: content.booking.languages[locale] }))} />
+        </div>
       </header>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0 space-y-6">
           <Panel title={e.words.title} text={e.words.text}>
             <div className="space-y-4">
@@ -610,7 +607,7 @@ export function PlanEditor({ services, previews }: { services: PlanService[]; pr
           ) : null}
         </div>
 
-        <aside className="space-y-4 lg:sticky lg:top-6 lg:self-start">
+        <aside className="space-y-4 xl:sticky xl:top-8 xl:self-start">
           <div>
             <p className="text-sm font-semibold text-fg">{e.preview.title}</p>
             <p className="text-xs text-muted">{e.preview.text}</p>

@@ -116,7 +116,7 @@ export function BookingFacts({ booking, labels }: { booking: DashboardBooking; l
       {rows.length > 0 ? (
         <dl className="space-y-1.5">
           {rows.map(([label, value]) => (
-            <div key={label} className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-2">
+            <div key={label} className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5">
               <dt className="text-muted">{label}</dt>
               <dd className="whitespace-pre-line text-fg [overflow-wrap:anywhere]">{value}</dd>
             </div>

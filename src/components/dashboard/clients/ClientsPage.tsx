@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils/cn";
 import type { ClientRow, ClientTypes } from "@/types";
 import { useDashboard } from "../DashboardShell";
 import { IST } from "../parts";
-import { ChoiceChips } from "../ui/controls";
+import { ChoiceChips, PageHeader } from "../ui/controls";
 import { Pager, usePaging } from "../ui/Pager";
 import { ClientTypeBadges } from "./ClientTypes";
 import { PlanBadge } from "../plans/PlanBadge";
@@ -53,6 +53,7 @@ export function ClientsPage() {
   const [choosing, setChoosing] = useState(false);
   const [chosen, setChosen] = useState<Set<string>>(new Set());
   const [opening, setOpening] = useState(false);
+  const [openTool, setOpenTool] = useState<"tags" | "badges" | null>(null);
   /** "" = all types, "loyal", or a tag id. */
   const [type, setType] = useState("");
   const search = useDebounced(query.trim());
@@ -181,111 +182,150 @@ export function ClientsPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <header>
-        <h1 className="font-display text-3xl font-semibold text-fg">{c.title}</h1>
-        <p className="mt-1 max-w-2xl text-muted">{isOwner ? c.text : c.textTeam}</p>
-      </header>
-
-      <div className="flex flex-wrap items-center gap-3">
-        <label className="relative min-w-0 flex-1 basis-64">
-          <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
-          <input
-            type="search"
-            value={query}
-            onChange={(event) => refine(setQuery)(event.target.value)}
-            placeholder={c.search}
-            aria-label={c.search}
-            className="h-12 w-full rounded-full border border-border bg-surface pl-11 pr-4 text-base text-fg placeholder:text-muted/70 focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent/40"
-          />
-        </label>
-        <ChoiceChips
-          label={c.sort.label}
-          value={sort}
-          onChange={refine(setSort)}
-          choices={[
-            { value: "recent", label: c.sort.recent },
-            ...(isOwner ? [{ value: "paid" as const, label: c.sort.paid }] : []),
-            { value: "sessions", label: c.sort.sessions },
-          ]}
-        />
-        {types.tags.length > 0 ? (
-          <span className="relative min-w-0">
-            <select value={type} onChange={(event) => refine(setType)(event.target.value)} aria-label={c.types.filter} className={cn(selectClass, "h-10 w-auto max-w-56 rounded-full pl-4 pr-9 font-medium sm:text-sm")}>
-              <option value="">{c.types.all}</option>
-              <option value="loyal">{c.types.loyal}</option>
-              {badgeTags.length > 0 && privateTags.length > 0 ? (
-                <>
-                  <optgroup label={c.types.badges}>
-                    {badgeTags.map((tag) => (
-                      <option key={tag.id} value={tag.id}>
-                        {tag.label?.en?.trim() || tag.name}
-                      </option>
-                    ))}
-                  </optgroup>
-                  <optgroup label={c.types.tags}>
-                    {privateTags.map((tag) => (
-                      <option key={tag.id} value={tag.id}>
-                        {tag.name}
-                      </option>
-                    ))}
-                  </optgroup>
-                </>
-              ) : (
-                types.tags.map((tag) => (
-                  <option key={tag.id} value={tag.id}>
-                    {tag.shown ? (tag.label?.en?.trim() || tag.name) : tag.name}
-                  </option>
-                ))
-              )}
-            </select>
-            <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
-          </span>
-        ) : null}
-        {isOwner ? (
-          <ChoiceChips
-            label={m.filter.label}
-            value={emails}
-            onChange={refine(setEmails)}
-            choices={[
-              { value: "all", label: m.filter.all },
-              { value: "subscribed", label: m.filter.subscribed },
-              { value: "unsubscribed", label: m.filter.unsubscribed },
-            ]}
-          />
-        ) : null}
-      </div>
-
-      {isOwner ? <TagsManager types={types} onChange={setTypes} onMembershipChange={syncMembership} /> : null}
-      {isOwner ? <BadgeSettings types={types} onTypes={setTypes} onMembershipChange={syncMembership} onLoyalChange={() => setAttempt((count) => count + 1)} /> : null}
-
-      {isOwner && clients.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-2 rounded-3xl border border-border bg-surface p-3 pl-4">
-          {choosing ? (
-            <>
-              <p className="min-w-0 flex-1 basis-40 text-sm font-semibold text-fg">{chosen.size === 1 ? m.chosenOne : fillTemplate(m.chosen, { count: chosen.size })}</p>
-              <Button variant="ghost" className="h-9 px-3" onClick={() => setChosen(new Set([...chosen, ...choosable.map((client) => client.email)]))}>
-                {m.chooseAll}
-              </Button>
-              {chosen.size > 0 ? (
-                <Button variant="ghost" className="h-9 px-3" onClick={() => setChosen(new Set())}>
-                  {m.clear}
-                </Button>
-              ) : null}
-              <Button className="h-9 px-4" disabled={chosen.size === 0 || opening} onClick={write}>
-                {opening ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <MailPlus className="size-4" aria-hidden />}
-                {opening ? m.opening : m.write}
-              </Button>
-              <Button variant="secondary" className="h-9 px-4" onClick={() => setChoosing(false)}>
-                {m.done}
-              </Button>
-            </>
-          ) : (
-            <Button variant="secondary" className="h-9 px-4" onClick={() => setChoosing(true)}>
+    <div className="space-y-5">
+      <PageHeader
+        title={c.title}
+        text={isOwner ? c.text : c.textTeam}
+        actions={
+          isOwner && clients.length > 0 && !choosing ? (
+            <Button variant="secondary" onClick={() => setChoosing(true)}>
               <MailPlus className="size-4" aria-hidden />
               {m.choose}
             </Button>
-          )}
+          ) : undefined
+        }
+      />
+
+      <div className="space-y-3 rounded-3xl border border-border/85 bg-surface p-3.5 shadow-[0_1px_2px_rgb(var(--c-fg)/0.04)] sm:p-4">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+          <label className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => refine(setQuery)(event.target.value)}
+              placeholder={c.search}
+              aria-label={c.search}
+              className="h-11 w-full rounded-full border border-border bg-bg pl-11 pr-4 text-base text-fg placeholder:text-muted/70 focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent/40 sm:text-sm"
+            />
+          </label>
+          <ChoiceChips
+            label={c.sort.label}
+            value={sort}
+            onChange={refine(setSort)}
+            choices={[
+              { value: "recent", label: c.sort.recent },
+              ...(isOwner ? [{ value: "paid" as const, label: c.sort.paid }] : []),
+              { value: "sessions", label: c.sort.sessions },
+            ]}
+          />
+        </div>
+
+        {(types.tags.length > 0 || isOwner) ? (
+          <div className="flex flex-wrap items-center gap-2.5 border-t border-border/70 pt-3">
+            {types.tags.length > 0 ? (
+              <span className="relative min-w-0 flex-1 sm:flex-initial">
+                <select value={type} onChange={(event) => refine(setType)(event.target.value)} aria-label={c.types.filter} className={cn(selectClass, "h-10 w-full rounded-full pl-4 pr-9 font-medium sm:w-auto sm:max-w-60 sm:text-sm")}>
+                  <option value="">{c.types.all}</option>
+                  <option value="loyal">{c.types.loyal}</option>
+                  {badgeTags.length > 0 && privateTags.length > 0 ? (
+                    <>
+                      <optgroup label={c.types.badges}>
+                        {badgeTags.map((tag) => (
+                          <option key={tag.id} value={tag.id}>
+                            {tag.label?.en?.trim() || tag.name}
+                          </option>
+                        ))}
+                      </optgroup>
+                      <optgroup label={c.types.tags}>
+                        {privateTags.map((tag) => (
+                          <option key={tag.id} value={tag.id}>
+                            {tag.name}
+                          </option>
+                        ))}
+                      </optgroup>
+                    </>
+                  ) : (
+                    types.tags.map((tag) => (
+                      <option key={tag.id} value={tag.id}>
+                        {tag.shown ? (tag.label?.en?.trim() || tag.name) : tag.name}
+                      </option>
+                    ))
+                  )}
+                </select>
+                <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
+              </span>
+            ) : null}
+            {isOwner ? (
+              <ChoiceChips
+                label={m.filter.label}
+                value={emails}
+                onChange={refine(setEmails)}
+                choices={[
+                  { value: "all", label: m.filter.all },
+                  { value: "subscribed", label: m.filter.subscribed },
+                  { value: "unsubscribed", label: m.filter.unsubscribed },
+                ]}
+              />
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+
+      {isOwner ? (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <TagsManager
+              render="trigger"
+              open={openTool === "tags"}
+              onToggle={() => setOpenTool(openTool === "tags" ? null : "tags")}
+              types={types}
+              onChange={setTypes}
+              onMembershipChange={syncMembership}
+            />
+            <BadgeSettings
+              render="trigger"
+              open={openTool === "badges"}
+              onToggle={() => setOpenTool(openTool === "badges" ? null : "badges")}
+              types={types}
+              onTypes={setTypes}
+              onMembershipChange={syncMembership}
+              onLoyalChange={() => setAttempt((count) => count + 1)}
+            />
+          </div>
+          {openTool === "tags" ? (
+            <TagsManager render="panel" open types={types} onChange={setTypes} onMembershipChange={syncMembership} />
+          ) : openTool === "badges" ? (
+            <BadgeSettings
+              render="panel"
+              open
+              types={types}
+              onTypes={setTypes}
+              onMembershipChange={syncMembership}
+              onLoyalChange={() => setAttempt((count) => count + 1)}
+            />
+          ) : null}
+        </div>
+      ) : null}
+
+      {isOwner && clients.length > 0 && choosing ? (
+        <div className="flex flex-wrap items-center gap-2 rounded-3xl border border-accent-ink/40 bg-accent/[0.06] p-3 pl-4">
+          <p className="min-w-0 flex-1 basis-40 text-sm font-semibold text-fg">{chosen.size === 1 ? m.chosenOne : fillTemplate(m.chosen, { count: chosen.size })}</p>
+          <Button variant="ghost" className="h-9 px-3" onClick={() => setChosen(new Set([...chosen, ...choosable.map((client) => client.email)]))}>
+            {m.chooseAll}
+          </Button>
+          {chosen.size > 0 ? (
+            <Button variant="ghost" className="h-9 px-3" onClick={() => setChosen(new Set())}>
+              {m.clear}
+            </Button>
+          ) : null}
+          <Button className="h-9 px-4" disabled={chosen.size === 0 || opening} onClick={write}>
+            {opening ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <MailPlus className="size-4" aria-hidden />}
+            {opening ? m.opening : m.write}
+          </Button>
+          <Button variant="secondary" className="h-9 px-4" onClick={() => setChoosing(false)}>
+            {m.done}
+          </Button>
         </div>
       ) : null}
 
@@ -308,7 +348,7 @@ export function ClientsPage() {
           <p className="mb-2 text-sm text-muted">{fillTemplate(c.count, { count: shown.total.toLocaleString("en-IN") })}</p>
 
           {/* Computers: a table; the whole row opens the client (the name is its link, for the keyboard). */}
-          <div className="hidden overflow-hidden rounded-3xl border border-border bg-surface md:block">
+          <div className="hidden overflow-hidden rounded-3xl border border-border/85 bg-surface shadow-[0_1px_2px_rgb(var(--c-fg)/0.04)] lg:block">
             <table className="w-full table-fixed text-left text-sm">
               <thead className="border-b border-border bg-subtle/60 text-xs font-semibold uppercase tracking-wide text-muted">
                 <tr>
@@ -361,8 +401,8 @@ export function ClientsPage() {
             </table>
           </div>
 
-          {/* Phones: cards. */}
-          <ul className="divide-y divide-border overflow-hidden rounded-3xl border border-border bg-surface md:hidden">
+          {/* Phones & compact tablets: cards. */}
+          <ul className="divide-y divide-border overflow-hidden rounded-3xl border border-border/85 bg-surface shadow-[0_1px_2px_rgb(var(--c-fg)/0.04)] lg:hidden">
             {clients.map((client) => (
               <li key={client.email} className="flex items-center">
                 {choosing ? (

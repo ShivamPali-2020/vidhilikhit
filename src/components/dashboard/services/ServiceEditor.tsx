@@ -1,7 +1,6 @@
 "use client";
 
-import { ArrowLeft, Copy, ListChecks, RotateCw } from "lucide-react";
-import Link from "next/link";
+import { Copy, ListChecks, RotateCw } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useState, type MouseEvent } from "react";
 import { Button } from "@/components/common/Button";
@@ -20,7 +19,7 @@ import { cn } from "@/lib/utils/cn";
 import type { ContentDocument, Locale, ServiceCategory, ServiceText } from "@/types";
 import { useDashboard } from "../DashboardShell";
 import { usePublish } from "../publish/PublishProvider";
-import { ChoiceChips, Panel, Segmented, Switch } from "../ui/controls";
+import { BackLink, ChoiceChips, Panel, Segmented, Switch } from "../ui/controls";
 import { SaveBar } from "../ui/SaveBar";
 import { useToast } from "../ui/Toaster";
 import { fieldsOf, sectionsOf } from "@/lib/combos/combo";
@@ -140,12 +139,7 @@ export function ServiceEditor({ previews }: { previews: Record<Locale, CardPrevi
     };
   }, [address, attempt, router]);
 
-  const back = (
-    <Link href="/dashboard/services/" className="inline-flex items-center gap-1.5 text-sm font-medium text-muted transition-colors hover:text-fg">
-      <ArrowLeft className="size-4" aria-hidden />
-      {e.back}
-    </Link>
-  );
+  const back = <BackLink href="/dashboard/services/" label={e.back} />;
 
   if (load.status !== "ready" || !draft) {
     return (
@@ -287,7 +281,7 @@ export function ServiceEditor({ previews }: { previews: Record<Locale, CardPrevi
         </div>
       </header>
 
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
         <div className="space-y-6">
           {isOwner ? (
             <Panel title={e.booking}>
@@ -523,7 +517,7 @@ export function ServiceEditor({ previews }: { previews: Record<Locale, CardPrevi
           </Panel>
         </div>
 
-        <div className="lg:sticky lg:top-8">
+        <div className="xl:sticky xl:top-8 xl:self-start">
           <Panel title={e.preview} text={e.previewText}>
             <div lang={language} onClickCapture={stopLinks} className={cn("pt-3 transition-opacity", service.hidden && "opacity-50")}>
               {/* The price being edited, without any sale running now. */}

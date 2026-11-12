@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils/cn";
 import type { ContentDocument, ServicesCatalog } from "@/types";
 import { useDashboard } from "../DashboardShell";
 import { usePublish } from "../publish/PublishProvider";
-import { Panel, Switch } from "../ui/controls";
+import { PageHeader, Panel, Switch } from "../ui/controls";
 import { SaveBar } from "../ui/SaveBar";
 import { useToast } from "../ui/Toaster";
 
@@ -75,24 +75,24 @@ export function ServicesPage() {
   }, [attempt]);
 
   const header = (
-    <header className="flex flex-wrap items-end justify-between gap-3">
-      <div className="min-w-0">
-        <h1 className="font-display text-3xl font-semibold text-fg">{s.title}</h1>
-        <p className="mt-1 max-w-2xl text-muted">{s.text}</p>
-      </div>
-      {isOwner ? (
-        <div className="flex flex-wrap gap-2">
-          <Link href="/dashboard/combo/?new=1" className={buttonClasses({ variant: "secondary" })}>
-            <Layers className="size-4" aria-hidden />
-            {s.addCombo}
-          </Link>
-          <Link href="/dashboard/service/?new=1" className={buttonClasses()}>
-            <Plus className="size-4" aria-hidden />
-            {s.add}
-          </Link>
-        </div>
-      ) : null}
-    </header>
+    <PageHeader
+      title={s.title}
+      text={s.text}
+      actions={
+        isOwner ? (
+          <>
+            <Link href="/dashboard/combo/?new=1" className={buttonClasses({ variant: "secondary" })}>
+              <Layers className="size-4" aria-hidden />
+              {s.addCombo}
+            </Link>
+            <Link href="/dashboard/service/?new=1" className={buttonClasses()}>
+              <Plus className="size-4" aria-hidden />
+              {s.add}
+            </Link>
+          </>
+        ) : undefined
+      }
+    />
   );
 
   if (load.status !== "ready" || !list) {

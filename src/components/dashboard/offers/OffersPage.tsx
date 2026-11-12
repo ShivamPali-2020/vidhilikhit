@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils/cn";
 import type { ClientTag, Offer } from "@/types";
 import type { DashboardContent } from "../dashboard.schema";
 import { useDashboard } from "../DashboardShell";
-import { Segmented } from "../ui/controls";
+import { PageHeader, Segmented } from "../ui/controls";
 import { audienceText, discountText, offerState, scopeText, tabOf, untilText, type OfferState } from "./offer-words";
 
 type Load = { status: "loading" } | { status: "error" } | { status: "ready"; offers: Offer[]; uses: Map<string, OfferUse>; tags: ClientTag[] };
@@ -71,16 +71,16 @@ export function OffersPage({ serviceNames }: { serviceNames: Record<string, stri
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-display text-3xl font-semibold text-fg">{o.title}</h1>
-          <p className="mt-1 max-w-2xl text-muted">{o.text}</p>
-        </div>
-        <Link href="/dashboard/offer/?new=1" className={buttonClasses()}>
-          <Plus className="size-4" aria-hidden />
-          {o.new}
-        </Link>
-      </header>
+      <PageHeader
+        title={o.title}
+        text={o.text}
+        actions={
+          <Link href="/dashboard/offer/?new=1" className={buttonClasses()}>
+            <Plus className="size-4" aria-hidden />
+            {o.new}
+          </Link>
+        }
+      />
 
       {load.status === "loading" ? (
         <p role="status" className="py-16 text-center text-muted">
@@ -98,18 +98,16 @@ export function OffersPage({ serviceNames }: { serviceNames: Record<string, stri
         <p className="rounded-3xl border border-dashed border-border px-5 py-12 text-center text-muted">{o.empty}</p>
       ) : (
         <div className="space-y-4">
-          <div className="max-w-full overflow-x-auto">
-            <Segmented
-              label={o.title}
-              value={tab}
-              onChange={setTab}
-              options={(["live", "scheduled", "ended"] as const).map((value) => ({ value, label: `${o.tabs[value]} (${count(value)})` }))}
-            />
-          </div>
+          <Segmented
+            label={o.title}
+            value={tab}
+            onChange={setTab}
+            options={(["live", "scheduled", "ended"] as const).map((value) => ({ value, label: `${o.tabs[value]} (${count(value)})` }))}
+          />
           {shown.length === 0 ? (
             <p className="rounded-3xl border border-dashed border-border px-5 py-10 text-center text-muted">{o.empty}</p>
           ) : (
-            <ul className="divide-y divide-border overflow-hidden rounded-3xl border border-border bg-surface">
+            <ul className="divide-y divide-border overflow-hidden rounded-3xl border border-border/85 bg-surface shadow-[0_1px_2px_rgb(var(--c-fg)/0.04)]">
               {shown.map(({ offer, use, state }) => (
                 <li key={offer.id}>
                   <Link
