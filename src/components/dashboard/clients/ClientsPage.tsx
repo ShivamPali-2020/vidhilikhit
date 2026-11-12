@@ -145,6 +145,30 @@ export function ClientsPage() {
     setChosen(next);
   };
 
+  /** Keeps visible client rows' badges/tags fresh right after assigning or unassigning in a drawer. */
+  const syncMembership = (tagId: string, email: string, on: boolean) => {
+    const lower = email.toLowerCase();
+    setLoad((current) =>
+      current?.status === "ready"
+        ? {
+            ...current,
+            clients: current.clients.map((client) => {
+              if (client.email.toLowerCase() !== lower) return client;
+              const nextIds = on
+                ? client.tagIds.includes(tagId)
+                  ? client.tagIds
+                  : [...client.tagIds, tagId]
+                : client.tagIds.filter((id) => id !== tagId);
+              return { ...client, tagIds: nextIds };
+            }),
+          }
+        : current,
+    );
+  };
+
+  const badgeTags = types.tags.filter((tag) => tag.shown);
+  const privateTags = types.tags.filter((tag) => !tag.shown);
+
   /** A new campaign for the chosen clients, opened in its editor. */
   const write = async () => {
     setOpening(true);
@@ -190,11 +214,30 @@ export function ClientsPage() {
             <select value={type} onChange={(event) => refine(setType)(event.target.value)} aria-label={c.types.filter} className={cn(selectClass, "h-10 w-auto max-w-56 rounded-full pl-4 pr-9 font-medium sm:text-sm")}>
               <option value="">{c.types.all}</option>
               <option value="loyal">{c.types.loyal}</option>
-              {types.tags.map((tag) => (
-                <option key={tag.id} value={tag.id}>
-                  {tag.name}
-                </option>
-              ))}
+              {badgeTags.length > 0 && privateTags.length > 0 ? (
+                <>
+                  <optgroup label={c.types.badges}>
+                    {badgeTags.map((tag) => (
+                      <option key={tag.id} value={tag.id}>
+                        {tag.label?.en?.trim() || tag.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label={c.types.tags}>
+                    {privateTags.map((tag) => (
+                      <option key={tag.id} value={tag.id}>
+                        {tag.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                </>
+              ) : (
+                types.tags.map((tag) => (
+                  <option key={tag.id} value={tag.id}>
+                    {tag.shown ? (tag.label?.en?.trim() || tag.name) : tag.name}
+                  </option>
+                ))
+              )}
             </select>
             <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
           </span>
@@ -213,8 +256,8 @@ export function ClientsPage() {
         ) : null}
       </div>
 
-      {isOwner ? <TagsManager types={types} onChange={setTypes} /> : null}
-      {isOwner ? <BadgeSettings types={types} onTypes={setTypes} /> : null}
+      {isOwner ? <TagsManager types={types} onChange={setTypes} onMembershipChange={syncMembership} /> : null}
+      {isOwner ? <BadgeSettings types={types} onTypes={setTypes} onMembershipChange={syncMembership} onLoyalChange={() => setAttempt((count) => count + 1)} /> : null}
 
       {isOwner && clients.length > 0 ? (
         <div className="flex flex-wrap items-center gap-2 rounded-3xl border border-border bg-surface p-3 pl-4">

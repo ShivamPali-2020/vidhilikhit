@@ -6,7 +6,7 @@ import { NightBand } from "@/components/common/astro/NightBand";
 import { RashiGlyph } from "@/components/common/astro/RashiGlyph";
 import { LocalizedLink } from "@/components/common/LocalizedLink";
 import { rashiSlugs } from "@/config/horoscope.config";
-import { earnedBadges, nextBadge, type BadgeColor, type BadgeSetting } from "@/lib/clients/badges";
+import { earnedBadges, nextBadge, type BadgeColor, type BadgeOverrides, type BadgeSetting } from "@/lib/clients/badges";
 import { fillTemplate, formatDateTime } from "@/lib/format";
 import { creditsLeft, subscriptionState } from "@/lib/subscriptions/credits";
 import { at } from "@/lib/utils/at";
@@ -65,7 +65,7 @@ export function AccountHero({
   rashiNames: string[];
   bookings: AccountBooking[];
   plans: ClientSubscription[] | null;
-  badges: { settings: BadgeSetting[]; tags: { name: PlanWords; color: BadgeColor }[] } | null;
+  badges: { settings: BadgeSetting[]; tags: { name: PlanWords; color: BadgeColor }[]; overrides?: BadgeOverrides } | null;
   serviceNames: Record<string, string>;
   now: number;
   ready: boolean;
@@ -143,9 +143,9 @@ export function AccountHero({
 
     if (plans && badges) {
       const standing = standingOf(bookings, plans, now);
-      if (standing.sessions > 0 || plans.length > 0) {
-        const earned = earnedBadges(badges.settings, standing, badges.tags, locale);
-        const next = nextBadge(badges.settings, standing, locale);
+      const earned = earnedBadges(badges.settings, standing, badges.tags, locale, badges.overrides);
+      const next = nextBadge(badges.settings, standing, locale, badges.overrides);
+      if (standing.sessions > 0 || plans.length > 0 || earned.length > 0) {
         const journeySummary =
           earned.length > 0
             ? earned.map((badge) => badge.name).join(" · ")

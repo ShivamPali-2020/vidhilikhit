@@ -503,6 +503,12 @@ export type Database = {
         Update: never;
         Relationships: [];
       };
+      client_badge_overrides: {
+        Row: { email: string; kind: BadgeKind; granted: boolean; set_at: string; set_by: string | null };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       client_tags: {
         Row: { id: string; name: string; created_at: string; shown: boolean; color: BadgeColor; label: Json | null };
         Insert: { name: string };
@@ -751,7 +757,9 @@ export type Database = {
       set_my_marketing: { Args: { p_subscribed: boolean }; Returns: boolean };
       set_subscription: { Args: { p_email: string; p_subscribed: boolean }; Returns: boolean };
       set_loyalty: { Args: { p_email: string; p_loyal: boolean | null }; Returns: boolean | null };
+      set_client_badge: { Args: { p_email: string; p_kind: BadgeKind; p_granted: boolean | null }; Returns: boolean | null };
       my_badge_tags: { Args: Record<string, never>; Returns: { name: Json; color: BadgeColor }[] };
+      my_badge_overrides: { Args: Record<string, never>; Returns: { kind: BadgeKind; granted: boolean }[] };
       subscription_lines: { Args: { p_ids: string[] }; Returns: SubscriptionLineRow[] };
       subscription_amounts: { Args: { p_ids: string[] }; Returns: { id: string; amount_paise: number }[] };
       adjust_subscription_credits: { Args: { p_id: string; p_line: string; p_credits: number; p_note: string }; Returns: undefined };

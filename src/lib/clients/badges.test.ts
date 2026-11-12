@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { earnedBadges, hasBadge, nextBadge, type BadgeSetting, type ClientStanding } from "./badges";
+import { earnedBadges, hasBadge, meetsBadgeRule, nextBadge, standingFromPlans, type BadgeSetting, type ClientStanding } from "./badges";
 
 const settings: BadgeSetting[] = [
   { kind: "regular", enabled: true, name: { en: "Regular" }, color: "sky", threshold: 3 },
@@ -23,6 +23,12 @@ describe("earning a badge", () => {
     expect(hasBadge("longterm", standing({ renewed: true }), 12)).toBe(true);
     expect(hasBadge("longterm", standing({ planMonths: 6 }), 12)).toBe(false);
   });
+
+  it("applies owner overrides for granting and revoking automatic badges", () => {
+    expect(meetsBadgeRule("regular", standing({ sessions: 0 }), 3)).toBe(false);
+    expect(hasBadge("regular", standing({ sessions: 0 }), 3, true)).toBe(true);
+    expect(hasBadge("regular", standing({ sessions: 5 }), 3, false)).toBe(false);
+  });
 });
 
 describe("a client's badges", () => {
@@ -37,6 +43,24 @@ describe("a client's badges", () => {
     const earned = earnedBadges(off, standing({ sessions: 10 }), [], "hi");
     expect(earned.map((badge) => badge.name)).toEqual(["निष्ठावान"]);
   });
+
+  it("respects owner overrides when computing earned badges", () => {
+    const earned = earnedBadges(settings, standing({ sessions: 5 }), [], "en", { regular: false, premium: true });
+    expect(earned.map((badge) => badge.name)).toEqual(["Premium"]);
+  });
+
+  it("computes standing from subscription plans", () => {
+    const now = Date.parse("2026-11-12T00:00:00Z");
+    const result = standingFromPlans(
+      2,
+      [
+        { status: "active", paidBy: "online", startsAt: "2026-08-01T00:00:00Z", endsAt: "2027-02-01T00:00:00Z" },
+        { status: "cancelled", paidBy: "free", startsAt: "2026-01-01T00:00:00Z", endsAt: "2026-03-01T00:00:00Z" },
+      ],
+      now,
+    );
+    expect(result).toMatchObject({ sessions: 2, paidPlan: true, renewed: true });
+  });
 });
 
 describe("the next badge", () => {
@@ -44,5 +68,6 @@ describe("the next badge", () => {
     expect(nextBadge(settings, standing({ sessions: 1 }), "en")).toMatchObject({ name: "Regular", have: 1, need: 3 });
     expect(nextBadge(settings, standing({ sessions: 5 }), "en")).toMatchObject({ name: "Loyal", have: 5, need: 10 });
     expect(nextBadge(settings, standing({ sessions: 12 }), "en")).toBeNull();
+    expect(nextBadge(settings, standing({ sessions: 1 }), "en", { regular: true })).toMatchObject({ name: "Loyal", have: 1, need: 10 });
   });
 });

@@ -17,6 +17,7 @@ const KEYS: Record<string, string[]> = {
   email_subscribers: ["email"],
   email_campaign_sends: ["campaign_id", "email"],
   client_loyalty: ["email"],
+  client_badge_overrides: ["email", "kind"],
   client_tag_members: ["tag_id", "email"],
 };
 
@@ -77,6 +78,7 @@ export const createWorld = (now: () => number) => {
     email_campaigns: [],
     email_campaign_sends: [],
     client_loyalty: [],
+    client_badge_overrides: [],
     client_tags: [],
     client_tag_members: [],
     payment_settings: [],

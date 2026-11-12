@@ -14,10 +14,13 @@ import type { ClientTag, ClientTypes } from "@/types";
 import { ClientPicker } from "../campaigns/ClientPicker";
 import { useDashboard } from "../DashboardShell";
 import { useToast } from "../ui/Toaster";
+import { BADGE_COLORS } from "./BadgeColorPicker";
 
 type TagsManagerProps = {
   types: ClientTypes;
   onChange: (next: ClientTypes) => void;
+  /** Syncs the Clients list rows immediately when a client is tagged or untagged. */
+  onMembershipChange?: (tagId: string, email: string, on: boolean) => void;
 };
 
 /**
@@ -27,14 +30,13 @@ type TagsManagerProps = {
  * comes off every client, and campaigns to it go to nobody). Tags can also
  * be added on a client's page and in a campaign.
  */
-export function TagsManager({ types, onChange }: TagsManagerProps) {
+export function TagsManager({ types, onChange, onMembershipChange }: TagsManagerProps) {
   const { content } = useDashboard();
   const t = content.clients.types;
   const toast = useToast();
   const newId = useId();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
-  const COLORS: BadgeColor[] = ["gold", "indigo", "emerald", "violet", "rose", "sky", "amber"];
   const setBadge = async (tag: { id: string; shown?: boolean; color?: BadgeColor; label?: { en: string; hi?: string; mr?: string } | null }, change: { shown?: boolean; color?: BadgeColor }) => {
     const shown = change.shown ?? tag.shown ?? false;
     const color = change.color ?? tag.color ?? "amber";
@@ -83,6 +85,7 @@ export function TagsManager({ types, onChange }: TagsManagerProps) {
         sizes: new Map(types.sizes).set(tag.id, Math.max(0, sizeOf(tag) + (on ? 1 : -1))),
         members: new Map(types.members).set(email, on ? [...ids, tag.id] : ids.filter((id) => id !== tag.id)),
       });
+      onMembershipChange?.(tag.id, email, on);
       return true;
     } catch {
       toast({ text: content.common.error, tone: "error" });
@@ -220,7 +223,7 @@ export function TagsManager({ types, onChange }: TagsManagerProps) {
                         {tag.shown ? (
                           <button
                             type="button"
-                            onClick={() => void setBadge(tag, { color: COLORS[(COLORS.indexOf(tag.color ?? "amber") + 1) % COLORS.length] })}
+                            onClick={() => void setBadge(tag, { color: BADGE_COLORS[(BADGE_COLORS.indexOf(tag.color ?? "amber") + 1) % BADGE_COLORS.length] })}
                             aria-label={content.clients.badges.tagColour}
                             title={content.clients.badges.tagColour}
                             className={cn("size-6 shrink-0 rounded-full ring-2 ring-border", BADGE_CLASS[tag.color ?? "amber"])}

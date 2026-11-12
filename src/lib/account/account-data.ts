@@ -1,6 +1,6 @@
 import { questionsOf, snapshotOf, type ComboSnapshot } from "@/lib/combos/combo";
 import { lineBalance } from "@/lib/subscriptions/credits";
-import type { BadgeColor, BadgeKind, BadgeSetting } from "@/lib/clients/badges";
+import type { BadgeColor, BadgeKind, BadgeOverrides, BadgeSetting } from "@/lib/clients/badges";
 import { cleanSnapshot } from "@/lib/subscriptions/plans";
 import { isLocale } from "@/config/i18n.config";
 import { getSupabase } from "@/lib/supabase/client";
@@ -302,17 +302,27 @@ export const loadMySubscriptions = async (): Promise<ClientSubscription[]> => {
   });
 };
 
-/** The badge settings and the signed-in client's shown tags (for the "Your journey" card). */
-export const loadMyBadges = async (): Promise<{ settings: BadgeSetting[]; tags: { name: PlanWords; color: BadgeColor }[] }> => {
+/** The badge settings, manual overrides, and the signed-in client's shown tags (for the "Your journey" card). */
+export const loadMyBadges = async (): Promise<{
+  settings: BadgeSetting[];
+  tags: { name: PlanWords; color: BadgeColor }[];
+  overrides: BadgeOverrides;
+}> => {
   const supabase = await getSupabase();
-  const [settings, tags] = await Promise.all([
+  const [settings, tags, overrides] = await Promise.all([
     supabase.from("badge_settings").select("kind, enabled, name, color, threshold"),
     supabase.rpc("my_badge_tags"),
+    supabase.rpc("my_badge_overrides"),
   ]);
   if (settings.error) throw settings.error;
   const rows = (settings.data ?? []) as { kind: BadgeKind; enabled: boolean; name: Json; color: BadgeColor; threshold: number | null }[];
+  const overrideMap: BadgeOverrides = {};
+  if (!overrides.error) {
+    for (const row of (overrides.data ?? []) as { kind: BadgeKind; granted: boolean }[]) overrideMap[row.kind] = row.granted;
+  }
   return {
     settings: rows.map((row) => ({ kind: row.kind, enabled: row.enabled, name: (row.name ?? { en: "" }) as PlanWords, color: row.color, threshold: row.threshold })),
     tags: ((tags.data ?? []) as { name: Json; color: BadgeColor }[]).map((row) => ({ name: (row.name ?? { en: "" }) as PlanWords, color: row.color })),
+    overrides: overrideMap,
   };
 };

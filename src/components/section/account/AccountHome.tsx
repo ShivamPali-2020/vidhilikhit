@@ -12,7 +12,7 @@ import { useMe } from "@/hooks/use-me";
 import { loadAccount, loadMyBadges, loadMySubscriptions, type AccountData } from "@/lib/account/account-data";
 import { signOut } from "@/lib/account/auth";
 import { firstNameOf, rememberProfile } from "@/lib/account/me";
-import type { BadgeColor, BadgeSetting } from "@/lib/clients/badges";
+import type { BadgeColor, BadgeOverrides, BadgeSetting } from "@/lib/clients/badges";
 import { cn } from "@/lib/utils/cn";
 import type { AccountBooking, AccountProfile, BirthDetails, ClientSubscription, PlanWords, SavedKundli } from "@/types";
 import { AccountBookings } from "./AccountBookings";
@@ -30,7 +30,7 @@ import { SavedKundlis } from "./SavedKundlis";
 
 type AccountHomeProps = AccountViewProps & { session: Session };
 
-type BadgesState = { settings: BadgeSetting[]; tags: { name: PlanWords; color: BadgeColor }[] };
+type BadgesState = { settings: BadgeSetting[]; tags: { name: PlanWords; color: BadgeColor }[]; overrides: BadgeOverrides };
 
 type LoadState =
   | { status: "loading" }
@@ -43,7 +43,7 @@ type LoadState =
       loadedAt: number;
     };
 
-const EMPTY_BADGES: BadgesState = { settings: [], tags: [] };
+const EMPTY_BADGES: BadgesState = { settings: [], tags: [], overrides: {} };
 
 /** Loads profile/bookings/kundlis together with plans and loyalty badges in parallel. */
 const loadSanctuaryData = async (userId: string) => {
@@ -214,7 +214,9 @@ export function AccountHome({
       : [];
 
   const journeyData: AccountJourneyData | null =
-    load.status === "ready" ? { settings: load.badges.settings, tags: load.badges.tags, plans: load.plans } : null;
+    load.status === "ready"
+      ? { settings: load.badges.settings, tags: load.badges.tags, overrides: load.badges.overrides, plans: load.plans }
+      : null;
 
   return (
     <div className="space-y-6">

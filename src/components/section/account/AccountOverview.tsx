@@ -74,7 +74,7 @@ export function AccountOverview({
 }) {
   const upcoming = nextUpcomingBooking(bookings, now);
   const latestWithNotes = upcoming ? null : (bookings.find((booking) => Boolean(booking.notes)) ?? null);
-  const showJourney = Boolean(journeyData && hasJourneyStanding(bookings, journeyData.plans, now));
+  const showJourney = Boolean(journeyData && hasJourneyStanding(bookings, journeyData.plans, now, journeyData, locale));
 
   const bentoCards: { key: string; node: ReactNode }[] = [
     {

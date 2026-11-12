@@ -3,7 +3,7 @@
 import { Award, Sparkles, Star } from "lucide-react";
 import { useEffect, useState } from "react";
 import { loadMyBadges, loadMySubscriptions } from "@/lib/account/account-data";
-import { BADGE_CLASS, earnedBadges, nextBadge, type BadgeColor, type BadgeSetting, type ClientStanding, type EarnedBadge } from "@/lib/clients/badges";
+import { BADGE_CLASS, earnedBadges, nextBadge, standingFromPlans, type BadgeColor, type BadgeOverrides, type BadgeSetting, type ClientStanding, type EarnedBadge } from "@/lib/clients/badges";
 import { sessionHeld } from "@/lib/clients/loyalty";
 import { fillTemplate, formatMonthYearOf } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
@@ -14,30 +14,32 @@ type Labels = AccountContent["account"]["journey"];
 export type AccountJourneyData = {
   settings: BadgeSetting[];
   tags: { name: PlanWords; color: BadgeColor }[];
+  overrides?: BadgeOverrides;
   plans: ClientSubscription[];
 };
 
-const MONTH = 30 * 86_400_000;
-
 /** A client's standing from their bookings and plans (sessions held, a paid plan, months with a plan, a renewal). */
-export const standingOf = (bookings: readonly AccountBooking[], plans: readonly ClientSubscription[], now: number): ClientStanding => {
-  const sessions = bookings.filter((booking) => sessionHeld(booking, now)).length;
-  const paidPlan = plans.some((plan) => plan.status === "active" && plan.paidBy !== "free" && Date.parse(plan.endsAt) > now && Date.parse(plan.startsAt) <= now);
-  const planMonths = Math.floor(plans.reduce((total, plan) => total + Math.max(0, Math.min(Date.parse(plan.endsAt), now) - Date.parse(plan.startsAt)), 0) / MONTH);
-  return { sessions, paidPlan, planMonths, renewed: plans.length > 1 };
-};
+export const standingOf = (bookings: readonly AccountBooking[], plans: readonly ClientSubscription[], now: number): ClientStanding =>
+  standingFromPlans(bookings.filter((booking) => sessionHeld(booking, now)).length, plans, now);
 
-/** Whether the journey card has anything to celebrate yet. */
-export const hasJourneyStanding = (bookings: readonly AccountBooking[], plans: readonly ClientSubscription[], now: number): boolean => {
+/** Whether the journey card has anything to celebrate yet (sessions, plans, or an assigned badge). */
+export const hasJourneyStanding = (
+  bookings: readonly AccountBooking[],
+  plans: readonly ClientSubscription[],
+  now: number,
+  badgesData?: Pick<AccountJourneyData, "settings" | "tags" | "overrides"> | null,
+  locale = "en",
+): boolean => {
   const standing = standingOf(bookings, plans, now);
-  return standing.sessions > 0 || plans.length > 0;
+  if (standing.sessions > 0 || plans.length > 0) return true;
+  if (!badgesData) return false;
+  return earnedBadges(badgesData.settings, standing, badgesData.tags, locale, badgesData.overrides).length > 0;
 };
 
 /**
- * "Your journey": the loyalty badges a client has earned, a progress ring to
- * the next session badge, and milestones (a year with Siddhesh, their Nth
- * session). It makes continued association feel recognised, gently. Nothing
- * until they've had a session.
+ * "Your journey": the loyalty badges a client has earned (or been assigned), a
+ * progress ring to the next session badge, and milestones (a year with
+ * Siddhesh, their Nth session). Nothing until they've had a session, plan, or badge.
  */
 export function AccountJourney({
   bookings,
@@ -61,7 +63,7 @@ export function AccountJourney({
     let active = true;
     Promise.all([loadMyBadges(), loadMySubscriptions()]).then(
       ([badges, plans]) => active && setFetched({ ...badges, plans }),
-      () => active && setFetched({ settings: [], tags: [], plans: [] }),
+      () => active && setFetched({ settings: [], tags: [], overrides: {}, plans: [] }),
     );
     return () => {
       active = false;
@@ -70,11 +72,11 @@ export function AccountJourney({
 
   const state = preloaded !== undefined ? preloaded : fetched;
   const standing = state ? standingOf(bookings, state.plans, now) : null;
-  const badges: EarnedBadge[] = state && standing ? earnedBadges(state.settings, standing, state.tags, locale) : [];
-  const next = state && standing ? nextBadge(state.settings, standing, locale) : null;
+  const badges: EarnedBadge[] = state && standing ? earnedBadges(state.settings, standing, state.tags, locale, state.overrides) : [];
+  const next = state && standing ? nextBadge(state.settings, standing, locale, state.overrides) : null;
 
-  // Hidden until they have a session or a plan (nothing to celebrate yet).
-  if (!state || !standing || (standing.sessions === 0 && state.plans.length === 0)) return null;
+  // Hidden until they have a session, a plan, or a badge assigned by an owner.
+  if (!state || !standing || (standing.sessions === 0 && state.plans.length === 0 && badges.length === 0)) return null;
 
   const held = [...bookings].filter((booking) => sessionHeld(booking, now)).sort((a, b) => Date.parse(a.endsAt) - Date.parse(b.endsAt));
   const firstHeld = held[0];
