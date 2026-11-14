@@ -1,10 +1,16 @@
 import { getPublicEnv } from "@/config/env";
 import type {
+  AssignSubscriptionRequest,
+  AssignSubscriptionResponse,
+  CreditAvailabilityResponse,
+  CreditBookingRequest,
   CampaignActionResponse,
+  ChangeMeetRequest,
   ChoosePaymentGatewayRequest,
   EmailDeliveryResponse,
   PaymentGatewaysResponse,
   PaymentProviderId,
+  PaymentsHealthResponse,
   SendCampaignRequest,
   SubscriptionRequest,
   SubscriptionResponse,
@@ -25,6 +31,11 @@ import type {
   CreateOrderResponse,
   FreeRequestResponse,
   LiveOffersResponse,
+  PlanOrderRequest,
+  PlanOrderResponse,
+  PlanOrderStatusResponse,
+  PlanVerifyRequest,
+  PublicPlansResponse,
   QuoteRequest,
   QuoteResponse,
   CreateOwnerBookingRequest,
@@ -99,8 +110,28 @@ export const api = {
 
   /** Open times for a consultation, from today to the end of the booking window. */
   availability: (service: string) => request<AvailabilityResponse>(`/bookings/availability?service=${encodeURIComponent(service)}`),
+  /** Signed in: open times for booking a consultation with a plan's credit, and the plans that cover it. */
+  creditAvailability: (service: string, token: string) =>
+    request<CreditAvailabilityResponse>(`/subscriptions/availability?service=${encodeURIComponent(service)}`, { headers: auth(token) }),
+  /** Signed in: books a session with a plan's credit (a request for Siddhesh, no payment). */
+  bookWithCredit: (body: CreditBookingRequest, token: string) =>
+    request<FreeRequestResponse>("/subscriptions/book", { method: "POST", headers: { ...auth(token), "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+  /** Public (no sign-in): whether this email has a plan covering the consultation, and the open times. */
+  creditByEmail: (service: string, email: string) =>
+    request<CreditAvailabilityResponse>(`/subscriptions/covered?service=${encodeURIComponent(service)}&email=${encodeURIComponent(email)}`),
+  /** Public (no sign-in): books a session with the plan on that email (a request for Siddhesh, no payment). */
+  bookWithCreditByEmail: (body: CreditBookingRequest & { email: string }) =>
+    post<FreeRequestResponse>("/subscriptions/book-by-email", body),
   /** The sales running now (and codes in the banner), with each consultation's price with them. */
   liveOffers: () => request<LiveOffersResponse>("/offers"),
+  /** The subscription plans shown on the website (the Subscriptions band and /plans/). */
+  publicPlans: () => request<PublicPlansResponse>("/plans"),
+  /** Buy a plan online (guest by email): creates the gateway order for the plan's price after any sale. */
+  planOrder: (body: PlanOrderRequest) => post<PlanOrderResponse>("/plans/order", body),
+  /** Hands the plan payment's result to the backend, which verifies it and makes the subscription. */
+  verifyPlanPayment: (body: PlanVerifyRequest) => post<PlanOrderStatusResponse>("/plans/verify", body),
+  /** How a plan purchase stands (the webhook may make the subscription first). */
+  planOrderStatus: (id: string) => request<PlanOrderStatusResponse>(`/plans/order/${encodeURIComponent(id)}`),
   /** A consultation's price for this client: the best offer for them, and their code's status. */
   quote: (body: QuoteRequest) => post<QuoteResponse>("/bookings/quote", body),
   /**
@@ -130,6 +161,11 @@ export const api = {
   updateBookingDetails: (id: string, body: UpdateBookingDetailsRequest, token: string) => post<BookingResponse>(`/bookings/${encodeURIComponent(id)}/details`, body, token),
   /** Owner: a meeting link for a confirmed session without one (made in Google Calendar, or `url` pasted); the client is emailed it. */
   addMeet: (id: string, token: string, url?: string) => post<OwnerActionResponse>(`/admin/bookings/${encodeURIComponent(id)}/meet`, url ? { url } : {}, token),
+  /** Owner: a confirmed session's meeting link changed to any https link (the calendar invitation follows), emailed to the client when `notify`. */
+  changeMeet: (id: string, token: string, body: ChangeMeetRequest) =>
+    request<OwnerActionResponse>(`/admin/bookings/${encodeURIComponent(id)}/meet`, { method: "PUT", headers: { ...auth(token), "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+  /** Owner: gives a client a plan (theirs at once, emailed when `notify`). */
+  assignSubscription: (body: AssignSubscriptionRequest, token: string) => post<AssignSubscriptionResponse>("/admin/subscriptions", body, token),
   /** Owner: the open times a booking can move to (no minimum notice). */
   ownerTimes: (id: string, token: string) =>
     request<OwnerTimesResponse>(`/admin/bookings/${encodeURIComponent(id)}/times`, { headers: auth(token) }),
@@ -198,6 +234,8 @@ export const api = {
   testCampaign: (id: string, token: string) => post<TestCampaignResponse>(`/admin/campaigns/${id}/test`, {}, token),
   /** Which payment gateway new orders use, and each gateway's state (owners). */
   paymentGateways: (token: string) => request<PaymentGatewaysResponse>("/admin/payments/gateway", { headers: auth(token) }),
+  /** Owners: pings every gateway now (live) to see which are up. */
+  paymentsHealth: (token: string) => request<PaymentsHealthResponse>("/admin/payments/health", { headers: auth(token) }),
   choosePaymentGateway: (provider: PaymentProviderId, token: string) =>
     post<PaymentGatewaysResponse>("/admin/payments/gateway", { provider } satisfies ChoosePaymentGatewayRequest, token),
   /** What the email service did with an email it accepted (a campaign's test). */

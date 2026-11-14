@@ -6,7 +6,7 @@ import { z } from "zod";
  * Every value is public (it ships to the browser). Each `process.env.NEXT_PUBLIC_*`
  * is written out in full because Next.js only inlines literal references.
  * Values come from `.env.local` locally and from Cloudflare's build settings in
- * deployment — see `.env.example` and `docs/deployment/SKILL.md`.
+ * deployment - see `.env.example` and `docs/deployment/SKILL.md`.
  */
 const publicEnvSchema = z.object({
   siteUrl: z.url(),

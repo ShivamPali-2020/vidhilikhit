@@ -1,4 +1,4 @@
--- Phase 5 — Rashifal written by Siddhesh: for any rashi and period, his own
+-- Phase 5 - Rashifal written by Siddhesh: for any rashi and period, his own
 -- words replace the generated reading's paragraphs (the meters and lucky
 -- colour and number stay). Readings are public, so anyone may read these;
 -- only admins write them. The website reads them when it builds, and the

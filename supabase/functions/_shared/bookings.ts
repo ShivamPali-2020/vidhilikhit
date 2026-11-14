@@ -65,6 +65,8 @@ const quoteBody = z.object({
   // As typed so far: an offer for this client applies only when it matches exactly.
   email: z.string().trim().max(254).optional(),
   code: z.string().trim().max(40).optional(),
+  // The chosen time, so a plan credit shows only when it falls in the plan's window.
+  startsAt: z.string().datetime().optional(),
 }) satisfies z.ZodType<QuoteRequest>;
 
 const detailsBody = z.object({
@@ -109,7 +111,7 @@ export const bookingRoutes = (env: BackendEnv, fetcher: Fetch, service: BookingS
 
   app.get("/availability", async (c) => {
     const slug = c.req.query("service") ?? "";
-    const [days, form] = await Promise.all([service.availability(slug), service.comboForm(slug)]);
+    const [days, form] = await Promise.all([service.availability(slug), service.liveForm(slug)]);
     return c.json({ ok: true, service: slug, days, ...(form ? { form } : {}) } satisfies AvailabilityResponse);
   });
 

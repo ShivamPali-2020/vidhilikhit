@@ -210,7 +210,7 @@ export function DashboardShell({ content, children }: { content: DashboardConten
       <div className={cn("min-h-dvh", allowed && "lg:pl-64")}>
         {allowed ? <DashboardSidebar {...navProps} /> : null}
         <header className={cn("sticky top-0 z-30 border-b border-border bg-bg/90 backdrop-blur", allowed && "lg:hidden")}>
-          <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4">
+          <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
             <Link
               href="/dashboard/"
               className="flex min-w-0 items-center gap-2.5 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
@@ -231,7 +231,7 @@ export function DashboardShell({ content, children }: { content: DashboardConten
             </div>
           </div>
         </header>
-        <main id="main" className={cn("mx-auto max-w-6xl px-4 pt-6", allowed ? "pb-36 lg:px-8 lg:pb-24 lg:pt-10" : "pb-16")}>
+        <main id="main" className={cn("mx-auto max-w-7xl px-4 pt-5", allowed ? "pb-36 sm:px-6 lg:px-8 lg:pb-24 lg:pt-9" : "pb-16")}>
           {body}
         </main>
         {allowed ? <DashboardTabBar {...navProps} /> : null}

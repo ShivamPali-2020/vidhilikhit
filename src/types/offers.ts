@@ -14,8 +14,12 @@ export type OfferDiscount =
   | { type: "percent"; percent: number; maxDiscountPaise: number | null }
   | { type: "flat"; flatPaise: number };
 
-/** With no consultations picked: all of them, single consultations only, or combos only. */
-export type OfferAppliesTo = "all" | "singles" | "combos";
+/**
+ * What an offer is for: all consultations, single consultations only, combos
+ * only, or **subscription plans** (`plans` targets plans, not consultations;
+ * the other scopes never touch plans).
+ */
+export type OfferAppliesTo = "all" | "singles" | "combos" | "plans";
 
 /** What pricing needs from an offer (the backend's rows and the dashboard's drafts both have it). */
 export type OfferRule = {
@@ -102,6 +106,8 @@ export type OfferQuote = {
   payPaise: number;
   offer: QuotedOffer | null;
   code: { code: string; status: OfferCodeStatus } | null;
+  /** Set when the client's email has a plan credit covering this consultation at this time: it's booked free with the credit, not paid. */
+  credit: { plan: string } | null;
 };
 
 /**

@@ -1,11 +1,11 @@
 ---
 name: vidhilikhit-section-toolkit
-description: The homepage free-tools bento grid ("Cosmic Toolkit") — tiles, drawings, tilt, feature gating.
+description: The homepage free-tools bento grid ("Cosmic Toolkit") - tiles, drawings, tilt, feature gating.
 ---
 
 # Free tools grid (`toolkit`)
 
-Files: `src/components/section/toolkit/` — `Toolkit.tsx` (server), `ToolArt.tsx` (client line drawings that animate once), `TiltCard.tsx` (client mouse tilt).
+Files: `src/components/section/toolkit/` - `Toolkit.tsx` (server), `ToolArt.tsx` (client line drawings that animate once), `TiltCard.tsx` (client mouse tilt).
 
 ## Content
 

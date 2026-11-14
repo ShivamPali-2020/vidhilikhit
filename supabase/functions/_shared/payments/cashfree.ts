@@ -297,5 +297,25 @@ export const createCashfree = (env: BackendEnv, fetcher: Fetch, now: () => numbe
       }
       return events.length > 0 ? events : [{ kind: "ignored" }];
     },
+
+    health: async () => {
+      const configured = Boolean(env.cashfreeClientId && env.cashfreeClientSecret);
+      const live = env.cashfreeEnv === "production";
+      if (!configured) return { ok: false, configured: false, live, latencyMs: 0, message: "Keys not set." };
+      const started = now();
+      try {
+        // A GET on an order that can't exist: Cashfree answers "order not found" only once the keys are accepted.
+        await call(`/orders/healthcheck_${randomPart(12)}`);
+        return { ok: true, configured: true, live, latencyMs: now() - started };
+      } catch (error) {
+        const latencyMs = now() - started;
+        if (error instanceof PaymentError) {
+          // 404 = authenticated and reachable; the probe order simply doesn't exist → healthy.
+          if (error.status === 404) return { ok: true, configured: true, live, latencyMs };
+          return { ok: false, configured: true, live, latencyMs, message: error.message || "Cashfree refused the keys." };
+        }
+        return { ok: false, configured: true, live, latencyMs, message: "Could not reach Cashfree." };
+      }
+    },
   };
 };

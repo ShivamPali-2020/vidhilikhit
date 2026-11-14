@@ -8,6 +8,7 @@ import servicesMr from "@/content/mr/services.json";
 import reviewsFile from "@/content/reviews.json";
 import { remediesConfig } from "@/config/remedies.config";
 import { servicesConfig } from "@/config/services.config";
+import { withComboWorth } from "@/lib/combos/combo";
 import { mergePatch } from "@/lib/content/patch";
 import { publishedChanges } from "@/lib/content/published";
 import type { Locale, Remedy, Review, Service, ServicesCatalog } from "@/types";
@@ -16,7 +17,7 @@ import { remediesCatalogSchema, reviewsFileSchema, servicesCatalogSchema } from 
 
 /**
  * Reads the shared catalogs (consultations, remedies, reviews) for one
- * language. Used by Server Components only — the JSON for all languages is
+ * language. Used by Server Components only - the JSON for all languages is
  * imported here, so never import this module into a client component.
  *
  * Invalid or missing text throws, which fails the build. Consultations come
@@ -55,8 +56,8 @@ const requireText = <T>(items: Record<string, T>, key: string, file: string): T 
 export const getServicesCatalog = (locale: Locale): ServicesCatalog =>
   parseServices(mergePatch(servicesFiles[locale], publishedChanges(`services:${locale}`)));
 
-/** Every consultation with published changes, hidden ones included (marked), in display order. */
-export const getServiceConfigs = (): LiveService[] => applyServiceChanges(servicesConfig, publishedChanges("services"));
+/** Every consultation with published changes, hidden ones included (marked), in display order; a combo with parts has its Worth from their prices. */
+export const getServiceConfigs = (): LiveService[] => withComboWorth(applyServiceChanges(servicesConfig, publishedChanges("services")));
 
 /**
  * Every consultation shown on the site, in display order, with its text in
@@ -106,7 +107,7 @@ const approvedReviews = (): Review[] | null => {
     lang: row.lang,
     ...(row.service_slug ? { service: row.service_slug } : {}),
     ...(row.place ? { place: row.place } : {}),
-    ...(row.highlight ? { highlight: row.highlight } : {}),
+    ...(Array.isArray(row.highlights) && row.highlights.length > 0 ? { highlights: row.highlights as string[] } : row.highlight ? { highlight: row.highlight } : {}),
     ...(row.booked ? { booked: true } : {}),
     ...(row.social_network && row.social_handle ? { social: { network: row.social_network, handle: row.social_handle } } : {}),
   }));

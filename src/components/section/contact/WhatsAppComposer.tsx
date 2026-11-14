@@ -16,7 +16,7 @@ type WhatsAppComposerProps = {
 
 /**
  * A short form that writes the visitor's message into WhatsApp (or an email).
- * Nothing is sent to or stored by the website — the visitor's own app sends it.
+ * Nothing is sent to or stored by the website - the visitor's own app sends it.
  */
 export function WhatsAppComposer({ form, email }: WhatsAppComposerProps) {
   const [name, setName] = useState("");

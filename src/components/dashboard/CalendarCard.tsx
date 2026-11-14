@@ -277,7 +277,7 @@ function EmailList({
         ))}
       </ul>
       <form
-        className="mt-2 flex gap-2"
+        className="mt-2.5 flex flex-col gap-2"
         onSubmit={(event) => {
           event.preventDefault();
           add();
@@ -293,9 +293,9 @@ function EmailList({
           onChange={(event) => setDraft(event.target.value)}
           placeholder={labels.placeholder}
           aria-invalid={wrong || undefined}
-          className="h-10 min-w-0 flex-1 rounded-full border border-border bg-bg px-4 text-base text-fg focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent/40 aria-[invalid=true]:border-rose-500 sm:text-sm"
+          className="h-10 w-full min-w-0 rounded-full border border-border bg-bg px-4 text-base text-fg focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent/40 aria-[invalid=true]:border-rose-500 sm:text-sm"
         />
-        <Button type="submit" variant="secondary" className="h-10 px-4" disabled={saving || !draft.trim()}>
+        <Button type="submit" variant="secondary" className="h-9 self-start px-4" disabled={saving || !draft.trim()}>
           <Plus className="size-4" aria-hidden />
           {labels.add}
         </Button>

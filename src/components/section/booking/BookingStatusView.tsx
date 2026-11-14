@@ -6,6 +6,7 @@ import {
   CircleSlash,
   CreditCard,
   Hourglass,
+  Layers,
   Loader2,
   MessageCircle,
   RotateCcw,
@@ -21,6 +22,7 @@ import { isFeatureOn } from "@/config/features.config";
 import { siteConfig } from "@/config/site.config";
 import { ApiError, api } from "@/lib/api/client";
 import { whatsappHref } from "@/lib/booking";
+import { joinWords } from "@/lib/booking-rules/meet";
 import { openCheckout } from "@/lib/payments/checkout";
 import { fillTemplate, formatFullDateTime, formatPaise, formatTime } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
@@ -91,7 +93,7 @@ const moneyLine = (booking: PublicBooking, labels: BookingContent["status"]["pay
 /**
  * A booking's status, read with its id from the address: a big status card
  * (it updates by itself while waiting for Siddhesh), the details, a
- * three-step timeline, and what to do next — join Meet, add it to a
+ * three-step timeline, and what to do next - join Meet, add it to a
  * calendar, manage it in the account, or message Siddhesh. While a payment
  * is on its way (the client's own booking, or a payment link just paid or
  * failed), "Checking your payment" takes the card's place for up to 3
@@ -316,7 +318,7 @@ export function BookingStatusView({ content, serviceNames, locale }: BookingStat
                 className="inline-flex h-12 items-center gap-2 rounded-full bg-brand-gold px-6 font-semibold text-brand-indigo transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ivory"
               >
                 <Video className="size-5" aria-hidden />
-                {s.join}
+                {joinWords(booking.meetUrl, { meet: s.join, on: s.joinOn, link: s.joinLink })}
               </a>
               <a
                 href={calendarHref}
@@ -333,6 +335,12 @@ export function BookingStatusView({ content, serviceNames, locale }: BookingStat
       )}
 
       <div className="rounded-[2rem] border border-border bg-surface p-6 md:p-8">
+        {booking.consultations ? (
+          <p className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-brand-indigo px-3 py-1 text-xs font-semibold text-brand-gold ring-1 ring-brand-gold/40">
+            <Layers className="size-3.5" aria-hidden />
+            {fillTemplate(s.combo, { count: booking.consultations })}
+          </p>
+        ) : null}
         <p className="font-display text-xl font-semibold text-fg">{service}</p>
         <p className="mt-1 text-fg">{formatFullDateTime(booking.startsAt, locale, IST)}</p>
         <p className="text-xs text-muted">{content.time.zone}</p>

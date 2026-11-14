@@ -40,7 +40,7 @@ const monthNames = (locale: Locale) => {
 };
 
 /**
- * Date of birth as three dropdowns side by side — Day, Month, Year — always
+ * Date of birth as three dropdowns side by side - Day, Month, Year - always
  * on screen, no pop-up: each opens the phone's own wheel, and the empty ones
  * say what they want. Years run newest first. The day follows the month
  * (31 becomes 30 in June). The value is set once all three are chosen.

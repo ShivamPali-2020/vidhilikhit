@@ -2,7 +2,7 @@
   "areas": {
     "love": {
       "high": [
-        "Affection flows easily — express what you feel and plan time together.",
+        "Affection flows easily - express what you feel and plan time together.",
         "Relationships feel warm and supportive; a good time for meaningful conversations."
       ],
       "mid": [
@@ -16,12 +16,12 @@
     },
     "career": {
       "high": [
-        "Work moves ahead well — take initiative and present your ideas.",
+        "Work moves ahead well - take initiative and present your ideas.",
         "Recognition and progress are within reach; aim high."
       ],
       "mid": [
         "Steady effort keeps work on track; finish what is already on your desk.",
-        "An ordinary stretch at work — consistency counts more than speed."
+        "An ordinary stretch at work - consistency counts more than speed."
       ],
       "low": [
         "Delays or friction at work are possible; double-check details and stay diplomatic.",
@@ -31,7 +31,7 @@
     "health": {
       "high": [
         "Energy is good; a fine time to build healthy habits.",
-        "You feel strong and resilient — use it for exercise and time outdoors."
+        "You feel strong and resilient - use it for exercise and time outdoors."
       ],
       "mid": [
         "Health stays stable if you keep regular meals and sleep.",
@@ -49,7 +49,7 @@
       ],
       "mid": [
         "Money matters stay balanced; stick to your budget.",
-        "Income and expenses even out — avoid impulse purchases."
+        "Income and expenses even out - avoid impulse purchases."
       ],
       "low": [
         "Expenses may rise unexpectedly; postpone big purchases and lending.",
@@ -110,33 +110,33 @@
     ],
     "nakshatraIntro": "The Moon spends the day in {nakshatra}. {note}",
     "nakshatraNotes": [
-      "Quick starts, healing and fresh energy are favoured — begin what you have been putting off.",
+      "Quick starts, healing and fresh energy are favoured - begin what you have been putting off.",
       "A day of responsibility and restraint; finish duties before chasing pleasures.",
-      "Sharp, purifying energy — good for clearing clutter and making clear decisions.",
+      "Sharp, purifying energy - good for clearing clutter and making clear decisions.",
       "Comfort, beauty and growth are favoured; nurture plans, homes and relationships.",
-      "Curiosity runs high — search, learn and explore, but avoid restless spending.",
+      "Curiosity runs high - search, learn and explore, but avoid restless spending.",
       "Emotions can storm before they clear; let feelings settle before you speak.",
-      "A day of return and renewal — retry what failed before and mend bonds.",
+      "A day of return and renewal - retry what failed before and mend bonds.",
       "One of the most nourishing stars: ideal for prayer, learning and auspicious beginnings.",
       "Intuition is strong but so is suspicion; guard secrets and steer clear of manipulation.",
       "Honour elders and ancestors; dignity and tradition bring support today.",
-      "Rest, romance and celebration are favoured — enjoy without overdoing it.",
-      "Steady agreements and helpful patrons — good for commitments and contracts.",
+      "Rest, romance and celebration are favoured - enjoy without overdoing it.",
+      "Steady agreements and helpful patrons - good for commitments and contracts.",
       "Skill of the hands shines; craft, cook, write or fix something with care.",
-      "Creativity and design flourish — make things beautiful and well ordered.",
-      "Independent, airy energy — good for trade and travel, less so for rigid plans.",
+      "Creativity and design flourish - make things beautiful and well ordered.",
+      "Independent, airy energy - good for trade and travel, less so for rigid plans.",
       "Determined energy for goals; focus on one aim instead of many.",
-      "Friendship and devotion bring success — work with others, not alone.",
+      "Friendship and devotion bring success - work with others, not alone.",
       "Seniority and protection are the themes; take charge but stay humble.",
-      "Digging to the root — good for research and for letting go of what no longer serves.",
-      "Unshakeable confidence — a good day to persuade and to purify.",
+      "Digging to the root - good for research and for letting go of what no longer serves.",
+      "Unshakeable confidence - a good day to persuade and to purify.",
       "Lasting victories come from patience and principle; play the long game.",
       "Listening is a strength today; learn from others and keep your promises.",
-      "Rhythm and abundance — music, teamwork and shared wealth are favoured.",
-      "A healing, solitary star — treatment, research and quiet reflection go well.",
+      "Rhythm and abundance - music, teamwork and shared wealth are favoured.",
+      "A healing, solitary star - treatment, research and quiet reflection go well.",
       "Intensity rises; channel it into discipline and spiritual effort.",
-      "Calm depth and wisdom — good for meditation, charity and steady work.",
-      "Gentle and protective — journeys, completions and kindness are blessed."
+      "Calm depth and wisdom - good for meditation, charity and steady work.",
+      "Gentle and protective - journeys, completions and kindness are blessed."
     ],
     "dayTips": [
       "Sunday belongs to the Sun: offer water to the rising Sun and begin the day with gratitude.",
@@ -188,11 +188,11 @@
       "Jupiter in your 2nd house is a blessing for family and finances; savings and sweet speech grow.",
       "Jupiter in your 3rd house asks for effort; growth comes slowly through skill and communication.",
       "Jupiter in your 4th house supports home and education but can bring domestic responsibilities.",
-      "Jupiter in your 5th house favours children, studies, love and good decisions — a truly helpful placement.",
+      "Jupiter in your 5th house favours children, studies, love and good decisions - a truly helpful placement.",
       "Jupiter in your 6th house may bring a heavier workload and expenses; manage debts and health carefully.",
       "Jupiter in your 7th house supports marriage, partnerships and dealings with the public.",
       "Jupiter in your 8th house calls for caution; slow down, avoid risks and lean on faith.",
-      "Jupiter in your 9th house brings fortune, blessings and guidance — a time when luck supports effort.",
+      "Jupiter in your 9th house brings fortune, blessings and guidance - a time when luck supports effort.",
       "Jupiter in your 10th house brings changes at work; stay ethical and avoid hasty job moves.",
       "Jupiter in your 11th house brings gains, wishes fulfilled and helpful friends.",
       "Jupiter in your 12th house turns you inward; spending on good causes and spiritual growth are favoured."
@@ -217,7 +217,7 @@
       "Rahu in your 3rd house gives boldness and success through communication and media.",
       "Rahu in your 4th house can unsettle home and mind; keep routines that calm you.",
       "Rahu in your 5th house brings unconventional ideas; avoid speculation and be gentle in love.",
-      "Rahu in your 6th house helps you overcome rivals and illness — a strong placement.",
+      "Rahu in your 6th house helps you overcome rivals and illness - a strong placement.",
       "Rahu in your 7th house and Ketu in your sign bring unusual partners and choices; think before committing.",
       "Rahu in your 8th house brings sudden changes; avoid risks and keep health checks up to date.",
       "Rahu in your 9th house can shake beliefs; question wisely and respect your elders.",
@@ -228,7 +228,7 @@
   },
   "events": {
     "ingress": "{graha} enters {sign} on {day}, moving into your {ordinal} house of {theme}.",
-    "retrograde": "{graha} turns retrograde on {day} in your {ordinal} house of {theme} — a time to review rather than begin.",
+    "retrograde": "{graha} turns retrograde on {day} in your {ordinal} house of {theme} - a time to review rather than begin.",
     "direct": "{graha} turns direct on {day} in your {ordinal} house of {theme}, and delayed matters there start moving again."
   }
 }

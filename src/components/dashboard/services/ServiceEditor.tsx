@@ -1,7 +1,6 @@
 "use client";
 
-import { ArrowLeft, Copy, RotateCw } from "lucide-react";
-import Link from "next/link";
+import { Copy, ListChecks, RotateCw } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useState, type MouseEvent } from "react";
 import { Button } from "@/components/common/Button";
@@ -20,9 +19,11 @@ import { cn } from "@/lib/utils/cn";
 import type { ContentDocument, Locale, ServiceCategory, ServiceText } from "@/types";
 import { useDashboard } from "../DashboardShell";
 import { usePublish } from "../publish/PublishProvider";
-import { ChoiceChips, Panel, Segmented, Switch } from "../ui/controls";
+import { BackLink, ChoiceChips, Panel, Segmented, Switch } from "../ui/controls";
 import { SaveBar } from "../ui/SaveBar";
 import { useToast } from "../ui/Toaster";
+import { fieldsOf, sectionsOf } from "@/lib/combos/combo";
+import { FormBuilder } from "./FormBuilder";
 import { ListEditor } from "./ListEditor";
 import { SmartText } from "../writing/SmartText";
 
@@ -68,6 +69,7 @@ const comparable = ({ service, texts }: Draft) =>
     asks: service.asks,
     featured: Boolean(service.featured),
     hidden: service.hidden,
+    questions: service.questions ?? [],
     texts: i18nConfig.locales.map((locale) => texts[locale]),
   });
 const draftsOf = (documents: Documents, key: string) => documents[key]?.draft ?? {};
@@ -137,12 +139,7 @@ export function ServiceEditor({ previews }: { previews: Record<Locale, CardPrevi
     };
   }, [address, attempt, router]);
 
-  const back = (
-    <Link href="/dashboard/services/" className="inline-flex items-center gap-1.5 text-sm font-medium text-muted transition-colors hover:text-fg">
-      <ArrowLeft className="size-4" aria-hidden />
-      {e.back}
-    </Link>
-  );
+  const back = <BackLink href="/dashboard/services/" label={e.back} />;
 
   if (load.status !== "ready" || !draft) {
     return (
@@ -189,7 +186,10 @@ export function ServiceEditor({ previews }: { previews: Record<Locale, CardPrevi
   // English is required; Hindi and Marathi too for the consultations the site started with, else optional (English shows).
   const languageOk = (locale: Locale) =>
     locale === "en" || isSeeded(service.slug) ? textOk(texts[locale]) : texts[locale] === null || textOk(texts[locale]);
-  const valid = priceOk && lengthOk && service.categories.length > 0 && !slugProblem && i18nConfig.locales.every(languageOk);
+  // Extra questions need their English words (Hindi and Marathi show English when empty).
+  const questions = service.questions ?? [];
+  const questionsOk = fieldsOf(questions).every((field) => field.label.en.trim()) && sectionsOf(questions).every((section) => section.title.en.trim());
+  const valid = priceOk && lengthOk && questionsOk && service.categories.length > 0 && !slugProblem && i18nConfig.locales.every(languageOk);
   const showProblems = tried;
 
   const setService = (change: Partial<LiveService>) => setDraft({ ...draft, service: { ...service, ...change } });
@@ -281,7 +281,7 @@ export function ServiceEditor({ previews }: { previews: Record<Locale, CardPrevi
         </div>
       </header>
 
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
         <div className="space-y-6">
           {isOwner ? (
             <Panel title={e.booking}>
@@ -431,6 +431,23 @@ export function ServiceEditor({ previews }: { previews: Record<Locale, CardPrevi
                 </div>
               </div>
             </Panel>
+          ) : null}
+          {isOwner ? (
+            <Panel title={e.extra.title} text={e.extra.text}>
+              <div className="space-y-4">
+                <p className="flex items-start gap-2 rounded-2xl bg-subtle px-4 py-3 text-sm text-muted">
+                  <ListChecks className="mt-0.5 size-4 shrink-0 text-accent-ink" aria-hidden />
+                  {fillTemplate(e.extra.after, { form: e.asksOptions[service.asks] })}
+                </p>
+                <FormBuilder
+                  form={service.questions ?? []}
+                  onChange={(questions) => setService({ questions })}
+                  language={language}
+                  labels={{ ...content.services.combo.form, empty: e.extra.empty }}
+                  showProblems={showProblems}
+                />
+              </div>
+            </Panel>
           ) : (
             // Price, length, form, life areas, picture and flags are the owners' (team members edit the words).
             <p className="rounded-3xl border border-border bg-surface px-5 py-4 text-sm text-muted">{content.services.teamNote}</p>
@@ -500,7 +517,7 @@ export function ServiceEditor({ previews }: { previews: Record<Locale, CardPrevi
           </Panel>
         </div>
 
-        <div className="lg:sticky lg:top-8">
+        <div className="xl:sticky xl:top-8 xl:self-start">
           <Panel title={e.preview} text={e.previewText}>
             <div lang={language} onClickCapture={stopLinks} className={cn("pt-3 transition-opacity", service.hidden && "opacity-50")}>
               {/* The price being edited, without any sale running now. */}

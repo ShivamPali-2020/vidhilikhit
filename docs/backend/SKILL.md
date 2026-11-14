@@ -1,6 +1,6 @@
 ---
 name: vidhilikhit-backend
-description: The Vidhilikhit backend — one portable Hono app running as the Supabase Edge Function `api`, its portability rules, how to add a route, test it in Node, deploy it, and how to migrate it to Node.js or Next.js later.
+description: The Vidhilikhit backend - one portable Hono app running as the Supabase Edge Function `api`, its portability rules, how to add a route, test it in Node, deploy it, and how to migrate it to Node.js or Next.js later.
 ---
 
 # Backend
@@ -12,7 +12,7 @@ Live: `https://jvafbdaadvygldiergic.supabase.co/functions/v1/api` (try `/health`
 
 ```
 supabase/functions/
-  api/index.ts      Deno entry — the ONLY Deno-specific file: Deno.serve(app.fetch)
+  api/index.ts      Deno entry - the ONLY Deno-specific file: Deno.serve(app.fetch)
   api/deno.json     import map: bare specifiers → npm: packages (hono, hono/cors, …)
   _shared/app.ts    createApp(env, fetch?, now?): the Hono app, all routes under /api
   _shared/account.ts  routes for signed-in visitors (POST /api/account/welcome)
@@ -23,15 +23,15 @@ supabase/functions/
   _shared/jobs.ts   POST /webhooks/<gateway> (/webhooks/cashfree, /webhooks/razorpay) and POST /cron/sweep
   _shared/booking-service.ts  what a booking goes through (shared by the routes above)
   _shared/supabase.ts  REST access with the secret key; who a token belongs to; is_admin(), my_role() (roleOf)
-  _shared/payments/  the payment gateway as a plug-in: provider.ts (the contract), razorpay.ts (orders with manual capture, capture, refunds, Checkout's signature, the webhook), cashfree.ts (orders charged at once, refunds, its webhook), index.ts (which gateway: PAYMENT_PROVIDER, Cashfree by default) — docs/booking-payments/SKILL.md → Payment providers
-  _shared/push/     the app's notifications: push.ts (who gets what), webpush.ts (encryption + VAPID, Web Crypto only), push-copy.ts (words), routes.ts (/push/subscribe, /push/unsubscribe) — docs/app/SKILL.md
-  _shared/marketing/ email marketing: marketing.ts (subscribing from a booking, who a campaign goes to: everyone subscribed or the Loyal clients who said yes, or chosen clients or a tag's, asked or not but never anyone who unsubscribed, worked out when it sends; scheduling, batches within the daily limit, unsubscribe), marketing-email.ts (the email, from the notes editor's text), marketing-copy.ts (words around it, en/hi/mr), routes.ts (/marketing/unsubscribe, /marketing/resubscribe) — docs/dashboard/SKILL.md → Campaigns
+  _shared/payments/  the payment gateway as a plug-in: provider.ts (the contract), razorpay.ts (orders with manual capture, capture, refunds, Checkout's signature, the webhook), cashfree.ts (orders charged at once, refunds, its webhook), index.ts (which gateway: PAYMENT_PROVIDER, Cashfree by default) - docs/booking-payments/SKILL.md → Payment providers
+  _shared/push/     the app's notifications: push.ts (who gets what), webpush.ts (encryption + VAPID, Web Crypto only), push-copy.ts (words), routes.ts (/push/subscribe, /push/unsubscribe) - docs/app/SKILL.md
+  _shared/marketing/ email marketing: marketing.ts (subscribing from a booking, who a campaign goes to: everyone subscribed or the Loyal clients who said yes, or chosen clients or a tag's, asked or not but never anyone who unsubscribed, worked out when it sends; scheduling, batches within the daily limit, unsubscribe), marketing-email.ts (the email, from the notes editor's text), marketing-copy.ts (words around it, en/hi/mr), routes.ts (/marketing/unsubscribe, /marketing/resubscribe) - docs/dashboard/SKILL.md → Campaigns
   _shared/google.ts  OAuth connect (state signed), busy times, events with Meet links
   _shared/crypto.ts  HMAC, constant-time compare, AES-GCM (Web Crypto only)
   _shared/http.ts   Fetch type, error body, bearer token, UUID check
   _shared/emails/   emails as code: brand.ts (theme colours, escaping), welcome-*.ts, booking-copy.ts + booking-emails.ts (en/hi/mr)
   _shared/env.ts    readEnv(source, runtime): typed settings from raw env vars
-  _shared/*.test.ts Vitest tests — run the app in Node; test-fakes.ts stands in for Supabase, Razorpay, Cashfree, Google, Resend and the deploy hook
+  _shared/*.test.ts Vitest tests - run the app in Node; test-fakes.ts stands in for Supabase, Razorpay, Cashfree, Google, Resend and the deploy hook
 supabase/config.toml  [functions.api] verify_jwt = false (routes check auth themselves)
 ```
 
@@ -103,7 +103,7 @@ Never commit secrets; never put them in `NEXT_PUBLIC_*`.
 | `POST /api/bookings/order` | anyone (signed in: the booking joins the account) | Validates (zod), re-checks the time, holds it 10 min, creates the gateway's order (Razorpay: manual capture; the published price) With `marketing: true` (the tick box) the email is subscribed to marketing emails. |
 | `POST /api/bookings/verify` | anyone | `{ bookingId, result }`: the payment window's result as the gateway gave it (Razorpay: order id, payment id, signature; Cashfree: the order id, checked by asking Cashfree), checked by that gateway (`verifyResult`); booking → awaiting approval, emails client + owners |
 | `GET /api/bookings/:id` | anyone with the id | The status page's view (no contact details); `payment.failureReason` is the gateway's reason for the last failed attempt; `payment.refundingPaise` what's being refunded and isn't back yet |
-| `GET /api/bookings/:id/payment` | anyone with the id | The client's "Checking your payment" screen (asked every 4 s for up to 3 min): while a booking made in the last 2 days still waits for its payment, asks the gateway (`GET /orders/:id/payments` at Razorpay or Cashfree) and records what it says — a payment that went through moves the booking on as the webhook would, a failure keeps its reason — so the answer doesn't depend on the webhook. `{ state: "paid" \| "failed" \| "pending", booking }`; gateway unreachable: `pending` |
+| `GET /api/bookings/:id/payment` | anyone with the id | The client's "Checking your payment" screen (asked every 4 s for up to 3 min): while a booking made in the last 2 days still waits for its payment, asks the gateway (`GET /orders/:id/payments` at Razorpay or Cashfree) and records what it says - a payment that went through moves the booking on as the webhook would, a failure keeps its reason - so the answer doesn't depend on the webhook. `{ state: "paid" \| "failed" \| "pending", booking }`; gateway unreachable: `pending` |
 | `POST /api/bookings/:id/cancel` | the booking's own account | Releases a held payment or refunds a charged one under the policy |
 | `POST /api/admin/bookings/:id/confirm` | owners and the team (`my_role()`) | Capture + Google event with Meet. Optional `{ startsAt, endsAt }` confirms at another time and/or length: any time Siddhesh chooses (outside the hours too; `in_past`, `bad_length`); a time already confirmed for someone else is refused (`time_taken`) before charging |
 | `POST /api/admin/bookings/:id/details` | owners and the team | `{ details }`: corrects or adds what the client shared, on any booking; nothing required (like New booking; a combo's answers checked against its form), contact details untouched; history `details_changed_by_team`, nobody emailed |

@@ -1,7 +1,7 @@
 /**
  * Builds the birth-place lists the free tools search (`src/lib/astro/places.ts`).
  *
- * Source: GeoNames (https://www.geonames.org, CC BY 4.0 — credited in the site footer).
+ * Source: GeoNames (https://www.geonames.org, CC BY 4.0 - credited in the site footer).
  * 1. Download from https://download.geonames.org/export/dump/:
  *    IN.zip and cities1000.zip (unzip both), admin1CodesASCII.txt,
  *    admin2Codes.txt and countryInfo.txt.

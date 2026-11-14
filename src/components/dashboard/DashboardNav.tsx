@@ -1,24 +1,6 @@
 "use client";
 
-import {
-  BadgePercent,
-  CalendarDays,
-  CalendarRange,
-  Clock3,
-  Contact,
-  ExternalLink,
-  FileText,
-  House,
-  LayoutGrid,
-  LogOut,
-  Megaphone,
-  MessageSquareQuote,
-  Settings2,
-  Sparkles,
-  Users,
-  X,
-  type LucideIcon,
-} from "lucide-react";
+import { BadgePercent, CalendarDays, CalendarRange, Clock3, Contact, Crown, ExternalLink, FileText, House, LayoutGrid, LogOut, Megaphone, MessageSquareQuote, Settings2, Sparkles, Users, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
@@ -30,7 +12,7 @@ import { fillTemplate } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
 import type { DashboardContent } from "./dashboard.schema";
 
-type NavKey = "home" | "calendar" | "bookings" | "clients" | "campaigns" | "offers" | "availability" | "services" | "pages" | "reviews" | "team" | "settings";
+type NavKey = "home" | "calendar" | "bookings" | "clients" | "campaigns" | "offers" | "plans" | "availability" | "services" | "pages" | "reviews" | "team" | "settings";
 
 /** What the navigation counts: requests to confirm (on Bookings) and reviews waiting (on Reviews). */
 export type NavCounts = { bookings: number; reviews: number };
@@ -56,6 +38,8 @@ const NAV: readonly NavItem[] = [
   { key: "clients", href: "/dashboard/clients/", icon: Contact, group: "work", matches: (path) => path.startsWith("/dashboard/client") },
   { key: "campaigns", href: "/dashboard/campaigns/", icon: Megaphone, group: "work", ownerOnly: true, matches: (path) => path.startsWith("/dashboard/campaign") },
   { key: "offers", href: "/dashboard/offers/", icon: BadgePercent, group: "work", ownerOnly: true, matches: (path) => path.startsWith("/dashboard/offer") },
+  // The team sees who has a plan and changes credits; plans and prices are the owners'.
+  { key: "plans", href: "/dashboard/plans/", icon: Crown, group: "work", matches: (path) => path.startsWith("/dashboard/plan") || path.startsWith("/dashboard/subscription") },
   { key: "availability", href: "/dashboard/availability/", icon: Clock3, group: "setup", matches: (path) => path.startsWith("/dashboard/availability") },
   { key: "services", href: "/dashboard/services/", icon: Sparkles, group: "website", matches: (path) => path.startsWith("/dashboard/service") || path.startsWith("/dashboard/combo") },
   { key: "pages", href: "/dashboard/pages/", icon: FileText, group: "website", matches: (path) => path.startsWith("/dashboard/page") },
@@ -96,7 +80,7 @@ function Badge({ count, label }: { count: number; label: string }) {
 
 const itemClass = (current: boolean) =>
   cn(
-    "group flex h-11 items-center gap-3 rounded-2xl px-3 text-sm font-medium transition-colors duration-200",
+    "group flex h-9 items-center gap-2.5 rounded-2xl px-3 text-sm font-medium transition-colors duration-200",
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
     current ? "bg-primary text-on-primary shadow-[0_10px_30px_-16px_rgb(var(--c-primary)/0.8)]" : "text-muted hover:bg-subtle hover:text-fg",
   );
@@ -113,23 +97,23 @@ export function DashboardSidebar({ content, counts, person, signingOut, onSignOu
     <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col border-r border-border bg-surface/70 backdrop-blur lg:flex">
       <Link
         href="/dashboard/"
-        className="mx-3 mt-4 flex items-center gap-2.5 rounded-2xl px-3 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        className="mx-3 mt-2 flex items-center gap-2.5 rounded-2xl px-3 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
       >
-        <Logo variant="mark" className="size-9 shrink-0" />
+        <Logo variant="mark" className="size-8 shrink-0" />
         <span className="font-display text-lg font-semibold text-fg">{content.brand}</span>
       </Link>
-      <nav aria-label={content.nav.label} className="mt-6 flex-1 space-y-6 overflow-y-auto px-3">
+      <nav aria-label={content.nav.label} className="mt-2 flex-1 space-y-2 overflow-y-auto px-3 pb-1">
         {groups.map(([group, title]) => (
           <div key={group}>
             <p className="px-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">{title}</p>
-            <ul className="mt-2 space-y-1">
+            <ul className="mt-0.5 space-y-0.5">
               {navFor(isOwner).filter((item) => item.group === group).map((item) => {
                 const current = item.matches(pathname);
                 const Icon = item.icon;
                 return (
                   <li key={item.key}>
                     <Link href={item.href} aria-current={current ? "page" : undefined} className={itemClass(current)}>
-                      <Icon className={cn("size-[1.15rem] shrink-0", current ? "" : "text-accent-ink")} aria-hidden />
+                      <Icon className={cn("size-[1.1rem] shrink-0", current ? "" : "text-accent-ink")} aria-hidden />
                       {content.nav[item.key]}
                       {item.badge ? <Badge count={counts[item.badge]} label={badgeLabel(item.badge, counts, content)} /> : null}
                     </Link>
@@ -141,13 +125,13 @@ export function DashboardSidebar({ content, counts, person, signingOut, onSignOu
         ))}
       </nav>
       <PublishCard />
-      <div className="space-y-1 border-t border-border p-3">
+      <div className="space-y-0.5 border-t border-border p-2">
         <InstallApp labels={content.app} look="row" />
         <a href={siteHome} className={itemClass(false)}>
-          <ExternalLink className="size-[1.15rem] shrink-0 text-accent-ink" aria-hidden />
+          <ExternalLink className="size-[1.1rem] shrink-0 text-accent-ink" aria-hidden />
           {content.nav.site}
         </a>
-        <div className="flex items-center gap-3 rounded-2xl px-3 py-2">
+        <div className="flex items-center gap-2.5 rounded-2xl px-3 py-1.5">
           <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-gold font-display font-bold text-brand-indigo">{person.initial}</span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-semibold text-fg">{person.name || person.email}</span>

@@ -1,5 +1,5 @@
 /**
- * Supabase Edge Function entry — the ONLY Deno-specific file in the backend.
+ * Supabase Edge Function entry - the ONLY Deno-specific file in the backend.
  *
  * All backend code lives in `../_shared/` and uses web-standard APIs, so it also
  * runs in Node.js (the tests prove it) and can move to Node or Next.js later by

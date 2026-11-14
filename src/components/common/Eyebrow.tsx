@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils/cn";
 type EyebrowProps = { children: ReactNode; className?: string };
 
 /**
- * Small gold label above a heading. Letter-spacing applies to English only —
+ * Small gold label above a heading. Letter-spacing applies to English only -
  * spacing out Devanagari letters breaks the headline (shirorekha) joining them.
  */
 export function Eyebrow({ children, className }: EyebrowProps) {

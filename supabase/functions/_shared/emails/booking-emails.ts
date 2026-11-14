@@ -1,7 +1,8 @@
 import servicesEn from "../../../../src/content/en/services.json" with { type: "json" };
 import servicesHi from "../../../../src/content/hi/services.json" with { type: "json" };
 import servicesMr from "../../../../src/content/mr/services.json" with { type: "json" };
-import { answerRows, snapshotOf } from "../../../../src/lib/combos/combo.ts";
+import { meetingPlatform, joinWords } from "../../../../src/lib/booking-rules/meet.ts";
+import { answerRows, questionsOf, snapshotOf } from "../../../../src/lib/combos/combo.ts";
 import { parseNote } from "../../../../src/lib/notes/markdown.ts";
 import type { NoteBlock, NoteLine } from "../../../../src/types/notes.ts";
 import { BOOKING_COPY } from "./booking-copy.ts";
@@ -24,10 +25,14 @@ export type EmailBooking = {
   details: Record<string, unknown>;
   /** A combo booking's snapshot (`{ consultations, form }`); its answers are in `details.answers`. */
   combo?: unknown;
+  /** A single consultation's extra questions as they were; their answers are in `details.answers` too. */
+  questions?: unknown;
   confirm_by: string | null;
   meet_url: string | null;
-  /** online, outside (paid to Siddhesh directly) or free; online when not given. */
+  /** online, outside (paid to Siddhesh directly), free or subscription (a plan's credit); online when not given. */
   paid_by?: string;
+  /** A credit booking's plan, by name in the booking's language. */
+  plan_label?: string | null;
   /** A payment link's deadline. */
   hold_expires_at?: string | null;
   /** Our offer as booked ("Diwali offer · DIWALI") and what it took off. */
@@ -99,9 +104,11 @@ type Layout = {
   badge: string;
   title: string;
   paragraphs: string[];
+  /** A headed bullet list between the paragraphs and the note (e.g. a plan's included consultations). */
+  list?: { heading: string; items: string[] };
   /** A note in a card under the paragraphs, as it was formatted (session notes). */
   note?: NoteBlock[];
-  /** Lines under the note. */
+  /** Body paragraphs after the list/note (e.g. a plan's how-to-book and renewal lines). */
   afterNote?: string[];
   facts: [string, string][];
   button?: { label: string; href: string };
@@ -157,7 +164,7 @@ const noteText = (blocks: NoteBlock[]): string[] => {
   });
 };
 
-const render = ({ locale, subject, preview, badge, title, paragraphs, note, afterNote = [], facts, button, link }: Layout, siteUrl: string): RenderedEmail => {
+const render = ({ locale, subject, preview, badge, title, paragraphs, list, note, afterNote = [], facts, button, link }: Layout, siteUrl: string): RenderedEmail => {
   const copy = BOOKING_COPY[locale];
   const latin = locale === "en";
   const factRows = facts
@@ -205,13 +212,32 @@ const render = ({ locale, subject, preview, badge, title, paragraphs, note, afte
           <td class="vl-pad" style="padding:28px 32px 8px">
             ${paragraphs.map((text) => `<p style="margin:0 0 14px;font-family:${EMAIL_FONTS.body};font-size:15px;line-height:24px;color:${C.fg}">${escapeHtml(text)}</p>`).join("")}
             ${
+              list?.items.length
+                ? `<p style="margin:0 0 8px;font-family:${EMAIL_FONTS.display};font-size:13px;font-weight:700;line-height:18px;letter-spacing:0.5px;text-transform:uppercase;color:${C.accentInk}">${escapeHtml(list.heading)}</p>
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.subtle}" style="margin:0 0 16px;background:${C.subtle};border-radius:20px">
+              <tr><td style="padding:14px 20px">
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                  ${list.items
+                    .map(
+                      (item) => `<tr>
+                    <td valign="top" style="padding:5px 10px 5px 0;font-family:${EMAIL_FONTS.body};font-size:16px;line-height:24px;color:${C.gold}">&bull;</td>
+                    <td valign="top" style="padding:5px 0;${BODY_TEXT}">${escapeHtml(item)}</td>
+                  </tr>`,
+                    )
+                    .join("")}
+                </table>
+              </td></tr>
+            </table>`
+                : ""
+            }
+            ${
               note?.length
                 ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.ivory}" style="margin:2px 0 16px;background:${C.ivory};border:1px solid ${C.border};border-radius:20px">
               <tr><td style="padding:18px 20px 6px;word-break:break-word">${noteHtml(note)}</td></tr>
             </table>`
                 : ""
             }
-            ${afterNote.map((text) => `<p style="margin:0 0 14px;font-family:${EMAIL_FONTS.body};font-size:14px;line-height:22px;color:${C.muted}">${escapeHtml(text)}</p>`).join("")}
+            ${afterNote.map((text) => `<p style="margin:0 0 14px;font-family:${EMAIL_FONTS.body};font-size:15px;line-height:24px;color:${C.fg}">${escapeHtml(text)}</p>`).join("")}
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.subtle}" style="margin:8px 0 0;background:${C.subtle};border-radius:20px">
               <tr><td style="padding:6px 20px 8px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${factRows}</table></td></tr>
             </table>
@@ -249,6 +275,7 @@ const render = ({ locale, subject, preview, badge, title, paragraphs, note, afte
     title,
     "",
     ...paragraphs.flatMap((line) => [line, ""]),
+    ...(list?.items.length ? [`${list.heading}:`, ...list.items.map((item) => `• ${item}`), ""] : []),
     ...(note?.length ? noteText(note) : []),
     ...afterNote.flatMap((line) => [line, ""]),
     ...facts.map(([label, value]) => `${label}: ${value}`),
@@ -288,7 +315,9 @@ const clientFacts = ({ booking, names }: Context, locale: BookingLocale, amountP
     [f.service, serviceName(booking.service_slug, locale, names)],
     [f.when, formatWhen(booking.starts_at, locale)],
     [f.reference, booking.reference],
-    [f.amount, booking.paid_by === "free" ? f.free : formatAmount(amountPaise, locale)],
+    booking.paid_by === "subscription"
+      ? [BOOKING_COPY[locale].plan.fact, fill(BOOKING_COPY[locale].plan.value, { plan: booking.plan_label ?? "" })]
+      : [f.amount, booking.paid_by === "free" ? f.free : formatAmount(amountPaise, locale)],
     ...offerFacts(booking, locale),
   ];
 };
@@ -307,8 +336,15 @@ export const bookingReceivedEmail = (context: Context & { paid?: PaidHow }): Ren
   const locale = bookingLocale(context.booking.locale);
   const c = BOOKING_COPY[locale].received;
   const v = values(context, locale, { offer: context.booking.offer_label ?? "" });
+  const plan = BOOKING_COPY[locale].plan;
   const money =
-    context.booking.paid_by === "free" ? [fill(c.free, v), c.ifNotFree] : context.paid === "charged" ? [fill(c.charged, v), c.ifNotCharged] : [fill(c.held, v), c.ifNot];
+    context.booking.paid_by === "subscription"
+      ? [fill(plan.received, { ...v, plan: context.booking.plan_label ?? "" }), plan.ifNot]
+      : context.booking.paid_by === "free"
+        ? [fill(c.free, v), c.ifNotFree]
+        : context.paid === "charged"
+          ? [fill(c.charged, v), c.ifNotCharged]
+          : [fill(c.held, v), c.ifNot];
   return render(
     {
       locale,
@@ -323,6 +359,15 @@ export const bookingReceivedEmail = (context: Context & { paid?: PaidHow }): Ren
     context.siteUrl,
   );
 };
+
+/** A session's "Join" button for its link: Google Meet's own words, "Join Zoom", or "Join the meeting" for any other link. */
+const joinLabel = (url: string, meetLabel: string, locale: BookingLocale) => {
+  const other = BOOKING_COPY[locale].joinOther;
+  return joinWords(url, { meet: meetLabel, on: other.buttonOn, link: other.button });
+};
+
+/** A line about joining: the Google Meet one for a Meet link, else `other` (said without naming Google Meet). */
+const joinLine = (url: string, meetLine: string, other: string) => (meetingPlatform(url) === "meet" ? meetLine : other);
 
 /**
  * To the client once Siddhesh confirms: the Meet link (Google also sends the
@@ -340,9 +385,9 @@ export const bookingConfirmedEmail = (context: Context & { previous?: string }):
       preview: c.preview,
       badge: c.badge,
       title: fill(c.title, v),
-      paragraphs: [c.intro, ...(context.previous ? [fill(c.moved, v)] : []), meet ? c.meet : c.noMeet, c.prepare],
+      paragraphs: [c.intro, ...(context.previous ? [fill(c.moved, v)] : []), meet ? joinLine(meet, c.meet, BOOKING_COPY[locale].joinOther.line) : c.noMeet, c.prepare],
       facts: clientFacts(context, locale),
-      button: meet ? { label: c.button, href: meet } : { label: c.status, href: statusPage(context, locale) },
+      button: meet ? { label: joinLabel(meet, c.button, locale), href: meet } : { label: c.status, href: statusPage(context, locale) },
       link: meet ? { label: c.status, href: statusPage(context, locale) } : undefined,
     },
     context.siteUrl,
@@ -390,9 +435,33 @@ export const meetLinkEmail = (context: Context): RenderedEmail => {
       preview: c.preview,
       badge: c.badge,
       title: fill(c.title, v),
+      paragraphs: [context.booking.meet_url ? joinLine(context.booking.meet_url, c.intro, BOOKING_COPY[locale].joinOther.intro) : c.intro, c.prepare],
+      facts: clientFacts(context, locale),
+      button: context.booking.meet_url
+        ? { label: joinLabel(context.booking.meet_url, c.button, locale), href: context.booking.meet_url }
+        : { label: c.status, href: statusPage(context, locale) },
+      link: { label: c.status, href: statusPage(context, locale) },
+    },
+    context.siteUrl,
+  );
+};
+
+/** To the client when Siddhesh changes a session's meeting link: the new link, to use instead of the earlier one. */
+export const meetChangedEmail = (context: Context): RenderedEmail => {
+  const locale = bookingLocale(context.booking.locale);
+  const c = BOOKING_COPY[locale].meetChanged;
+  const v = values(context, locale);
+  const meet = context.booking.meet_url;
+  return render(
+    {
+      locale,
+      subject: fill(c.subject, v),
+      preview: c.preview,
+      badge: c.badge,
+      title: fill(c.title, v),
       paragraphs: [c.intro, c.prepare],
       facts: clientFacts(context, locale),
-      button: { label: c.button, href: context.booking.meet_url ?? statusPage(context, locale) },
+      button: meet ? { label: joinLabel(meet, BOOKING_COPY[locale].meetLink.button, locale), href: meet } : { label: c.status, href: statusPage(context, locale) },
       link: { label: c.status, href: statusPage(context, locale) },
     },
     context.siteUrl,
@@ -491,9 +560,9 @@ export const sessionReminderEmail = (context: Context & { whatsapp: string }): R
       preview: c.preview,
       badge: c.badge,
       title: fill(c.title, v),
-      paragraphs: [fill(c.intro, v), c.ready, meet ? c.meet : c.noMeet, c.change],
+      paragraphs: [fill(c.intro, v), c.ready, meet ? joinLine(meet, c.meet, BOOKING_COPY[locale].joinOther.line) : c.noMeet, c.change],
       facts: clientFacts(context, locale).slice(0, 3),
-      button: meet ? { label: c.button, href: meet } : { label: c.status, href: statusPage(context, locale) },
+      button: meet ? { label: joinLabel(meet, c.button, locale), href: meet } : { label: c.status, href: statusPage(context, locale) },
       link: { label: c.whatsapp, href: whatsapp },
     },
     context.siteUrl,
@@ -538,9 +607,9 @@ export const bookingMovedEmail = (context: Context & { previous: string }): Rend
       preview: c.preview,
       badge: c.badge,
       title: c.title,
-      paragraphs: [fill(c.intro, v), fill(c.previous, v), meet ? c.meet : c.noMeet],
+      paragraphs: [fill(c.intro, v), fill(c.previous, v), meet ? joinLine(meet, c.meet, BOOKING_COPY[locale].joinOther.same) : c.noMeet],
       facts: clientFacts(context, locale),
-      button: meet ? { label: c.button, href: meet } : { label: c.status, href: statusPage(context, locale) },
+      button: meet ? { label: joinLabel(meet, c.button, locale), href: meet } : { label: c.status, href: statusPage(context, locale) },
       link: meet ? { label: c.status, href: statusPage(context, locale) } : undefined,
     },
     context.siteUrl,
@@ -577,7 +646,13 @@ export const bookingDeclinedEmail = (context: Context & { note?: string; late?: 
         ...(context.late ? [c.late] : []),
         ...(context.note ? [fill(c.note, v)] : []),
         // Paid to Siddhesh directly: he settles it; free: nothing to say about money.
-        ...(paidBy === "outside" ? [c.outside] : paidBy === "free" ? [] : [fill(declinedMoney(c, context.refundPaise, context.booking.amount_paise), v)]),
+        ...(paidBy === "outside"
+          ? [c.outside]
+          : paidBy === "free"
+            ? []
+            : paidBy === "subscription"
+              ? [fill(BOOKING_COPY[locale].plan.back, { plan: context.booking.plan_label ?? "" })]
+              : [fill(declinedMoney(c, context.refundPaise, context.booking.amount_paise), v)]),
       ],
       facts: clientFacts(context, locale),
       button: { label: c.button, href: `${context.siteUrl}/${locale}/book/${context.booking.service_slug}/` },
@@ -604,7 +679,11 @@ export const bookingCancelledEmail = (context: Context & { terms: { kind: "relea
       // Free (an offer): nothing to say about money.
       paragraphs: [
         fill(c.intro, v),
-        ...(context.booking.paid_by === "free" ? [] : [fill(context.terms.kind === "release" ? c.release : context.terms.amountPaise > 0 ? c.refund : c.none, v)]),
+        ...(context.booking.paid_by === "free"
+          ? []
+          : context.booking.paid_by === "subscription"
+            ? [fill(BOOKING_COPY[locale].plan.back, { plan: context.booking.plan_label ?? "" })]
+            : [fill(context.terms.kind === "release" ? c.release : context.terms.amountPaise > 0 ? c.refund : c.none, v)]),
       ],
       facts: clientFacts(context, locale),
       button: { label: c.button, href: `${context.siteUrl}/${locale}/book/${context.booking.service_slug}/` },
@@ -615,7 +694,7 @@ export const bookingCancelledEmail = (context: Context & { terms: { kind: "relea
 
 /** To the owner: a paid request to confirm, with everything the client gave; `taken` when the time is already confirmed for someone else. */
 /** What the client shared (birth details, partner, property, question), as fact rows. */
-const sharedFacts = ({ details, combo }: Pick<EmailBooking, "details" | "combo">, locale: BookingLocale): [string, string][] => {
+const sharedFacts = ({ details, combo, questions }: Pick<EmailBooking, "details" | "combo" | "questions">, locale: BookingLocale): [string, string][] => {
   const f = BOOKING_COPY[locale].facts;
   // A combo: how many consultations, then each answer under its question (a section's name first).
   const snapshot = snapshotOf(combo);
@@ -632,6 +711,9 @@ const sharedFacts = ({ details, combo }: Pick<EmailBooking, "details" | "combo">
   if (partner) rows.push([f.partner, partner]);
   if (typeof details.address === "string" && details.address) rows.push([f.property, details.address]);
   if (typeof details.question === "string" && details.question) rows.push([f.question, details.question]);
+  // Then the answers to Siddhesh's extra questions, each under its question.
+  const extra = questionsOf(questions);
+  if (extra) rows.push(...answerRows(extra, details.answers, locale).map((row): [string, string] => [row.section ? `${row.section} · ${row.label}` : row.label, row.value]));
   return rows;
 };
 
@@ -640,7 +722,14 @@ export const ownerNewBookingEmail = (context: Context & { locale: BookingLocale;
   const c = BOOKING_COPY[locale].owner;
   const f = BOOKING_COPY[locale].facts;
   const v = values(context, locale, { name: booking.contact_name, offer: booking.offer_label ?? "" });
-  const lapse = booking.paid_by === "free" ? c.lapseFree : context.paid === "charged" ? c.lapseCharged : c.lapseHeld;
+  const lapse =
+    booking.paid_by === "subscription"
+      ? fill(BOOKING_COPY[locale].plan.owner, { plan: booking.plan_label ?? "" })
+      : booking.paid_by === "free"
+        ? c.lapseFree
+        : context.paid === "charged"
+          ? c.lapseCharged
+          : c.lapseHeld;
   const facts: [string, string][] = [
     [f.service, serviceName(booking.service_slug, locale, context.names)],
     [f.when, formatWhen(booking.starts_at, locale)],
@@ -650,7 +739,13 @@ export const ownerNewBookingEmail = (context: Context & { locale: BookingLocale;
     [f.email, booking.contact_email],
     ...sharedFacts(booking, locale),
   ];
-  facts.push([f.reference, booking.reference], [f.amount, booking.paid_by === "free" ? f.free : v.amount], ...offerFacts(booking, locale));
+  facts.push(
+    [f.reference, booking.reference],
+    booking.paid_by === "subscription"
+      ? [BOOKING_COPY[locale].plan.fact, fill(BOOKING_COPY[locale].plan.value, { plan: booking.plan_label ?? "" })]
+      : [f.amount, booking.paid_by === "free" ? f.free : v.amount],
+    ...offerFacts(booking, locale),
+  );
   return render(
     {
       locale,
@@ -706,10 +801,139 @@ export const ownerCancelledEmail = (context: Context & { locale: BookingLocale; 
       preview: fill(c.cancelledIntro, v),
       badge: BOOKING_COPY[locale].cancelled.badge,
       title: c.cancelledTitle,
-      paragraphs: [fill(c.cancelledIntro, v), context.returnedPaise > 0 ? fill(c.cancelledRefund, v) : c.cancelledNone],
+      paragraphs: [
+        fill(c.cancelledIntro, v),
+        booking.paid_by === "subscription"
+          ? fill(BOOKING_COPY[locale].plan.ownerBack, { plan: booking.plan_label ?? "" })
+          : context.returnedPaise > 0
+            ? fill(c.cancelledRefund, v)
+            : c.cancelledNone,
+      ],
       facts: clientFacts(context, locale),
       button: { label: c.open, href: dashboardPage(context) },
     },
     context.siteUrl,
+  );
+};
+
+/** A plan as its email needs it (a `client_subscriptions` row, read). */
+export type EmailSubscription = {
+  contact_name: string;
+  email: string;
+  locale: string;
+  /** The plan's name in the client's language, and its lines with the consultations' names in it. */
+  plan: string;
+  lines: { credits: number; services: string[] }[];
+  starts_at: string;
+  ends_at: string;
+  source: "purchased" | "assigned";
+  paid_by: "online" | "outside" | "free";
+  amount_paise: number;
+  created_at: string;
+  /** Siddhesh's note to the client, when he wrote one. */
+  note?: string | null;
+};
+
+/** "12 November 2026" in India time. */
+const formatDay = (iso: string, locale: BookingLocale) =>
+  new Intl.DateTimeFormat(INTL[locale], { dateStyle: "long", timeZone: "Asia/Kolkata", numberingSystem: "latn" }).format(new Date(iso));
+
+/**
+ * To the client when a plan is theirs (assigned by Siddhesh, or bought): its
+ * name, what it includes line by line, when it was given, from when until
+ * when it runs (the last day it can be used), what was paid (or that it's a
+ * gift), how to book with it, and how renewing works.
+ */
+export const subscriptionEmail = (subscription: EmailSubscription, siteUrl: string): RenderedEmail => {
+  const locale = bookingLocale(subscription.locale);
+  const c = BOOKING_COPY[locale].subscription;
+  const lastDay = new Date(Date.parse(subscription.ends_at) - 1).toISOString();
+  const v = {
+    name: firstName(subscription.contact_name),
+    plan: subscription.plan,
+    start: formatDay(subscription.starts_at, locale),
+    end: formatDay(lastDay, locale),
+    amount: formatAmount(subscription.amount_paise, locale),
+    email: subscription.email,
+    note: subscription.note ?? "",
+  };
+  const lines = subscription.lines.map((line) =>
+    fill(line.services.length > 1 ? c.pool : c.line, { count: String(line.credits), services: line.services.join(", ") }),
+  );
+  const total = subscription.lines.reduce((sum, line) => sum + line.credits, 0);
+  return render(
+    {
+      locale,
+      subject: fill(c.subject, v),
+      preview: c.preview,
+      badge: c.badge,
+      title: fill(c.title, v),
+      paragraphs: [
+        fill(subscription.source === "assigned" ? c.assigned : c.bought, v),
+        subscription.paid_by === "free" ? c.gift : fill(c.paid, v),
+        ...(subscription.note ? [fill(c.note, v)] : []),
+      ],
+      list: { heading: c.includes, items: lines },
+      afterNote: [fill(c.valid, v), fill(c.how, v), c.renew],
+      facts: [
+        [c.factPlan, subscription.plan],
+        [c.factConsultations, String(total)],
+        [c.factStarts, v.start],
+        [c.factEnds, v.end],
+        [c.factGot, fill(subscription.source === "assigned" ? c.gotAssigned : c.gotBought, { date: formatDay(subscription.created_at, locale) })],
+      ],
+      button: { label: c.button, href: `${siteUrl}/${locale}/account/#plans` },
+    },
+    siteUrl,
+  );
+};
+
+/** A subscription expiry notice as its email needs it. */
+export type EmailPlanNotice = {
+  contact_name: string;
+  locale: string;
+  plan: string;
+  ends_at: string;
+  credits_left: number;
+  notice: "ending" | "nudge" | "ended";
+};
+
+/**
+ * To the client about their plan nearing its end: "ending soon" (with the
+ * last day and credits left), an "unused credits" nudge, or "ended". Each
+ * points them to their account or the plans page to renew.
+ */
+export const subscriptionNoticeEmail = (notice: EmailPlanNotice, siteUrl: string): RenderedEmail => {
+  const locale = bookingLocale(notice.locale);
+  const c = BOOKING_COPY[locale].planNotice;
+  const lastDay = new Date(Date.parse(notice.ends_at) - 1).toISOString();
+  const v = { name: firstName(notice.contact_name), plan: notice.plan, date: formatDay(lastDay, locale), count: String(notice.credits_left) };
+  const account = `${siteUrl}/${locale}/account/#plans`;
+  const plans = `${siteUrl}/${locale}/plans/`;
+  if (notice.notice === "ended") {
+    return render(
+      { locale, subject: fill(c.endedSubject, v), preview: c.endedPreview, badge: c.endedBadge, title: fill(c.endedTitle, v), paragraphs: [fill(c.endedIntro, v), c.endedRenew], facts: [], button: { label: c.renewButton, href: plans } },
+      siteUrl,
+    );
+  }
+  if (notice.notice === "nudge") {
+    return render(
+      { locale, subject: fill(c.nudgeSubject, v), preview: c.nudgePreview, badge: c.nudgeBadge, title: fill(c.nudgeTitle, v), paragraphs: [fill(c.nudgeIntro, v), c.nudgeHow], facts: [], button: { label: c.button, href: account } },
+      siteUrl,
+    );
+  }
+  return render(
+    {
+      locale,
+      subject: fill(c.endingSubject, v),
+      preview: c.endingPreview,
+      badge: c.endingBadge,
+      title: fill(c.endingTitle, v),
+      paragraphs: [fill(c.endingIntro, v), ...(notice.credits_left > 0 ? [fill(c.endingLeft, v)] : []), c.endingRenew],
+      facts: [],
+      button: { label: c.button, href: account },
+      link: { label: c.renewButton, href: plans },
+    },
+    siteUrl,
   );
 };

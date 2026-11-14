@@ -50,7 +50,7 @@ type BirthChipsProps = {
   className?: string;
 };
 
-/** The birth details a result was made from — date, time, place — as small chips on a `NightBand`. */
+/** The birth details a result was made from - date, time, place - as small chips on a `NightBand`. */
 export function BirthChips({ birth, labels, locale, className }: BirthChipsProps) {
   const chips = [
     { icon: CalendarDays, label: labels.date, value: formatLongDate(birth.date, locale) },

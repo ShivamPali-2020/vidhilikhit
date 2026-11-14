@@ -75,14 +75,13 @@ export function ListEditor({ label, items, onChange, itemLabel, addLabel, labels
                 {index + 1}
               </span>
               <SmartText
-                single={!multiline}
                 value={item}
                 onChange={(next) => set(index, next)}
                 language={language}
-                rows={3}
+                rows={multiline ? (item.length > 96 ? 4 : 3) : item.length > 44 ? 3 : 2}
                 aria-label={`${label}: ${name}`}
                 aria-invalid={(invalid && !item.trim()) || undefined}
-                className={cn(fieldClass, multiline && "resize-y leading-relaxed")}
+                className={cn(fieldClass, "resize-y leading-relaxed")}
               />
               <span className="flex shrink-0 flex-col sm:flex-row">
                 <button

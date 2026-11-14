@@ -112,7 +112,9 @@
   "theme": {
     "label": "Colour theme",
     "toLight": "Switch to light theme",
-    "toDark": "Switch to dark theme"
+    "toDark": "Switch to dark theme",
+    "light": "Light",
+    "dark": "Dark"
   },
   "language": {
     "label": "Language"
@@ -147,7 +149,12 @@
       "worth": "Worth {worth}",
       "save": "Save {amount}",
       "included": "What's included",
-      "filter": "Combos"
+      "filter": "Combos",
+      "inOne": "{count}-in-1",
+      "parts": "Includes",
+      "packages": "Combos",
+      "packagesText": "Several consultations in one sitting, for less than booking each on its own.",
+      "singles": "Single consultations"
     }
   },
   "offers": {
@@ -164,19 +171,52 @@
     "banner": "{offer}: {discount} {scope}",
     "code": "Use code {code} when you pay",
     "see": "See consultations",
-    "close": "Hide this offer"
+    "close": "Hide this offer",
+    "youSave": "You save {amount}",
+    "howYouSave": "How you save",
+    "hideSaving": "Hide the saving",
+    "worth": "Worth",
+    "bundle": "Combo price",
+    "offer": "Offer",
+    "youPay": "You pay"
   },
   "booking": {
     "whatsappMessage": "Namaste Siddhesh, I would like to book the {service} consultation ({duration}, {price}). Please let me know the available times.",
     "whatsappOffer": "Namaste Siddhesh, I would like to book the {service} consultation ({duration}) with the {offer}: {price} instead of {was}. Please let me know the available times.",
     "general": "Namaste Siddhesh, I would like to ask about a consultation.",
-    "whatsappChecklist": "Details to send: {fields}."
+    "whatsappChecklist": "Details to send: {fields}.",
+    "planCredit": {
+      "trigger": "Have a plan? Book free",
+      "title": "Book free with your plan",
+      "intro": "Enter the email your plan is on - no sign-in needed.",
+      "email": "Email",
+      "name": "Your name",
+      "check": "Find my plan",
+      "checking": "Checking…",
+      "none": "No plan on that email covers this consultation. You can still book it the usual way.",
+      "covered": "Covered by your {plan} - pick a time, no payment.",
+      "time": "Choose a time",
+      "details": "Your details",
+      "phone": "Phone (WhatsApp)",
+      "noTimes": "No open times just now. Please check again, or message Siddhesh.",
+      "send": "Send request",
+      "sending": "Sending…",
+      "booked": "Request sent - Siddhesh will confirm your time.",
+      "viewBooking": "See your request",
+      "error": "That didn't work. Please try again.",
+      "usedUp": "This plan's credits are used up.",
+      "close": "Close"
+    }
   },
   "reviews": {
     "sample": "Sample",
     "booked": "Booked a consultation",
     "readMore": "Read more",
-    "showLess": "Show less"
+    "showLess": "Show less",
+    "featured": "Featured story",
+    "count": "{count} stories from real clients",
+    "showMore": "Show {count} more",
+    "showing": "Showing {shown} of {total}"
   },
   "remedies": {
     "reveal": "Discover",
@@ -259,11 +299,19 @@
       "pdfSaved": "PDF saved. You'll find it in your Downloads.",
       "sendPdf": "Send PDF",
       "calculating": "Calculating…",
-      "error": "Something went wrong with these details. Please check them and try again.",
-      "saveToAccount": "Save to my account",
-      "savingToAccount": "Saving…",
-      "savedToAccount": "Saved to your account",
-      "saveToAccountError": "Couldn't save. Please try again."
+      "error": "Something went wrong with these details. Please check them and try again."
+    },
+    "save": {
+      "title": "Keep your kundli",
+      "text": "Save this chart to your free account - revisit it anytime, add your family's charts, and have them ready when you book a consultation.",
+      "cta": "Save my kundli",
+      "saving": "Saving…",
+      "reassure": "Free and private to you. Sign in with Google or a one-time email code - no password needed.",
+      "savedTitle": "Saved to your account",
+      "savedText": "You'll find it anytime under My kundlis.",
+      "viewSaved": "View my kundlis",
+      "bookLead": "Want to know what it means?",
+      "error": "Couldn't save just now. Please try again."
     },
     "kundli": {
       "basics": "Birth details",
@@ -496,6 +544,48 @@
       "again": "Not right? Find again",
       "forget": "Forget",
       "problem": "Couldn't work it out. Please check the details and try again."
+    }
+  },
+  "plans": {
+    "badge": "Plan",
+    "consultations": "{count} consultations",
+    "one": "1 consultation",
+    "line": "{count} × {service}",
+    "pool": "{count} of any: {services}",
+    "validity": {
+      "days": "{count} days",
+      "day": "1 day",
+      "months": "{count} months",
+      "month": "1 month"
+    },
+    "valid": "Valid for {validity}",
+    "perSession": "{amount} a session",
+    "includes": "What's included",
+    "free": "Free",
+    "enquire": "Enquire on WhatsApp",
+    "enquiry": "Hello Siddhesh, I'd like the {plan} plan ({price}). Please tell me how to subscribe.",
+    "bandTitle": "Subscription plans",
+    "bandText": "Credits for several consultations, for a set time - book without paying each time.",
+    "pageTitle": "Subscription plans",
+    "pageSubtitle": "Credits for several consultations over a set time. Enquire on WhatsApp and Siddhesh will set you up.",
+    "empty": "No plans just now. Message Siddhesh on WhatsApp and he'll suggest one.",
+    "checkout": {
+      "buy": "Get this plan",
+      "title": "Get {plan}",
+      "intro": "One payment, and your plan is ready to use.",
+      "name": "Name",
+      "email": "Email",
+      "emailHint": "Your plan follows this email - sign in with it to book.",
+      "phone": "Phone (WhatsApp)",
+      "pay": "Pay {amount}",
+      "paying": "Opening payment…",
+      "verifying": "Confirming your payment…",
+      "done": "Your {plan} is ready",
+      "doneText": "Its credits are on {email}. Sign in with that email (or use “Have a plan? Book free”) to book your consultations - nothing to pay.",
+      "viewAccount": "Go to my account",
+      "failed": "The payment didn't go through. Please try again.",
+      "error": "That didn't work. Please try again.",
+      "close": "Close"
     }
   }
 }

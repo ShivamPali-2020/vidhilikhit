@@ -57,6 +57,21 @@
         "loading": "Loading your account…",
         "loadError": "Couldn't load your account. Check your connection and try again.",
         "retry": "Try again",
+        "tabs": {
+          "overview": "Overview",
+          "bookings": "Bookings",
+          "plans": "Plans",
+          "kundlis": "Saved kundlis",
+          "details": "Details & alerts"
+        },
+        "hero": {
+          "bookNow": "Book a session",
+          "nextSession": "Next session",
+          "creditsLeft": "{count} credits left",
+          "creditLeft": "1 credit left",
+          "addBirth": "Add birth details",
+          "seeAll": "View all"
+        },
         "forYou": {
           "title": "For you",
           "rashi": "Your rashi (Moon sign)",
@@ -122,7 +137,8 @@
             "close": "Cancel",
             "loading": "Loading your details…",
             "saved": "Saved. Siddhesh has your new details.",
-            "error": "Couldn't save. Please check the details and try again."
+            "error": "Couldn't save. Please check the details and try again.",
+            "extra": "Siddhesh's extra questions"
           },
           "confirmBy": "Siddhesh confirms by {deadline}",
           "changeTime": "Need a different time? Message Siddhesh and he'll move it for you.",
@@ -138,8 +154,28 @@
             "outside": "Paid to Siddhesh",
             "free": "Free",
             "saved": "{offer} saved you {amount}",
-            "freeOffer": "Free with {offer}"
-          }
+            "freeOffer": "Free with {offer}",
+            "subscription": "Plan credit"
+          },
+          "spotlight": "Next upcoming session",
+          "filters": {
+            "upcoming": "Upcoming",
+            "completed": "Completed & notes",
+            "past": "Past & incomplete",
+            "all": "All"
+          },
+          "emptyFilter": "No bookings in this view.",
+          "pagination": {
+            "previous": "Previous",
+            "next": "Next",
+            "showing": "Showing {from}–{to} of {total}",
+            "pageOf": "Page {page} of {pages}",
+            "loading": "Loading bookings…",
+            "error": "Couldn't load your bookings."
+          },
+          "combo": "Combo · {count}-in-1",
+          "joinOn": "Join on {platform}",
+          "joinLink": "Join the meeting"
         },
         "kundlis": {
           "title": "Saved kundlis",
@@ -179,6 +215,61 @@
           "isOn": "You'll get these emails. Every one has a link to stop them.",
           "working": "Saving…",
           "failed": "Couldn't save. Please try again."
+        },
+        "preferences": {
+          "title": "Emails & app",
+          "text": "Choose how you hear from Siddhesh and get reminders on this device."
+        },
+        "plans": {
+          "title": "Your plans",
+          "none": "",
+          "loading": "Loading your plans…",
+          "daysLeft": "{count} days left",
+          "dayLeft": "1 day left",
+          "endsOn": "Valid until {date}",
+          "endedOn": "Ended {date}",
+          "cancelled": "Cancelled",
+          "left": "{left} of {total} left",
+          "usedUp": "All used",
+          "book": "Book a session",
+          "book1": "Book",
+          "choose": "Which consultation?",
+          "how": "One credit is used when Siddhesh confirms your time - nothing to pay. If he can't take it, or you cancel, it comes back.",
+          "renew": "Renew",
+          "renewHint": "Your plan ends soon - renew to keep your sessions going.",
+          "activeSection": "Active plans",
+          "pastToggle": "Past & cancelled plans ({count})",
+          "explore": "See plans",
+          "waiting": "{count} awaiting confirmation",
+          "flow": {
+            "title": "Book with your {plan}",
+            "service": "Consultation",
+            "time": "Choose a time",
+            "details": "Your details",
+            "confirm": "Send request",
+            "sending": "Sending…",
+            "booked": "Request sent! Siddhesh will confirm your time soon.",
+            "noTimes": "No open times just now. Please check again, or message Siddhesh.",
+            "error": "That didn't work. Please try again.",
+            "usedUp": "No credits left for this consultation.",
+            "close": "Close",
+            "viewBooking": "See the request",
+            "phone": "Your WhatsApp number"
+          }
+        },
+        "journey": {
+          "title": "Your journey",
+          "none": "Book your first session to begin your journey with Siddhesh.",
+          "badges": "Your badges",
+          "next": "{count} more session{s} to {badge}",
+          "nextOne": "1 more session to {badge}",
+          "milestones": "Milestones",
+          "years": "{count} years with Siddhesh",
+          "year": "1 year with Siddhesh",
+          "nthSession": "{count}th session",
+          "firstSession": "Your first session",
+          "firstPlan": "Your first plan",
+          "sessionsDone": "{count} sessions so far"
         }
       }
     }

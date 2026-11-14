@@ -3,15 +3,20 @@ import { Container } from "@/components/common/Container";
 import { Eyebrow } from "@/components/common/Eyebrow";
 import { Reveal } from "@/components/common/motion/Reveal";
 import { SectionHeading } from "@/components/common/SectionHeading";
+import { isFeatureOn } from "@/config/features.config";
 import { serviceCategories } from "@/config/services.config";
 import { comboChecklist, formatDuration, serviceBookingHref, serviceBookingLabel } from "@/lib/booking";
-import { comboCardInfo } from "@/lib/combos/card";
+import { comboCardInfo, partNamesOf } from "@/lib/combos/card";
 import { getServices, getServicesCatalog } from "@/lib/catalog/get-catalog";
+import { getPageContent } from "@/lib/content/get-page-content";
 import { formatInr } from "@/lib/format";
 import { getDictionary } from "@/lib/i18n/dictionary";
 import { cn } from "@/lib/utils/cn";
 import type { ConsultationsContent, SectionProps } from "@/types";
+import { bookingSchema } from "@/components/section/booking/booking.schema";
 import { ConsultationExplorer } from "./ConsultationExplorer";
+import type { PlanByEmailLabels } from "./PlanByEmailDialog";
+import { SubscriptionsBand } from "./SubscriptionsBand";
 import type { ConsultationCardData, ConsultationLabels } from "./types";
 
 /**
@@ -21,9 +26,20 @@ import type { ConsultationCardData, ConsultationLabels } from "./types";
  * title is the `<h1>` and everything sits closer together.
  */
 export async function Consultations({ id, content, variant, locale }: SectionProps<ConsultationsContent>) {
-  const dict = await getDictionary(locale);
+  const [dict, bookingPage] = await Promise.all([getDictionary(locale), getPageContent("book", locale)]);
   const services = getServices(locale);
-  const { categories } = getServicesCatalog(locale);
+  const { categories, items } = getServicesCatalog(locale);
+  // Labels for the no-login "Book free with your plan" dialog (booking page content + the ui dictionary).
+  const booking = bookingSchema.parse(bookingPage.sections.booking);
+  const planCredit: PlanByEmailLabels = {
+    labels: dict.booking.planCredit,
+    formLabels: dict.tools.form,
+    phoneLabels: dict.phone,
+    timeLabels: booking.time,
+    detailLabels: { required: booking.details.required, optional: booking.details.optional, filled: booking.details.filled, address: booking.details.address, question: booking.details.question, note: booking.details.note },
+  };
+  // Consultation names by slug (hidden ones too - a plan line may name one), for the plans band.
+  const serviceNames = Object.fromEntries(Object.entries(items).map(([slug, item]) => [slug, item.name]));
 
   const cards: ConsultationCardData[] = services.map((service) => ({
     slug: service.slug,
@@ -40,7 +56,10 @@ export async function Consultations({ id, content, variant, locale }: SectionPro
     // A combo has no page of its own: everything is on its card.
     detailHref: service.combo ? null : `/services/${service.slug}/`,
     ...(service.combo
-      ? { combo: comboCardInfo(service.combo, service.priceInr, locale, dict.services.combo), whatsappExtra: comboChecklist(service, locale, dict) || undefined }
+      ? {
+          combo: comboCardInfo(service.combo, service.priceInr, locale, dict.services.combo, partNamesOf(service.combo, services)),
+          whatsappExtra: comboChecklist(service, locale, dict) || undefined,
+        }
       : {}),
   }));
 
@@ -105,7 +124,12 @@ export async function Consultations({ id, content, variant, locale }: SectionPro
           limit={content.limit}
           locale={locale}
           opening={opening}
+          planCredit={planCredit}
         />
+        {variant === "grid" ? (
+          // Subscriptions - the third band, after singles and combos; hides itself when there are no shown plans.
+          <SubscriptionsBand labels={dict.plans} offerLabels={dict.offers} names={serviceNames} locale={locale} phoneLabels={dict.phone} canBuy={isFeatureOn("booking")} />
+        ) : null}
         {content.cta ? (
           <Reveal className="mt-12 text-center">
             <ButtonLink href={content.cta.href} locale={locale} variant="secondary" size="lg">

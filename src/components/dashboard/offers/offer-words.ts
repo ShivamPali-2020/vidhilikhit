@@ -33,7 +33,7 @@ export const discountText = (discount: OfferDiscount, labels: Labels) => {
 
 /** "every consultation", "every combo", "Career consultation", "3 consultations". */
 export const scopeText = (offer: Pick<Offer, "services" | "appliesTo">, names: Record<string, string>, labels: Labels) => {
-  if (offer.services === null) return offer.appliesTo === "singles" ? labels.everySingle : offer.appliesTo === "combos" ? labels.everyCombo : labels.every;
+  if (offer.services === null) return offer.appliesTo === "singles" ? labels.everySingle : offer.appliesTo === "combos" ? labels.everyCombo : offer.appliesTo === "plans" ? labels.everyPlan : labels.every;
   if (offer.services.length === 1) return names[offer.services[0] ?? ""] ?? offer.services[0] ?? "";
   return fillTemplate(labels.some, { count: offer.services.length });
 };

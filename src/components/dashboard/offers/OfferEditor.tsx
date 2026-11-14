@@ -1,8 +1,7 @@
 "use client";
 
-import { Archive, ArrowLeft, Copy, Gem, HandHeart, HeartHandshake, Info, Layers, Loader2, Megaphone, MessageCircle, PartyPopper, RotateCw, Sparkles, Trash2, TriangleAlert } from "lucide-react";
+import { Archive, Copy, Gem, HandHeart, HeartHandshake, Info, Layers, Loader2, Megaphone, MessageCircle, PartyPopper, RotateCw, Sparkles, Trash2, TriangleAlert } from "lucide-react";
 import { AnimatePresence } from "motion/react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useId, useState, type MouseEvent } from "react";
 import { Button } from "@/components/common/Button";
@@ -22,7 +21,7 @@ import { ClientPicker } from "../campaigns/ClientPicker";
 import type { DashboardContent } from "../dashboard.schema";
 import { useDashboard } from "../DashboardShell";
 import { Ask } from "../ui/Ask";
-import { ChoiceChips, Panel, Segmented, Switch } from "../ui/controls";
+import { BackLink, ChoiceChips, Panel, Segmented, Switch } from "../ui/controls";
 import { SaveBar } from "../ui/SaveBar";
 import { useToast } from "../ui/Toaster";
 import { IST } from "../parts";
@@ -198,7 +197,7 @@ export function OfferEditor({ cards, cardLabels }: { cards: ConsultationCardData
   useEffect(() => {
     if (id === undefined) return;
     let active = true;
-    Promise.all([id ? loadOffer(id) : Promise.resolve(null), id ? loadOfferUses() : Promise.resolve(new Map<string, OfferUse>()), loadClientTypes(), loadLoyalCount(), loadOffers()]).then(
+    Promise.all([id ? loadOffer(id) : Promise.resolve(null), id ? loadOfferUses([id]) : Promise.resolve(new Map<string, OfferUse>()), loadClientTypes(), loadLoyalCount(), loadOffers()]).then(
       ([offer, uses, types, loyal, offers]) => {
         if (!active) return;
         if (id && !offer) return setLoad({ status: "missing" });
@@ -221,12 +220,7 @@ export function OfferEditor({ cards, cardLabels }: { cards: ConsultationCardData
     };
   }, [id, attempt]);
 
-  const back = (
-    <Link href="/dashboard/offers/" className="inline-flex items-center gap-1.5 text-sm font-medium text-muted transition-colors hover:text-fg">
-      <ArrowLeft className="size-4" aria-hidden />
-      {e.back}
-    </Link>
-  );
+  const back = <BackLink href="/dashboard/offers/" label={e.back} />;
 
   if (load.status !== "ready" || !draft || !saved) {
     return (
@@ -397,7 +391,7 @@ export function OfferEditor({ cards, cardLabels }: { cards: ConsultationCardData
         </p>
       ) : null}
 
-      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
         <div className="space-y-5">
           <Panel title={e.name}>
             <input id={ids.name} aria-label={e.name} value={draft.name} maxLength={60} onChange={(event) => set({ name: event.target.value })} placeholder="Diwali offer" className={fieldClass} />
@@ -449,7 +443,7 @@ export function OfferEditor({ cards, cardLabels }: { cards: ConsultationCardData
                 { value: "flat", label: e.discountTypes.flat },
               ]}
             />
-            <div className="mt-4 grid max-w-md grid-cols-2 gap-3">
+            <div className="mt-4 grid max-w-md grid-cols-2 items-end gap-3">
               {draft.discountType === "percent" ? (
                 <>
                   <div>
@@ -497,8 +491,9 @@ export function OfferEditor({ cards, cardLabels }: { cards: ConsultationCardData
             {/* With combos on the site: every consultation, the single ones, the combos, or picked ones. */}
             <ChoiceChips
               label={e.services}
-              value={draft.services !== null ? "some" : hasCombos ? draft.appliesTo : "all"}
-              onChange={(value) => (value === "some" ? set({ services: draft.services ?? [] }) : set({ services: null, appliesTo: value }))}
+              value={draft.services !== null ? "some" : draft.appliesTo}
+              // "Plans" takes the offer off the banner (it's a plans-scope sale, shown on the plans band, not the consultation banner).
+              onChange={(value) => (value === "some" ? set({ services: draft.services ?? [] }) : set({ services: null, appliesTo: value, ...(value === "plans" ? { banner: false } : {}) }))}
               choices={[
                 { value: "all" as const, label: e.allServices },
                 ...(hasCombos
@@ -507,6 +502,7 @@ export function OfferEditor({ cards, cardLabels }: { cards: ConsultationCardData
                       { value: "combos" as const, label: e.combosOnly },
                     ]
                   : []),
+                { value: "plans" as const, label: e.plansOnly },
                 { value: "some" as const, label: e.someServices },
               ]}
             />
@@ -589,7 +585,7 @@ export function OfferEditor({ cards, cardLabels }: { cards: ConsultationCardData
           </Panel>
 
           <Panel title={e.when} text={e.endHint}>
-            <div className="grid max-w-md grid-cols-2 gap-3">
+            <div className="grid max-w-md grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <label htmlFor={ids.startDate} className={labelClass}>
                   {e.starts}
@@ -597,7 +593,7 @@ export function OfferEditor({ cards, cardLabels }: { cards: ConsultationCardData
                 <input id={ids.startDate} type="date" value={startDate} onChange={(event) => event.target.value && set({ startsAt: istInstant(event.target.value, startTime) })} className={cn(fieldClass, "dark:[color-scheme:dark]")} />
               </div>
               <div>
-                <label htmlFor={ids.startTime} className={cn(labelClass, "invisible")}>
+                <label htmlFor={ids.startTime} className={cn(labelClass, "hidden sm:invisible sm:block")}>
                   {e.starts}
                 </label>
                 <input id={ids.startTime} aria-label={e.starts} type="time" step={300} value={startTime} onChange={(event) => event.target.value && set({ startsAt: istInstant(startDate, event.target.value) })} className={cn(fieldClass, "dark:[color-scheme:dark]")} />
@@ -612,7 +608,7 @@ export function OfferEditor({ cards, cardLabels }: { cards: ConsultationCardData
               />
             </div>
             {draft.endsAt ? (
-              <div className="mt-3 grid max-w-md grid-cols-2 gap-3">
+              <div className="mt-3 grid max-w-md grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label htmlFor={ids.endDate} className={labelClass}>
                     {e.ends}
@@ -620,7 +616,7 @@ export function OfferEditor({ cards, cardLabels }: { cards: ConsultationCardData
                   <input id={ids.endDate} type="date" value={istDate(draft.endsAt)} onChange={(event) => event.target.value && set({ endsAt: istInstant(event.target.value, istTime(draft.endsAt ?? "")) })} className={cn(fieldClass, "dark:[color-scheme:dark]")} />
                 </div>
                 <div>
-                  <label htmlFor={ids.endTime} className={cn(labelClass, "invisible")}>
+                  <label htmlFor={ids.endTime} className={cn(labelClass, "hidden sm:invisible sm:block")}>
                     {e.ends}
                   </label>
                   <input id={ids.endTime} aria-label={e.ends} type="time" step={300} value={istTime(draft.endsAt)} onChange={(event) => event.target.value && set({ endsAt: istInstant(istDate(draft.endsAt ?? ""), event.target.value) })} className={cn(fieldClass, "dark:[color-scheme:dark]")} />
@@ -630,7 +626,7 @@ export function OfferEditor({ cards, cardLabels }: { cards: ConsultationCardData
           </Panel>
 
           <Panel title={e.limits} text={e.limitsHint}>
-            <div className="grid max-w-md grid-cols-2 gap-3">
+            <div className="grid max-w-md grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <label htmlFor={ids.maxUses} className={labelClass}>
                   {e.maxUses}
@@ -708,7 +704,7 @@ export function OfferEditor({ cards, cardLabels }: { cards: ConsultationCardData
           ) : null}
         </div>
 
-        <div className="space-y-5 lg:sticky lg:top-8">
+        <div className="space-y-5 xl:sticky xl:top-8 xl:self-start">
           <Panel title={e.preview} text={e.previewHint}>
             {sample ? (
               <div onClickCapture={stopLinks} className="mx-auto max-w-sm">
@@ -748,7 +744,7 @@ export function OfferEditor({ cards, cardLabels }: { cards: ConsultationCardData
 
           {offer ? (
             <Panel title={e.stats}>
-              <dl className="grid grid-cols-3 gap-3">
+              <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-2 2xl:grid-cols-3">
                 {(
                   [
                     [e.statLabels.uses, String(load.use.uses)],
@@ -756,7 +752,7 @@ export function OfferEditor({ cards, cardLabels }: { cards: ConsultationCardData
                     [e.statLabels.paid, formatPaise(load.use.paidPaise, "en")],
                   ] as const
                 ).map(([label, value]) => (
-                  <div key={label} className="rounded-2xl bg-subtle/70 p-3">
+                  <div key={label} className="rounded-2xl bg-subtle/70 p-3 last:odd:col-span-2 sm:last:odd:col-span-1 xl:last:odd:col-span-2 2xl:last:odd:col-span-1">
                     <dt className="text-xs font-medium text-muted">{label}</dt>
                     <dd className="mt-1 font-display text-lg font-semibold tabular-nums text-fg">{value}</dd>
                   </div>
@@ -775,7 +771,7 @@ export function OfferEditor({ cards, cardLabels }: { cards: ConsultationCardData
       </div>
 
       <SaveBar
-        open={dirty || !offer}
+        open={dirty}
         saving={busy === "save"}
         canSave={problems.length === 0 || !showProblems}
         onSave={() => void save()}

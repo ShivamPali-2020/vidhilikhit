@@ -20,8 +20,11 @@ import { reviewsPageConfig } from "@/config/pages/reviews.config";
 import { servicePageConfig } from "@/config/pages/service.config";
 import { servicesPageConfig } from "@/config/pages/services.config";
 import { remediesConfig } from "@/config/remedies.config";
+import servicesEn from "@/content/en/services.json";
+import servicesHi from "@/content/hi/services.json";
+import servicesMr from "@/content/mr/services.json";
 import { servicesConfig } from "@/config/services.config";
-import { getRemedies, getReviews, getServices } from "@/lib/catalog/get-catalog";
+import { getRemedies, getReviews } from "@/lib/catalog/get-catalog";
 import { getAstroNames, getRashifalTemplates } from "@/lib/content/get-astro-content";
 import { getPageContent } from "@/lib/content/get-page-content";
 import { getDictionary } from "@/lib/i18n/dictionary";
@@ -124,8 +127,19 @@ describe("content files", () => {
 
 describe("catalogs", () => {
   it("has text for every consultation in every language", () => {
+    // The seed catalogs directly (not getServices), so combos published by Siddhesh
+    // in the dashboard - which legitimately add services - don't fail this check.
+    const seedItems: Record<string, Record<string, { name?: string; summary?: string }>> = {
+      en: servicesEn.items,
+      hi: servicesHi.items,
+      mr: servicesMr.items,
+    };
     for (const locale of i18nConfig.locales) {
-      expect(getServices(locale).map((service) => service.slug)).toEqual([...slugs]);
+      for (const slug of slugs) {
+        const text = seedItems[locale]?.[slug];
+        expect(text?.name?.trim(), `${locale}: ${slug} name`).toBeTruthy();
+        expect(text?.summary?.trim(), `${locale}: ${slug} summary`).toBeTruthy();
+      }
     }
   });
 

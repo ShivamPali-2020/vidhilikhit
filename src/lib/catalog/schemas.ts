@@ -71,8 +71,10 @@ export const reviewSchema = z
     service: z.string().min(1).optional(),
     /** Town or city, when the client agreed to show it. */
     place: z.string().min(1).optional(),
-    /** A phrase from `text`, copied exactly, shown with a gold highlighter. Never reword the review. */
+    /** Legacy single highlight; folded into `highlights`. */
     highlight: z.string().min(1).optional(),
+    /** Phrases from `text`, each copied exactly, shown with a gold highlighter. Never reword the review. */
+    highlights: z.array(z.string().min(1)).max(6).optional(),
     /** The client gave a booking reference that matched a real booking (from the dashboard's reviews). */
     booked: z.boolean().optional(),
     /** The reviewer's social account, when they agreed to show it with their review. */
@@ -85,9 +87,11 @@ export const reviewSchema = z
      */
     sample: z.boolean().optional(),
   })
-  .refine((review) => !review.highlight || review.text.includes(review.highlight), {
-    message: "highlight must be copied exactly from text",
-    path: ["highlight"],
+  // One `highlight` or a `highlights` list both become `highlights`.
+  .transform(({ highlight, highlights, ...rest }) => ({ ...rest, highlights: highlights ?? (highlight ? [highlight] : []) }))
+  .refine((review) => review.highlights.every((phrase) => review.text.includes(phrase)), {
+    message: "each highlight must be copied exactly from text",
+    path: ["highlights"],
   });
 
 /** `src/content/reviews.json`, the seed until reviews are approved in the dashboard. */

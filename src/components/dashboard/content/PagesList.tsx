@@ -9,7 +9,7 @@ import { loadDocuments, loadPending } from "@/lib/dashboard/content-data";
 import { editablePages } from "@/lib/dashboard/pages";
 import type { PagesDocument } from "@/types";
 import { useDashboard } from "../DashboardShell";
-import { Panel } from "../ui/controls";
+import { PageHeader, Panel } from "../ui/controls";
 import { WebsiteMenu } from "./WebsiteMenu";
 
 type Load = { status: "loading" } | { status: "error" } | { status: "ready"; pending: Set<string>; hidden: Set<string>; liveHidden: Set<string> };
@@ -49,10 +49,7 @@ export function PagesList() {
 
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="font-display text-3xl font-semibold text-fg">{p.title}</h1>
-        <p className="mt-1 max-w-2xl text-muted">{p.text}</p>
-      </header>
+      <PageHeader title={p.title} text={p.text} />
       {load.status === "error" ? (
         <div role="alert" className="rounded-3xl border border-border bg-surface p-6 text-center">
           <p className="text-fg">{content.gate.error}</p>
@@ -72,7 +69,7 @@ export function PagesList() {
             />
           ) : null}
           <Panel title={p.sections.title} text={p.sections.text}>
-            <ul className="mt-3 grid grid-cols-1 gap-x-6 divide-y divide-border sm:grid-cols-2 sm:divide-y-0">
+            <ul className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
               {withSections.map((page) => {
                 const hidden = load.status === "ready" && page.feature !== undefined && load.hidden.has(page.feature);
                 const unpublished = load.status === "ready" && load.pending.has(layoutKey(page.key));
@@ -80,7 +77,7 @@ export function PagesList() {
                   <li key={page.key}>
                     <Link
                       href={`/dashboard/page/?page=${page.key}`}
-                      className="group flex items-center gap-3 rounded-2xl px-2 py-3 transition-colors hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                      className="group flex h-full items-center gap-3 rounded-2xl border border-border bg-bg px-4 py-3 transition-colors hover:border-accent-ink/50 hover:bg-subtle/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                     >
                       <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-indigo text-brand-gold">
                         <FileText className="size-4" aria-hidden />

@@ -1,6 +1,6 @@
 ---
 name: vidhilikhit-section-milan-tool
-description: The Kundli Milan tool — two birth forms remembered on the device, a night-sky match band with the score, colour-coded koota cards, Manglik for both, PDF.
+description: The Kundli Milan tool - two birth forms remembered on the device, a night-sky match band with the score, colour-coded koota cards, Manglik for both, PDF.
 ---
 
 # Kundli Milan tool (`milan-tool`)

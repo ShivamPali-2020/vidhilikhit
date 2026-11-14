@@ -11,17 +11,17 @@ A page is a list of sections (`src/config/pages/*.config.ts`). `SectionRenderer`
 
 ```
 src/components/section/<name>/
-  <Name>.tsx          component — receives SectionProps<Content>
+  <Name>.tsx          component - receives SectionProps<Content>
   <name>.schema.ts    zod schema + inferred Content type + variants list
   index.ts            registry entry: { schema, variants, component }
 ```
 
 Rules:
-- **Pure**: no network fetching. Everything comes from `content` (validated), `variant`, `locale`, `id`. Sections that show a shared catalog (consultations, remedies, reviews) or generic labels may be `async` Server Components that call `getServices()` / `getDictionary(locale)` — static, build-time reads. This keeps the dashboard able to preview drafts with the same component.
+- **Pure**: no network fetching. Everything comes from `content` (validated), `variant`, `locale`, `id`. Sections that show a shared catalog (consultations, remedies, reviews) or generic labels may be `async` Server Components that call `getServices()` / `getDictionary(locale)` - static, build-time reads. This keeps the dashboard able to preview drafts with the same component.
 - **No copy in code**: every visible string comes from `content` (or `ui.json` for generic labels).
 - **Links** in content are language-free; render them with `ButtonLink` / `LocalizedLink` and pass `locale`.
 - Server Component unless it needs interactivity or Framer Motion; split interactive parts into small `"use client"` children.
-- **Heavy client parts load lazily.** The registry is imported by every page, so every client component it reaches ships on every page. A big interactive child (a tool, the Rashifal wheel) gets a `<Name>.lazy.tsx` wrapper — `dynamic(() => import("./<Name>").then((m) => m.<Name>))` in a `"use client"` file — and the section renders the wrapper. It is still in the HTML (server-rendered), but its code downloads only on pages that show it. `next/dynamic` in the registry itself does **not** split (Next's documented limitation for Server Components).
+- **Heavy client parts load lazily.** The registry is imported by every page, so every client component it reaches ships on every page. A big interactive child (a tool, the Rashifal wheel) gets a `<Name>.lazy.tsx` wrapper - `dynamic(() => import("./<Name>").then((m) => m.<Name>))` in a `"use client"` file - and the section renders the wrapper. It is still in the HTML (server-rendered), but its code downloads only on pages that show it. `next/dynamic` in the registry itself does **not** split (Next's documented limitation for Server Components).
 - Root element: `<section id={id}>` so `#id` links work.
 - Tailwind classes only; theme tokens (`bg-surface`, `text-muted`, `text-accent-ink`…). See `docs/design-system/SKILL.md`.
 - Above the fold: CSS entrance (`motion-safe:animate-rise`); the page's `<h1>` uses `motion-safe:animate-settle` (slide without fade, so it counts for LCP). Below the fold: `Reveal` / `StaggerGroup` from `components/common/motion`.

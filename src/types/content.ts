@@ -66,3 +66,6 @@ export type AppLabels = UiDictionary["app"];
 
 /** Words around offers: crossed-out prices, the banner, "15% off" (`ui.json` → `offers`). */
 export type OfferLabels = UiDictionary["offers"];
+
+/** Words of a plan's card on the website, the account page and the dashboard's preview (`ui.json` → `plans`). */
+export type PlanLabels = UiDictionary["plans"];

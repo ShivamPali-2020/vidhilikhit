@@ -13,10 +13,10 @@
         "monthly": "{rashi} मासिक राशिफल"
       },
       "metaTitles": {
-        "today": "आज का {rashi} राशिफल — {western} दैनिक राशिफल",
-        "tomorrow": "कल का {rashi} राशिफल — {western}",
-        "weekly": "{rashi} साप्ताहिक राशिफल — {western} इस सप्ताह",
-        "monthly": "{rashi} मासिक राशिफल — {western} इस महीने"
+        "today": "आज का {rashi} राशिफल - {western} दैनिक राशिफल",
+        "tomorrow": "कल का {rashi} राशिफल - {western}",
+        "weekly": "{rashi} साप्ताहिक राशिफल - {western} इस सप्ताह",
+        "monthly": "{rashi} मासिक राशिफल - {western} इस महीने"
       },
       "metaDescriptions": {
         "today": "आज का {rashi} ({western}) राशिफल: प्रेम, करियर, स्वास्थ्य और धन, शुभ रंग और अंक, चंद्रमा के वास्तविक गोचर से।",

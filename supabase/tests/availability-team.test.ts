@@ -3,7 +3,7 @@ import { createTestDatabase, type TestDatabase } from "./harness";
 
 /**
  * `20261031180000_availability_team.sql`: the weekly hours and session rules,
- * time off, and the team's names and booking emails — who may read and change
+ * time off, and the team's names and booking emails - who may read and change
  * each, and what the database refuses.
  */
 describe("availability and team", () => {

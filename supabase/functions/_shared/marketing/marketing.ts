@@ -321,6 +321,13 @@ export const createMarketing = (env: BackendEnv, fetcher: Fetch, db: Db, now: ()
       if (!subscribed) await db.update(`email_subscribers?email=eq.${q(from)}`, { email: to });
       const [loyalty] = await db.select<{ email: string }>(`client_loyalty?select=email&email=eq.${q(to)}`);
       if (!loyalty) await db.update(`client_loyalty?email=eq.${q(from)}`, { email: to });
+      const badgeOverrides = await db.select<{ kind: string; granted: boolean; set_at: string }>(`client_badge_overrides?select=kind,granted,set_at&email=eq.${q(from)}`);
+      const existingOverrides = new Set((await db.select<{ kind: string }>(`client_badge_overrides?select=kind&email=eq.${q(to)}`)).map((row) => row.kind));
+      await db.insertMany(
+        "client_badge_overrides",
+        badgeOverrides.filter((row) => !existingOverrides.has(row.kind)).map((row) => ({ email: to, kind: row.kind, granted: row.granted, set_at: row.set_at })),
+        "email,kind",
+      );
       const tags = await db.select<{ tag_id: string }>(`client_tag_members?select=tag_id&email=eq.${q(from)}`);
       await db.insertMany(
         "client_tag_members",
@@ -329,6 +336,7 @@ export const createMarketing = (env: BackendEnv, fetcher: Fetch, db: Db, now: ()
       );
       await db.remove(`client_tag_members?email=eq.${q(from)}`);
       await db.remove(`client_loyalty?email=eq.${q(from)}`);
+      await db.remove(`client_badge_overrides?email=eq.${q(from)}`);
     },
 
     /** An owner sends a draft now (no `at`) or at a time: checked, then sent by the sweep (now: started at once). */

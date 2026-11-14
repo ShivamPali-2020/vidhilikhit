@@ -1,6 +1,6 @@
 ---
 name: vidhilikhit-section-final-cta
-description: The closing Ask the stars band — indigo night-sky band in both themes with a lotus constellation that draws itself, Book and WhatsApp buttons.
+description: The closing Ask the stars band - indigo night-sky band in both themes with a lotus constellation that draws itself, Book and WhatsApp buttons.
 ---
 
 # Final call to action (`final-cta`)

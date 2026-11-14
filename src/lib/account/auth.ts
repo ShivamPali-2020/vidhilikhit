@@ -114,7 +114,7 @@ export const signOut = async (): Promise<void> => {
 
 /**
  * Where to go after signing in: the `next` page if it is one of ours (a path
- * starting with a single "/"), otherwise nowhere — stay on the account page.
+ * starting with a single "/"), otherwise nowhere - stay on the account page.
  * Never an outside address, so the link can't be used to send people elsewhere.
  */
 export const safeNext = (value: string | null): string | null =>

@@ -38,7 +38,7 @@ type BirthFieldsProps = {
 const errorClass = "mt-1.5 text-xs text-red-700 dark:text-red-300";
 
 /**
- * Name, date, time and place of birth — shared by every tool. Date and time
+ * Name, date, time and place of birth - shared by every tool. Date and time
  * are dropdowns that stay on screen (Day · Month · Year, and Hour · Minute ·
  * AM/PM starting at 12:00 PM): nothing pops up, so nothing jumps on a phone.
  * The place is a search over the bundled city list.

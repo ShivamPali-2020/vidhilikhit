@@ -74,6 +74,10 @@ export const accountSchema = z.object({
     loading: text,
     loadError: text,
     retry: text,
+    /** Workspace tabs inside the account sanctuary. */
+    tabs: z.object({ overview: text, bookings: text, plans: text, kundlis: text, details: text }),
+    /** Quick pulse tiles and actions in the top welcome band: "{count}". */
+    hero: z.object({ bookNow: text, nextSession: text, creditsLeft: text, creditLeft: text, addBirth: text, seeAll: text }),
     /** The person's rashi with links to its reading, their Kundli and Milan. */
     forYou: z.object({
       title: text,
@@ -85,12 +89,17 @@ export const accountSchema = z.object({
       emptyCta: text,
     }),
     bookings: z.object({
+      /** A combo booking's mark: "{count}". */
+      combo: text,
       title: text,
       empty: text,
       emptyCta: ctaSchema,
       guestNote: text,
       /** "{reference}" is the booking code, e.g. VL-7K3Q9M. */
       reference: text,
+      /** "Join" for a link that isn't Google Meet: "{platform}" in `joinOn`. */
+      joinOn: text,
+      joinLink: text,
       join: text,
       statuses: statusesSchema,
       /** Opens the booking's status page. */
@@ -133,6 +142,8 @@ export const accountSchema = z.object({
         /** A combo's form: optional questions, and an accordion's progress ("{done} of {total} filled"). */
         optional: text,
         filled: text,
+        /** Above a single consultation's extra questions. */
+        extra: text,
         save: text,
         saving: text,
         close: text,
@@ -149,7 +160,19 @@ export const accountSchema = z.object({
       payBy: text,
       pay: text,
       /** "{offer} saved you {amount}"; "Free with {offer}". */
-      payment: z.object({ held: text, charged: text, refunded: text, released: text, failed: text, outside: text, free: text, saved: text, freeOffer: text }),
+      payment: z.object({ held: text, charged: text, refunded: text, released: text, failed: text, outside: text, free: text, saved: text, freeOffer: text, subscription: text }),
+      spotlight: text,
+      filters: z.object({ upcoming: text, completed: text, past: text, all: text }),
+      emptyFilter: text,
+      /** Server-paged bookings controls (page size 10): "{from}", "{to}", "{total}", "{page}", "{pages}". */
+      pagination: z.object({
+        previous: text,
+        next: text,
+        showing: text,
+        pageOf: text,
+        loading: text,
+        error: text,
+      }),
     }),
     kundlis: z.object({
       title: text,
@@ -178,6 +201,34 @@ export const accountSchema = z.object({
     }),
     /** Marketing emails: the client's own yes or no (never on until they say so). */
     marketing: z.object({ title: text, text: text, on: text, off: text, isOn: text, working: text, failed: text }),
+    /** Heading for the notifications, email and app preferences card. */
+    preferences: z.object({ title: text, text: text }),
+    /** The loyalty "Your journey" card: "{count}", "{s}" (plural), "{badge}". */
+    journey: z.object({ title: text, none: text, badges: text, next: text, nextOne: text, milestones: text, years: text, year: text, nthSession: text, firstSession: text, firstPlan: text, sessionsDone: text }),
+    /** The client's plans (docs/subscriptions/SKILL.md): "{count}", "{date}", "{left}", "{total}", "{plan}" where shown. */
+    plans: z.object({
+      title: text,
+      none: z.string(),
+      loading: text,
+      daysLeft: text,
+      dayLeft: text,
+      endsOn: text,
+      endedOn: text,
+      cancelled: text,
+      left: text,
+      usedUp: text,
+      book: text,
+      book1: text,
+      choose: text,
+      how: text,
+      renew: text,
+      renewHint: text,
+      activeSection: text,
+      pastToggle: text,
+      explore: text,
+      waiting: text,
+      flow: z.object({ title: text, service: text, time: text, details: text, phone: text, confirm: text, sending: text, booked: text, noTimes: text, error: text, usedUp: text, close: text, viewBooking: text }),
+    }),
   }),
 });
 

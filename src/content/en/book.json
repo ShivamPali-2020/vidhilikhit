@@ -53,7 +53,8 @@
         "comboHint": "Siddhesh asks for these details for this combo.",
         "optional": "Optional",
         "filled": "{done} of {total} filled",
-        "comboEmpty": "Nothing to fill in: Siddhesh will ask in the session."
+        "comboEmpty": "Nothing to fill in: Siddhesh will ask in the session.",
+        "extra": "A few more questions from Siddhesh"
       },
       "contact": {
         "title": "Your contact details",
@@ -124,7 +125,9 @@
           "total": "Total",
           "save": "You save {amount}",
           "forYou": "for you",
-          "free": "Free"
+          "free": "Free",
+          "worth": "Worth of {count} consultations",
+          "comboPrice": "Combo price"
         },
         "free": {
           "button": "Send request",
@@ -136,6 +139,15 @@
             "Your Google Meet link arrives by email once he confirms."
           ],
           "agree": "By sending this request you agree to the {terms} and the {refund}."
+        },
+        "credit": {
+          "title": "Covered by your {plan}",
+          "note": "One credit from your plan will be used - there's nothing to pay.",
+          "points": [
+            "It's covered by your {plan}: one credit is used, with nothing to pay.",
+            "Siddhesh confirms within 24 hours. If this time doesn't suit him, he'll get in touch to agree another.",
+            "The credit is only used once he confirms; if he can't, or you cancel, it comes back."
+          ]
         },
         "check": {
           "checking": "Checking your payment",
@@ -232,7 +244,10 @@
         "whatsapp": "Message Siddhesh",
         "whatsappMessage": "Namaste Siddhesh, about my booking {reference}:",
         "bookAgain": "Book another time",
-        "localTime": "{time} your time"
+        "localTime": "{time} your time",
+        "combo": "Combo · {count} consultations in one sitting",
+        "joinOn": "Join {platform}",
+        "joinLink": "Join the meeting"
       }
     }
   }

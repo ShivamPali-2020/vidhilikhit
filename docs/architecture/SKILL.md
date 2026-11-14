@@ -1,6 +1,6 @@
 ---
 name: vidhilikhit-architecture
-description: Overall architecture of the Vidhilikhit site — folder layout, static-export rules, where code belongs, and how data flows between the website, the Hono backend and Supabase. Read before adding files, routes or dependencies.
+description: Overall architecture of the Vidhilikhit site - folder layout, static-export rules, where code belongs, and how data flows between the website, the Hono backend and Supabase. Read before adding files, routes or dependencies.
 ---
 
 # Architecture
@@ -26,11 +26,11 @@ Browser ──► Cloudflare (static files from `out/`)
 |---|---|
 | `src/app/` | Routes only, kept thin. `[lang]/` = public pages (root layout per language). `dashboard/` = Siddhesh's dashboard (its own root layout, English, `docs/dashboard/SKILL.md`). `(language-redirect)/` = `/` → language. `global-not-found.tsx`, `robots.ts`, `sitemap.ts`. |
 | `src/components/dashboard/` | The dashboard's shell, pages and pieces, and `dashboard.schema.ts` (its words in `src/content/dashboard.json`). |
-| `src/components/common/` | Shared building blocks: `Button`, `Container`, `LocalizedLink`, `SectionHeading`, `Eyebrow`, `Breadcrumbs`, `JsonLd`, `ServiceIcon`, `WhatsAppButton`, `logo/`, `art/` (GrahaOrbits, RemedyArt, LotusConstellation), `layout/` (Header, ToolsMenu, MenuSheet, AccountButton, Footer, MobileTabBar), `motion/`, `providers/`, `page/` (`createSectionPage`), `form/` (field styles), `astro/` (birth form, place search, charts, PDF report, Rashifal widgets — `docs/astro-engine/SKILL.md`), `SectionRenderer`. |
+| `src/components/common/` | Shared building blocks: `Button`, `Container`, `LocalizedLink`, `SectionHeading`, `Eyebrow`, `Breadcrumbs`, `JsonLd`, `ServiceIcon`, `WhatsAppButton`, `logo/`, `art/` (GrahaOrbits, RemedyArt, LotusConstellation), `layout/` (Header, ToolsMenu, MenuSheet, AccountButton, Footer, MobileTabBar), `motion/`, `providers/`, `page/` (`createSectionPage`), `form/` (field styles), `astro/` (birth form, place search, charts, PDF report, Rashifal widgets - `docs/astro-engine/SKILL.md`), `SectionRenderer`. |
 | `src/components/section/<name>/` | One folder per page section: component, `*.schema.ts`, `index.ts` (registry entry). Registered in `section/registry.ts`. |
 | `src/config/` | Config-driven behaviour: `site`, `i18n`, `features`, `navigation` (header, tools, menu sheet, tab bar, footer), `theme`, `env`, `services`, `booking` (hours, notice, holds, refunds), `remedies`, `astro`, `horoscope`, `pages/*.config.ts` (+ `pages/index.ts` for the sitemap). `services` and `booking` are also read by the backend, so they import types by relative path only. |
 | `src/content/<lang>/` | Text per language: `ui.json` (labels), `<page>.json` (meta + section content), catalogs `services.json` / `remedies.json`, `astro.json` (astrology names), `rashifal.json` (Rashifal text library). `src/content/reviews.json` holds reviews in the clients' own words. |
-| `src/lib/` | Logic without UI: `astro/` (the astrology engine + tests), `pdf/` (PDF download, report theme), `i18n/`, `content/`, `catalog/` (services, remedies, reviews), `seo/` (metadata, JSON-LD), `api/` (backend client), `supabase/` (browser client, loaded on first use), `account/` (sign-in, account data), `phone/` (country codes, checking and saving phone numbers), `booking-rules/` (open times, deadlines, refunds — shared with the backend, relative imports only), `payments/` (the payment window, per gateway: `checkout.ts` + `razorpay.ts`), `app/` (install prompt, service worker, notifications; docs/app/SKILL.md), `utils/`, `booking.ts` (WhatsApp/booking links), `format.ts` (₹, dates, times, templates), `fonts.ts`, `navigation.ts`. |
+| `src/lib/` | Logic without UI: `astro/` (the astrology engine + tests), `pdf/` (PDF download, report theme), `i18n/`, `content/`, `catalog/` (services, remedies, reviews), `seo/` (metadata, JSON-LD), `api/` (backend client), `supabase/` (browser client, loaded on first use), `account/` (sign-in, account data), `phone/` (country codes, checking and saving phone numbers), `booking-rules/` (open times, deadlines, refunds - shared with the backend, relative imports only), `payments/` (the payment window, per gateway: `checkout.ts` + `razorpay.ts`), `app/` (install prompt, service worker, notifications; docs/app/SKILL.md), `utils/`, `booking.ts` (WhatsApp/booking links), `format.ts` (₹, dates, times, templates), `fonts.ts`, `navigation.ts`. |
 | `src/hooks/` | Reusable React hooks (`use-session` = sign-in state). |
 | `src/types/` | Every shared TypeScript type, one file per domain, re-exported from `src/types/index.ts`. |
 | `supabase/functions/` | The backend (`api/index.ts` entry + `_shared/` code). |
@@ -51,7 +51,7 @@ So:
 - Images → pre-optimised files, `images.unoptimized: true`.
 - Metadata routes (`robots.ts`, `sitemap.ts`) need `export const dynamic = "force-static"`.
 
-Read `node_modules/next/dist/docs/` before using any Next.js API — this version differs from older training data (see `AGENTS.md`).
+Read `node_modules/next/dist/docs/` before using any Next.js API - this version differs from older training data (see `AGENTS.md`).
 
 ## Rules
 

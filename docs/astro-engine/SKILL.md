@@ -1,6 +1,6 @@
 ---
 name: vidhilikhit-astro-engine
-description: Vidhilikhit's in-house Vedic astrology engine (src/lib/astro) and the free tools built on it — kundli, dasha, Manglik, Ashtakoota milan, panchang, Rashifal generator, birth places, PDFs — with its accuracy rules and reference tests. Use before changing any astrology calculation or tool.
+description: Vidhilikhit's in-house Vedic astrology engine (src/lib/astro) and the free tools built on it - kundli, dasha, Manglik, Ashtakoota milan, panchang, Rashifal generator, birth places, PDFs - with its accuracy rules and reference tests. Use before changing any astrology calculation or tool.
 ---
 
 # Astro engine and free tools
@@ -26,7 +26,7 @@ Pure TypeScript in `src/lib/astro/`, built on `astronomy-engine` (MIT). Runs in 
 | `zodiac.ts` | Sign/nakshatra/pada/navamsa, lords, dignities, friendships, combustion orbs |
 | `kundli.ts` | `calculateKundli(birth)` → full `Kundli` (planets, lagna, dasha, Manglik, attributes, panchang at birth) |
 | `dasha.ts` | `vimshottari()`, `activePeriod()` |
-| `manglik.ts` | Mars in a Manglik house — rule in `astroConfig.manglik`, default the classic 1/4/7/8/12 from the lagna; the 2nd house and counting from the Moon/Venus ("mild" when only from them) are options. Cancellations (own/exalted, harmless sign for the house, Jupiter with or aspecting Mars) make it "cancelled", shown as no dosha |
+| `manglik.ts` | Mars in a Manglik house - rule in `astroConfig.manglik`, default the classic 1/4/7/8/12 from the lagna; the 2nd house and counting from the Moon/Venus ("mild" when only from them) are options. Cancellations (own/exalted, harmless sign for the house, Jupiter with or aspecting Mars) make it "cancelled", shown as no dosha |
 | `milan.ts` | `ashtakoota(groom, bride)` and the koota tables (onlinejyotish.com / common North Indian practice); Nadi and Bhakoot exceptions are reported, not added to the score. Verdict thresholds (18 / 25 / 32) are `astroConfig.milanVerdicts` |
 | `panchang.ts` | `calculatePanchang(date, place)`: limbs from sunrise to next sunrise with end times, sunrise/sunset (upper limb + refraction), moonrise, Amanta + Purnimanta month, adhika, Shaka/Vikram, Rahu Kaal, Yamaganda, Gulika, Abhijit |
 | `rashifal.ts`, `rashifal-periods.ts`, `rashifal-words.ts` | Generator (below) |
@@ -79,7 +79,7 @@ The search shows towns that start with the query (or have a word that does), the
   - Values stay `YYYY-MM-DD` / 24-hour `HH:MM`. A missing date shows an error under the field after a submit attempt. Results and PDFs show the time as "8:30 PM" (`formatClockTime`), so a wrong AM/PM is easy to spot.
 - **Panchang day:** the Panchang keeps a calendar (`DatePicker.tsx` + `use-popover.ts`), because it picks a day near today. From `sm` up it floats under its field; on phones it is a bottom sheet over a dimmed page (`panelClass`, `sheetBackdropClass`), so it never opens off-screen.
 - **Saved details:** forms remember what the visitor types on this device (`use-saved-drafts.ts` on `saved-birth.ts`). Kundli, Manglik and the home Quick Kundli card share one entry (`SAVED_KEYS.self`: your own details); Kundli Milan has its own. `SavedDetailsBar` shows "Welcome back" and "Clear details". A shared link is shown but never saved over the visitor's details. The privacy policy and each form's `privacy` line say this; keep them in step.
-- `ToolCaution`: notice at the top of every Kundli, Milan and Manglik result (`ui.json` → `tools.caution`) — calculated by software, apps and traditions differ, confirm with an astrologer — with a link to the tool's consultation. The PDF footer (`tools.pdf.disclaimer`) says the same.
+- `ToolCaution`: notice at the top of every Kundli, Milan and Manglik result (`ui.json` → `tools.caution`) - calculated by software, apps and traditions differ, confirm with an astrologer - with a link to the tool's consultation. The PDF footer (`tools.pdf.disclaimer`) says the same.
 - `ManglikCard` adds a line when counting from the **Moon** would give the other answer (`tools.manglik.moonNote`), because many apps and quick matching reports count from the Moon sign; this is the usual reason another site's Manglik verdict differs from ours.
 - Charts: `NorthIndianChart`, `SouthIndianChart` (`ChartView` adds the remembered style toggle), `RashiGlyph` (own SVG glyphs, not emoji).
 - `kundli-view.ts`: Kundli → display text, shared by screen and PDF.

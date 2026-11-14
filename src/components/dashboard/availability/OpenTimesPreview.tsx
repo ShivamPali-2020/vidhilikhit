@@ -90,6 +90,7 @@ export function OpenTimesPreview({ settings, sessions, timeOff, services, now, u
           labels={timeLabels}
           locale="en"
           visitorZone={null}
+          compact
         />
       </div>
     </div>

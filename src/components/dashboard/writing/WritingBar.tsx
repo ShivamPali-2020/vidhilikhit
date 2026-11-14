@@ -11,7 +11,7 @@ import type { Writing } from "./use-writing";
 const LANGUAGES: WritingLanguage[] = ["en", "hi", "mr"];
 
 const chip =
-  "inline-flex h-8 shrink-0 items-center gap-1 rounded-full border px-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";
+  "inline-flex h-8 shrink-0 items-center gap-1 rounded-full border px-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:px-3 sm:text-sm";
 
 /** Buttons in the bar keep the cursor in the field (a press doesn't take the focus). */
 const keepFocus = (event: { preventDefault: () => void }) => event.preventDefault();
@@ -45,7 +45,7 @@ export function WritingBar({
 
   return (
     <div className="space-y-1.5">
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-1">
         {tools}
         {onLanguage ? (
           <div role="radiogroup" aria-label={w.language} className="inline-flex shrink-0 rounded-full bg-subtle p-0.5">
@@ -60,7 +60,7 @@ export function WritingBar({
                 onMouseDown={keepFocus}
                 onClick={() => onLanguage(code)}
                 className={cn(
-                  "h-7 rounded-full px-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+                  "h-7 rounded-full px-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
                   language === code ? "bg-surface text-fg shadow-sm" : "text-muted hover:text-fg",
                 )}
               >

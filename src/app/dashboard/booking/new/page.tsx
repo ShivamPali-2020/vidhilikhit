@@ -20,6 +20,7 @@ const services: BookableService[] = getServiceConfigs()
     asks: config.asks,
     hidden: config.hidden,
     ...(config.combo ? { comboForm: config.combo.form } : {}),
+    ...(!config.combo && config.questions?.length ? { questions: config.questions } : {}),
   }))
   .sort((a, b) => Number(a.hidden) - Number(b.hidden));
 

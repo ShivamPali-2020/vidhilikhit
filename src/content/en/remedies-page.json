@@ -1,14 +1,14 @@
 {
   "meta": {
-    "title": "Vedic Remedies — Yantra, Mantra, Gemstones & More",
-    "description": "Six traditional remedy paths Siddhesh prescribes from — yantra, mantra, gemology, Vedic remedies, self-alignment and sattvik tantra — always matched to your chart.",
+    "title": "Vedic Remedies - Yantra, Mantra, Gemstones & More",
+    "description": "Six traditional remedy paths Siddhesh prescribes from - yantra, mantra, gemology, Vedic remedies, self-alignment and sattvik tantra - always matched to your chart.",
     "breadcrumb": "Remedies"
   },
   "sections": {
     "hero": {
       "eyebrow": "Remedies",
       "title": "Remedies that fit your chart",
-      "subtitle": "A remedy is not a quick fix — it is support for a graha that needs it. Siddhesh recommends only what your chart calls for, and many remedies cost nothing at all."
+      "subtitle": "A remedy is not a quick fix - it is support for a graha that needs it. Siddhesh recommends only what your chart calls for, and many remedies cost nothing at all."
     },
     "remedies": {
       "eyebrow": "Six traditions",
@@ -21,7 +21,7 @@
       "items": [
         {
           "question": "Do I need a consultation before trying a remedy?",
-          "answer": "Yes. The same remedy can help one person and harm another — a gemstone, for example. Remedies are suggested only after reading your chart."
+          "answer": "Yes. The same remedy can help one person and harm another - a gemstone, for example. Remedies are suggested only after reading your chart."
         },
         {
           "question": "Do remedies guarantee results?",
@@ -40,7 +40,7 @@
     "ask": {
       "eyebrow": "Ask the stars",
       "title": "Your question deserves a clear answer",
-      "subtitle": "Book a one-to-one consultation, or send Siddhesh a message on WhatsApp — in English, हिंदी or मराठी.",
+      "subtitle": "Book a one-to-one consultation, or send Siddhesh a message on WhatsApp - in English, हिंदी or मराठी.",
       "primaryCta": {
         "label": "Book a consultation",
         "href": "/services/"

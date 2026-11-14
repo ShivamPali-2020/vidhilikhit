@@ -1,4 +1,4 @@
--- Phase 5 — availability and the team, edited in Siddhesh's dashboard.
+-- Phase 5 - availability and the team, edited in Siddhesh's dashboard.
 --
 -- • availability: one row with the weekly hours and session rules. The backend
 --   reads it (secret key) whenever it works out open times, and uses

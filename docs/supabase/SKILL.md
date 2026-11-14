@@ -1,6 +1,6 @@
 ---
 name: vidhilikhit-supabase
-description: Supabase in Vidhilikhit — project details, the schema and row-level security (profiles, admin emails, bookings, saved kundlis), sign-in (email code + Google), roles, guest bookings joining accounts, migrations and their tests, and the dashboard settings. Use before changing the database, auth or storage.
+description: Supabase in Vidhilikhit - project details, the schema and row-level security (profiles, admin emails, bookings, saved kundlis), sign-in (email code + Google), roles, guest bookings joining accounts, migrations and their tests, and the dashboard settings. Use before changing the database, auth or storage.
 ---
 
 # Supabase
@@ -31,28 +31,29 @@ Row-level security is on for every table. Signed-out visitors (`anon`) get no ac
 | Table | Holds | Signed-in person | Admins |
 |---|---|---|---|
 | `profiles` | One per account: email, name, phone, locale, own birth details, gender, `welcomed_at` | Reads and edits **own** row; only `full_name`, `phone`, `locale`, `birth_details` and `gender` can change | Read all |
-| `admin_emails` | Emails allowed into the dashboard; `is_owner` for Siddhesh (and any other owners); `name`; `notify` (gets booking emails; null = owners yes, team no) | — | **Owners only**: read, add or remove team members, change anyone's `name` / `notify`; `is_owner` changes only through `set_owner()`. Team members can neither see nor change it |
-| `availability` | One row (`id` is always true): weekly `hours` (checked by `valid_hours()`), `gap_minutes`, `step_minutes`, `min_notice_minutes`, `max_days_ahead`; `updated_by` stamped. Until it exists the backend uses `booking.config.ts` | — | Read and write |
-| `time_off` | Days or hours nobody can book (`all_day`, private `note`) | — | Read, add, change, remove |
-| `site_content` | The content store: per document `key` (only `site`, `services`, `services:<lang>`, `pages`, `layout:<page>`: the `site_content_known_keys` check) its changes from the seed files as `draft` and `published`, `has_changes` (generated), `updated_by`, `published_at` | — | Read; save drafts (only `key` and `draft` can be written; `published` changes only through `publish_content()`). `site` (business details) and `services` (prices, lengths, order, shown) are written by owners only; the team writes the rest |
-| `content_publishes` | Each publish: when, by whom, which keys | — | Read |
-| `team_notes` | Private notes about a client (`client_email`) or one booking (`booking_id`) | — | Read, add, change, delete |
+| `admin_emails` | Emails allowed into the dashboard; `is_owner` for Siddhesh (and any other owners); `name`; `notify` (gets booking emails; null = owners yes, team no) | - | **Owners only**: read, add or remove team members, change anyone's `name` / `notify`; `is_owner` changes only through `set_owner()`. Team members can neither see nor change it |
+| `availability` | One row (`id` is always true): weekly `hours` (checked by `valid_hours()`), `gap_minutes`, `step_minutes`, `min_notice_minutes`, `max_days_ahead`; `updated_by` stamped. Until it exists the backend uses `booking.config.ts` | - | Read and write |
+| `time_off` | Days or hours nobody can book (`all_day`, private `note`) | - | Read, add, change, remove |
+| `site_content` | The content store: per document `key` (only `site`, `services`, `services:<lang>`, `pages`, `layout:<page>`: the `site_content_known_keys` check) its changes from the seed files as `draft` and `published`, `has_changes` (generated), `updated_by`, `published_at` | - | Read; save drafts (only `key` and `draft` can be written; `published` changes only through `publish_content()`). `site` (business details) and `services` (prices, lengths, order, shown) are written by owners only; the team writes the rest |
+| `content_publishes` | Each publish: when, by whom, which keys | - | Read |
+| `team_notes` | Private notes about a client (`client_email`) or one booking (`booking_id`) | - | Read, add, change, delete |
 | `session_notes` | One per booking: what Siddhesh shares with the client (`body`), `shared_at` (when the backend emailed them) | Reads notes on **own** bookings | Read, write |
-| `reviews` | Client reviews: name, text, `lang`, `service_slug`, `place`, `highlight` (must be words of the text), `status` pending / approved / hidden, `source` client / added / imported, private `email`, `booking_id` (reference matched), `position`, `approved_at` | — (they send them through `submit_review()`) | Read, approve, hide, edit, order, delete; add only as `added` or `imported` (never as a client's) |
+| `reviews` | Client reviews: name, text, `lang`, `service_slug`, `place`, `highlight` (must be words of the text), `status` pending / approved / hidden, `source` client / added / imported, private `email`, `booking_id` (reference matched), `position`, `approved_at` | - (they send them through `submit_review()`) | Read, approve, hide, edit, order, delete; add only as `added` or `imported` (never as a client's) |
 | `email_subscribers` | Who said yes to marketing emails, by `email`: `name`, `locale`, `subscribed` (true; false: said no, never emailed again; null: never asked, emailed only because an owner chose them for a tag or chosen-clients campaign), `changed_by` (booking / account / team / link), `changed_at`, and `token` (the unsubscribe link's secret) | Their own through `my_marketing()` / `set_my_marketing()` | **Owners** read (not `token`); change through `set_subscription()`; team members none |
-| `email_campaigns` | Marketing emails: `kind`, `subject`, `body` (the notes editor's marks), `audience` (`all` / `loyal`: those who said yes; `chosen` with `chosen` emails / `tag` with `tag_id`, null once the tag is removed: everyone in them but those who said no), `status` draft → scheduled → sending → sent / cancelled, `send_at`, counts (`recipients`, `sent`, `failed`, `unsubscribed`) | — | **Owners** read; write `kind`, `subject`, `body`, `audience`, `chosen` while a draft; delete drafts and stopped ones. Status and counts: backend only |
-| `client_loyalty` | Owners' choices about Loyal by `email`: `loyal` true or false (otherwise 10 sessions held decide, `src/lib/clients/loyalty.ts`) | — | Read (the team too); owners change it through `set_loyalty(email, loyal)` (null: back to the count) |
-| `client_tags` / `client_tag_members` | Tags owners make (`name`, unique ignoring capitals) and who has each (`tag_id`, `email`; removing a tag removes them) | — | Read (the team too); owners add, rename, remove, tag and untag |
-| `email_campaign_sends` | One row per recipient of a campaign (`queued` → `sending` → `sent` / `failed`, or `skipped` when they unsubscribed first), kept, with `name`, `locale` and `picked` (what made their copy theirs; `20261107110000_campaign_recipients.sql`) | — | **Owners** read |
+| `email_campaigns` | Marketing emails: `kind`, `subject`, `body` (the notes editor's marks), `audience` (`all` / `loyal`: those who said yes; `chosen` with `chosen` emails / `tag` with `tag_id`, null once the tag is removed: everyone in them but those who said no), `status` draft → scheduled → sending → sent / cancelled, `send_at`, counts (`recipients`, `sent`, `failed`, `unsubscribed`) | - | **Owners** read; write `kind`, `subject`, `body`, `audience`, `chosen` while a draft; delete drafts and stopped ones. Status and counts: backend only |
+| `client_loyalty` | Owners' choices about Loyal by `email`: `loyal` true or false (otherwise 10 sessions held decide, `src/lib/clients/loyalty.ts`) | - | Read (the team too); owners change it through `set_loyalty(email, loyal)` (null: back to the count; synced with `client_badge_overrides` `loyal`) |
+| `client_badge_overrides` | Owners' manual grants/removals (`granted` true or false) for `regular`, `loyal`, `premium`, `longterm` by `email` (`20261115090000_badge_overrides.sql`) | Own rows through `my_badge_overrides()` | Read (the team too); owners change through `set_client_badge(email, kind, granted)` (null: back to the rule) |
+| `client_tags` / `client_tag_members` | Tags owners make (`name`, unique ignoring capitals) and who has each (`tag_id`, `email`; removing a tag removes them) | - | Read (the team too); owners add, rename, remove, tag and untag |
+| `email_campaign_sends` | One row per recipient of a campaign (`queued` → `sending` → `sent` / `failed`, or `skipped` when they unsubscribed first), kept, with `name`, `locale` and `picked` (what made their copy theirs; `20261107110000_campaign_recipients.sql`) | - | **Owners** read |
 | `bookings` | Bookings, written only by the backend (secret key). **`amount_paise` isn't readable from the website** (column grants: every other column is granted to `authenticated`, so a column added later must be granted too, and `select *` is refused); owners and the booking's client read amounts through `booking_amounts(ids)`. `gap_minutes` / `busy_until` (end + gap), `confirm_by`, `calendar_event_id`, `reminded_for` (the session time last reminded), `review_asked_at`, `made_by` (the admin who made it in the dashboard), `paid_by` (`online`, `outside` = paid to Siddhesh directly, `free`). Confirmed sessions can't overlap (exclusion constraint); requests may | Reads **own** | Read all |
 | `payments` | One gateway order per booking (`provider`, default `razorpay`, with its `provider_order_id` / `provider_payment_id`, unique within a gateway): `authorized` (held) → `captured` (charged) / `refunded`, `refunded_paise`; `failed` with `failure_reason` (Razorpay's words) and `failed_at` for the last failed attempt (kept when a later one succeeds) | Reads payments of own bookings | **Owners** read all; team members none |
 | `refunds` | Each refund (or a released hold: reason `released`; `owner_refund` / `owner_cancelled` from the dashboard) and its status | Reads refunds of own payments | **Owners** read all; team members none |
-| `push_subscriptions` | Each device that turned the app's notifications on: `user_id`, `email` (the team's are found by it), `endpoint`, `p256dh`, `auth`, `locale` (docs/app/SKILL.md) | — | — (backend only; nobody on the website, owners included) |
-| `google_connection` | One row: the Google account whose calendar takes bookings; refresh token encrypted by the backend | — | — (backend only) |
+| `push_subscriptions` | Each device that turned the app's notifications on: `user_id`, `email` (the team's are found by it), `endpoint`, `p256dh`, `auth`, `locale` (docs/app/SKILL.md) | - | - (backend only; nobody on the website, owners included) |
+| `google_connection` | One row: the Google account whose calendar takes bookings; refresh token encrypted by the backend | - | - (backend only) |
 | `offers` | Sales and codes (`20261107090000_offers.sql`): discount, consultations, audience, window, limits, banner, paused, archived. `check_offer_limits()` holds the limits as bookings are made; bookings keep `list_price_paise`, `offer_id`, `offer_label`, `offer_discount_paise`, `gateway_discount_paise`, `gateway_offer`, and the details `offer_details` / `gateway_offer_details` (JSON, `20261107100000_offer_details.sql`; money columns and details through `booking_amounts()`, owners and the booking's client), payments `order_paise`, `gateway_offer`, `gateway_offer_details` | Owners | Owners (archive once used; delete only unused) |
-| `payment_settings` | One row: the gateway new orders use (`provider`: razorpay / cashfree), `changed_by` (the owner's email), `changed_at`. No row: the `PAYMENT_PROVIDER` secret decides | — | — (backend only; owners change it in Settings through the backend) |
+| `payment_settings` | One row: the gateway new orders use (`provider`: razorpay / cashfree), `changed_by` (the owner's email), `changed_at`. No row: the `PAYMENT_PROVIDER` secret decides | - | - (backend only; owners change it in Settings through the backend) |
 | `booking_events` | Each booking's history (notes here are client-visible) | Reads history of own bookings | Read all |
-| `saved_kundlis` | Charts a person keeps (max 100) | Full control of **own** (only `label` can be edited) | — (private) |
+| `saved_kundlis` | Charts a person keeps (max 100) | Full control of **own** (only `label` can be edited) | - (private) |
 
 **"Only these columns can change" is a column grant, so never upsert those tables from the browser.** PostgREST's upsert (`.upsert()`) writes every column it's given, the key too, and Postgres checks that before running it, so it's refused ("permission denied", 42501) even for a new row. Update the allowed columns, and insert when nothing was updated (`saveDraft` in `content-data.ts`, `saveSessionNote` in `notes-data.ts`; the database tests check the upsert stays refused).
 
@@ -68,7 +69,7 @@ Functions:
 - `published_content()`: every document's published changes; callable by anyone (it's the public website's content; the build calls it with the publishable key).
 - Backend only: `publish_content(p_by)` copies every changed draft to `published` in one step, logs it and returns the time and keys (with nothing new it still logs, as a rebuild).
 - `team()`: the team for the dashboard (owners first) with names, booking emails and `last_sign_in_at` from `auth.users`; empty for anyone who isn't an owner. `my_verified_email()`: the signed-in person's proven email.
-- `claim_welcome()`: marks the person's profile as welcomed and returns its email, name, language and gender — once, and only after the email is proven. `release_welcome()` gives a claim from the last 10 minutes back (when the email couldn't be sent).
+- `claim_welcome()`: marks the person's profile as welcomed and returns its email, name, language and gender - once, and only after the email is proven. `release_welcome()` gives a claim from the last 10 minutes back (when the email couldn't be sent).
 
 - Backend only (`service_role`): `claim_reminders(before, min_ahead)` and `claim_review_requests(after, within, quiet)` mark and return the bookings due each email (`docs/booking-payments/SKILL.md`); `move_booking(id, from[], to, kind, note, patch)` moves a booking and records it in `booking_events` in one step (nothing if it already moved; `p_patch` may also set a new `starts_at` / `ends_at`; it refuses to confirm onto another confirmed session); `expire_stale_holds()`; `complete_past_bookings()`.
 
@@ -110,6 +111,14 @@ The bookings migration enables `pg_cron` and `pg_net` and schedules **`booking-s
 
 `20261108090000_combos.sql`: `bookings.combo` (a combo booking's `{ consultations, form }` as it was when booked; the answers are in `details.answers`), readable like the booking's other details (team and the booking's client too); `offers.applies_to` (`all` / `singles` / `combos`, used when no consultations are picked; owners write it). The combos themselves live in the `services` content document (`docs/catalogs/SKILL.md` → Combos). Tests: `supabase/tests/combos.test.ts`.
 
+### Extra questions
+
+`20261112090000_booking_questions.sql`: `bookings.questions` (a single consultation's extra questions as they were when booked, a form list; the answers are in `details.answers`), readable like the booking's other details (the team and the booking's client). The questions themselves live in the `services` content document (`docs/catalogs/SKILL.md` → Extra questions). Tests: `supabase/tests/booking-questions.test.ts`.
+
+### Subscriptions
+
+`20261112100000_subscriptions.sql`: `subscription_plans` (owners only), `client_subscriptions` (by email, with a plan snapshot; the team and the client read them, the amount owners-only via `subscription_amounts()`), `subscription_events` (the team's changes), `bookings.subscription_id`/`subscription_line`/`plan_label` and `paid_by += 'subscription'`. The `check_subscription_credit()` trigger holds a credit per booking (locking the subscription). Functions for reading credits, the team's changes, the dashboard list and the sweep's expiry notices (`docs/subscriptions/SKILL.md`). Tests: `supabase/tests/subscriptions.test.ts`.
+
 ### Calendar
 
 `20261109090000_calendar.sql`: `calendar_settings` (one row, backend only: "Also invite", other calendars read for busy times, Google's sync token and when it last read); `bookings.request_event_id` (a request's grey Google event, backend only) and `bookings.calendar_flag` (a session moved or deleted in Google Calendar, readable by the team); `dashboard_calendar(p_from, p_to)` (the Calendar page: at most 62 days, the Bookings page's rows left out, amounts for owners only); and live updates: triggers on `bookings` and `time_off` call `realtime.send()` with only the id and status on the private topic `dashboard:bookings`, which only the team may hear (a policy on `realtime.messages`). Tests: `supabase/tests/calendar.test.ts` (the test database stubs `realtime.send()` and `messages`).
@@ -121,6 +130,9 @@ Supabase's API returns at most **1,000 rows per request** (`max_rows` in `supaba
 - **The database pages, searches, filters, sorts and adds up**, and returns one page (50 rows) with its totals:
   - `dashboard_bookings(tab, query, limit, offset)`: a tab in its order, or a search through every tab, with `total` for the page numbers. `dashboard_booking_counts()` gives each tab's count.
   - `dashboard_clients(query, sort, answer, type, limit, offset)`: everyone who booked, with sessions, paid (owners), Loyal, tags and their email answer (owners), and `total`. A search looks through every booking of theirs.
+  - `dashboard_reviews(tab, query, limit, offset)`, `dashboard_review_counts()`, and `move_approved_review(id, by)` (`20261116090000_dashboard_list_pagination.sql`): admins only (`is_admin()`), ordered by position on `approved` and newest first elsewhere, with atomic cross-page reordering.
+  - `dashboard_offers(tab, query, limit, offset)`, `dashboard_offer_counts()`, and `offer_usage_for(ids)` (`20261116090000_dashboard_list_pagination.sql`): owners only, with usage totals computed per row so the Offers page never loads unbounded history.
+  - `dashboard_campaigns(status, query, limit, offset)` and `dashboard_campaign_counts()` (`20261116090000_dashboard_list_pagination.sql`): owners only, newest first with status filter and counts; list rows leave out the (possibly large) `body` and `attachments`, which `loadCampaign()` fetches when a campaign is opened.
   - `dashboard_people(…)` and `dashboard_people_emails(…)`: who can be picked for a campaign, an offer or a tag; owners only.
   - `campaign_audience_summary(…)`: the editor's counts. `campaign_sends_page(…)` and `campaign_send_counts(…)`: a campaign's recipients and their counts. `subscribers_page(…)`: subscribers.
   - `offer_usage()`, `loyal_count()` and `client_tag_sizes()`: totals.
@@ -131,10 +143,11 @@ Supabase's API returns at most **1,000 rows per request** (`max_rows` in `supaba
 - **Every dashboard function checks the caller** (`is_admin()`, or `is_owner()` where it touches emails or money) and gives the team no money or email answers, as the tables' own rules do. They are `security definer`, because a search touches columns the team can't read.
 - **Search**: `pg_trgm` trigram indexes make "contains" searches fast at any size:
   - bookings: `booking_search_text(…)`, covering name, email, reference, our offer, the gateway's offer and code, and the phone's digits;
-  - subscribers: email and name.
+  - reviews: `review_search_text(…)`, covering name, text, town, email, social handle and consultation slug;
+  - offers (name and code), campaigns (subject and kind), subscribers (email and name).
   - What's typed is matched literally (`contains_pattern()`). A phone typed with spaces or dashes matches its digits (`digits_pattern()`).
-- **Small lists** (campaigns, offers, reviews, tags) are read in full, 1,000 at a time (`readAll()` in `src/lib/dashboard/paging.ts`).
-- **Add a list?** Give it a paged function like these, never a plain `select` of a whole table. Add it to `supabase/tests/lists-at-scale.test.ts`, which seeds more than 1,000 of everything.
+- **Small lists** (client tags) are read in full (`readAll()` in `src/lib/dashboard/paging.ts`).
+- **Add a list?** Give it a paged function like these, never a plain `select` of a whole table. Test in `supabase/tests/lists-at-scale.test.ts` or `supabase/tests/dashboard-list-pagination.test.ts`.
 
 ## Sign-in (website)
 

@@ -64,6 +64,70 @@ export type BookingEmailCopy = {
   payLink: { subject: string; preview: string; badge: string; title: string; intro: string; deadline: string; after: string; button: string };
   /** The meeting link, added after confirming (the calendar wasn't connected then). */
   meetLink: { subject: string; preview: string; badge: string; title: string; intro: string; prepare: string; button: string; status: string };
+  /** A link that isn't Google Meet (Siddhesh pasted or changed it): the button ("{platform}" in `buttonOn`), and the lines said instead of Google Meet's. */
+  joinOther: { button: string; buttonOn: string; line: string; intro: string; same: string };
+  /** A booking paid with a plan's credit: the client's and the team's lines (`{plan}`). */
+  plan: {
+    fact: string;
+    value: string;
+    received: string;
+    ifNot: string;
+    owner: string;
+    back: string;
+    ownerBack: string;
+  };
+  /** A plan given to (or bought by) a client: `{plan}`, `{start}`, `{end}`, `{amount}`, `{email}`, `{count}`, `{services}`. */
+  subscription: {
+    subject: string;
+    preview: string;
+    badge: string;
+    title: string;
+    assigned: string;
+    bought: string;
+    gift: string;
+    paid: string;
+    includes: string;
+    line: string;
+    pool: string;
+    valid: string;
+    how: string;
+    renew: string;
+    note: string;
+    button: string;
+    factPlan: string;
+    factStarts: string;
+    factEnds: string;
+    factConsultations: string;
+    factGot: string;
+    gotAssigned: string;
+    gotBought: string;
+  };
+  /** A subscription's expiry emails (`{plan}`, `{date}`, `{count}`). */
+  planNotice: {
+    endingSubject: string;
+    endingPreview: string;
+    endingBadge: string;
+    endingTitle: string;
+    endingIntro: string;
+    endingLeft: string;
+    endingRenew: string;
+    nudgeSubject: string;
+    nudgePreview: string;
+    nudgeBadge: string;
+    nudgeTitle: string;
+    nudgeIntro: string;
+    nudgeHow: string;
+    endedSubject: string;
+    endedPreview: string;
+    endedBadge: string;
+    endedTitle: string;
+    endedIntro: string;
+    endedRenew: string;
+    button: string;
+    renewButton: string;
+  };
+  /** Siddhesh changed a session's meeting link. */
+  meetChanged: { subject: string; preview: string; badge: string; title: string; intro: string; prepare: string; status: string };
   /** Siddhesh refunded some or all of a payment (the booking itself stays as it is). */
   refunded: { subject: string; preview: string; badge: string; title: string; intro: string; note: string; timing: string; button: string };
   /** Siddhesh shared notes (and maybe files) from the session. */
@@ -252,6 +316,79 @@ export const BOOKING_COPY = {
       button: "Join Google Meet",
       status: "See your booking",
     },
+    joinOther: {
+      button: "Join the meeting",
+      buttonOn: "Join {platform}",
+      line: "Join with the link below at the time above, from a quiet place a few minutes early.",
+      intro: "Here is the meeting link for your consultation with Siddhesh. Join at the time above.",
+      same: "Your meeting link stays the same.",
+    },
+    plan: {
+      fact: "Paid with",
+      value: "1 credit of your {plan}",
+      received: "It's covered by your {plan}: one credit is set aside for it, so there's nothing to pay. Siddhesh will confirm by {deadline}.",
+      ifNot: "If this time doesn't suit him, he'll get in touch to agree another. If it can't go ahead, the credit goes back to your plan.",
+      owner: "It's paid with a credit of their {plan}. If you decline it or don't confirm in time, the credit goes back to them.",
+      back: "The credit is back in your {plan}, ready to use for another time.",
+      ownerBack: "The credit went back to their {plan}.",
+    },
+    subscription: {
+      subject: "Your {plan} is ready",
+      preview: "Your consultations with Siddhesh, ready to book.",
+      badge: "Your plan",
+      title: "Welcome to your {plan}, {name}",
+      assigned: "Siddhesh has set up your {plan}. Here is everything it includes.",
+      bought: "Thank you for choosing the {plan}. Here is everything it includes.",
+      gift: "It's a gift from Siddhesh: there's nothing to pay.",
+      paid: "Paid: {amount}.",
+      includes: "What's included",
+      line: "{count} × {services}",
+      pool: "{count} of any of: {services}",
+      valid: "It runs from {start} to {end}. Book your sessions for any time before it ends.",
+      how: "To book, sign in on the website with this email ({email}) and open your account: each consultation in your plan has its own Book button, with nothing to pay. A credit is used only once Siddhesh confirms the time; if he can't, or you cancel, it comes back.",
+      renew: "You can renew from 30 days before it ends; a renewed plan starts the day after this one, so nothing is lost.",
+      note: "His note: “{note}”",
+      button: "Open my plan",
+      factPlan: "Plan",
+      factStarts: "Starts",
+      factEnds: "Valid until",
+      factConsultations: "Consultations",
+      factGot: "Given",
+      gotAssigned: "{date}, by Siddhesh",
+      gotBought: "{date}, bought online",
+    },
+    planNotice: {
+      endingSubject: "Your {plan} ends on {date}",
+      endingPreview: "A little while left on your plan.",
+      endingBadge: "Ending soon",
+      endingTitle: "Your {plan} is ending, {name}",
+      endingIntro: "Your {plan} runs until {date}. There's still time to use it.",
+      endingLeft: "You have {count} session(s) left on it.",
+      endingRenew: "When it ends, you can renew it and carry on. A renewed plan starts the day after this one, so nothing is lost.",
+      nudgeSubject: "You still have sessions on your {plan}",
+      nudgePreview: "Book them before your plan ends.",
+      nudgeBadge: "A reminder",
+      nudgeTitle: "Don't miss your sessions, {name}",
+      nudgeIntro: "You have {count} session(s) left on your {plan}, and it runs until {date}.",
+      nudgeHow: "Sign in and open your account to book them - each is already covered, with nothing to pay.",
+      endedSubject: "Your {plan} has ended",
+      endedPreview: "Thank you for being with Siddhesh.",
+      endedBadge: "Plan ended",
+      endedTitle: "Your {plan} has ended, {name}",
+      endedIntro: "Your {plan} ended on {date}, so it can't be used for new bookings now.",
+      endedRenew: "If it helped, you can start again: renew your plan or choose another, and carry on with Siddhesh.",
+      button: "Open my plan",
+      renewButton: "See plans",
+    },
+    meetChanged: {
+      subject: "New meeting link: {service}, {date}",
+      preview: "Please use this new link for your session.",
+      badge: "New meeting link",
+      title: "Your meeting link has changed, {name}",
+      intro: "Siddhesh has changed the meeting link for your consultation. Please use this new one; the earlier link won't be used.",
+      prepare: "Your time stays the same. Keep your questions ready, and join a few minutes early.",
+      status: "See your booking",
+    },
     refunded: {
       subject: "Refund on its way: {service}",
       preview: "{amount} is on its way back to you.",
@@ -429,6 +566,79 @@ export const BOOKING_COPY = {
       intro: "सिद्धेश के साथ आपके परामर्श का Google Meet लिंक यह रहा। ऊपर दिए समय पर जुड़ें।",
       prepare: "अपने प्रश्न तैयार रखें, और कुछ मिनट पहले किसी शांत जगह से जुड़ें।",
       button: "Google Meet से जुड़ें",
+      status: "अपनी बुकिंग देखें",
+    },
+    joinOther: {
+      button: "मीटिंग से जुड़ें",
+      buttonOn: "{platform} से जुड़ें",
+      line: "ऊपर दिए समय पर नीचे दिए लिंक से, कुछ मिनट पहले किसी शांत जगह से जुड़ें।",
+      intro: "सिद्धेश के साथ आपके परामर्श का मीटिंग लिंक यह रहा। ऊपर दिए समय पर जुड़ें।",
+      same: "आपका मीटिंग लिंक वही रहेगा।",
+    },
+    plan: {
+      fact: "भुगतान",
+      value: "आपके {plan} का 1 क्रेडिट",
+      received: "यह आपके {plan} में शामिल है: इसके लिए एक क्रेडिट अलग रखा गया है, इसलिए कुछ भी देना नहीं है। सिद्धेश जी {deadline} तक पुष्टि करेंगे।",
+      ifNot: "अगर यह समय उनके लिए ठीक न हो, तो वे दूसरा समय तय करने के लिए संपर्क करेंगे। अगर यह नहीं हो पाया, तो क्रेडिट आपके प्लान में वापस आ जाएगा।",
+      owner: "यह उनके {plan} के एक क्रेडिट से है। अगर आप इसे अस्वीकार करें या समय पर पुष्टि न करें, तो क्रेडिट उन्हें वापस मिल जाएगा।",
+      back: "क्रेडिट आपके {plan} में वापस आ गया है, किसी और समय के लिए तैयार।",
+      ownerBack: "क्रेडिट उनके {plan} में वापस चला गया।",
+    },
+    subscription: {
+      subject: "आपका {plan} तैयार है",
+      preview: "सिद्धेश जी के साथ आपके परामर्श, बुक करने के लिए तैयार।",
+      badge: "आपका प्लान",
+      title: "आपके {plan} में स्वागत है, {name}",
+      assigned: "सिद्धेश जी ने आपका {plan} शुरू कर दिया है। इसमें क्या-क्या शामिल है, यह रहा।",
+      bought: "{plan} चुनने के लिए धन्यवाद। इसमें क्या-क्या शामिल है, यह रहा।",
+      gift: "यह सिद्धेश जी की ओर से उपहार है: कुछ भी देना नहीं है।",
+      paid: "भुगतान: {amount}।",
+      includes: "इसमें शामिल",
+      line: "{count} × {services}",
+      pool: "इनमें से कोई भी {count}: {services}",
+      valid: "यह {start} से {end} तक चलेगा। इसके खत्म होने से पहले किसी भी समय अपने सत्र बुक करें।",
+      how: "बुक करने के लिए, वेबसाइट पर इसी ईमेल ({email}) से साइन इन करें और अपना खाता खोलें: प्लान के हर परामर्श का अपना बुक बटन है, बिना किसी भुगतान के। क्रेडिट तभी लगता है जब सिद्धेश जी समय की पुष्टि करें; अगर वे न कर सकें या आप रद्द करें, तो यह वापस आ जाता है।",
+      renew: "खत्म होने से 30 दिन पहले से आप इसे नवीनीकृत कर सकते हैं; नया प्लान इसके अगले दिन से शुरू होगा, इसलिए कुछ भी नहीं खोता।",
+      note: "उनका संदेश: “{note}”",
+      button: "मेरा प्लान खोलें",
+      factPlan: "प्लान",
+      factStarts: "शुरुआत",
+      factEnds: "वैध तक",
+      factConsultations: "परामर्श",
+      factGot: "दिया गया",
+      gotAssigned: "{date}, सिद्धेश जी द्वारा",
+      gotBought: "{date}, ऑनलाइन खरीदा",
+    },
+    planNotice: {
+      endingSubject: "आपका {plan} {date} को समाप्त होगा",
+      endingPreview: "आपके प्लान में थोड़ा समय बाकी है।",
+      endingBadge: "जल्द समाप्त",
+      endingTitle: "आपका {plan} समाप्त हो रहा है, {name}",
+      endingIntro: "आपका {plan} {date} तक चलेगा। इसे इस्तेमाल करने का समय अब भी है।",
+      endingLeft: "इसमें आपके {count} सत्र बाकी हैं।",
+      endingRenew: "समाप्त होने पर आप इसे नवीनीकृत करके जारी रख सकते हैं। नया प्लान इसके अगले दिन से शुरू होगा, इसलिए कुछ नहीं खोता।",
+      nudgeSubject: "आपके {plan} में अब भी सत्र बाकी हैं",
+      nudgePreview: "प्लान समाप्त होने से पहले इन्हें बुक करें।",
+      nudgeBadge: "याद दिलाना",
+      nudgeTitle: "अपने सत्र न चूकें, {name}",
+      nudgeIntro: "आपके {plan} में {count} सत्र बाकी हैं, और यह {date} तक चलेगा।",
+      nudgeHow: "साइन इन करके अपना खाता खोलें और इन्हें बुक करें - हर एक पहले से कवर है, कुछ देना नहीं है।",
+      endedSubject: "आपका {plan} समाप्त हो गया",
+      endedPreview: "सिद्धेश जी के साथ रहने के लिए धन्यवाद।",
+      endedBadge: "प्लान समाप्त",
+      endedTitle: "आपका {plan} समाप्त हो गया, {name}",
+      endedIntro: "आपका {plan} {date} को समाप्त हो गया, इसलिए अब इससे नई बुकिंग नहीं हो सकती।",
+      endedRenew: "अगर यह उपयोगी रहा, तो फिर से शुरू करें: अपना प्लान नवीनीकृत करें या दूसरा चुनें, और सिद्धेश जी के साथ जारी रखें।",
+      button: "मेरा प्लान खोलें",
+      renewButton: "प्लान देखें",
+    },
+    meetChanged: {
+      subject: "नया मीटिंग लिंक: {service}, {date}",
+      preview: "कृपया अपने सत्र के लिए यह नया लिंक इस्तेमाल करें।",
+      badge: "नया मीटिंग लिंक",
+      title: "आपका मीटिंग लिंक बदल गया है, {name}",
+      intro: "सिद्धेश ने आपके परामर्श का मीटिंग लिंक बदल दिया है। कृपया यह नया लिंक इस्तेमाल करें; पहले वाला लिंक काम में नहीं आएगा।",
+      prepare: "आपका समय वही है। अपने प्रश्न तैयार रखें और कुछ मिनट पहले जुड़ें।",
       status: "अपनी बुकिंग देखें",
     },
     refunded: {
@@ -609,6 +819,79 @@ export const BOOKING_COPY = {
       intro: "सिद्धेश यांच्यासोबतच्या तुमच्या सल्ल्याची Google Meet लिंक ही आहे. वर दिलेल्या वेळी सामील व्हा.",
       prepare: "तुमचे प्रश्न तयार ठेवा, आणि काही मिनिटे आधी शांत ठिकाणाहून सामील व्हा.",
       button: "Google Meet वर सामील व्हा",
+      status: "तुमचे बुकिंग पाहा",
+    },
+    joinOther: {
+      button: "मीटिंगमध्ये सामील व्हा",
+      buttonOn: "{platform} वर सामील व्हा",
+      line: "वर दिलेल्या वेळी खालील लिंकने, काही मिनिटे आधी शांत ठिकाणाहून सामील व्हा.",
+      intro: "सिद्धेश यांच्यासोबतच्या तुमच्या सल्ल्याची मीटिंग लिंक ही आहे. वर दिलेल्या वेळी सामील व्हा.",
+      same: "तुमची मीटिंग लिंक तीच राहील.",
+    },
+    plan: {
+      fact: "पेमेंट",
+      value: "तुमच्या {plan} चे 1 क्रेडिट",
+      received: "हे तुमच्या {plan} मध्ये समाविष्ट आहे: यासाठी एक क्रेडिट बाजूला ठेवले आहे, त्यामुळे काहीही भरायचे नाही. सिद्धेश {deadline} पर्यंत निश्चित करतील.",
+      ifNot: "ही वेळ त्यांना जमत नसेल, तर ते दुसरी वेळ ठरवण्यासाठी संपर्क करतील. हे होऊ शकले नाही, तर क्रेडिट तुमच्या प्लानमध्ये परत येईल.",
+      owner: "हे त्यांच्या {plan} च्या एका क्रेडिटने आहे. तुम्ही नाकारल्यास किंवा वेळेत निश्चित न केल्यास, क्रेडिट त्यांना परत मिळेल.",
+      back: "क्रेडिट तुमच्या {plan} मध्ये परत आले आहे, दुसऱ्या वेळेसाठी तयार.",
+      ownerBack: "क्रेडिट त्यांच्या {plan} मध्ये परत गेले.",
+    },
+    subscription: {
+      subject: "तुमचा {plan} तयार आहे",
+      preview: "सिद्धेश यांच्यासोबत तुमचे सल्ले, बुक करण्यासाठी तयार.",
+      badge: "तुमचा प्लान",
+      title: "तुमच्या {plan} मध्ये स्वागत आहे, {name}",
+      assigned: "सिद्धेश यांनी तुमचा {plan} सुरू केला आहे. यात काय काय समाविष्ट आहे, ते हे.",
+      bought: "{plan} निवडल्याबद्दल धन्यवाद. यात काय काय समाविष्ट आहे, ते हे.",
+      gift: "ही सिद्धेश यांच्याकडून भेट आहे: काहीही भरायचे नाही.",
+      paid: "पेमेंट: {amount}.",
+      includes: "यात समाविष्ट",
+      line: "{count} × {services}",
+      pool: "यापैकी कोणतेही {count}: {services}",
+      valid: "हा {start} पासून {end} पर्यंत चालेल. तो संपण्यापूर्वी कधीही तुमची सत्रे बुक करा.",
+      how: "बुक करण्यासाठी, वेबसाइटवर याच ईमेलने ({email}) साइन इन करा आणि तुमचे खाते उघडा: प्लानमधील प्रत्येक सल्ल्याला स्वतःचे बुक बटण आहे, कोणतेही पेमेंट न करता. सिद्धेश वेळ निश्चित करतील तेव्हाच क्रेडिट वापरले जाते; ते करू शकले नाहीत किंवा तुम्ही रद्द केल्यास ते परत येते.",
+      renew: "संपण्याच्या 30 दिवस आधीपासून तुम्ही तो नूतनीकरण करू शकता; नवा प्लान याच्या दुसऱ्या दिवसापासून सुरू होईल, त्यामुळे काहीही वाया जात नाही.",
+      note: "त्यांचा संदेश: “{note}”",
+      button: "माझा प्लान उघडा",
+      factPlan: "प्लान",
+      factStarts: "सुरुवात",
+      factEnds: "वैध पर्यंत",
+      factConsultations: "सल्ले",
+      factGot: "दिला",
+      gotAssigned: "{date}, सिद्धेश यांच्याकडून",
+      gotBought: "{date}, ऑनलाइन खरेदी",
+    },
+    planNotice: {
+      endingSubject: "तुमचा {plan} {date} रोजी संपेल",
+      endingPreview: "तुमच्या प्लानमध्ये थोडा वेळ बाकी आहे.",
+      endingBadge: "लवकरच संपेल",
+      endingTitle: "तुमचा {plan} संपत आहे, {name}",
+      endingIntro: "तुमचा {plan} {date} पर्यंत चालेल. तो वापरण्यास अजून वेळ आहे.",
+      endingLeft: "यात तुमची {count} सत्रे बाकी आहेत.",
+      endingRenew: "संपल्यावर तुम्ही तो नूतनीकरण करून सुरू ठेवू शकता. नवा प्लान याच्या दुसऱ्या दिवसापासून सुरू होईल, त्यामुळे काहीही वाया जात नाही.",
+      nudgeSubject: "तुमच्या {plan} मध्ये अजून सत्रे बाकी आहेत",
+      nudgePreview: "प्लान संपण्यापूर्वी ती बुक करा.",
+      nudgeBadge: "आठवण",
+      nudgeTitle: "तुमची सत्रे चुकवू नका, {name}",
+      nudgeIntro: "तुमच्या {plan} मध्ये {count} सत्रे बाकी आहेत, आणि तो {date} पर्यंत चालेल.",
+      nudgeHow: "साइन इन करून तुमचे खाते उघडा आणि ती बुक करा - प्रत्येक आधीच कव्हर आहे, काहीही भरायचे नाही.",
+      endedSubject: "तुमचा {plan} संपला",
+      endedPreview: "सिद्धेश यांच्यासोबत राहिल्याबद्दल धन्यवाद.",
+      endedBadge: "प्लान संपला",
+      endedTitle: "तुमचा {plan} संपला, {name}",
+      endedIntro: "तुमचा {plan} {date} रोजी संपला, त्यामुळे आता त्याने नवीन बुकिंग होऊ शकत नाही.",
+      endedRenew: "उपयुक्त ठरला असेल, तर पुन्हा सुरू करा: तुमचा प्लान नूतनीकरण करा किंवा दुसरा निवडा, आणि सिद्धेश यांच्यासोबत सुरू ठेवा.",
+      button: "माझा प्लान उघडा",
+      renewButton: "प्लान पाहा",
+    },
+    meetChanged: {
+      subject: "नवी मीटिंग लिंक: {service}, {date}",
+      preview: "कृपया तुमच्या सत्रासाठी ही नवी लिंक वापरा.",
+      badge: "नवी मीटिंग लिंक",
+      title: "तुमची मीटिंग लिंक बदलली आहे, {name}",
+      intro: "सिद्धेश यांनी तुमच्या सल्ल्याची मीटिंग लिंक बदलली आहे. कृपया ही नवी लिंक वापरा; आधीची लिंक वापरली जाणार नाही.",
+      prepare: "तुमची वेळ तीच आहे. तुमचे प्रश्न तयार ठेवा आणि काही मिनिटे आधी सामील व्हा.",
       status: "तुमचे बुकिंग पाहा",
     },
     refunded: {

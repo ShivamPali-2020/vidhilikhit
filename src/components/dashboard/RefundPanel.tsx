@@ -26,7 +26,7 @@ const problemText = (error: unknown, labels: DashboardContent["booking"]["refund
 
 /**
  * Owners: money back on a booking's charged online payment, asking how much
- * (all that's left, a part, or — when cancelling — nothing), a note for the
+ * (all that's left, a part, or - when cancelling - nothing), a note for the
  * client, and whether to email them. In `cancel` mode the session is
  * cancelled too (a confirmed one still to come). The backend checks the
  * amount again against what's left after earlier refunds.

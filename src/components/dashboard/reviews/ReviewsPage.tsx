@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, CalendarCheck, Check, Copy, Download, EyeOff, Mail, MessageCircle, Pencil, Plus, RotateCw, Star, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, CalendarCheck, Check, Copy, Download, EyeOff, Mail, MessageCircle, Pencil, Plus, RotateCw, Search, Star, Trash2, X } from "lucide-react";
 import { AnimatePresence, m } from "motion/react";
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -9,7 +9,8 @@ import { NativeSelect } from "@/components/common/form/NativeSelect";
 import { fieldClass, labelClass } from "@/components/common/form/styles";
 import { EASE_OUT_SOFT } from "@/components/common/motion/presets";
 import { i18nConfig } from "@/config/i18n.config";
-import { addReviews, deleteReview, loadReviews, saveOrder, updateReview, websiteOrder, type ReviewChange } from "@/lib/dashboard/reviews-data";
+import { useDebounced } from "@/hooks/use-debounced";
+import { addReviews, deleteReview, loadReviewsPage, moveApprovedReview, updateReview, type ReviewChange, type ReviewCounts } from "@/lib/dashboard/reviews-data";
 import { fillTemplate, formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
 import type { DashboardReview, Locale, ReviewStatus } from "@/types";
@@ -18,15 +19,19 @@ import type { DashboardContent } from "../dashboard.schema";
 import { useDashboard } from "../DashboardShell";
 import { IST } from "../parts";
 import { usePublish } from "../publish/PublishProvider";
-import { Panel, Segmented } from "../ui/controls";
+import { PageHeader, Panel, Segmented } from "../ui/controls";
+import { Pager, usePaging } from "../ui/Pager";
 import { useToast } from "../ui/Toaster";
 import { SmartText } from "../writing/SmartText";
+import { RichReview } from "@/components/common/reviews/RichReview";
 
 type Labels = DashboardContent["reviews"];
-type Load = { status: "loading" } | { status: "error" } | { status: "ready"; reviews: DashboardReview[] };
+type Load =
+  | { key: string; status: "error" }
+  | { key: string; status: "ready"; rows: DashboardReview[]; total: number; counts: ReviewCounts };
 
 /** A review from the website's files (the seed), for bringing them into the dashboard. */
-export type SeedReview = { name: string; text: string; lang: Locale; service?: string; place?: string; highlight?: string; social?: DashboardReview["social"] };
+export type SeedReview = { name: string; text: string; lang: Locale; service?: string; place?: string; highlights?: string[]; social?: DashboardReview["social"] };
 
 type ReviewsPageProps = {
   services: { slug: string; name: string }[];
@@ -37,20 +42,11 @@ type ReviewsPageProps = {
 const TABS: ReviewStatus[] = ["pending", "approved", "hidden"];
 const MIN_WORDS = 10;
 
-/** The review's words with its highlight under a soft gold marker. */
-function Words({ review }: { review: Pick<DashboardReview, "text" | "highlight" | "lang"> }) {
-  const at = review.highlight ? review.text.indexOf(review.highlight) : -1;
+/** The review's words, shown exactly as the website formats them (paragraphs, bold, bullets) with the gold highlights. */
+function Words({ review }: { review: Pick<DashboardReview, "text" | "highlights" | "lang"> }) {
   return (
-    <blockquote lang={review.lang} className="whitespace-pre-line text-pretty leading-relaxed text-fg">
-      {at < 0 || !review.highlight ? (
-        review.text
-      ) : (
-        <>
-          {review.text.slice(0, at)}
-          <mark className="rounded-sm bg-transparent bg-[linear-gradient(transparent_55%,rgb(var(--c-accent)/0.4)_55%)] text-fg">{review.highlight}</mark>
-          {review.text.slice(at + review.highlight.length)}
-        </>
-      )}
+    <blockquote lang={review.lang}>
+      <RichReview text={review.text} highlights={review.highlights} className="text-fg" />
     </blockquote>
   );
 }
@@ -77,19 +73,19 @@ function EditReview({
     place: review.place ?? "",
     serviceSlug: review.serviceSlug ?? "",
     lang: review.lang,
-    highlight: review.highlight ?? "",
+    highlights: review.highlights,
   });
   const [social, setSocial] = useState<SocialDraft>(socialDraftOf(review.social));
   const [saving, setSaving] = useState(false);
-  const highlightOk = !draft.highlight || draft.text.includes(draft.highlight);
+  const highlightOk = draft.highlights.every((phrase) => draft.text.includes(phrase));
   const account = socialToSave(social);
   const valid = draft.name.trim().length > 0 && draft.text.trim().length >= MIN_WORDS && highlightOk && account !== "invalid";
 
   const useSelection = () => {
     const area = words.current;
     if (!area) return;
-    const picked = area.value.slice(area.selectionStart, area.selectionEnd).trim();
-    if (picked.length >= 2) setDraft({ ...draft, highlight: picked.slice(0, 200) });
+    const picked = area.value.slice(area.selectionStart, area.selectionEnd).trim().slice(0, 200);
+    if (picked.length >= 2 && !draft.highlights.includes(picked) && draft.highlights.length < 6) setDraft({ ...draft, highlights: [...draft.highlights, picked] });
   };
 
   const submit = async (event: FormEvent) => {
@@ -102,7 +98,7 @@ function EditReview({
       place: draft.place,
       serviceSlug: draft.serviceSlug || null,
       lang: draft.lang,
-      highlight: draft.highlight || null,
+      highlights: draft.highlights,
       social: account,
     });
     setSaving(false);
@@ -124,19 +120,31 @@ function EditReview({
           maxLength={1500}
           className={cn(fieldClass, "resize-y leading-relaxed")}
         />
+        <span className="mt-1.5 block text-xs text-muted">{e.formatHint}</span>
       </label>
       <div>
         <p className={labelClass}>{e.highlight}</p>
         <div className="mt-1.5 flex flex-wrap items-center gap-2">
-          <span className={cn("min-w-0 flex-1 truncate rounded-xl px-3 py-2 text-sm", draft.highlight ? "bg-accent/15 text-fg" : "bg-subtle text-muted")}>{draft.highlight || e.noHighlight}</span>
-          <Button variant="secondary" className="h-10 px-4" onMouseDown={(event) => event.preventDefault()} onClick={useSelection}>
+          {draft.highlights.length === 0 ? (
+            <span className="rounded-xl bg-subtle px-3 py-2 text-sm text-muted">{e.noHighlight}</span>
+          ) : (
+            draft.highlights.map((phrase, index) => (
+              <span key={`${phrase}-${index}`} className="inline-flex max-w-full items-center gap-1.5 rounded-xl bg-accent/15 py-2 pl-3 pr-2 text-sm text-fg">
+                <span className="truncate">{phrase}</span>
+                <button
+                  type="button"
+                  aria-label={e.removeHighlight}
+                  onClick={() => setDraft({ ...draft, highlights: draft.highlights.filter((_, item) => item !== index) })}
+                  className="grid size-5 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-rose-600/10 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                >
+                  <X className="size-3.5" aria-hidden />
+                </button>
+              </span>
+            ))
+          )}
+          <Button variant="secondary" className="h-10 px-4" disabled={draft.highlights.length >= 6} onMouseDown={(event) => event.preventDefault()} onClick={useSelection}>
             {e.useSelection}
           </Button>
-          {draft.highlight ? (
-            <Button variant="ghost" className="h-10 px-3" onClick={() => setDraft({ ...draft, highlight: "" })}>
-              {e.removeHighlight}
-            </Button>
-          ) : null}
         </div>
         <p className={cn("mt-1.5 text-xs", highlightOk ? "text-muted" : "text-rose-700 dark:text-rose-300")}>{highlightOk ? e.highlightHint : e.highlightMissing}</p>
       </div>
@@ -185,13 +193,14 @@ type CardProps = {
   labels: Labels;
   first: boolean;
   last: boolean;
+  canReorder: boolean;
   onChange: (change: ReviewChange, message: string) => Promise<boolean>;
   onMove: (by: -1 | 1) => void;
   onDelete: () => void;
 };
 
 /** One review: who, where, which consultation and language, how it came, the words, and what can be done with it. */
-function ReviewCard({ review, services, labels, first, last, onChange, onMove, onDelete }: CardProps) {
+function ReviewCard({ review, services, labels, first, last, canReorder, onChange, onMove, onDelete }: CardProps) {
   const c = labels.card;
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -236,7 +245,7 @@ function ReviewCard({ review, services, labels, first, last, onChange, onMove, o
           </p>
           {details ? <p className="text-sm text-muted">{details}</p> : null}
         </div>
-        {review.status === "approved" && !editing ? (
+        {canReorder && !editing ? (
           <span className="flex shrink-0">
             <button type="button" disabled={first} onClick={() => onMove(-1)} aria-label={`${c.moveUp}: ${review.name}`} className={iconButton}>
               <ArrowUp className="size-4" aria-hidden />
@@ -265,7 +274,7 @@ function ReviewCard({ review, services, labels, first, last, onChange, onMove, o
       </div>
 
       {editing ? null : (
-        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border pt-3">
+        <div className="mt-4 flex flex-col gap-2.5 border-t border-border pt-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
           <p className="min-w-0 flex-1 text-xs text-muted">
             {c.sources[review.source]} · {fillTemplate(c.received, { time: formatDateTime(review.createdAt, "en", IST) })}
             {review.email ? (
@@ -284,21 +293,21 @@ function ReviewCard({ review, services, labels, first, last, onChange, onMove, o
               </>
             ) : null}
           </p>
-          <div className="flex flex-wrap items-center gap-1">
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
             {review.status !== "approved" ? (
-              <Button className="h-9 px-4" onClick={() => onChange({ status: "approved" }, c.approved)}>
-                <Check className="size-4" aria-hidden />
+              <Button className="h-9 px-3 text-xs sm:px-4 sm:text-sm" onClick={() => onChange({ status: "approved" }, c.approved)}>
+                <Check className="size-3.5 sm:size-4" aria-hidden />
                 {review.status === "hidden" ? c.show : c.approve}
               </Button>
             ) : null}
             {review.status !== "hidden" ? (
-              <Button variant="ghost" className="h-9 px-3" onClick={() => onChange({ status: "hidden" }, c.hidden)}>
-                <EyeOff className="size-4" aria-hidden />
+              <Button variant="ghost" className="h-9 px-2.5 text-xs sm:px-3 sm:text-sm" onClick={() => onChange({ status: "hidden" }, c.hidden)}>
+                <EyeOff className="size-3.5 sm:size-4" aria-hidden />
                 {c.hide}
               </Button>
             ) : null}
-            <Button variant="ghost" className="h-9 px-3" onClick={() => setEditing(true)}>
-              <Pencil className="size-4" aria-hidden />
+            <Button variant="ghost" className="h-9 px-2.5 text-xs sm:px-3 sm:text-sm" onClick={() => setEditing(true)}>
+              <Pencil className="size-3.5 sm:size-4" aria-hidden />
               {c.edit}
             </Button>
             {review.status !== "approved" ? (
@@ -447,82 +456,105 @@ export function ReviewsPage({ services, seed }: ReviewsPageProps) {
   const r = content.reviews;
   const toast = useToast();
   const { refresh: refreshPublish, setSheetOpen } = usePublish();
-  const [load, setLoad] = useState<Load>({ status: "loading" });
+  const [load, setLoad] = useState<Load | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [tab, setTab] = useState<ReviewStatus>("pending");
+  const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
+  const pickedTab = useRef(false);
+  const search = useDebounced(query.trim());
+  const paging = usePaging("reviews");
+  const key = [tab, search, paging.page, paging.size, attempt].join("|");
 
   useEffect(() => {
     let active = true;
-    loadReviews().then(
-      (reviews) => {
+    loadReviewsPage(tab, search, paging.offset, paging.size).then(
+      (page) => {
         if (!active) return;
-        setLoad({ status: "ready", reviews });
-        if (!reviews.some((review) => review.status === "pending")) setTab("approved");
+        if (!pickedTab.current) {
+          pickedTab.current = true;
+          if (tab === "pending" && !search && paging.page === 1 && page.counts.pending === 0 && page.counts.approved > 0) {
+            setTab("approved");
+            return;
+          }
+        }
+        setLoad({ key, status: "ready", rows: page.rows, total: page.total, counts: page.counts });
       },
-      () => active && setLoad({ status: "error" }),
+      () => active && setLoad({ key, status: "error" }),
     );
     return () => {
       active = false;
     };
-  }, [attempt]);
+  }, [key, tab, search, paging.offset, paging.size, paging.page]);
+
+  const current = load?.key === key ? load : null;
+  const shown = load?.status === "ready" ? load : null;
 
   const header = (
-    <header className="flex flex-wrap items-end justify-between gap-3">
-      <div className="min-w-0">
-        <h1 className="font-display text-3xl font-semibold text-fg">{r.title}</h1>
-        <p className="mt-1 max-w-2xl text-muted">{r.text}</p>
-      </div>
-      {adding ? null : (
-        <Button onClick={() => setAdding(true)}>
-          <Plus className="size-4" aria-hidden />
-          {r.add.button}
-        </Button>
-      )}
-    </header>
+    <PageHeader
+      title={r.title}
+      text={r.text}
+      actions={
+        adding ? undefined : (
+          <Button onClick={() => setAdding(true)}>
+            <Plus className="size-4" aria-hidden />
+            {r.add.button}
+          </Button>
+        )
+      }
+    />
   );
 
-  if (load.status !== "ready") {
+  if (!shown && current?.status !== "error") {
     return (
       <div className="space-y-6">
         {header}
-        {load.status === "error" ? (
-          <div role="alert" className="rounded-3xl border border-border bg-surface p-6 text-center">
-            <p className="text-fg">{content.gate.error}</p>
-            <Button variant="secondary" className="mt-4" onClick={() => setAttempt((count) => count + 1)}>
-              <RotateCw className="size-4" aria-hidden />
-              {content.gate.retry}
-            </Button>
-          </div>
-        ) : (
-          <p role="status" className="py-16 text-center text-muted">
-            {r.loading}
-          </p>
-        )}
+        <p role="status" className="py-16 text-center text-muted">
+          {r.loading}
+        </p>
       </div>
     );
   }
 
-  const { reviews } = load;
-  const of = (status: ReviewStatus) => {
-    const list = reviews.filter((review) => review.status === status);
-    return status === "approved" ? list.sort(websiteOrder) : list;
-  };
-  const shown = of(tab);
-  const canImport = seed.length > 0 && !reviews.some((review) => review.status !== "pending");
+  if (current?.status === "error") {
+    return (
+      <div className="space-y-6">
+        {header}
+        <div role="alert" className="rounded-3xl border border-border bg-surface p-6 text-center">
+          <p className="text-fg">{content.gate.error}</p>
+          <Button variant="secondary" className="mt-4" onClick={() => setAttempt((count) => count + 1)}>
+            <RotateCw className="size-4" aria-hidden />
+            {content.gate.retry}
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
-  const replace = (next: DashboardReview) => setLoad({ status: "ready", reviews: reviews.map((review) => (review.id === next.id ? next : review)) });
+  const rows = shown?.rows ?? [];
+  const counts = shown?.counts ?? { pending: 0, approved: 0, hidden: 0 };
+  const total = shown?.total ?? 0;
+  const canImport = seed.length > 0 && counts.approved === 0 && counts.hidden === 0;
+
+  const pickTab = (next: ReviewStatus) => {
+    pickedTab.current = true;
+    setTab(next);
+    if (paging.page !== 1) paging.reset();
+  };
+
   const changed = () => {
     refreshPublish();
     refreshRequests();
   };
+  const refresh = () => setAttempt((count) => count + 1);
   const publishAction = { label: content.publish.short, run: () => setSheetOpen(true) };
 
   const change = async (review: DashboardReview, update: ReviewChange, message: string) => {
     try {
-      replace(await updateReview(review.id, update));
+      await updateReview(review.id, update);
       changed();
+      refresh();
       toast({ text: message, ...(update.status ? { action: publishAction } : {}) });
       return true;
     } catch {
@@ -532,26 +564,30 @@ export function ReviewsPage({ services, seed }: ReviewsPageProps) {
   };
 
   const move = async (index: number, by: -1 | 1) => {
-    const list = of("approved");
-    const [item] = list.splice(index, 1);
+    const item = rows[index];
     if (!item) return;
-    list.splice(index + by, 0, item);
-    const positions = new Map(list.map((review, position) => [review.id, position]));
-    setLoad({ status: "ready", reviews: reviews.map((review) => (positions.has(review.id) ? { ...review, position: positions.get(review.id) ?? null } : review)) });
+    const target = index + by;
+    if (target >= 0 && target < rows.length && shown) {
+      const next = [...rows];
+      next.splice(index, 1);
+      next.splice(target, 0, item);
+      setLoad({ ...shown, rows: next });
+    }
     try {
-      await saveOrder(list.map((review) => review.id));
+      await moveApprovedReview(item.id, by);
       changed();
+      refresh();
     } catch {
       toast({ text: content.common.error, tone: "error" });
-      setAttempt((count) => count + 1);
+      refresh();
     }
   };
 
   const remove = async (review: DashboardReview) => {
     try {
       await deleteReview(review.id);
-      setLoad({ status: "ready", reviews: reviews.filter((item) => item.id !== review.id) });
       changed();
+      refresh();
       toast({ text: r.card.deleted });
     } catch {
       toast({ text: content.common.error, tone: "error" });
@@ -560,12 +596,14 @@ export function ReviewsPage({ services, seed }: ReviewsPageProps) {
 
   const add = async (review: SeedReview) => {
     try {
-      const [created] = await addReviews([
-        { name: review.name, text: review.text, lang: review.lang, serviceSlug: review.service || null, place: review.place || null, highlight: null, source: "added", social: review.social ?? null },
+      await addReviews([
+        { name: review.name, text: review.text, lang: review.lang, serviceSlug: review.service || null, place: review.place || null, highlights: review.highlights ?? [], source: "added", social: review.social ?? null },
       ]);
-      if (created) setLoad({ status: "ready", reviews: [created, ...reviews] });
+      pickedTab.current = true;
       setTab("approved");
+      if (paging.page !== 1) paging.reset();
       changed();
+      refresh();
       toast({ text: r.add.added, action: publishAction });
       return true;
     } catch {
@@ -584,14 +622,16 @@ export function ReviewsPage({ services, seed }: ReviewsPageProps) {
           lang: review.lang,
           serviceSlug: review.service ?? null,
           place: review.place ?? null,
-          highlight: review.highlight ?? null,
+          highlights: review.highlights ?? [],
           source: "imported",
           position,
         })),
       );
-      setLoad({ status: "ready", reviews: [...created, ...reviews] });
+      pickedTab.current = true;
       setTab("approved");
+      if (paging.page !== 1) paging.reset();
       changed();
+      refresh();
       toast({ text: created.length === 1 ? r.import.doneOne : fillTemplate(r.import.done, { count: created.length }), action: publishAction });
     } catch {
       toast({ text: content.common.error, tone: "error" });
@@ -604,11 +644,11 @@ export function ReviewsPage({ services, seed }: ReviewsPageProps) {
     <div className="space-y-6">
       {header}
       <AnimatePresence>{adding ? <AddReview key="add" services={services} labels={r} onAdd={add} onClose={() => setAdding(false)} /> : null}</AnimatePresence>
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
         <div className="space-y-4">
-          <div role="tablist" aria-label={r.title} className="flex gap-1 overflow-x-auto rounded-full bg-subtle p-1 [scrollbar-width:none]">
+          <div role="tablist" aria-label={r.title} className="grid grid-cols-2 gap-1 rounded-2xl bg-subtle p-1 sm:grid-cols-3 sm:gap-0 sm:rounded-full">
             {TABS.map((status) => {
-              const count = of(status).length;
+              const count = counts[status];
               const selected = tab === status;
               return (
                 <button
@@ -616,41 +656,61 @@ export function ReviewsPage({ services, seed }: ReviewsPageProps) {
                   type="button"
                   role="tab"
                   aria-selected={selected}
-                  onClick={() => setTab(status)}
+                  onClick={() => pickTab(status)}
                   className={cn(
-                    "inline-flex h-10 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[13px] font-medium sm:gap-2 sm:px-4 sm:text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+                    "inline-flex h-10 min-w-0 items-center justify-center gap-1.5 rounded-xl px-3 text-sm font-medium transition-colors last:odd:col-span-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:rounded-full sm:last:odd:col-span-1 sm:px-4",
                     selected ? "bg-surface text-fg shadow-sm" : "text-muted hover:text-fg",
                   )}
                 >
-                  {r.tabs[status]}
-                  <span className={cn("rounded-full px-1.5 text-xs tabular-nums", status === "pending" && count > 0 ? "bg-accent text-on-accent" : "bg-bg text-muted")}>{count}</span>
+                  <span className="truncate">{r.tabs[status]}</span>
+                  <span className={cn("shrink-0 rounded-full px-1.5 text-xs tabular-nums", status === "pending" && count > 0 ? "bg-accent text-on-accent" : "bg-bg text-muted")}>{count}</span>
                 </button>
               );
             })}
           </div>
-          {shown.length === 0 ? (
-            <p className="rounded-3xl border border-dashed border-border px-5 py-10 text-center text-muted">{r.empty[tab]}</p>
+          <label className="relative block">
+            <span className="sr-only">{r.search}</span>
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                if (paging.page !== 1) paging.reset();
+              }}
+              placeholder={r.search}
+              className="h-11 w-full rounded-full border border-border bg-surface pl-10 pr-4 text-base text-fg placeholder:text-muted/70 focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent/40 sm:text-sm"
+            />
+          </label>
+          {rows.length === 0 ? (
+            <p className="rounded-3xl border border-dashed border-border px-5 py-10 text-center text-muted">
+              {search ? fillTemplate(r.noMatch, { query: search }) : r.empty[tab]}
+            </p>
           ) : (
-            <ul className="space-y-3">
-              <AnimatePresence initial={false}>
-                {shown.map((review, index) => (
-                  <ReviewCard
-                    key={review.id}
-                    review={review}
-                    services={services}
-                    labels={r}
-                    first={index === 0}
-                    last={index === shown.length - 1}
-                    onChange={(update, message) => change(review, update, message)}
-                    onMove={(by) => move(index, by)}
-                    onDelete={() => remove(review)}
-                  />
-                ))}
-              </AnimatePresence>
-            </ul>
+            <div aria-busy={!current} className={cn("transition-opacity", !current && "opacity-60")}>
+              <ul className="space-y-3">
+                <AnimatePresence initial={false}>
+                  {rows.map((review, index) => (
+                    <ReviewCard
+                      key={review.id}
+                      review={review}
+                      services={services}
+                      labels={r}
+                      first={paging.offset + index === 0}
+                      last={paging.offset + index >= total - 1}
+                      canReorder={review.status === "approved" && !search}
+                      onChange={(update, message) => change(review, update, message)}
+                      onMove={(by) => move(index, by)}
+                      onDelete={() => remove(review)}
+                    />
+                  ))}
+                </AnimatePresence>
+              </ul>
+              <Pager page={paging.page} size={paging.size} total={total} onPage={paging.setPage} onSize={paging.setSize} className="mt-4" />
+            </div>
           )}
         </div>
-        <div className="space-y-6 lg:sticky lg:top-8">
+        <div className="space-y-6 xl:sticky xl:top-8 xl:self-start">
           {canImport ? (
             <Panel title={r.import.title} text={seed.length === 1 ? r.import.textOne : fillTemplate(r.import.text, { count: seed.length })}>
               <Button variant="secondary" disabled={importing} onClick={bringIn}>

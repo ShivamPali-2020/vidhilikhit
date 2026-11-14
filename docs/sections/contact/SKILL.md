@@ -1,11 +1,11 @@
 ---
 name: vidhilikhit-section-contact
-description: The contact section — WhatsApp, call, email and address cards from site config, plus a message composer that opens WhatsApp or email (nothing stored).
+description: The contact section - WhatsApp, call, email and address cards from site config, plus a message composer that opens WhatsApp or email (nothing stored).
 ---
 
 # Contact (`contact`)
 
-Files: `src/components/section/contact/` — `Contact.tsx` (server), `WhatsAppComposer.tsx` (client).
+Files: `src/components/section/contact/` - `Contact.tsx` (server), `WhatsAppComposer.tsx` (client).
 
 ## Content
 
@@ -15,4 +15,4 @@ Files: `src/components/section/contact/` — `Contact.tsx` (server), `WhatsAppCo
 
 ## Behaviour
 
-The composer builds a WhatsApp (or `mailto:`) message in the visitor's own app — the website stores nothing. A stored contact form arrives with Supabase in Phase 3.
+The composer builds a WhatsApp (or `mailto:`) message in the visitor's own app - the website stores nothing. A stored contact form arrives with Supabase in Phase 3.

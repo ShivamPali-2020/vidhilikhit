@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Consultations & Prices",
-    "description": "Nine one-to-one Vedic astrology consultations with Siddhesh — birth chart, career, love, matching, gemstones, prasna, business and Vastu — with prices in ₹.",
+    "description": "Nine one-to-one Vedic astrology consultations with Siddhesh - birth chart, career, love, matching, gemstones, prasna, business and Vastu - with prices in ₹.",
     "breadcrumb": "Consultations"
   },
   "sections": {
@@ -62,11 +62,11 @@
         },
         {
           "question": "Does the price include remedies?",
-          "answer": "The price covers the consultation. If a remedy such as a gemstone or yantra is suggested, you are free to buy it from any trusted source — Siddhesh will tell you what to look for."
+          "answer": "The price covers the consultation. If a remedy such as a gemstone or yantra is suggested, you are free to buy it from any trusted source - Siddhesh will tell you what to look for."
         },
         {
           "question": "Which consultation should I choose?",
-          "answer": "If you want a full picture of your life, choose the Complete Birth Chart Reading. For one specific matter, choose the consultation for that area — or Prasna Analysis for a single question. Unsure? Message Siddhesh on WhatsApp."
+          "answer": "If you want a full picture of your life, choose the Complete Birth Chart Reading. For one specific matter, choose the consultation for that area - or Prasna Analysis for a single question. Unsure? Message Siddhesh on WhatsApp."
         }
       ],
       "cta": {
@@ -77,7 +77,7 @@
     "ask": {
       "eyebrow": "Ask the stars",
       "title": "Your question deserves a clear answer",
-      "subtitle": "Book a one-to-one consultation, or send Siddhesh a message on WhatsApp — in English, हिंदी or मराठी.",
+      "subtitle": "Book a one-to-one consultation, or send Siddhesh a message on WhatsApp - in English, हिंदी or मराठी.",
       "primaryCta": {
         "label": "Book a consultation",
         "href": "/services/"

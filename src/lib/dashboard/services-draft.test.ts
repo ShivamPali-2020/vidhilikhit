@@ -31,6 +31,16 @@ describe("consultation drafts", () => {
     expect(servicesDoc(list)).toEqual({ items: { "complete-birth-chart-readings": { featured: false } } });
   });
 
+  it("save a single consultation's extra questions, and drop them once they're removed", () => {
+    const questions = [{ id: "goal", type: "text" as const, label: { en: "Your main goal" }, required: true }];
+    const list = servicesFrom({}).map((service) => (service.slug === "career-consultation" ? { ...service, questions } : service));
+    const doc = servicesDoc(list);
+    expect(doc).toEqual({ items: { "career-consultation": { questions } } });
+    expect(servicesFrom(doc).find((service) => service.slug === "career-consultation")?.questions).toEqual(questions);
+    const removed = servicesFrom(doc).map((service) => (service.slug === "career-consultation" ? { ...service, questions: [] } : service));
+    expect(servicesDoc(removed)).toEqual({});
+  });
+
   it("save words as the smallest change", () => {
     const catalog = textsFrom("en", {});
     const edited = { ...catalog, items: { ...catalog.items, "match-making": { ...catalog.items["match-making"]!, name: "Kundli Milan" } } };
@@ -39,7 +49,7 @@ describe("consultation drafts", () => {
 
   it.each([
     ["Numerology Reading", "numerology-reading"],
-    ["  Lal Kitab — Remedies! ", "lal-kitab-remedies"],
+    ["  Lal Kitab - Remedies! ", "lal-kitab-remedies"],
     ["Vāstu  Śāstra", "vastu-sastra"],
     ["अंक ज्योतिष", ""],
   ])("makes web addresses from names: %s", (name, slug) => {

@@ -1,6 +1,6 @@
 ---
 name: vidhilikhit-app
-description: The installable app (PWA) and its notifications — the manifest and icons, the "Get the app" button and its install steps, the service worker, web push (VAPID keys, encryption, who gets which notification), the push_subscriptions table and routes, and how to set it up per environment. Use before changing the app, its install button or any notification.
+description: The installable app (PWA) and its notifications - the manifest and icons, the "Get the app" button and its install steps, the service worker, web push (VAPID keys, encryption, who gets which notification), the push_subscriptions table and routes, and how to set it up per environment. Use before changing the app, its install button or any notification.
 ---
 
 # The app and its notifications

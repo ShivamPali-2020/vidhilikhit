@@ -17,8 +17,8 @@ const blank = <Person extends string>(people: readonly Person[]) =>
  * A tool form's drafts, remembered on this device so the visitor can come
  * back and edit them. The visitor's own edits are saved as they type;
  * details from a shared link are only shown (`show`), never saved over
- * theirs. `restore` refills the form from what was saved — call it after
- * mount, when there is no shared link — and `clear` forgets everything.
+ * theirs. `restore` refills the form from what was saved - call it after
+ * mount, when there is no shared link - and `clear` forgets everything.
  */
 export function useSavedDrafts<Person extends string>(key: string, people: readonly Person[]) {
   const [drafts, setDrafts] = useState(() => blank(people));

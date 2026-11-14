@@ -8,7 +8,7 @@ export const fieldClass =
   "aria-[invalid=true]:border-red-600 dark:aria-[invalid=true]:border-red-400";
 
 /** Label above a field. */
-export const labelClass = "text-sm font-medium text-fg";
+export const labelClass = "block text-sm font-medium text-fg";
 
 /** Small help or error line under a field. */
 export const hintClass = "mt-1.5 text-xs text-muted";

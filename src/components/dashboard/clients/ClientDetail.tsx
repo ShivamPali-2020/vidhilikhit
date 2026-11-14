@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, CalendarPlus, ChevronRight, PencilLine, RotateCw, UserRound } from "lucide-react";
+import { CalendarPlus, ChevronRight, PencilLine, RotateCw, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useEffectEvent, useState } from "react";
 import { Button, buttonClasses } from "@/components/common/Button";
@@ -12,9 +12,10 @@ import type { BirthDetails, ClientSummary, DashboardBooking, DashboardReview } f
 import { useDashboard } from "../DashboardShell";
 import { TeamNotes } from "../notes/TeamNotes";
 import { amountLabel, ContactLinks, dotted, IST, StatusPill } from "../parts";
-import { Panel } from "../ui/controls";
+import { BackLink, Panel } from "../ui/controls";
 import { ClientMarketing } from "./ClientMarketing";
 import { ClientTypes } from "./ClientTypes";
+import { ClientPlans } from "../plans/ClientPlans";
 import { EditClient } from "./EditClient";
 
 type Load =
@@ -85,12 +86,7 @@ export function ClientDetail({ serviceNames }: { serviceNames: Record<string, st
     setAttempt((count) => count + 1);
   };
 
-  const back = (
-    <Link href="/dashboard/clients/" className="inline-flex items-center gap-1.5 text-sm font-medium text-muted transition-colors hover:text-fg">
-      <ArrowLeft className="size-4" aria-hidden />
-      {c.back}
-    </Link>
-  );
+  const back = <BackLink href="/dashboard/clients/" label={c.back} />;
 
   if (load.status !== "ready") {
     return (
@@ -164,9 +160,9 @@ export function ClientDetail({ serviceNames }: { serviceNames: Record<string, st
           ) : null}
         </div>
         {editing ? <EditClient key={summary.email} client={summary} onSaved={saved} onClose={() => setEditing(false)} /> : null}
-        <dl className={cn("mt-5 grid gap-3", stats.length === 3 ? "grid-cols-3" : "grid-cols-2")}>
+        <dl className={cn("mt-5 grid gap-3", stats.length === 3 ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-2")}>
           {stats.map((stat) => (
-            <div key={stat.label} className="rounded-2xl bg-subtle/70 p-3 sm:p-4">
+            <div key={stat.label} className={cn("rounded-2xl bg-subtle/70 p-3 sm:p-4", stats.length === 3 && "last:odd:col-span-2 sm:last:odd:col-span-1")}>
               <dt className="text-xs font-medium text-muted">{stat.label}</dt>
               <dd className="mt-1 font-display text-xl font-semibold tabular-nums text-fg sm:text-2xl">{stat.value}</dd>
             </div>
@@ -174,7 +170,7 @@ export function ClientDetail({ serviceNames }: { serviceNames: Record<string, st
         </dl>
       </section>
 
-      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
         <div className="space-y-5">
           <Panel title={c.bookings}>
             <ul className="-my-1 divide-y divide-border">
@@ -202,10 +198,6 @@ export function ClientDetail({ serviceNames }: { serviceNames: Record<string, st
               <p className="text-sm text-fg">{birthLine(birth)}</p>
             </Panel>
           ) : null}
-        </div>
-        <div className="space-y-5">
-          <ClientTypes key={`types-${summary.email}`} email={summary.email} name={summary.name} sessions={summary.sessions} />
-          {isOwner ? <ClientMarketing key={summary.email} email={summary.email} name={summary.name} /> : null}
           <TeamNotes clientEmail={summary.email} references={references} />
           <Panel title={c.reviews}>
             {reviews.length === 0 ? (
@@ -223,6 +215,11 @@ export function ClientDetail({ serviceNames }: { serviceNames: Record<string, st
               </ul>
             )}
           </Panel>
+        </div>
+        <div className="space-y-5 xl:sticky xl:top-8 xl:self-start">
+          <ClientTypes key={`types-${summary.email}`} email={summary.email} name={summary.name} sessions={summary.sessions} />
+          <ClientPlans key={`plans-${summary.email}`} email={summary.email} />
+          {isOwner ? <ClientMarketing key={summary.email} email={summary.email} name={summary.name} /> : null}
         </div>
       </div>
     </div>

@@ -1,6 +1,6 @@
 ---
 name: vidhilikhit-section-legal
-description: The legal section for policy pages — last-updated date, sticky contents list and numbered sections.
+description: The legal section for policy pages - last-updated date, sticky contents list and numbered sections.
 ---
 
 # Legal (`legal`)

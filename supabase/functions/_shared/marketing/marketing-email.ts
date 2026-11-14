@@ -82,7 +82,7 @@ export const campaignBody = (body: string): { html: string; text: string } => {
       if (block.type === "paragraph" || block.type === "callout") return block.lines.map(plain).join("\n");
       if (block.type === "image") return block.alt ? `[${block.alt}]` : "";
       if (block.type === "button") return `${block.label}: ${block.href}`;
-      if (block.type === "divider") return "—";
+      if (block.type === "divider") return "-";
       return block.items.map((item, index) => `${block.type === "bullets" ? "•" : `${(block.type === "numbers" ? block.start : 1) + index}.`} ${plain(item)}`).join("\n");
     })
     .filter(Boolean)
@@ -173,6 +173,6 @@ export const campaignEmail = ({ subject, body, kind, files = [], name, locale, u
 </body>
 </html>`;
 
-  const text = [...(test ? [TEST_BANNER, ""] : []), content.text, ...(attached ? ["", attached] : []), "", "—", chosen ? copy.chosenReason : copy.reason, `${copy.unsubscribe}: ${unsubscribeUrl}`, copy.address].join("\n");
+  const text = [...(test ? [TEST_BANNER, ""] : []), content.text, ...(attached ? ["", attached] : []), "", "-", chosen ? copy.chosenReason : copy.reason, `${copy.unsubscribe}: ${unsubscribeUrl}`, copy.address].join("\n");
   return { subject: finalSubject, html, text };
 };

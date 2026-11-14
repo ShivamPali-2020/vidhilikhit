@@ -1,6 +1,6 @@
 ---
 name: vidhilikhit-config-and-content
-description: How Vidhilikhit's config-driven setup works — src/config files, feature flags, navigation, page section lists, and the per-language content JSON files with their validation. Use when changing text, adding a page, turning on a feature, or editing navigation.
+description: How Vidhilikhit's config-driven setup works - src/config files, feature flags, navigation, page section lists, and the per-language content JSON files with their validation. Use when changing text, adding a page, turning on a feature, or editing navigation.
 ---
 
 # Config and content
@@ -17,7 +17,7 @@ Everything a non-developer might want to change lives in data, not in components
 | `navigation.config.ts` | Header links (`"tools"` marks where "Free tools ▾" sits), the free `tools` (desktop panel and the menu sheet's tiles), the sheet's "More" links, phones' tab bar (shown once 3+ items are live; "Menu" is added after them), header CTA, footer columns and trust badges (hrefs are language-free) |
 | `services.config.ts` / `remedies.config.ts` | Consultation prices, lengths, life areas and what the booking form asks for (`asks`: birth / couple / property / question), the seed the dashboard's Consultations page edits; `serviceIcons`, `bookingAsks`; remedy → consultation links (see `docs/catalogs/SKILL.md`) |
 | `booking.config.ts` | Booking rules: opening hours per weekday (IST), gap, start-time step, notice, days ahead (the starting values: the dashboard's Availability page replaces them once saved), hold, capture window, confirm deadline, refund policy numbers, and `availabilityChoices` (what the dashboard offers) (`docs/booking-payments/SKILL.md`). The backend reads it too |
-| `astro.config.ts` | Astrology engine settings: node type, dasha year, Rashifal time zone, default place (Pusad) — see `docs/astro-engine/SKILL.md` |
+| `astro.config.ts` | Astrology engine settings: node type, dasha year, Rashifal time zone, default place (Pusad) - see `docs/astro-engine/SKILL.md` |
 | `horoscope.config.ts` | Rashi URL slugs, period order, lucky-colour swatches, graha colours and numbers |
 | `theme.config.ts` | Colour tokens for light/dark (see `docs/design-system/SKILL.md`) |
 | `env.ts` | Validated public settings from `NEXT_PUBLIC_*` env vars |
@@ -28,7 +28,7 @@ All config objects use `as const satisfies <Type>` so typos fail the type check.
 ## Content files (`src/content/<lang>/`)
 
 - `ui.json`: interface labels (nav, theme, footer, accessibility). English defines the shape; a test (`src/content/content.test.ts`) fails if Hindi or Marathi miss or add a key.
-- `<page>.json`: `{ "meta": { title, fullTitle?, description, breadcrumb? }, "sections": { "<section id>": { …content } } }`. `fullTitle` replaces the whole browser/search title (no " · Vidhilikhit" suffix) — used by the home page to lead with the brand.
+- `<page>.json`: `{ "meta": { title, fullTitle?, description, breadcrumb? }, "sections": { "<section id>": { …content } } }`. `fullTitle` replaces the whole browser/search title (no " · Vidhilikhit" suffix) - used by the home page to lead with the brand.
   - `meta.description` ≤ 200 characters; `meta.breadcrumb` is the short name in breadcrumbs (defaults to `title`).
   - Files: `home`, `services-page`, `service-page` (shared part of every consultation page; `meta.title` uses `{service}`), `book` (the booking and status pages; `meta.title` uses `{service}`, words in `sections.booking`, checked by `bookingSchema`), `about`, `remedies-page`, `reviews-page`, `contact`, `privacy`, `terms`, `refund`, `disclaimer`, `kundli`, `kundli-matching`, `manglik`, `panchang`, `horoscope`, `horoscope-rashi` (shared words of the 48 Rashifal pages; `{rashi}`, `{western}`).
 - `astro.json`: names of grahas, rashis, nakshatras, tithis, yogas, karanas, months, kootas, house themes… (`astroNamesSchema`).
@@ -36,7 +36,7 @@ All config objects use `as const satisfies <Type>` so typos fail the type check.
 - `ui.json` → `tools` (form, results, PDF labels shared by the free tools) and `horoscope` (periods, areas, colours).
 - Catalogs (`services.json`, `remedies.json`, `../reviews.json`): see `docs/catalogs/SKILL.md`.
 - `src/content/dashboard.json`: the dashboard's words, English only (`docs/dashboard/SKILL.md`).
-  - Each section's content is validated by that section's zod schema at build time — invalid content **fails the build**.
+  - Each section's content is validated by that section's zod schema at build time - invalid content **fails the build**.
 
 These JSON files are the seed. What Siddhesh publishes from the dashboard is stored as changes over them (the content store, `public.site_content`): before every build `scripts/content.mjs` fetches the published changes into `src/generated/`, and the loaders lay them over the files (`mergePatch`, `src/lib/content/patch.ts`). That covers consultations (`services`, `services:<lang>`), business details (`site`), which pages show (`pages`) and marketing pages' section order and visibility (`layout:<page>`, the page in hyphens: `layout:kundli-matching`). **Page words, the Rashifal sentences, `ui.json` and the booking and account words are edited in these files only** (since 2026-11-05 the dashboard doesn't edit words; `getPageContent` reads the file as it is). A change to a seed file still shows wherever the dashboard hasn't changed that field.
 

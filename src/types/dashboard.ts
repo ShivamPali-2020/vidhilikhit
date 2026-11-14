@@ -65,6 +65,11 @@ export type DashboardBooking = {
   question: string;
   /** A combo: how many consultations, and the answers to its form (as it was when booked) in words. */
   combo: { consultations: number; answers: { section: string | null; label: string; value: string }[] } | null;
+  /** A single consultation's extra questions as they were when booked (null for none), and their answers in words (empty for none). */
+  questions: ComboFormItem[] | null;
+  extra: { section: string | null; label: string; value: string }[];
+  /** Paid with a credit of a client's plan (`paidBy` = subscription): which subscription, which line, and the plan's name then. */
+  plan: { subscriptionId: string; lineId: string; label: string } | null;
   /** Its event was moved or deleted in Google Calendar (the booking's page asks what to do). */
   calendarFlag?: CalendarFlag | null;
   /** Null when there's none, or for team members (only owners see payments). */
@@ -81,6 +86,8 @@ export type BookableService = {
   hidden: boolean;
   /** A combo: its own form (asked instead of `asks`). */
   comboForm?: ComboFormItem[];
+  /** A single consultation's extra questions (asked after `asks`). */
+  questions?: ComboFormItem[];
 };
 
 /** A booking's online payment. */
@@ -172,7 +179,8 @@ export type DashboardReview = {
   lang: "en" | "hi" | "mr";
   serviceSlug: string | null;
   place: string | null;
-  highlight: string | null;
+  /** Phrases copied exactly from the text, each shown under a gold marker on the website. */
+  highlights: string[];
   status: ReviewStatus;
   source: "client" | "added" | "imported";
   /** Private: only the team sees it. */
@@ -314,7 +322,7 @@ export type ClientCampaign = { send: CampaignSend; campaign: Pick<Campaign, "id"
 export type CampaignFile = { name: string; path: string; size: number; type: string };
 
 /** A tag owners put clients in (`public.client_tags`). */
-export type ClientTag = { id: string; name: string };
+export type ClientTag = { id: string; name: string; shown?: boolean; color?: import("@/lib/clients/badges").BadgeColor; label?: { en: string; hi?: string; mr?: string } | null };
 
 /**
  * The tags (with how many clients each holds), and for the clients asked

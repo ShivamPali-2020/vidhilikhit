@@ -1,4 +1,4 @@
-import { Mail, MessageCircle, Phone } from "lucide-react";
+import { Layers, Mail, MessageCircle, Phone } from "lucide-react";
 import { fillTemplate, formatLongDate, formatPaise } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
 import type { BirthDetails, BookingStatus, DashboardBooking } from "@/types";
@@ -64,33 +64,44 @@ export function ContactLinks({ booking, labels }: { booking: DashboardBooking; l
 /** "Asha Patil · 15 August 1994 · 06:45 · Pusad". */
 const birthLine = (birth: BirthDetails) => [birth.name, formatLongDate(birth.date, "en"), birth.time, birth.place.name].filter(Boolean).join(" · ");
 
-/** What the client shared for the consultation: birth details, partner, property or question. */
+type AnswerRow = { section: string | null; label: string; value: string };
+
+/** Answers to Siddhesh's own questions (a combo's form, or a single's extra questions), grouped by section. */
+function AnswerGroups({ rows }: { rows: AnswerRow[] }) {
+  const groups = rows.reduce<{ section: string | null; rows: AnswerRow[] }[]>((list, row) => {
+    const last = list.at(-1);
+    if (last && last.section === row.section) last.rows.push(row);
+    else list.push({ section: row.section, rows: [row] });
+    return list;
+  }, []);
+  return (
+    <>
+      {groups.map((group, index) => (
+        <div key={`${group.section ?? ""}-${index}`} className={group.section ? "rounded-2xl border border-border p-3" : undefined}>
+          {group.section ? <p className="mb-1.5 font-semibold text-fg">{group.section}</p> : null}
+          <dl className="space-y-1.5">
+            {group.rows.map((row, inner) => (
+              <div key={`${row.label}-${inner}`} className="grid grid-cols-[minmax(5.5rem,40%)_minmax(0,1fr)] gap-2">
+                <dt className="text-muted">{row.label}</dt>
+                <dd className="whitespace-pre-line text-fg [overflow-wrap:anywhere]">{row.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      ))}
+    </>
+  );
+}
+
+/** What the client shared for the consultation: birth details, partner, property or question, then the answers to extra questions; a combo's answers to its form. */
 export function BookingFacts({ booking, labels }: { booking: DashboardBooking; labels: DashboardContent["booking"]["details"] }) {
   // A combo: how many consultations, then its own questions, grouped by section.
   if (booking.combo) {
-    const groups = booking.combo.answers.reduce<{ section: string | null; rows: { label: string; value: string }[] }[]>((list, row) => {
-      const last = list.at(-1);
-      if (last && last.section === row.section) last.rows.push(row);
-      else list.push({ section: row.section, rows: [row] });
-      return list;
-    }, []);
     return (
       <div className="space-y-3 text-sm">
-        <p className="inline-flex items-center gap-1.5 rounded-full bg-brand-indigo px-3 py-1 text-xs font-semibold text-brand-gold">{fillTemplate(labels.combo, { count: booking.combo.consultations })}</p>
-        {groups.length === 0 ? <p className="text-muted">{labels.none}</p> : null}
-        {groups.map((group, index) => (
-          <div key={`${group.section ?? ""}-${index}`} className={group.section ? "rounded-2xl border border-border p-3" : undefined}>
-            {group.section ? <p className="mb-1.5 font-semibold text-fg">{group.section}</p> : null}
-            <dl className="space-y-1.5">
-              {group.rows.map((row, inner) => (
-                <div key={`${row.label}-${inner}`} className="grid grid-cols-[minmax(5.5rem,40%)_minmax(0,1fr)] gap-2">
-                  <dt className="text-muted">{row.label}</dt>
-                  <dd className="whitespace-pre-line text-fg [overflow-wrap:anywhere]">{row.value}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-        ))}
+        <ComboMark label={fillTemplate(labels.combo, { count: booking.combo.consultations })} />
+        {booking.combo.answers.length === 0 ? <p className="text-muted">{labels.none}</p> : null}
+        <AnswerGroups rows={booking.combo.answers} />
       </div>
     );
   }
@@ -99,16 +110,47 @@ export function BookingFacts({ booking, labels }: { booking: DashboardBooking; l
   if (booking.partner) rows.push([labels.partner, birthLine(booking.partner)]);
   if (booking.address) rows.push([labels.property, booking.address]);
   if (booking.question) rows.push([labels.question, booking.question]);
-  if (rows.length === 0) return <p className="text-sm text-muted">{labels.none}</p>;
+  if (rows.length === 0 && booking.extra.length === 0) return <p className="text-sm text-muted">{labels.none}</p>;
   return (
-    <dl className="space-y-1.5 text-sm">
-      {rows.map(([label, value]) => (
-        <div key={label} className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-2">
-          <dt className="text-muted">{label}</dt>
-          <dd className="whitespace-pre-line text-fg [overflow-wrap:anywhere]">{value}</dd>
+    <div className="space-y-3 text-sm">
+      {rows.length > 0 ? (
+        <dl className="space-y-1.5">
+          {rows.map(([label, value]) => (
+            <div key={label} className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5">
+              <dt className="text-muted">{label}</dt>
+              <dd className="whitespace-pre-line text-fg [overflow-wrap:anywhere]">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+      {booking.extra.length > 0 ? (
+        <div className="space-y-2 border-t border-border pt-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted">{labels.extra}</p>
+          <AnswerGroups rows={booking.extra} />
         </div>
-      ))}
-    </dl>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * The combo mark the dashboard uses everywhere a combo shows (lists, a
+ * booking's page, the calendar, Requests): indigo with gold, a stack icon
+ * and its label ("Combo · 3-in-1", `dashboard.json` → `common.comboMark`).
+ * `compact` for table rows and calendar blocks.
+ */
+export function ComboMark({ label, compact = false, className }: { label: string; compact?: boolean; className?: string }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex shrink-0 items-center gap-1 rounded-full bg-brand-indigo font-semibold text-brand-gold ring-1 ring-brand-gold/40",
+        compact ? "px-1.5 py-px text-[10px]" : "px-3 py-1 text-xs",
+        className,
+      )}
+    >
+      <Layers className={compact ? "size-2.5" : "size-3.5"} aria-hidden />
+      {label}
+    </span>
   );
 }
 

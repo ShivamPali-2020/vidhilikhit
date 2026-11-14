@@ -2,9 +2,9 @@
 
 ## This is NOT the Next.js you know
 
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+This version has breaking changes - APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
 
-This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+This block is written and re-added by `next dev` - verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
 
@@ -28,6 +28,7 @@ Before changing an area, read its skill in `docs/` (also linked into `.claude/sk
 | `docs/astro-engine/SKILL.md` | Kundli / milan / manglik / panchang / rashifal calculations, the free tools, birth places, PDFs |
 | `docs/booking-payments/SKILL.md` | Booking pages, payments (Cashfree; Razorpay's held payments), requests and confirming, rescheduling, Google Calendar, refunds |
 | `docs/offers/SKILL.md` | Offers and discounts: sales, codes, the pay step's price, free requests, gateways' own offers, the dashboard's Offers pages |
+| `docs/subscriptions/SKILL.md` | Subscription plans and credits: plans, assigning, booking a consultation with a credit, the dashboard's Plans pages, the client's account view, expiry emails |
 | `docs/dashboard/SKILL.md` | Siddhesh's dashboard at `/dashboard/`: bookings, clients, campaigns (email marketing), notes, availability, team, consultations, which pages and sections show, reviews, settings, publishing website content |
 | `docs/app/SKILL.md` | The installable app (manifest, "Get the app"), its service worker and notifications (web push, VAPID keys) |
 

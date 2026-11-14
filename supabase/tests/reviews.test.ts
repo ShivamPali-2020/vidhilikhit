@@ -77,21 +77,23 @@ describe("reviews", () => {
 
   it("are approved, ordered and highlighted by admins; only approved ones are public, without email", async () => {
     await t.asUser(owner);
-    await t.db.query("update public.reviews set status = 'approved', highlight = 'clarity about my career', position = 1 where text like 'The session%'");
+    await t.db.query("update public.reviews set status = 'approved', highlights = array['clarity about my career', 'The session'], position = 1 where text like 'The session%'");
     await t.db.query("update public.reviews set status = 'approved' where text like 'Siddhesh explained%'");
     const approved = await t.db.query<{ approved_at: Date | null; updated_by: string }>("select approved_at, updated_by from public.reviews where status = 'approved'");
     expect(approved.rows.every((row) => row.approved_at !== null && row.updated_by === owner)).toBe(true);
     await t.asAnon();
-    const { rows } = await t.db.query("select name, highlight, booked from public.approved_reviews()");
+    const { rows } = await t.db.query("select name, highlights, booked from public.approved_reviews()");
     expect(rows).toEqual([
-      { name: "Asha P.", highlight: "clarity about my career", booked: true },
-      { name: "Asha P.", highlight: null, booked: false },
+      { name: "Asha P.", highlights: ["clarity about my career", "The session"], booked: true },
+      { name: "Asha P.", highlights: [], booked: false },
     ]);
   });
 
-  it("keep highlights to words the client wrote", async () => {
+  it("cap a review to six highlights", async () => {
     await t.asUser(owner);
-    await expect(t.db.query("update public.reviews set highlight = 'life-changing magic' where text like 'Siddhesh explained%'")).rejects.toThrow(/check constraint/);
+    await expect(
+      t.db.query("update public.reviews set highlights = array['a', 'b', 'c', 'd', 'e', 'f', 'g'] where text like 'Siddhesh explained%'"),
+    ).rejects.toThrow(/check constraint/);
   });
 
   it("can be added by admins only as reviews sent another way, never as client submissions", async () => {

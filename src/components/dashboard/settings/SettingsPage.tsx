@@ -15,10 +15,11 @@ import { completePhone, phoneCountry, phoneDraft } from "@/lib/phone/phone";
 import { cn } from "@/lib/utils/cn";
 import type { ContentDocument, PhoneDraft } from "@/types";
 import { CalendarCard } from "../CalendarCard";
+import { GatewayHealth } from "./GatewayHealth";
 import { HowClientsBook } from "./HowClientsBook";
 import { useDashboard } from "../DashboardShell";
 import { usePublish } from "../publish/PublishProvider";
-import { Panel } from "../ui/controls";
+import { PageHeader, Panel } from "../ui/controls";
 import { SaveBar } from "../ui/SaveBar";
 import { useToast } from "../ui/Toaster";
 
@@ -101,8 +102,8 @@ function Field({ label, value, onChange, invalid, hint, ...rest }: { label: stri
 }
 
 /**
- * Settings (`/dashboard/settings/`): how clients reach Siddhesh — phone,
- * WhatsApp, email, address and social profiles — saved as
+ * Settings (`/dashboard/settings/`): how clients reach Siddhesh - phone,
+ * WhatsApp, email, address and social profiles - saved as
  * a draft and shown on the website after Publish; the Google Calendar
  * connection; and a pointer to the Team page for booking emails.
  */
@@ -135,12 +136,7 @@ export function SettingsPage() {
     };
   }, [attempt]);
 
-  const header = (
-    <header>
-      <h1 className="font-display text-3xl font-semibold text-fg">{t.title}</h1>
-      <p className="mt-1 max-w-2xl text-muted">{t.text}</p>
-    </header>
-  );
+  const header = <PageHeader title={t.title} text={t.text} />;
 
   if (load.status !== "ready" || !form) {
     return (
@@ -194,8 +190,8 @@ export function SettingsPage() {
   return (
     <div className="space-y-6">
       {header}
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-        <div className="space-y-6">
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+        <div className="min-w-0 space-y-6">
           <Panel title={t.business}>
             <div className="grid gap-5 sm:grid-cols-2">
               <div className="min-w-0">
@@ -320,12 +316,13 @@ export function SettingsPage() {
               </button>
             ) : null}
           </Panel>
+          <CalendarCard />
         </div>
 
-        <div className="space-y-6 lg:sticky lg:top-8">
+        <div className="space-y-6 xl:sticky xl:top-8 xl:self-start">
           <HowClientsBook />
-          <CalendarCard />
-          <section className="rounded-3xl border border-border bg-surface p-5">
+          <GatewayHealth />
+          <section className="rounded-3xl border border-border/85 bg-surface p-5 shadow-[0_1px_2px_rgb(var(--c-fg)/0.04)]">
             <div className="flex items-start gap-3">
               <Mail className="mt-0.5 size-5 shrink-0 text-accent-ink" aria-hidden />
               <div className="min-w-0">

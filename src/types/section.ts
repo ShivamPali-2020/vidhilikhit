@@ -32,7 +32,7 @@ import type { Locale } from "./i18n";
 
 /**
  * Every section type and the shape of its content. Add a new section here
- * first — TypeScript then requires it to be registered in `registry.ts`.
+ * first - TypeScript then requires it to be registered in `registry.ts`.
  */
 export type SectionContentMap = {
   hero: HeroContent;

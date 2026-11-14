@@ -1,11 +1,11 @@
 ---
 name: vidhilikhit-section-journey
-description: The journey (how it works) section — 3 to 6 simple step cards in a row joined by arrows, the last one picked out in indigo, with a gentle entrance and small loops.
+description: The journey (how it works) section - 3 to 6 simple step cards in a row joined by arrows, the last one picked out in indigo, with a gentle entrance and small loops.
 ---
 
 # Journey (`journey`)
 
-Files: `src/components/section/journey/` — `Journey.tsx` (server), `JourneySteps.tsx` (client, Framer Motion).
+Files: `src/components/section/journey/` - `Journey.tsx` (server), `JourneySteps.tsx` (client, Framer Motion).
 
 ## Content
 

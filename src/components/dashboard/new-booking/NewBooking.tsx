@@ -2,8 +2,7 @@
 
 import { answersFrom, ComboFields, type ComboDraft, type ComboFieldLabels } from "@/components/common/combo/ComboFields";
 import { checkAnswers } from "@/lib/combos/combo";
-import { ArrowLeft, Check, Loader2, Search, X } from "lucide-react";
-import Link from "next/link";
+import { Check, Crown, Loader2, Search, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useId, useState, type FormEvent } from "react";
 import { BirthFields, completeBirth, emptyBirth, type BirthDraft } from "@/components/common/astro/BirthFields";
@@ -17,12 +16,15 @@ import { looksLikeEmail } from "@/lib/account/auth";
 import { ApiError, api } from "@/lib/api/client";
 import { loadClientsPage } from "@/lib/dashboard/clients-data";
 import { loadLatestBooking } from "@/lib/dashboard/dashboard-data";
+import { loadClientSubscriptions } from "@/lib/dashboard/subscriptions-data";
 import { istTime } from "@/lib/dashboard/hours";
 import { fillTemplate, formatInr, formatWeekdayDateTime } from "@/lib/format";
 import { completePhone, emptyPhone, phoneDraft } from "@/lib/phone/phone";
+import { pickCredit } from "@/lib/subscriptions/credits";
 import { cn } from "@/lib/utils/cn";
 import type {
   AvailabilityDay,
+  ClientSubscription,
   BirthDetails,
   BirthJson,
   BookableService,
@@ -35,7 +37,7 @@ import type {
 } from "@/types";
 import { useDashboard } from "../DashboardShell";
 import { IST, Notice } from "../parts";
-import { ChoiceChips, Panel, Segmented } from "../ui/controls";
+import { ChoiceChips, PageHeader, Panel, Segmented } from "../ui/controls";
 import { useToast } from "../ui/Toaster";
 
 type Kind = OwnerBookingPayment["kind"];
@@ -107,7 +109,7 @@ const istDate = (instant: number) => new Date(instant + 330 * MINUTE).toISOStrin
  * (`/dashboard/booking/new/`): who (a past client from the search, or a new
  * one), which consultation (hidden ones too), when (an open time, or any
  * other time that doesn't clash), what they've shared so far (optional), and
- * how they pay — already paid to Siddhesh, free, or a payment link with a
+ * how they pay - already paid to Siddhesh, free, or a payment link with a
  * deadline. Paid or free bookings are confirmed at once; a link confirms
  * itself when paid. The backend checks it all again.
  */
@@ -145,11 +147,18 @@ export function NewBooking({ services, formLabels, comboLabels }: { services: Bo
     setProblem(null);
   };
   const service = services.find((item) => item.slug === draft.service);
+  // The picked client's active plans (for the Plan credit option); loaded when a past client is picked.
+  const [plans, setPlans] = useState<ClientSubscription[]>([]);
 
   /** A past client: their details now, and what they last shared once their latest booking comes. */
   const pick = (client: ClientSummary) => {
     setPicked(client.email);
     setQuery("");
+    setPlans([]);
+    loadClientSubscriptions(client.email).then(
+      (rows) => setPlans(rows.filter((row) => row.status === "active")),
+      () => setPlans([]),
+    );
     set({
       name: client.name,
       email: client.email,
@@ -190,6 +199,9 @@ export function NewBooking({ services, formLabels, comboLabels }: { services: Bo
       setWanted(instant);
       set({ other: true, date: istDate(Date.parse(instant)), time: istTime(instant) });
     }
+    const serviceParam = params.get("service");
+    const wantedService = serviceParam ? services.find((item) => item.slug === serviceParam) : undefined;
+    if (wantedService) set({ service: wantedService.slug, amount: String(wantedService.priceInr) });
     const email = params.get("email")?.toLowerCase();
     if (!email) return;
     loadClientsPage({ query: email }, 0, 5).then(
@@ -257,6 +269,13 @@ export function NewBooking({ services, formLabels, comboLabels }: { services: Bo
   const phoneEmpty = draft.phone.number.trim() === "";
   const phone = phoneEmpty ? "" : completePhone(draft.phone);
   const amountPaise = Math.round(Number(draft.amount) * 100);
+  // A plan credit for the chosen consultation at the chosen time (the backend picks the plan ending soonest).
+  const creditSources = plans.map((plan) => ({ id: plan.id, status: plan.status, startsAt: plan.startsAt, endsAt: plan.endsAt, lines: plan.lines }));
+  const creditPick = service && startsAt ? pickCredit(creditSources, service.slug, startsAt) : { reason: "no_plan" as const };
+  const creditPlan = "choice" in creditPick ? plans.find((plan) => plan.id === creditPick.choice.subscriptionId) ?? null : null;
+  const creditLeft = creditPlan ? creditPlan.lines.filter((line) => service && line.services.includes(service.slug)).reduce((sum, line) => sum + line.left, 0) : 0;
+  // Offer Plan credit when the client has any active plan covering the chosen consultation (with a credit left, ignoring the time).
+  const hasCredit = Boolean(service) && plans.some((plan) => plan.lines.some((line) => service && line.services.includes(service.slug) && line.left > 0));
   const deadline = start && now ? Math.min(now + Number(draft.hours) * 60 * MINUTE, start - 60 * MINUTE) : 0;
   const deadlineOk = deadline >= now + 10 * MINUTE;
   const capped = start > 0 && deadline === start - 60 * MINUTE;
@@ -266,7 +285,8 @@ export function NewBooking({ services, formLabels, comboLabels }: { services: Bo
   if (phone === null) missing.push(t.missing.phone);
   if (!service) missing.push(t.missing.service);
   if (!startsAt || Number.isNaN(start)) missing.push(t.missing.time);
-  if (draft.kind !== "free" && !(amountPaise >= 100)) missing.push(t.missing.amount);
+  if (draft.kind !== "free" && draft.kind !== "subscription" && !(amountPaise >= 100)) missing.push(t.missing.amount);
+  if (draft.kind === "subscription" && !creditPlan) missing.push(t.payment.subscriptionText);
   if (draft.kind === "link" && start && !deadlineOk) missing.push(t.missing.payBy);
 
   const detailsOf = (): BookingDetailsInput => {
@@ -275,11 +295,13 @@ export function NewBooking({ services, formLabels, comboLabels }: { services: Bo
     const birth = completeBirth(draft.birth);
     const partner = completeBirth(draft.partner);
     const question = draft.question.trim();
+    const extra = service.questions ? checkAnswers(service.questions, answersFrom(answers), { requireAll: false }).answers : {};
     return {
       ...((service.asks === "birth" || service.asks === "couple") && birth ? { birth: birthJson(birth) } : {}),
       ...(service.asks === "couple" && partner ? { partner: birthJson(partner) } : {}),
       ...(service.asks === "property" && draft.address.trim() ? { address: draft.address.trim() } : {}),
       ...(question ? { question } : {}),
+      ...(Object.keys(extra).length > 0 ? { answers: extra } : {}),
     };
   };
 
@@ -288,7 +310,13 @@ export function NewBooking({ services, formLabels, comboLabels }: { services: Bo
     setTried(true);
     if (missing.length > 0 || !service || !startsAt) return;
     const payment: OwnerBookingPayment =
-      draft.kind === "free" ? { kind: "free" } : draft.kind === "outside" ? { kind: "outside", amountPaise } : { kind: "link", amountPaise, payBy: new Date(deadline).toISOString() };
+      draft.kind === "free"
+        ? { kind: "free" }
+        : draft.kind === "subscription"
+          ? { kind: "subscription" }
+          : draft.kind === "outside"
+            ? { kind: "outside", amountPaise }
+            : { kind: "link", amountPaise, payBy: new Date(deadline).toISOString() };
     setBusy(true);
     setProblem(null);
     try {
@@ -318,17 +346,12 @@ export function NewBooking({ services, formLabels, comboLabels }: { services: Bo
   const errorLine = (show: boolean, text: string) => (show ? <p className="mt-1.5 text-xs text-red-700 dark:text-red-300">{text}</p> : null);
 
   return (
-    <form onSubmit={submit} noValidate className="mx-auto max-w-3xl space-y-5">
-      <Link href="/dashboard/bookings/" className="inline-flex items-center gap-1.5 text-sm font-medium text-muted transition-colors hover:text-fg">
-        <ArrowLeft className="size-4" aria-hidden />
-        {t.back}
-      </Link>
-      <header>
-        <h1 className="font-display text-3xl font-semibold text-fg">{t.title}</h1>
-        <p className="mt-1 text-muted">{t.text}</p>
-      </header>
+    <form onSubmit={submit} noValidate className="space-y-6">
+      <PageHeader back={{ href: "/dashboard/bookings/", label: t.back }} title={t.title} text={t.text} />
 
-      <Panel title={t.client.title}>
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_21rem]">
+        <div className="min-w-0 space-y-5">
+          <Panel title={t.client.title}>
         <div className="mt-4 space-y-4">
           {picked ? (
             <p className="flex flex-wrap items-center gap-2 rounded-2xl bg-accent/10 px-4 py-3 text-sm text-fg">
@@ -338,6 +361,8 @@ export function NewBooking({ services, formLabels, comboLabels }: { services: Bo
                 type="button"
                 onClick={() => {
                   setPicked(null);
+                  setPlans([]);
+                  if (draft.kind === "subscription") set({ kind: "outside" });
                   set({ name: "", email: "", phone: emptyPhone(), birth: emptyBirth(), partner: emptyBirth(), address: "", showDetails: false });
                 }}
                 className="inline-flex items-center gap-1 text-sm font-semibold text-accent-ink hover:underline"
@@ -411,7 +436,7 @@ export function NewBooking({ services, formLabels, comboLabels }: { services: Bo
           <label htmlFor={ids.service} className={labelClass}>
             {t.service.label}
           </label>
-          <select id={ids.service} value={draft.service} onChange={(event) => chooseService(event.target.value)} aria-invalid={(tried && !service) || undefined} className={cn(fieldClass, "cursor-pointer dark:[color-scheme:dark]")}>
+          <select id={ids.service} value={draft.service} onChange={(event) => chooseService(event.target.value)} aria-invalid={(tried && !service) || undefined} className={cn(fieldClass, "cursor-pointer pr-9 dark:[color-scheme:dark]")}>
             <option value="">{t.service.choose}</option>
             {services.map((item) => (
               <option key={item.slug} value={item.slug}>
@@ -535,6 +560,12 @@ export function NewBooking({ services, formLabels, comboLabels }: { services: Bo
                   <textarea id={ids.address} value={draft.address} onChange={(event) => set({ address: event.target.value })} maxLength={500} rows={2} className={textArea} />
                 </div>
               ) : null}
+              {service.questions ? (
+                <fieldset className="min-w-0 rounded-2xl border border-border p-4">
+                  <legend className="px-1 font-display font-semibold text-fg">{t.details.extra}</legend>
+                  <ComboFields form={service.questions} value={answers} onChange={setAnswers} labels={comboLabels} locale="en" allOptional />
+                </fieldset>
+              ) : null}
               <div>
                 <label htmlFor={ids.question} className={labelClass}>
                   {service.asks === "question" ? t.details.question : t.details.note}
@@ -551,11 +582,22 @@ export function NewBooking({ services, formLabels, comboLabels }: { services: Bo
           <Segmented
             label={t.payment.label}
             value={draft.kind}
-            options={(isFeatureOn("booking") ? (["outside", "free", "link"] as const) : (["outside", "free"] as const)).map((kind) => ({ value: kind, label: t.payment.kinds[kind] }))}
+            options={[
+              ...(isFeatureOn("booking") ? (["outside", "free", "link"] as const) : (["outside", "free"] as const)),
+              ...(hasCredit ? (["subscription"] as const) : []),
+            ].map((kind) => ({ value: kind, label: t.payment.kinds[kind] }))}
             onChange={(kind) => set({ kind })}
           />
-          <p className="text-sm text-muted">{draft.kind === "outside" ? t.payment.outsideText : draft.kind === "free" ? t.payment.freeText : t.payment.linkText}</p>
-          {draft.kind !== "free" ? (
+          <p className="text-sm text-muted">
+            {draft.kind === "outside" ? t.payment.outsideText : draft.kind === "free" ? t.payment.freeText : draft.kind === "subscription" ? t.payment.subscriptionText : t.payment.linkText}
+          </p>
+          {draft.kind === "subscription" && creditPlan ? (
+            <p className="flex items-center gap-2 rounded-2xl bg-accent/10 px-4 py-2.5 text-sm font-medium text-fg">
+              <Crown className="size-4 shrink-0 text-accent-ink" aria-hidden />
+              {fillTemplate(t.payment.plan, { plan: creditPlan.plan.name.en, left: creditLeft })}
+            </p>
+          ) : null}
+          {draft.kind !== "free" && draft.kind !== "subscription" ? (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label htmlFor={ids.amount} className={labelClass}>
@@ -579,7 +621,7 @@ export function NewBooking({ services, formLabels, comboLabels }: { services: Bo
                   <label htmlFor={ids.hours} className={labelClass}>
                     {t.payment.payBy}
                   </label>
-                  <select id={ids.hours} value={draft.hours} onChange={(event) => set({ hours: event.target.value as Hours })} className={cn(fieldClass, "cursor-pointer dark:[color-scheme:dark]")}>
+                  <select id={ids.hours} value={draft.hours} onChange={(event) => set({ hours: event.target.value as Hours })} className={cn(fieldClass, "cursor-pointer pr-9 dark:[color-scheme:dark]")}>
                     {HOURS.map((hours) => (
                       <option key={hours} value={hours}>
                         {t.payment.hours[hours]}
@@ -613,16 +655,51 @@ export function NewBooking({ services, formLabels, comboLabels }: { services: Bo
 
       {tried && missing.length > 0 ? <Notice text={missing.join(" ")} error /> : null}
       {problem ? <Notice text={problem} error /> : null}
-      <div className="flex flex-wrap items-center gap-3 pb-4">
-        <Button type="submit" size="lg" disabled={busy}>
+      <div className="flex flex-wrap items-center gap-3 pb-4 xl:hidden">
+        <Button type="submit" size="lg" disabled={busy} className="w-full sm:w-auto">
           {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Check className="size-4" aria-hidden />}
           {busy ? t.working : t.submit[draft.kind]}
         </Button>
         {service && startsAt && !Number.isNaN(start) ? (
           <p className="text-sm text-muted">
-            {service.name} · {formatWeekdayDateTime(startsAt, "en", IST)} · {draft.kind === "free" ? content.booking.payment.free : formatInr(amountPaise / 100 || 0, "en")}
+            {service.name} · {formatWeekdayDateTime(startsAt, "en", IST)} ·{" "}
+            {draft.kind === "free" || draft.kind === "subscription" ? (draft.kind === "subscription" ? t.payment.kinds.subscription : content.booking.payment.free) : formatInr(amountPaise / 100 || 0, "en")}
           </p>
         ) : null}
+      </div>
+        </div>
+
+        <aside className="hidden space-y-4 rounded-3xl border border-border/85 bg-surface p-5 shadow-[0_1px_2px_rgb(var(--c-fg)/0.04)] xl:sticky xl:top-8 xl:block">
+          <p className="font-display text-lg font-semibold text-fg">{t.submit[draft.kind]}</p>
+          <dl className="divide-y divide-border text-sm">
+            <div className="flex items-start justify-between gap-3 py-2.5 first:pt-0">
+              <dt className="text-muted">{t.client.title}</dt>
+              <dd className="min-w-0 text-right font-medium text-fg [overflow-wrap:anywhere]">{draft.name.trim() || "—"}</dd>
+            </div>
+            <div className="flex items-start justify-between gap-3 py-2.5">
+              <dt className="text-muted">{t.service.title}</dt>
+              <dd className="min-w-0 text-right font-medium text-fg">{service?.name || "—"}</dd>
+            </div>
+            <div className="flex items-start justify-between gap-3 py-2.5">
+              <dt className="text-muted">{t.time.title}</dt>
+              <dd className="min-w-0 text-right font-medium text-fg">{startsAt && !Number.isNaN(start) ? formatWeekdayDateTime(startsAt, "en", IST) : "—"}</dd>
+            </div>
+            <div className="flex items-start justify-between gap-3 py-2.5 last:pb-0">
+              <dt className="text-muted">{t.payment.title}</dt>
+              <dd className="min-w-0 text-right font-semibold tabular-nums text-fg">
+                {draft.kind === "free" || draft.kind === "subscription"
+                  ? draft.kind === "subscription"
+                    ? t.payment.kinds.subscription
+                    : content.booking.payment.free
+                  : `${t.payment.kinds[draft.kind]} · ${formatInr(amountPaise / 100 || 0, "en")}`}
+              </dd>
+            </div>
+          </dl>
+          <Button type="submit" size="lg" disabled={busy} className="w-full">
+            {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Check className="size-4" aria-hidden />}
+            {busy ? t.working : t.submit[draft.kind]}
+          </Button>
+        </aside>
       </div>
     </form>
   );

@@ -1,6 +1,6 @@
 import { getSupabase } from "@/lib/supabase/client";
-import { readAll } from "./paging";
-import type { DashboardReview, ReviewStatus } from "@/types";
+import { PAGE_SIZE, totalOf } from "./paging";
+import type { DashboardReview, ListPage, ReviewStatus } from "@/types";
 
 /**
  * The Reviews page's reads and writes, straight to Supabase (admins only,
@@ -9,7 +9,7 @@ import type { DashboardReview, ReviewStatus } from "@/types";
  */
 
 const COLUMNS =
-  "id, name, text, lang, service_slug, place, highlight, status, source, email, booking_id, position, approved_at, social_network, social_handle, social_public, created_at, updated_at";
+  "id, name, text, lang, service_slug, place, highlights, status, source, email, booking_id, position, approved_at, social_network, social_handle, social_public, created_at, updated_at";
 
 type Row = {
   id: string;
@@ -18,7 +18,7 @@ type Row = {
   lang: DashboardReview["lang"];
   service_slug: string | null;
   place: string | null;
-  highlight: string | null;
+  highlights: string[] | null;
   status: ReviewStatus;
   source: DashboardReview["source"];
   email: string | null;
@@ -39,7 +39,7 @@ const reviewFrom = (row: Row): DashboardReview => ({
   lang: row.lang,
   serviceSlug: row.service_slug,
   place: row.place,
-  highlight: row.highlight,
+  highlights: row.highlights ?? [],
   status: row.status,
   source: row.source,
   email: row.email,
@@ -51,19 +51,50 @@ const reviewFrom = (row: Row): DashboardReview => ({
   updatedAt: row.updated_at,
 });
 
+/** Reviews waiting, shown on the website, or hidden (dashboard tab counts). */
+export type ReviewCounts = Record<ReviewStatus, number>;
+
 /** Approved reviews in website order: by position, then newest approved first. */
 export const websiteOrder = (a: DashboardReview, b: DashboardReview): number =>
   (a.position ?? Number.MAX_SAFE_INTEGER) - (b.position ?? Number.MAX_SAFE_INTEGER) || (b.approvedAt ?? "").localeCompare(a.approvedAt ?? "");
 
-/** Every review (newest first; the page sorts each tab). */
-export const loadReviews = async (): Promise<DashboardReview[]> => {
+/** One page of reviews for a tab and search, with per-tab counts from the database. */
+export const loadReviewsPage = async (
+  tab: ReviewStatus,
+  query = "",
+  offset = 0,
+  limit = PAGE_SIZE,
+): Promise<ListPage<DashboardReview> & { counts: ReviewCounts }> => {
   const supabase = await getSupabase();
-  const rows = await readAll((from, to) => supabase.from("reviews").select(COLUMNS).order("created_at", { ascending: false }).order("id").range(from, to));
-  return rows.map(reviewFrom);
+  const [{ data, error }, countsResult] = await Promise.all([
+    supabase.rpc("dashboard_reviews", { p_tab: tab, p_query: query.trim() || null, p_limit: limit, p_offset: offset }),
+    supabase.rpc("dashboard_review_counts"),
+  ]);
+  if (error) throw error;
+  if (countsResult.error) throw countsResult.error;
+  const rows = (data ?? []) as (Row & { total: number })[];
+  const rawCounts = countsResult.data?.[0];
+  return {
+    rows: rows.map(reviewFrom),
+    total: totalOf(rows),
+    counts: {
+      pending: Number(rawCounts?.pending ?? 0),
+      approved: Number(rawCounts?.approved ?? 0),
+      hidden: Number(rawCounts?.hidden ?? 0),
+    },
+  };
+};
+
+/** Moves an approved review up (-1) or down (+1) in website order, across any page. */
+export const moveApprovedReview = async (id: string, by: -1 | 1): Promise<boolean> => {
+  const supabase = await getSupabase();
+  const { data, error } = await supabase.rpc("move_approved_review", { p_id: id, p_by: by });
+  if (error) throw error;
+  return Boolean(data);
 };
 
 /** The fields the team may change. */
-export type ReviewChange = Partial<Pick<DashboardReview, "name" | "text" | "lang" | "serviceSlug" | "place" | "highlight" | "status" | "position" | "social">>;
+export type ReviewChange = Partial<Pick<DashboardReview, "name" | "text" | "lang" | "serviceSlug" | "place" | "highlights" | "status" | "position" | "social">>;
 
 /** A social account as the table keeps it (none: all three cleared). */
 const socialRow = (social: DashboardReview["social"]) =>
@@ -75,7 +106,7 @@ const rowChange = (change: ReviewChange) => ({
   ...(change.lang !== undefined ? { lang: change.lang } : {}),
   ...(change.serviceSlug !== undefined ? { service_slug: change.serviceSlug } : {}),
   ...(change.place !== undefined ? { place: change.place?.trim() || null } : {}),
-  ...(change.highlight !== undefined ? { highlight: change.highlight || null } : {}),
+  ...(change.highlights !== undefined ? { highlights: change.highlights } : {}),
   ...(change.status !== undefined ? { status: change.status } : {}),
   ...(change.position !== undefined ? { position: change.position } : {}),
   ...(change.social !== undefined ? socialRow(change.social) : {}),
@@ -89,17 +120,9 @@ export const updateReview = async (id: string, change: ReviewChange): Promise<Da
   return reviewFrom(data);
 };
 
-/** Saves the website order of the approved reviews (their positions, 0 first). */
-export const saveOrder = async (ids: string[]): Promise<void> => {
-  const supabase = await getSupabase();
-  const results = await Promise.all(ids.map((id, position) => supabase.from("reviews").update({ position }).eq("id", id)));
-  const failed = results.find((result) => result.error);
-  if (failed?.error) throw failed.error;
-};
-
 /** A review a client sent another way (WhatsApp, Google), added with their permission; or ones from the old site. */
 export const addReviews = async (
-  reviews: (Pick<DashboardReview, "name" | "text" | "lang" | "serviceSlug" | "place" | "highlight"> & {
+  reviews: (Pick<DashboardReview, "name" | "text" | "lang" | "serviceSlug" | "place" | "highlights"> & {
     source: "added" | "imported";
     position?: number;
     social?: DashboardReview["social"];
@@ -115,7 +138,7 @@ export const addReviews = async (
         lang: review.lang,
         service_slug: review.serviceSlug,
         place: review.place?.trim() || null,
-        highlight: review.highlight || null,
+        highlights: review.highlights ?? [],
         source: review.source,
         status: "approved" as const,
         ...(review.social ? socialRow(review.social) : {}),
@@ -142,7 +165,7 @@ export const countPendingReviews = async (): Promise<number> => {
   return count ?? 0;
 };
 
-/** How many reviews changed since a time (null: ever) — changes the website shows only after a publish. */
+/** How many reviews changed since a time (null: ever) - changes the website shows only after a publish. */
 export const countReviewChangesSince = async (since: string | null): Promise<number> => {
   const supabase = await getSupabase();
   let query = supabase.from("reviews").select("id", { count: "exact", head: true }).neq("status", "pending");

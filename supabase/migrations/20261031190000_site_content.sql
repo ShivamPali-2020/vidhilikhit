@@ -1,4 +1,4 @@
--- Phase 5 — the content store: what Siddhesh edits in the dashboard and
+-- Phase 5 - the content store: what Siddhesh edits in the dashboard and
 -- publishes to the website.
 --
 -- Each row holds one document's changes from the repo's seed files (only the

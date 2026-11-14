@@ -79,6 +79,8 @@ export const bookingSchema = z.object({
     /** An accordion section's progress: "{done} of {total} filled". */
     filled: text,
     comboEmpty: text,
+    /** Above a single consultation's extra questions (Siddhesh's own, after its usual form). */
+    extra: text,
   }),
   contact: z.object({
     title: text,
@@ -148,9 +150,11 @@ export const bookingSchema = z.object({
       }),
     }),
     /** The price lines above the button: price, the offer's line ("for you" on personal offers), total. */
-    lines: z.object({ price: text, total: text, save: text, forYou: text, free: text }),
+    lines: z.object({ price: text, total: text, save: text, forYou: text, free: text, worth: text, comboPrice: text }),
     /** An offer made it free: "Send request" instead of paying; "{offer}" in the points. */
     free: z.object({ button: text, sending: text, sent: text, points: z.array(text).min(1), agree: text }),
+    /** A plan credit covers it: the pay step says so and books with the credit; "{plan}" in the title and points. */
+    credit: z.object({ title: text, note: text, points: z.array(text).min(1) }),
     /** Shown in Razorpay's window: "{service} · {date}". */
     checkoutDescription: text,
     /**
@@ -210,6 +214,11 @@ export const bookingSchema = z.object({
       gatewayOffer: text,
       freeOffer: text,
     }),
+    /** A combo booking's mark: "{count}". */
+    combo: text,
+    /** "Join" for a link that isn't Google Meet: "{platform}" (Zoom, Microsoft Teams) in `joinOn`, any other link `joinLink`. */
+    joinOn: text,
+    joinLink: text,
     join: text,
     addToCalendar: text,
     account: text,

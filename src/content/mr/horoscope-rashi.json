@@ -13,10 +13,10 @@
         "monthly": "{rashi} मासिक राशीभविष्य"
       },
       "metaTitles": {
-        "today": "आजचे {rashi} राशीभविष्य — {western} दैनिक भविष्य",
-        "tomorrow": "उद्याचे {rashi} राशीभविष्य — {western}",
-        "weekly": "{rashi} साप्ताहिक राशीभविष्य — {western} या आठवड्यात",
-        "monthly": "{rashi} मासिक राशीभविष्य — {western} या महिन्यात"
+        "today": "आजचे {rashi} राशीभविष्य - {western} दैनिक भविष्य",
+        "tomorrow": "उद्याचे {rashi} राशीभविष्य - {western}",
+        "weekly": "{rashi} साप्ताहिक राशीभविष्य - {western} या आठवड्यात",
+        "monthly": "{rashi} मासिक राशीभविष्य - {western} या महिन्यात"
       },
       "metaDescriptions": {
         "today": "आजचे {rashi} ({western}) राशीभविष्य: प्रेम, करिअर, आरोग्य आणि पैसा, शुभ रंग आणि अंक, चंद्राच्या प्रत्यक्ष गोचरावरून.",

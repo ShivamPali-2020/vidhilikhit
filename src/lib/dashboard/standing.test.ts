@@ -34,6 +34,9 @@ const booking = (id: string, time: string, status: DashboardBooking["status"] = 
     address: "",
     question: "",
     combo: null,
+    questions: null,
+    extra: [],
+  plan: null,
     payment: null,
   };
 };

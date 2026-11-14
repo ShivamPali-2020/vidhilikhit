@@ -26,7 +26,7 @@ const fill = (template: string, values: Record<string, string>) => template.repl
 /**
  * The app's notifications (docs/app/SKILL.md): devices that turned them on
  * are kept per account, and the backend notifies them next to the emails it
- * already sends — the team about requests, cancellations, changed details and
+ * already sends - the team about requests, cancellations, changed details and
  * paid links; a client about their own bookings. Needs `VAPID_PUBLIC_KEY` and
  * `VAPID_PRIVATE_KEY`; without them nothing is sent. Never throws: a
  * notification that fails mustn't undo a booking. A device the push service

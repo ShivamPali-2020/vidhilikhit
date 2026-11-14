@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, CircleAlert, Clock, Loader2, Lock, MessageCircle, RotateCw, Send, ShieldCheck, Sparkles } from "lucide-react";
+import { Check, CircleAlert, Clock, Crown, Loader2, Lock, MessageCircle, RotateCw, Send, ShieldCheck, Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useId, useRef, useState, type ReactNode } from "react";
 import { BirthFields, completeBirth, emptyBirth, type BirthDraft } from "@/components/common/astro/BirthFields";
@@ -32,7 +32,7 @@ import { PayOffer } from "./PayOffer";
 import { TimePicker } from "./TimePicker";
 
 type BookingFlowProps = {
-  service: Pick<Service, "slug" | "name" | "durationMinutes" | "priceInr" | "asks" | "combo">;
+  service: Pick<Service, "slug" | "name" | "durationMinutes" | "priceInr" | "asks" | "combo" | "questions">;
   content: BookingContent;
   formLabels: UiDictionary["tools"]["form"];
   phoneLabels: UiDictionary["phone"];
@@ -102,7 +102,7 @@ const clock = (milliseconds: number) => {
 };
 
 /**
- * Booking in four steps — time, details, contact, pay — one open at a time,
+ * Booking in four steps - time, details, contact, pay - one open at a time,
  * finished steps folded into a line with "Change". Saved birth details,
  * the account's profile (or a guest's last contact details) fill the form.
  * Paying holds the time for 10 minutes and opens Razorpay; the money is only
@@ -266,10 +266,14 @@ export function BookingFlow({ service, content, formLabels, phoneLabels, duratio
   };
 
   const comboForm = service.combo ? (liveForm ?? service.combo.form) : null;
+  // A single consultation's extra questions after its own form (as published now when the backend says).
+  const extraForm = service.combo ? [] : (liveForm ?? service.questions ?? []);
+  const extraOk = extraForm.length === 0 || checkAnswers(extraForm, answersFrom(answers)).ok;
 
   // What each step needs before moving on.
   const detailsOk = (() => {
     if (comboForm) return checkAnswers(comboForm, answersFrom(answers)).ok;
+    if (!extraOk) return false;
     switch (service.asks) {
       case "birth":
         return Boolean(completeBirth(birth));
@@ -285,14 +289,15 @@ export function BookingFlow({ service, content, formLabels, phoneLabels, duratio
   const contactOk = name.trim().length > 0 && EMAIL.test(email.trim()) && Boolean(savedPhone);
   const stepOk = [Boolean(slot), detailsOk, contactOk, true];
 
-  // The quote, asked again when the pay step opens with a new email or code (or after the price changed).
+  // The quote, asked again when the pay step opens with a new email, code or time (or after the price changed).
+  // The time is sent so a plan credit on this email is only applied when it falls inside the plan's window.
   const onPayStep = step === 3;
   const quoteEmail = contactOk ? email.trim().toLowerCase() : "";
-  const quoteKey = `${quoteEmail}|${code}|${quoteRound}`;
+  const quoteKey = `${quoteEmail}|${code}|${slot ?? ""}|${quoteRound}`;
   useEffect(() => {
     if (!onPayStep) return;
     let active = true;
-    api.quote({ service: service.slug, ...(quoteEmail ? { email: quoteEmail } : {}), ...(code ? { code } : {}) }).then(
+    api.quote({ service: service.slug, ...(quoteEmail ? { email: quoteEmail } : {}), ...(code ? { code } : {}), ...(slot ? { startsAt: slot } : {}) }).then(
       (data) => active && setQuote({ key: quoteKey, data }),
       // Not answered: the regular price shows, and the backend prices the order anyway.
       () => active && setQuote({ key: quoteKey, data: null }),
@@ -300,11 +305,13 @@ export function BookingFlow({ service, content, formLabels, phoneLabels, duratio
     return () => {
       active = false;
     };
-  }, [onPayStep, service.slug, quoteEmail, code, quoteKey]);
+  }, [onPayStep, service.slug, quoteEmail, code, slot, quoteKey]);
   const quoted = quote?.data ?? null;
   const checkingPrice = onPayStep && quote?.key !== quoteKey;
   const payPaise = quoted ? quoted.payPaise : service.priceInr * 100;
   const free = quoted?.payPaise === 0;
+  // A plan credit on this email covers it: free, booked with the credit (not an offer).
+  const planCredit = quoted?.credit ?? null;
 
   const applyCode = (typed: string) => {
     const next = normalizeCode(typed) ?? typed.toUpperCase().slice(0, 20);
@@ -328,15 +335,16 @@ export function BookingFlow({ service, content, formLabels, phoneLabels, duratio
     if (comboForm) return { answers: checkAnswers(comboForm, answersFrom(answers)).answers };
     const fallback = name.trim();
     const note = question.trim() || undefined;
+    const extra = extraForm.length > 0 ? { answers: checkAnswers(extraForm, answersFrom(answers)).answers } : {};
     switch (service.asks) {
       case "birth":
-        return { birth: birthJson(birth, fallback), question: note };
+        return { birth: birthJson(birth, fallback), question: note, ...extra };
       case "couple":
-        return { birth: birthJson(birth, formLabels.boy), partner: birthJson(partner, formLabels.girl), question: note };
+        return { birth: birthJson(birth, formLabels.boy), partner: birthJson(partner, formLabels.girl), question: note, ...extra };
       case "property":
-        return { address: address.trim(), question: note };
+        return { address: address.trim(), question: note, ...extra };
       case "question":
-        return { question: question.trim() };
+        return { question: question.trim(), ...extra };
     }
   };
 
@@ -618,7 +626,21 @@ export function BookingFlow({ service, content, formLabels, phoneLabels, duratio
               />
               <p className={show && !question.trim() ? errorClass : hintClass}>{show && !question.trim() ? c.details.required : c.details.questionHint}</p>
             </div>
-          ) : (
+          ) : null}
+          {extraForm.length > 0 ? (
+            <fieldset className="min-w-0 rounded-2xl border border-accent-ink/25 bg-accent/[0.04] p-4">
+              <legend className="px-1 font-display font-semibold text-fg">{c.details.extra}</legend>
+              <ComboFields
+                form={extraForm}
+                value={answers}
+                onChange={setAnswers}
+                labels={{ form: formLabels, required: c.details.required, optional: c.details.optional, filled: c.details.filled }}
+                locale={locale}
+                showErrors={show}
+              />
+            </fieldset>
+          ) : null}
+          {service.asks === "question" ? null : (
             <div>
               <label htmlFor={ids.note} className={labelClass}>
                 {c.details.note}
@@ -725,22 +747,41 @@ export function BookingFlow({ service, content, formLabels, phoneLabels, duratio
       );
     }
 
-    const points = free ? c.pay.free.points.map((point) => fillTemplate(point, { offer: quoted?.offer?.name ?? "" })) : c.pay.points;
+    const points = planCredit
+      ? c.pay.credit.points.map((point) => fillTemplate(point, { plan: planCredit.plan }))
+      : free
+        ? c.pay.free.points.map((point) => fillTemplate(point, { offer: quoted?.offer?.name ?? "" }))
+        : c.pay.points;
     return (
       <div>
-        <PayOffer
-          quote={quoted}
-          pricePaise={service.priceInr * 100}
-          code={code}
-          checking={checkingPrice}
-          startOpen={codeFromLink}
-          onApply={applyCode}
-          onRemove={removeCode}
-          labels={c.pay}
-          offerLabels={offerLabels}
-          locale={locale}
-        />
-        <ul className="mt-5 space-y-2.5">
+        {planCredit ? (
+          <div className="mb-5 flex items-start gap-3 rounded-2xl border border-accent-ink/30 bg-[radial-gradient(80%_120%_at_0%_0%,rgb(var(--c-accent)/0.14),transparent_60%)] p-4">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-indigo text-brand-gold ring-1 ring-brand-gold/40">
+              <Crown className="size-5" aria-hidden />
+            </span>
+            <div className="min-w-0">
+              <p className="font-display text-base font-semibold text-fg">{fillTemplate(c.pay.credit.title, { plan: planCredit.plan })}</p>
+              <p className="mt-0.5 text-sm text-muted">{c.pay.credit.note}</p>
+            </div>
+          </div>
+        ) : null}
+        {/* A plan credit covers it: no price ladder or code box, just how it works. */}
+        {planCredit ? null : (
+          <PayOffer
+            quote={quoted}
+            pricePaise={service.priceInr * 100}
+            code={code}
+            checking={checkingPrice}
+            startOpen={codeFromLink}
+            onApply={applyCode}
+            onRemove={removeCode}
+            labels={c.pay}
+            offerLabels={offerLabels}
+            locale={locale}
+            combo={service.combo ? { worthPaise: service.combo.worthInr ? service.combo.worthInr * 100 : null, consultations: service.combo.consultations } : null}
+          />
+        )}
+        <ul className={planCredit ? "space-y-2.5" : "mt-5 space-y-2.5"}>
           {points.map((point) => (
             <li key={point} className="flex gap-2.5 text-sm text-fg">
               <Check className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden />
@@ -838,7 +879,7 @@ export function BookingFlow({ service, content, formLabels, phoneLabels, duratio
                   >
                     {title}
                     {active ? (
-                      <span className="sr-only"> — {fillTemplate(c.stepOf, { current: index + 1, total: titles.length })}</span>
+                      <span className="sr-only"> - {fillTemplate(c.stepOf, { current: index + 1, total: titles.length })}</span>
                     ) : null}
                   </h2>
                   {done && summaries[index] ? <p className="truncate text-sm text-muted">{summaries[index]}</p> : null}

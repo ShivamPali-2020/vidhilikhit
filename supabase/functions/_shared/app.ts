@@ -1,24 +1,43 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
-import type { ApiErrorBody, HealthResponse, LiveOffersResponse } from "../../../src/types/api.ts";
+import { z } from "zod";
+import type { ApiErrorBody, HealthResponse, LiveOffersResponse, PlanOrderRequest, PlanOrderResponse, PlanOrderStatusResponse, PlanVerifyRequest, PublicPlansResponse } from "../../../src/types/api.ts";
 import { accountRoutes } from "./account.ts";
 import { BookingProblem, createBookingService } from "./booking-service.ts";
-import { bookingRoutes } from "./bookings.ts";
+import { bookingRoutes, PHONE } from "./bookings.ts";
 import type { BackendEnv } from "./env.ts";
-import { failure, type Fetch } from "./http.ts";
+import { failure, UUID, type Fetch } from "./http.ts";
 import { cronRoutes, webhookRoutes } from "./jobs.ts";
 import { CampaignProblem } from "./marketing/marketing.ts";
 import { marketingRoutes } from "./marketing/routes.ts";
 import { googleCallbackRoutes, ownerRoutes } from "./owner.ts";
 import { publishRoutes } from "./publish.ts";
 import { pushRoutes } from "./push/routes.ts";
+import { subscriptionRoutes } from "./subscriptions/routes.ts";
 
 /**
- * Every route lives under `/api` — the Edge Function's name, which Supabase puts
+ * Every route lives under `/api` - the Edge Function's name, which Supabase puts
  * at the start of the path. Keeping it means the same paths work unchanged if
  * the app moves to Node.js or a Next.js route later.
  */
 export const API_BASE_PATH = "/api";
+
+const planOrderBody = z.object({
+  planId: z.string().min(1).max(80),
+  locale: z.enum(["en", "hi", "mr"]),
+  contact: z.object({
+    name: z.string().trim().min(1).max(80),
+    email: z.email().max(254),
+    phone: z.string().regex(PHONE),
+  }),
+  marketing: z.boolean().optional(),
+  expectPaise: z.number().int().min(0).max(100_000_000).optional(),
+}) satisfies z.ZodType<PlanOrderRequest>;
+
+const planVerifyBody = z.object({
+  orderId: z.string().min(1).max(80),
+  result: z.record(z.string().max(80), z.string().max(4000)),
+}) satisfies z.ZodType<PlanVerifyRequest>;
 
 /**
  * The backend app: account, bookings and payments, the owner's actions,
@@ -62,8 +81,38 @@ export const createApp = (env: BackendEnv, fetcher: Fetch = fetch, now: () => nu
     return c.json({ ok: true, offers } satisfies LiveOffersResponse);
   });
 
+  // The plans shown on the website (the Subscriptions band and /plans/): public, kept a minute by browsers.
+  app.get("/plans", async (c) => {
+    const plans = await bookings.publicPlans().catch((error: unknown) => {
+      console.error("plans not readable", error);
+      return [];
+    });
+    c.header("Cache-Control", "public, max-age=60");
+    return c.json({ ok: true, plans } satisfies PublicPlansResponse);
+  });
+
+  // Buying a plan online (docs/subscriptions/SKILL.md → Buying a plan online): a guest by email, like a booking.
+  app.post("/plans/order", async (c) => {
+    const parsed = planOrderBody.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json(failure("bad_request", "Check the plan and your details."), 400);
+    return c.json((await bookings.purchasePlan(parsed.data)) satisfies PlanOrderResponse);
+  });
+
+  app.post("/plans/verify", async (c) => {
+    const parsed = planVerifyBody.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json(failure("bad_request", "Missing payment details."), 400);
+    return c.json({ ok: true, ...(await bookings.verifyPlanPayment(parsed.data.orderId, parsed.data.result)) } satisfies PlanOrderStatusResponse);
+  });
+
+  app.get("/plans/order/:id", async (c) => {
+    const id = c.req.param("id");
+    if (!UUID.test(id)) return c.json(failure("not_found", "No such order."), 404);
+    return c.json({ ok: true, ...(await bookings.planOrderStatus(id)) } satisfies PlanOrderStatusResponse);
+  });
+
   app.route("/account", accountRoutes(env, fetcher));
   app.route("/bookings", bookingRoutes(env, fetcher, bookings));
+  app.route("/subscriptions", subscriptionRoutes(env, fetcher, bookings));
   app.route("/admin", ownerRoutes(env, fetcher, bookings));
   app.route("/content", publishRoutes(env, fetcher));
   app.route("/google", googleCallbackRoutes(env, bookings));

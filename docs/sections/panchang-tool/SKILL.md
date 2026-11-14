@@ -1,11 +1,11 @@
 ---
 name: vidhilikhit-section-panchang-tool
-description: The Panchang tool — any date and place, five limbs, sun and moon times, Hindu calendar, day periods bar, PDF.
+description: The Panchang tool - any date and place, five limbs, sun and moon times, Hindu calendar, day periods bar, PDF.
 ---
 
 # Panchang tool (`panchang-tool`)
 
-Files: `src/components/section/panchang-tool/` — `PanchangToolSection.tsx` (server: build day's panchang for Pusad), `PanchangTool.tsx` (client, via `.lazy.tsx`), `PanchangBand.tsx` (the day at a glance), `PanchangView.tsx` (shared by page and PDF), `panchang-view.ts` (text helpers).
+Files: `src/components/section/panchang-tool/` - `PanchangToolSection.tsx` (server: build day's panchang for Pusad), `PanchangTool.tsx` (client, via `.lazy.tsx`), `PanchangBand.tsx` (the day at a glance), `PanchangView.tsx` (shared by page and PDF), `panchang-view.ts` (text helpers).
 
 ## Content
 

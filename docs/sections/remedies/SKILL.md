@@ -1,11 +1,11 @@
 ---
 name: vidhilikhit-section-remedies
-description: The remedies section — six remedy traditions with sacred-geometry art; teaser flip cards and full alternating panels linked to consultations.
+description: The remedies section - six remedy traditions with sacred-geometry art; teaser flip cards and full alternating panels linked to consultations.
 ---
 
 # Remedies (`remedies`)
 
-Files: `src/components/section/remedies/` — `Remedies.tsx` (server), `RemedyFlipCard.tsx` (client). Art: `components/common/art/RemedyArt.tsx` (one SVG per remedy, `currentColor`). Data: remedies catalog (`docs/catalogs/SKILL.md`).
+Files: `src/components/section/remedies/` - `Remedies.tsx` (server), `RemedyFlipCard.tsx` (client). Art: `components/common/art/RemedyArt.tsx` (one SVG per remedy, `currentColor`). Data: remedies catalog (`docs/catalogs/SKILL.md`).
 
 ## Content
 

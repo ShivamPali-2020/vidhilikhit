@@ -53,7 +53,15 @@ export const isLive = (rule: Pick<OfferRule, "startsAt" | "endsAt" | "paused" | 
  * all of them, the single ones only, or the combos only (`appliesTo`).
  */
 export const coversService = (rule: Pick<OfferRule, "services" | "appliesTo">, slug: string, combo = false) =>
-  rule.services !== null ? rule.services.includes(slug) : rule.appliesTo === "all" || rule.appliesTo === (combo ? "combos" : "singles");
+  rule.appliesTo === "plans" ? false : rule.services !== null ? rule.services.includes(slug) : rule.appliesTo === "all" || rule.appliesTo === (combo ? "combos" : "singles");
+
+/**
+ * Whether an offer covers a subscription plan: only a `plans`-scope offer,
+ * and either all plans (`services` null) or this plan's id listed. A
+ * consultation-scope offer never covers a plan.
+ */
+export const coversPlan = (rule: Pick<OfferRule, "services" | "appliesTo">, planId: string) =>
+  rule.appliesTo === "plans" && (rule.services === null || rule.services.includes(planId));
 
 /** One offer per booking: the one that takes most off (the first of equals, so a typed code wins a tie). */
 export const bestOffer = <T extends { discountPaise: number }>(candidates: readonly T[]): T | null =>

@@ -24,13 +24,19 @@ export type ConsultationCardData = {
 
 /** What a combo's card shows besides a consultation's, already formatted. */
 export type ComboCardInfo = {
-  /** "3 consultations". */
+  /** How many consultations, "3 consultations" and "3-in-1". */
+  count: number;
   consultations: string;
-  /** "Worth ₹12,497" and "Save ₹2,498", when its Worth is above the price (hidden while a sale shows). */
+  inOne: string;
+  /** Its Worth in rupees when above the price (the price ladder crosses it out), else null. */
+  worthInr: number | null;
+  /** "Worth ₹12,497" and "Save ₹2,498", when its Worth is above the price. */
   worth: string | null;
   save: string | null;
   /** A short ribbon ("Most loved"). */
   ribbon: string | null;
+  /** The single consultations it covers, by name (empty when Siddhesh didn't list them). */
+  parts: string[];
 };
 
 /** Labels the interactive part needs, from `ui.json` → `services` and `services.json` → `categories`. */
@@ -47,5 +53,5 @@ export type ConsultationLabels = {
   /** The WhatsApp message while a sale runs (`ui.json` → `booking.whatsappOffer`). */
   whatsappOffer: string;
   /** Combos' badge, "What's included" and their filter chip (`ui.json` → `services.combo`). */
-  combo: Pick<UiDictionary["services"]["combo"], "badge" | "included" | "filter">;
+  combo: Pick<UiDictionary["services"]["combo"], "badge" | "included" | "filter" | "parts" | "packages" | "packagesText" | "singles">;
 };

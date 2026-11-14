@@ -1,6 +1,6 @@
 ---
 name: vidhilikhit-section-page-hero
-description: The inner-page hero section — breadcrumbs, eyebrow, h1, subtitle and optional button; variants mandala and plain.
+description: The inner-page hero section - breadcrumbs, eyebrow, h1, subtitle and optional button; variants mandala and plain.
 ---
 
 # Page hero (`page-hero`)
@@ -15,7 +15,7 @@ Files: `src/components/section/page-hero/`. Opening section of the inner pages, 
 | `title` | string | The page's `<h1>` |
 | `subtitle` | string, optional | |
 | `cta` | `{ label, href }`, optional | |
-| `breadcrumbs` | — | **Not written in content.** `createSectionPage` adds it from `dict.nav.home` + `meta.breadcrumb` (or `meta.title`) |
+| `breadcrumbs` | - | **Not written in content.** `createSectionPage` adds it from `dict.nav.home` + `meta.breadcrumb` (or `meta.title`) |
 
 Variants: `mandala` (faint turning mandala + stars, most pages), `plain` (policies).
 

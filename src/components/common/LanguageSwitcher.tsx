@@ -54,7 +54,7 @@ export function LanguageSwitcher({ locale, label, className }: LanguageSwitcherP
         aria-controls={menuId}
         aria-label={`${label}: ${i18nConfig.settings[locale].label}`}
         className={cn(
-          "inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-fg transition-colors",
+          "inline-flex h-9 items-center gap-1 rounded-full px-2 text-sm font-medium text-fg transition-colors sm:h-10 sm:gap-1.5 sm:px-3",
           "hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
         )}
       >

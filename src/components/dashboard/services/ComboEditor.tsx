@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Check, CircleDashed, Copy, CopyPlus, Layers, Link2, Minus, Plus, RotateCw, Sparkles, Video, Wand2 } from "lucide-react";
+import { Check, CircleDashed, Copy, CopyPlus, Layers, Link2, Minus, Plus, RotateCw, Sparkles, Video, Wand2 } from "lucide-react";
 import { AnimatePresence, m } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -15,8 +15,8 @@ import { i18nConfig } from "@/config/i18n.config";
 import { serviceCategories, serviceIcons } from "@/config/services.config";
 import { comboTextSchema } from "@/lib/catalog/schemas";
 import { SERVICE_LIMITS, SLUG, type LiveService } from "@/lib/catalog/service-overrides";
-import { comboCardInfo } from "@/lib/combos/card";
-import { COMBO_LIMITS, fieldsOf, sectionsOf } from "@/lib/combos/combo";
+import { comboCardInfo, partNamesOf } from "@/lib/combos/card";
+import { comboWorth, COMBO_LIMITS, fieldsOf, sectionsOf } from "@/lib/combos/combo";
 import { loadAvailability } from "@/lib/dashboard/availability-data";
 import { endIn99, fitsHours, ideaForm, ideaText, longestStretches, priceAtDiscount, savingPercent, type DayStretch } from "@/lib/dashboard/combo-draft";
 import { loadDocuments, saveDraft } from "@/lib/dashboard/content-data";
@@ -27,7 +27,7 @@ import { cn } from "@/lib/utils/cn";
 import type { ComboConfig, ComboWords, ContentDocument, Locale, ServiceCategory, ServiceText, UiDictionary } from "@/types";
 import { useDashboard } from "../DashboardShell";
 import { usePublish } from "../publish/PublishProvider";
-import { ChoiceChips, Panel, Segmented, Switch } from "../ui/controls";
+import { BackLink, ChoiceChips, Panel, Segmented, Switch } from "../ui/controls";
 import { SaveBar } from "../ui/SaveBar";
 import { useToast } from "../ui/Toaster";
 import { SmartText } from "../writing/SmartText";
@@ -169,12 +169,7 @@ export function ComboEditor({ previews, shareBase, servicesUrl }: { previews: Re
     };
   }, [address, attempt, e.share.copyOf]);
 
-  const back = (
-    <Link href="/dashboard/services/" className="inline-flex items-center gap-1.5 text-sm font-medium text-muted transition-colors hover:text-fg">
-      <ArrowLeft className="size-4" aria-hidden />
-      {e.back}
-    </Link>
-  );
+  const back = <BackLink href="/dashboard/services/" label={e.back} />;
 
   if (load.status !== "ready" || !draft) {
     return (
@@ -244,6 +239,15 @@ export function ComboEditor({ previews, shareBase, servicesUrl }: { previews: Re
 
   const setService = (change: Partial<Combo>) => setDraft({ ...draft, service: { ...service, ...change } });
   const setCombo = (change: Partial<ComboConfig>) => setService({ combo: { ...combo, ...change } });
+  // The singles it can cover (shown ones, at their saved prices), and its Worth: their prices added up once any are picked, else the typed one.
+  const singles = others.filter((item) => !item.combo && !item.hidden);
+  const worthInr = comboWorth(combo, singles);
+  const togglePart = (slug: string) => {
+    const parts = combo.parts?.includes(slug) ? combo.parts.filter((item) => item !== slug) : [...(combo.parts ?? []), slug].slice(0, COMBO_LIMITS.maxParts);
+    const next: ComboConfig = { ...combo, parts };
+    if (parts.length === 0) delete next.parts;
+    setService({ combo: next });
+  };
   const text = texts[language];
   const setText = (change: Partial<ServiceText>) => {
     const current = text ?? emptyComboText();
@@ -316,7 +320,13 @@ export function ComboEditor({ previews, shareBase, servicesUrl }: { previews: Re
     duration: fillTemplate(preview.duration, { minutes: service.durationMinutes || 0 }),
     bookHref: `/book/${service.slug}/`,
     detailHref: null,
-    combo: comboCardInfo(combo, service.priceInr || 0, language, preview.combo),
+    combo: comboCardInfo(
+      { ...combo, ...(worthInr ? { worthInr } : {}) },
+      service.priceInr || 0,
+      language,
+      preview.combo,
+      partNamesOf(combo, singles.map((item) => ({ slug: item.slug, name: textsFrom(language, draftsOf(documents, textKey(language))).items[item.slug]?.name ?? english.items[item.slug]?.name ?? item.slug }))),
+    ),
   };
   const stopLinks = (event: MouseEvent) => {
     if ((event.target as HTMLElement).closest("a")) event.preventDefault();
@@ -329,7 +339,7 @@ export function ComboEditor({ previews, shareBase, servicesUrl }: { previews: Re
     ? s.draft
     : [
         fillTemplate(s.lead, { count: combo.consultations, minutes: service.durationMinutes, price: formatInr(service.priceInr, "en") }),
-        (combo.worthInr ?? 0) > service.priceInr ? fillTemplate(s.saving, { save: formatInr((combo.worthInr ?? 0) - service.priceInr, "en") }) : "",
+        (worthInr ?? 0) > service.priceInr ? fillTemplate(s.saving, { save: formatInr((worthInr ?? 0) - service.priceInr, "en") }) : "",
         fieldCount === 0
           ? s.noForm
           : fillTemplate(sectionCount > 0 ? s.formSections : s.form, {
@@ -341,7 +351,7 @@ export function ComboEditor({ previews, shareBase, servicesUrl }: { previews: Re
         .join(" ");
 
   const fit = stretches ? fitsHours(stretches, service.durationMinutes) : null;
-  const percent = savingPercent(combo.worthInr, service.priceInr);
+  const percent = savingPercent(worthInr, service.priceInr);
   const ready = [
     { label: e.ready.words, ok: textOk(texts.en) },
     { label: e.ready.price, ok: priceOk },
@@ -432,12 +442,14 @@ export function ComboEditor({ previews, shareBase, servicesUrl }: { previews: Re
             </p>
             <h1 className="break-words font-display text-2xl font-semibold sm:text-3xl">{title}</h1>
           </div>
-          <Segmented
-            label={e.words.title}
-            value={language}
-            onChange={setLanguage}
-            options={i18nConfig.locales.map((locale) => ({ value: locale, label: `${languageName(locale)}${tried && !languageOk(locale) ? " •" : ""}` }))}
-          />
+          <div className="w-full sm:ml-auto sm:w-auto">
+            <Segmented
+              label={e.words.title}
+              value={language}
+              onChange={setLanguage}
+              options={i18nConfig.locales.map((locale) => ({ value: locale, label: `${languageName(locale)}${tried && !languageOk(locale) ? " •" : ""}` }))}
+            />
+          </div>
         </div>
         <p className="relative mt-4 flex items-start gap-2 rounded-2xl bg-white/10 px-4 py-3 text-sm leading-relaxed text-white/90">
           <Sparkles className="mt-0.5 size-4 shrink-0 text-brand-gold" aria-hidden />
@@ -445,7 +457,7 @@ export function ComboEditor({ previews, shareBase, servicesUrl }: { previews: Re
         </p>
       </header>
 
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
         <div className="space-y-6">
           {isOwner ? (
             <>
@@ -486,7 +498,41 @@ export function ComboEditor({ previews, shareBase, servicesUrl }: { previews: Re
               </Panel>
 
               <Panel title={e.price.title} text={e.price.text}>
+                <div className="mb-5">
+                  <p className={labelClass}>{e.price.parts}</p>
+                  <p className="text-xs text-muted">{e.price.partsHint}</p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {singles.map((item) => {
+                      const on = Boolean(combo.parts?.includes(item.slug));
+                      return (
+                        <button
+                          key={item.slug}
+                          type="button"
+                          aria-pressed={on}
+                          onClick={() => togglePart(item.slug)}
+                          className={cn(
+                            "inline-flex h-10 max-w-full items-center gap-2 rounded-full border px-3.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+                            on ? "border-primary bg-primary text-on-primary" : "border-border bg-bg text-fg hover:border-accent-ink/50",
+                          )}
+                        >
+                          {on ? <Check className="size-3.5 shrink-0" aria-hidden /> : null}
+                          <span className="truncate">{english.items[item.slug]?.name ?? item.slug}</span>
+                          <span className={cn("shrink-0 tabular-nums", on ? "opacity-80" : "text-muted")}>{formatInr(item.priceInr, "en")}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
                 <div className="grid gap-5 sm:grid-cols-2">
+                  {combo.parts?.length ? (
+                    <div>
+                      <span className={labelClass}>{e.price.worth}</span>
+                      <p className="mt-1.5 flex h-12 items-center rounded-2xl border border-dashed border-accent-ink/40 bg-accent/[0.06] px-4 text-lg font-semibold tabular-nums text-fg">
+                        {worthInr ? formatInr(worthInr, "en") : "-"}
+                      </p>
+                      <span className="mt-1.5 block text-xs text-muted">{e.price.partsWorth}</span>
+                    </div>
+                  ) : (
                   <label className="block">
                     <span className={labelClass}>{e.price.worth}</span>
                     <span className={cn(priceInputClass, "mt-1.5")}>
@@ -505,6 +551,7 @@ export function ComboEditor({ previews, shareBase, servicesUrl }: { previews: Re
                     </span>
                     <span className="mt-1.5 block text-xs text-muted">{e.price.worthHint}</span>
                   </label>
+                  )}
                   <label className="block">
                     <span className={labelClass}>{e.price.price}</span>
                     <span className={cn(priceInputClass, "mt-1.5")}>
@@ -526,9 +573,9 @@ export function ComboEditor({ previews, shareBase, servicesUrl }: { previews: Re
                     <button
                       key={value}
                       type="button"
-                      disabled={!combo.worthInr}
-                      title={combo.worthInr ? undefined : e.price.needWorth}
-                      onClick={() => combo.worthInr && setService({ priceInr: priceAtDiscount(combo.worthInr, value) })}
+                      disabled={!worthInr}
+                      title={worthInr ? undefined : e.price.needWorth}
+                      onClick={() => worthInr && setService({ priceInr: priceAtDiscount(worthInr, value) })}
                       className={cn(
                         "h-9 rounded-full border px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-40",
                         percent === value ? "border-primary bg-primary text-on-primary" : "border-border bg-bg text-fg hover:border-accent-ink/50",
@@ -557,7 +604,7 @@ export function ComboEditor({ previews, shareBase, servicesUrl }: { previews: Re
                     </span>
                   ) : null}
                 </div>
-                {combo.worthInr && priceOk && percent === 0 ? <p className="mt-3 text-xs text-accent-ink">{e.price.worthLow}</p> : null}
+                {worthInr && priceOk && percent === 0 ? <p className="mt-3 text-xs text-accent-ink">{e.price.worthLow}</p> : null}
                 {problem(!priceOk, e.price.priceHint)}
               </Panel>
 
@@ -749,7 +796,7 @@ export function ComboEditor({ previews, shareBase, servicesUrl }: { previews: Re
           ) : null}
         </div>
 
-        <div className="space-y-6 lg:sticky lg:top-8">
+        <div className="space-y-6 xl:sticky xl:top-8 xl:self-start">
           <Panel
             title={e.preview.title}
             text={e.preview.text}

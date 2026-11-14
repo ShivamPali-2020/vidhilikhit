@@ -2,7 +2,7 @@ import { getSupabase } from "@/lib/supabase/client";
 import { isLocale } from "@/config/i18n.config";
 import type { AudienceSummary, Campaign, CampaignFile, CampaignKind, CampaignSend, ClientCampaign, ListPage, SendCounts, Subscriber } from "@/types";
 import { removeCampaignStorage } from "./campaign-media";
-import { PAGE_SIZE, readAll, totalOf } from "./paging";
+import { PAGE_SIZE, totalOf } from "./paging";
 
 /**
  * Email marketing's reads and writes for owners, straight to Supabase under
@@ -134,11 +134,45 @@ export const setSubscription = async (email: string, subscribed: boolean): Promi
   if (error) throw error;
 };
 
-/** Every campaign, newest first. */
-export const loadCampaigns = async (): Promise<Campaign[]> => {
+/** Campaign status filter on the dashboard list ("scheduled" includes actively sending). */
+export type CampaignStatusFilter = "all" | "draft" | "scheduled" | "sent" | "cancelled";
+
+/** Per-status campaign counts from the database. */
+export type CampaignCounts = Record<CampaignStatusFilter, number>;
+
+/** A list row carries everything the list shows, minus the heavy `body`/`attachments` (loaded with `loadCampaign()` when a campaign is opened). */
+type CampaignListRow = Omit<CampaignRow, "body" | "attachments"> & { total: number };
+
+/** List rows have no `body`/`attachments`; fill the `Campaign` shape with empty defaults so the list and editor still share one type. */
+const campaignListFrom = (row: CampaignListRow): Campaign => campaignFrom({ ...row, body: "", attachments: [] });
+
+/** One page of campaigns, newest first, with server-side search, status filter and counts. */
+export const loadCampaignsPage = async (
+  status: CampaignStatusFilter = "all",
+  query = "",
+  offset = 0,
+  limit = PAGE_SIZE,
+): Promise<ListPage<Campaign> & { counts: CampaignCounts }> => {
   const supabase = await getSupabase();
-  const rows = await readAll((from, to) => supabase.from("email_campaigns").select(CAMPAIGN_COLUMNS).order("created_at", { ascending: false }).order("id").range(from, to));
-  return (rows as CampaignRow[]).map(campaignFrom);
+  const [{ data, error }, countsResult] = await Promise.all([
+    supabase.rpc("dashboard_campaigns", { p_status: status, p_query: query.trim() || null, p_limit: limit, p_offset: offset }),
+    supabase.rpc("dashboard_campaign_counts"),
+  ]);
+  if (error) throw error;
+  if (countsResult.error) throw countsResult.error;
+  const rows = (data ?? []) as CampaignListRow[];
+  const rawCounts = countsResult.data?.[0];
+  return {
+    rows: rows.map(campaignListFrom),
+    total: totalOf(rows),
+    counts: {
+      all: Number(rawCounts?.total ?? 0),
+      draft: Number(rawCounts?.draft ?? 0),
+      scheduled: Number(rawCounts?.scheduled ?? 0),
+      sent: Number(rawCounts?.sent ?? 0),
+      cancelled: Number(rawCounts?.cancelled ?? 0),
+    },
+  };
 };
 
 const SEND_COLUMNS = "campaign_id, email, status, error, sent_at, name, locale, picked";

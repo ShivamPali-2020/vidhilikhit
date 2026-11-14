@@ -1,9 +1,12 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { meetLink } from "../../../src/lib/booking-rules/meet.ts";
+import { meetingLink } from "../../../src/lib/booking-rules/meet.ts";
 import { attachmentName, attachmentProblem } from "../../../src/lib/notes/attachments.ts";
 import type {
   AddMeetRequest,
+  AssignSubscriptionRequest,
+  AssignSubscriptionResponse,
+  ChangeMeetRequest,
   BookingResponse,
   CampaignActionResponse,
   ConfirmRequest,
@@ -20,6 +23,7 @@ import type {
   ChoosePaymentGatewayRequest,
   EmailDeliveryResponse,
   PaymentGatewaysResponse,
+  PaymentsHealthResponse,
   TeamDetailsRequest,
   TestCampaignResponse,
   UpdateClientRequest,
@@ -49,6 +53,7 @@ const confirmBody = z.object({ startsAt: z.iso.datetime().optional(), endsAt: z.
 const teamDetailsBody = z.object({ details: detailsSchema }) satisfies z.ZodType<TeamDetailsRequest>;
 const rescheduleBody = z.object({ startsAt: z.iso.datetime(), endsAt: z.iso.datetime().optional() }) satisfies z.ZodType<RescheduleRequest>;
 const addMeetBody = z.object({ url: z.string().max(300).optional() }) satisfies z.ZodType<AddMeetRequest>;
+const changeMeetBody = z.object({ url: z.string().max(300), notify: z.boolean() }) satisfies z.ZodType<ChangeMeetRequest>;
 const sendCampaignBody = z.object({ at: z.iso.datetime().optional() }) satisfies z.ZodType<SendCampaignRequest>;
 const gatewayBody = z.object({ provider: z.enum(["razorpay", "cashfree"]) }) satisfies z.ZodType<ChoosePaymentGatewayRequest>;
 const refundBody = z.object({
@@ -92,10 +97,25 @@ const ownerBookingBody = z.object({
     z.object({ kind: z.literal("outside"), amountPaise }),
     z.object({ kind: z.literal("free") }),
     z.object({ kind: z.literal("link"), amountPaise, payBy: z.iso.datetime() }),
+    z.object({ kind: z.literal("subscription") }),
   ]),
   note: z.string().max(400).optional(),
   notify: z.boolean(),
 }) satisfies z.ZodType<CreateOwnerBookingRequest>;
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const assignBody = z.object({
+  email: z.email().max(254),
+  name: z.string().trim().max(80).optional(),
+  locale: z.enum(["en", "hi", "mr"]).optional(),
+  planId: z.string().regex(UUID),
+  startDate: z.string().regex(DATE),
+  lastDate: z.string().regex(DATE).optional(),
+  credits: z.array(z.object({ lineId: z.string().min(1).max(40), credits: z.number().int().min(1).max(100) })).max(12).optional(),
+  payment: z.discriminatedUnion("kind", [z.object({ kind: z.literal("outside"), amountPaise: z.number().int().min(0).max(100_000_000) }), z.object({ kind: z.literal("free") })]),
+  note: z.string().max(500).optional(),
+  notify: z.boolean(),
+}) satisfies z.ZodType<AssignSubscriptionRequest>;
 
 /** Only pages of the website (or local development) may be returned to after connecting Google. */
 const allowedReturn = (env: BackendEnv, returnTo: string): string | null => {
@@ -122,6 +142,8 @@ const allowedReturn = (env: BackendEnv, returnTo: string): string | null => {
  * - `POST /admin/bookings/:id/refund` (owners only; `RefundRequest`)
  * - `POST /admin/clients` (owners only; `UpdateClientRequest`): a client's contact details on all their bookings
  * - `POST /admin/bookings/:id/meet` (optionally `{ url }`): a meeting link for a confirmed session without one
+ * - `PUT /admin/bookings/:id/meet` (`{ url, notify }`): a confirmed session's meeting link changed to any https link
+ * - `POST /admin/subscriptions` (owners; `AssignSubscriptionRequest`): a plan given to a client
  * - `POST /admin/bookings/:id/notes/share` (a form with `files`): emails the client their session notes with the files attached (never stored)
  * - `GET /admin/google`, `POST /admin/google/connect`, `POST /admin/google/disconnect` (connecting: owners only)
  * - `GET /admin/calendar?from=&to=`: Google's events and busy times for the Calendar page (titles: owners only)
@@ -154,6 +176,15 @@ export const ownerRoutes = (env: BackendEnv, fetcher: Fetch, service: BookingSer
     const body = ownerBookingBody.safeParse(await c.req.json().catch(() => null));
     if (!body.success) return c.json(failure("bad_request", "Check the booking details."), 400);
     return c.json({ ok: true, ...(await service.createByOwner(body.data, c.get("userId"))) } satisfies CreateOwnerBookingResponse);
+  });
+
+  // A plan given to a client (owners): theirs at once, emailed when `notify`.
+  app.post("/subscriptions", async (c) => {
+    if (!c.get("owner")) return c.json(ownersOnly(), 403);
+    const body = assignBody.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json(failure("bad_request", "Check the plan, the dates and the payment."), 400);
+    const subscriptionId = await service.assignSubscription(body.data, c.get("userId"));
+    return c.json({ ok: true, subscriptionId } satisfies AssignSubscriptionResponse);
   });
 
   app.get("/times", async (c) => {
@@ -248,6 +279,12 @@ export const ownerRoutes = (env: BackendEnv, fetcher: Fetch, service: BookingSer
     return c.json({ ok: true, ...(await service.paymentGateways()) } satisfies PaymentGatewaysResponse);
   });
 
+  /** An owner pings every gateway now (live authenticated probe) to see which are up - to switch if the active one is down. */
+  app.get("/payments/health", async (c) => {
+    if (!c.get("owner")) return c.json(ownersOnly(), 403);
+    return c.json({ ok: true, ...(await service.paymentsHealth()) } satisfies PaymentsHealthResponse);
+  });
+
   /** An owner switches the gateway new orders use (Razorpay holds money until confirmed; Cashfree charges at once). */
   app.post("/payments/gateway", async (c) => {
     if (!c.get("owner")) return c.json(ownersOnly(), 403);
@@ -273,9 +310,19 @@ export const ownerRoutes = (env: BackendEnv, fetcher: Fetch, service: BookingSer
     const id = c.req.param("id");
     if (!UUID.test(id)) return c.json(failure("not_found", "No such booking."), 404);
     const body = addMeetBody.safeParse(await c.req.json().catch(() => ({})));
-    const pasted = body.success && body.data.url ? meetLink(body.data.url) : undefined;
-    if (!body.success || pasted === null) return c.json(failure("bad_meet_link", "That isn't a Google Meet link."), 400);
+    const pasted = body.success && body.data.url ? meetingLink(body.data.url) : undefined;
+    if (!body.success || pasted === null) return c.json(failure("bad_meet_link", "That isn't a meeting link (it must start with https://)."), 400);
     const { booking, calendar } = await service.addMeet(id, pasted);
+    return c.json({ ok: true, booking, calendar } satisfies OwnerActionResponse);
+  });
+
+  app.put("/bookings/:id/meet", async (c) => {
+    const id = c.req.param("id");
+    if (!UUID.test(id)) return c.json(failure("not_found", "No such booking."), 404);
+    const body = changeMeetBody.safeParse(await c.req.json().catch(() => null));
+    const url = body.success ? meetingLink(body.data.url) : null;
+    if (!body.success || !url) return c.json(failure("bad_meet_link", "That isn't a meeting link (it must start with https://)."), 400);
+    const { booking, calendar } = await service.changeMeet(id, url, body.data.notify);
     return c.json({ ok: true, booking, calendar } satisfies OwnerActionResponse);
   });
 

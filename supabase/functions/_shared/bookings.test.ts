@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type {
+  AssignSubscriptionRequest,
+  AssignSubscriptionResponse,
   AvailabilityResponse,
   BookingCheckoutResponse,
   BookingResponse,
@@ -8,10 +10,17 @@ import type {
   CreateOrderResponse,
   CreateOwnerBookingRequest,
   CreateOwnerBookingResponse,
+  CreditAvailabilityResponse,
+  CreditBookingRequest,
+  FreeRequestResponse,
   GoogleConnectResponse,
   OwnerActionResponse,
   OwnerTimesResponse,
   PaymentCheckResponse,
+  PlanOrderResponse,
+  PlanOrderStatusResponse,
+  PublicPlansResponse,
+  QuoteResponse,
   RefundRequest,
   ShareNotesResponse,
   SweepResponse,
@@ -420,14 +429,73 @@ describe("the owner", () => {
     expect(world.google.slice(calls).some((call) => call.url.includes("conferenceDataVersion"))).toBe(false);
   });
 
-  it("takes a pasted Meet link (and nothing else) without touching the calendar", async () => {
+  it("takes a pasted meeting link (any https link) without touching the calendar", async () => {
     const id = await bookAndPay();
     await post(`/admin/bookings/${id}/confirm`, {}, "owner-token");
-    expect(await errorCode(await post(`/admin/bookings/${id}/meet`, { url: "https://zoom.us/j/123" }, "owner-token"))).toBe("bad_meet_link");
+    expect(await errorCode(await post(`/admin/bookings/${id}/meet`, { url: "http://zoom.us/j/123" }, "owner-token"))).toBe("bad_meet_link");
+    expect(await errorCode(await post(`/admin/bookings/${id}/meet`, { url: "javascript:alert(1)" }, "owner-token"))).toBe("bad_meet_link");
     const body = (await (await post(`/admin/bookings/${id}/meet`, { url: "meet.google.com/XYZ-ABCD-EFG?authuser=0" }, "owner-token")).json()) as OwnerActionResponse;
     expect(body).toMatchObject({ calendar: "pasted", booking: { meetUrl: "https://meet.google.com/xyz-abcd-efg" } });
     expect(world.google.some((call) => call.url.includes("/events"))).toBe(false);
     expect(world.emails.at(-1)?.html).toContain("https://meet.google.com/xyz-abcd-efg");
+  });
+
+  const put = (path: string, body: unknown, token?: string) =>
+    app.request(`/api${path}`, { method: "PUT", headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
+
+  it("changes a session's link to Zoom: the calendar's link too, the history, and an email naming Zoom", async () => {
+    await connectGoogle();
+    const id = await bookAndPay();
+    await post(`/admin/bookings/${id}/confirm`, {}, "owner-token");
+    const calls = world.google.length;
+    const response = await put(`/admin/bookings/${id}/meet`, { url: "us02web.zoom.us/j/8123456789?pwd=abc", notify: true }, "owner-token");
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as OwnerActionResponse;
+    expect(body).toMatchObject({ calendar: "updated", booking: { meetUrl: "https://us02web.zoom.us/j/8123456789?pwd=abc" } });
+    // Google's own Meet comes off the event, and the new link is its place.
+    const patch = world.google.slice(calls).find((call) => call.url.includes("/events/event-1"));
+    expect(patch?.body).toMatchObject({ location: "https://us02web.zoom.us/j/8123456789?pwd=abc", conferenceData: null });
+    expect(historyOf(id).at(-1)).toEqual(["meet_changed", "https://us02web.zoom.us/j/8123456789?pwd=abc"]);
+    const email = world.emails.at(-1)!;
+    expect(email.to).toBe("asha@example.com");
+    expect(email.subject).toContain("New meeting link");
+    expect(email.html).toContain("Join Zoom");
+    expect(email.html).not.toContain("Join Google Meet");
+  });
+
+  it("changes a link without emailing when asked, and the same link changes nothing", async () => {
+    const id = await bookAndPay();
+    await post(`/admin/bookings/${id}/confirm`, {}, "owner-token");
+    await post(`/admin/bookings/${id}/meet`, { url: "https://meet.google.com/abc-defg-hij" }, "owner-token");
+    const emails = world.emails.length;
+    const body = (await (await put(`/admin/bookings/${id}/meet`, { url: "https://teams.microsoft.com/l/meetup-join/1", notify: false }, "owner-token")).json()) as OwnerActionResponse;
+    expect(body.booking.meetUrl).toBe("https://teams.microsoft.com/l/meetup-join/1");
+    // No calendar event (Google wasn't connected when confirmed): nothing to change there.
+    expect(body.calendar).toBe("pasted");
+    expect(world.emails.length).toBe(emails);
+    const events = historyOf(id).length;
+    await put(`/admin/bookings/${id}/meet`, { url: "https://teams.microsoft.com/l/meetup-join/1", notify: true }, "owner-token");
+    expect(historyOf(id).length).toBe(events);
+    expect(world.emails.length).toBe(emails);
+  });
+
+  it("the reminder names the platform of a changed link", async () => {
+    const id = await bookAndPay();
+    await post(`/admin/bookings/${id}/confirm`, {}, "owner-token");
+    await put(`/admin/bookings/${id}/meet`, { url: "https://whereby.com/siddhesh", notify: false }, "owner-token");
+    clock = Date.parse(TUESDAY_10) - 23 * HOUR;
+    await post("/cron/sweep", {}, undefined, { "x-cron-secret": "cron-secret" });
+    const reminder = world.emails.find((email) => email.subject.startsWith("Reminder"));
+    expect(reminder?.html).toContain("Join the meeting");
+    expect(reminder?.html).toContain("https://whereby.com/siddhesh");
+  });
+
+  it("refuses a link that isn't https, a session not confirmed, and the client", async () => {
+    const id = await bookAndPay();
+    expect(await errorCode(await put(`/admin/bookings/${id}/meet`, { url: "https://zoom.us/j/1", notify: true }, "owner-token"))).toBe("not_confirmed");
+    await post(`/admin/bookings/${id}/confirm`, {}, "owner-token");
+    expect(await errorCode(await put(`/admin/bookings/${id}/meet`, { url: "ftp://zoom.us/j/1", notify: true }, "owner-token"))).toBe("bad_meet_link");
+    expect((await put(`/admin/bookings/${id}/meet`, { url: "https://zoom.us/j/1", notify: true }, "client-token")).status).toBe(403);
   });
 
   it("gives a meeting link only to a confirmed session still to come", async () => {
@@ -1424,7 +1492,8 @@ describe("combos", () => {
   it("sends the live form with the open times", async () => {
     const body = (await (await app.request("/api/bookings/availability?service=family-pack")).json()) as AvailabilityResponse;
     expect(body.form).toEqual(familyPack.combo.form);
-    expect(((await (await app.request("/api/bookings/availability?service=career-consultation")).json()) as AvailabilityResponse).form).toBeUndefined();
+    // A single consultation without extra questions asks nothing more.
+    expect(((await (await app.request("/api/bookings/availability?service=career-consultation")).json()) as AvailabilityResponse).form).toEqual([]);
   });
 
   it("emails the answers under their questions, and how many consultations", async () => {
@@ -1464,6 +1533,64 @@ describe("combos", () => {
     expect(changed.status).toBe(200);
     expect((bookingRow(id).details as { answers: Record<string, unknown> }).answers["p2-name"]).toBe("Ravi Patil");
     expect(await errorCode(await post(`/bookings/${id}/details`, { details: { answers: { tob: "10:00" } }, phone: "+919876543210" }, "client-token"))).toBe("missing_details");
+  });
+});
+
+describe("a single consultation's extra questions", () => {
+  // Career consultation (birth details) with two questions Siddhesh added after its own form.
+  const questions = [
+    { id: "goal", type: "text", label: { en: "Your main goal", hi: "आपका मुख्य लक्ष्य" }, required: true },
+    { id: "since", type: "date", label: { en: "Working since" }, required: false },
+  ];
+  const publish = (form: unknown[]) =>
+    world.tables.site_content!.push({ key: "services", published: { items: { "career-consultation": { questions: form } } } });
+
+  beforeEach(() => publish(questions));
+
+  it("keeps the built-in details, the answers and the questions as they were", async () => {
+    const response = await post("/bookings/order", order({ details: { birth, answers: { goal: "A new job", since: "2019-06-01", other: "dropped" } } }));
+    expect(response.status).toBe(200);
+    const booking = bookingRow(((await response.json()) as CreateOrderResponse).bookingId);
+    expect(booking.details).toEqual({ birth, answers: { goal: "A new job", since: "2019-06-01" } });
+    expect(booking.questions).toEqual(questions);
+    expect(booking.combo ?? null).toBeNull();
+  });
+
+  it("asks for the required ones too, and still the built-in details", async () => {
+    expect(await errorCode(await post("/bookings/order", order({ details: { birth, answers: { since: "2019-06-01" } } })))).toBe("missing_details");
+    expect(await errorCode(await post("/bookings/order", order({ details: { answers: { goal: "A new job" } } })))).toBe("missing_details");
+  });
+
+  it("sends the live questions with the open times", async () => {
+    const body = (await (await app.request("/api/bookings/availability?service=career-consultation")).json()) as AvailabilityResponse;
+    expect(body.form).toEqual(questions);
+  });
+
+  it("emails the answers under their questions after the birth details", async () => {
+    await bookAndPay(undefined, { details: { birth, answers: { goal: "A new job" } } });
+    const owner = world.emails.find((email) => email.to === "owner@example.com")!;
+    expect(owner.html).toContain("Your main goal");
+    expect(owner.html).toContain("A new job");
+  });
+
+  it("without questions, answers sent anyway are dropped", async () => {
+    world.tables.site_content!.pop();
+    publish([]);
+    const response = await post("/bookings/order", order({ details: { birth, answers: { goal: "x" } } }));
+    const booking = bookingRow(((await response.json()) as CreateOrderResponse).bookingId);
+    expect(booking.details).toEqual({ birth });
+    expect(booking.questions ?? null).toBeNull();
+  });
+
+  it("checks a client's changes against the questions it was booked with", async () => {
+    const id = await bookAndPay("client-token", { details: { birth, answers: { goal: "A new job" } } });
+    // Siddhesh removes the questions afterwards: the booking keeps its own.
+    world.tables.site_content!.pop();
+    publish([]);
+    const changed = await post(`/bookings/${id}/details`, { details: { birth, answers: { goal: "Start a business" } }, phone: "+919876543210" }, "client-token");
+    expect(changed.status).toBe(200);
+    expect(bookingRow(id).details).toEqual({ birth, answers: { goal: "Start a business" } });
+    expect(await errorCode(await post(`/bookings/${id}/details`, { details: { birth, answers: {} }, phone: "+919876543210" }, "client-token"))).toBe("missing_details");
   });
 });
 
@@ -1698,5 +1825,355 @@ describe("Google Calendar sync", () => {
     expect((await put("/admin/calendar/settings", { alsoInvite: ["not an email"], calendars: [] })).status).toBe(400);
     const saved = (await (await put("/admin/calendar/settings", { alsoInvite: ["Siddhesh@Gmail.com", "siddhesh@gmail.com"], calendars: ["siddhesh@gmail.com"] })).json()) as CalendarSettingsResponse;
     expect(saved).toMatchObject({ alsoInvite: ["siddhesh@gmail.com"], calendars: [{ id: "siddhesh@gmail.com", access: "unknown" }] });
+  });
+});
+
+describe("plans and credits", () => {
+  // Gold: 2 Career Consultations, and 1 of any of Prasna or Vastu; 6 months.
+  const gold = {
+    id: "0000000a-0000-4000-8000-00000000000a",
+    name: { en: "Gold plan", hi: "गोल्ड प्लान" },
+    description: null,
+    ribbon: null,
+    price_paise: 999_900,
+    validity_count: 6,
+    validity_unit: "months",
+    lines: [
+      { id: "career", services: ["career-consultation"], credits: 2 },
+      { id: "pool", services: ["prasna-analysis", "vastu-shastra-consultation"], credits: 1 },
+    ],
+    shown: true,
+    active: true,
+    archived_at: null,
+  };
+  const assign = (overrides: Partial<AssignSubscriptionRequest> = {}, token = "owner-token") =>
+    post(
+      "/admin/subscriptions",
+      { email: "Asha@Example.com", name: "Asha Patil", planId: gold.id, startDate: "2026-11-02", payment: { kind: "free" }, notify: true, ...overrides } satisfies AssignSubscriptionRequest,
+      token,
+    );
+  const creditBooking = (overrides: Partial<CreditBookingRequest> = {}): CreditBookingRequest => ({
+    service: "career-consultation",
+    startsAt: TUESDAY_10,
+    locale: "en",
+    contact: { name: "Asha Patil", phone: "+919876543210" },
+    details: { birth },
+    ...overrides,
+  });
+  const subscribed = async (overrides: Partial<AssignSubscriptionRequest> = {}) =>
+    ((await (await assign(overrides)).json()) as AssignSubscriptionResponse).subscriptionId;
+
+  const buyPlan = async (overrides: Record<string, unknown> = {}) =>
+    post("/plans/order", { planId: gold.id, locale: "en", contact: { name: "Asha Patil", email: "asha@example.com", phone: "+919876543210" }, ...overrides });
+  const payPlan = async (order: PlanOrderResponse, paymentId = "pay_PLAN0001") => {
+    const orderId = (order.checkout as { orderId: string }).orderId;
+    const signature = await hmacHex("razorpay-secret", `${orderId}|${paymentId}`);
+    return (await (await post("/plans/verify", { orderId: order.orderId, result: { razorpay_order_id: orderId, razorpay_payment_id: paymentId, razorpay_signature: signature } })).json()) as PlanOrderStatusResponse;
+  };
+
+  beforeEach(() => {
+    world.tables.subscription_plans!.push({ ...gold });
+  });
+
+  it("a client buys a plan online: it's paid for, and the plan is theirs at once", async () => {
+    const order = (await (await buyPlan()).json()) as PlanOrderResponse;
+    expect(order.amountPaise).toBe(999_900);
+    expect(await payPlan(order)).toMatchObject({ state: "paid", plan: "Gold plan" });
+    const sub = world.tables.client_subscriptions!.find((row) => row.email === "asha@example.com")!;
+    expect(sub).toMatchObject({ source: "purchased", paid_by: "online", amount_paise: 999_900, plan_id: gold.id, status: "active" });
+    // From midnight India time today, for 6 months.
+    expect(sub.starts_at).toBe("2026-11-01T18:30:00.000Z");
+    expect(sub.ends_at).toBe("2027-05-01T18:30:00.000Z");
+    expect(world.tables.plan_orders!.find((row) => row.id === order.orderId)).toMatchObject({ status: "paid", subscription_id: sub.id });
+    const email = world.emails.at(-1)!;
+    expect(email).toMatchObject({ to: "asha@example.com", key: `plan-${sub.id}` });
+    expect(email.html).toContain("Thank you for choosing");
+  });
+
+  it("buying a plan you already run renews it, starting the day after the current one ends", async () => {
+    await subscribed({ notify: false });
+    const order = (await (await buyPlan()).json()) as PlanOrderResponse;
+    expect(await payPlan(order)).toMatchObject({ state: "paid" });
+    const subs = world.tables.client_subscriptions!.filter((row) => row.plan_id === gold.id && row.email === "asha@example.com");
+    expect(subs).toHaveLength(2);
+    const renewal = subs.find((row) => row.source === "purchased")!;
+    // The running plan ends at this instant (exclusive); the renewal starts then, so nothing overlaps.
+    expect(renewal.starts_at).toBe("2027-05-01T18:30:00.000Z");
+  });
+
+  it("online purchase needs online booking, a gateway and the shown price", async () => {
+    expect(await errorCode(await buyPlan({ expectPaise: 1 }))).toBe("price_changed");
+    world.tables.site_content!.push({ key: "booking", draft: {}, published: { mode: "whatsapp" } });
+    expect(await errorCode(await buyPlan())).toBe("not_configured");
+  });
+
+  it("GET /plans lists only the plans shown on the website, with each one's Worth", async () => {
+    // One not shown, one switched off, one archived - all stay off the public list.
+    world.tables.subscription_plans!.push({ ...gold, id: "0000000b-0000-4000-8000-00000000000b", name: { en: "Hidden" }, shown: false });
+    world.tables.subscription_plans!.push({ ...gold, id: "0000000c-0000-4000-8000-00000000000c", name: { en: "Off" }, active: false });
+    world.tables.subscription_plans!.push({ ...gold, id: "0000000d-0000-4000-8000-00000000000d", name: { en: "Archived" }, archived_at: "2026-10-01T00:00:00Z" });
+    const { plans } = (await (await app.request("/api/plans")).json()) as PublicPlansResponse;
+    expect(plans.map((plan) => plan.name.en)).toEqual(["Gold plan"]);
+    // Worth = 2 × Career (₹3,299) + 1 × the cheaper pool option (Prasna, ₹1,599).
+    expect(plans[0]).toMatchObject({ pricePaise: 999_900, worthPaise: 819_700, validity: { count: 6, unit: "months" } });
+    expect(plans[0]?.lines).toHaveLength(2);
+    expect(plans[0]?.offer).toBeNull();
+  });
+
+  it("GET /plans uses Siddhesh's typed Worth over today's prices when he set one", async () => {
+    world.tables.subscription_plans![0]!.worth_paise = 1_499_900;
+    const { plans } = (await (await app.request("/api/plans")).json()) as PublicPlansResponse;
+    // The typed Worth wins; the suggestion (819,700) is ignored.
+    expect(plans[0]?.worthPaise).toBe(1_499_900);
+  });
+
+  it("GET /plans shows a plans-scope sale on each plan (a display discount)", async () => {
+    world.tables.offers!.push({
+      id: crypto.randomUUID(),
+      name: "New year on plans",
+      kind: "sale",
+      code: null,
+      discount_type: "percent",
+      percent: 20,
+      max_discount_paise: null,
+      flat_paise: null,
+      services: null,
+      applies_to: "plans",
+      audience: "all",
+      tag_id: null,
+      chosen: [],
+      starts_at: "2026-11-01T00:00:00+05:30",
+      ends_at: "2026-11-30T00:00:00+05:30",
+      max_uses: null,
+      per_client: null,
+      banner: false,
+      paused: false,
+      archived_at: null,
+    });
+    const { plans } = (await (await app.request("/api/plans")).json()) as PublicPlansResponse;
+    // 20% of ₹9,999 = ₹1,999.80, rounded to whole rupees → ₹2,000.
+    expect(plans[0]?.offer).toEqual({ label: "New year on plans", offPaise: 200_000 });
+  });
+
+  it("an owner assigns a plan: theirs at once, recorded with who, and emailed with everything it includes", async () => {
+    const response = await assign({ credits: [{ lineId: "career", credits: 3 }], note: "Welcome to the family" });
+    expect(response.status).toBe(200);
+    const id = ((await response.json()) as AssignSubscriptionResponse).subscriptionId;
+    const row = world.tables.client_subscriptions!.find((item) => item.id === id)!;
+    expect(row).toMatchObject({ email: "asha@example.com", contact_name: "Asha Patil", source: "assigned", paid_by: "free", amount_paise: 0, assigned_by: "user-owner" });
+    // From midnight India time on the first day, 6 months.
+    expect(row.starts_at).toBe("2026-11-01T18:30:00.000Z");
+    expect(row.ends_at).toBe("2027-05-01T18:30:00.000Z");
+    expect((row.snapshot as { lines: { credits: number }[] }).lines.map((line) => line.credits)).toEqual([3, 1]);
+    expect(world.tables.subscription_events!.find((event) => event.subscription_id === id)).toMatchObject({ kind: "granted", by_user: "user-owner", note: "Welcome to the family" });
+    const email = world.emails.at(-1)!;
+    expect(email).toMatchObject({ to: "asha@example.com", subject: "Your Gold plan is ready", key: `plan-${id}` });
+    expect(email.html).toContain("What&#39;s included");
+    expect(email.html).toContain("3 × Career Consultation");
+    expect(email.html).toContain("1 of any of: Prasna Analysis, Vastu-Shastra Consultation");
+    // The consultations are a bullet list now, not one run-on line.
+    expect(email.html).not.toContain("3 × Career Consultation · 1 of any of");
+    expect(email.html).toContain("a gift from Siddhesh");
+    expect(email.html).toContain("1 May 2027");
+  });
+
+  it("won't give the same plan twice while it's running, but a renewal starting later is fine", async () => {
+    await subscribed();
+    const overlap = await assign({ startDate: "2027-01-01" });
+    expect(await errorCode(overlap)).toBe("plan_already_active");
+    // Nothing was created or emailed for the blocked second copy.
+    expect(world.tables.client_subscriptions!.filter((row) => row.plan_id === gold.id)).toHaveLength(1);
+    expect(world.emails).toHaveLength(1);
+    // A renewal starting the day after it ends doesn't overlap, so it goes through.
+    expect((await assign({ startDate: "2027-05-02" })).status).toBe(200);
+    expect(world.tables.client_subscriptions!.filter((row) => row.plan_id === gold.id)).toHaveLength(2);
+  });
+
+  it("assigning: owners only, a live plan, and dates that make sense", async () => {
+    expect(await errorCode(await assign({}, "team-token"))).toBe("owner_only");
+    expect((await assign({}, "client-token")).status).toBe(403);
+    expect(await errorCode(await assign({ lastDate: "2026-10-01" }))).toBe("bad_dates");
+    world.tables.subscription_plans![0]!.active = false;
+    expect(await errorCode(await assign())).toBe("unknown_plan");
+    expect(world.emails).toHaveLength(0);
+  });
+
+  it("a paid-directly plan keeps its amount and says what was paid", async () => {
+    const id = await subscribed({ payment: { kind: "outside", amountPaise: 899_900 }, lastDate: "2027-01-31", notify: true });
+    expect(world.tables.client_subscriptions!.find((item) => item.id === id)).toMatchObject({ paid_by: "outside", amount_paise: 899_900, ends_at: "2027-01-31T18:30:00.000Z" });
+    expect(world.emails.at(-1)?.html).toContain("Paid: ₹8,999");
+  });
+
+  it("a client books with a credit even while clients book on WhatsApp, and the request reaches Siddhesh", async () => {
+    await subscribed({ notify: false });
+    world.tables.site_content!.push({ key: "booking", draft: {}, published: { mode: "whatsapp" } });
+    const times = (await (await app.request("/api/subscriptions/availability?service=career-consultation", { headers: { Authorization: "Bearer client-token" } })).json()) as CreditAvailabilityResponse;
+    expect(times.days.some((day) => day.slots.includes(TUESDAY_10))).toBe(true);
+    expect(times.plans).toEqual([expect.objectContaining({ name: "Gold plan", left: 2 })]);
+
+    const response = await post("/subscriptions/book", creditBooking(), "client-token");
+    expect(response.status).toBe(200);
+    const { bookingId, free } = (await response.json()) as FreeRequestResponse;
+    expect(free).toBe(true);
+    expect(bookingRow(bookingId)).toMatchObject({ status: "awaiting_approval", paid_by: "subscription", subscription_line: "career", plan_label: "Gold plan", amount_paise: 0, user_id: "user-client" });
+    expect(historyOf(bookingId)).toContainEqual(["plan_credit", "Gold plan"]);
+    expect(world.emails.find((email) => email.to === "asha@example.com")?.html).toContain("covered by your Gold plan");
+    expect(world.emails.find((email) => email.to === "owner@example.com")?.html).toContain("a credit of their Gold plan");
+    // Its status page says how it's covered.
+    const page = (await (await app.request(`/api/bookings/${bookingId}`)).json()) as BookingResponse;
+    expect(page.booking.plan).toBe("Gold plan");
+  });
+
+  it("the normal checkout waives the price when the email has a covering credit, and books with the credit", async () => {
+    await subscribed({ notify: false });
+    // The quote for that email and time says it's covered: nothing to pay.
+    const quote = (await (await post("/bookings/quote", { service: "career-consultation", email: "asha@example.com", startsAt: TUESDAY_10 })).json()) as QuoteResponse;
+    expect(quote.payPaise).toBe(0);
+    expect(quote.credit).toEqual({ plan: "Gold plan" });
+    // A different email has no credit, so it's priced as usual.
+    const plain = (await (await post("/bookings/quote", { service: "career-consultation", email: "ravi@example.com", startsAt: TUESDAY_10 })).json()) as QuoteResponse;
+    expect(plain.credit).toBeNull();
+    expect(plain.payPaise).toBeGreaterThan(0);
+    // Ordering books it with the credit: a free request, paid by subscription, and no gateway order.
+    const placed = await post("/bookings/order", { ...order({ contact: { name: "Asha Patil", email: "asha@example.com", phone: "+919876543210" } }), expectPaise: 0 });
+    expect(placed.status).toBe(200);
+    const { free, bookingId } = (await placed.json()) as FreeRequestResponse;
+    expect(free).toBe(true);
+    expect(bookingRow(bookingId)).toMatchObject({ paid_by: "subscription", subscription_line: "career", plan_label: "Gold plan", amount_paise: 0, user_id: null });
+    expect(world.razorpay).toHaveLength(0);
+  });
+
+  it("uses the line for that consultation, refuses when the credits are used up, and gives a cancelled one back", async () => {
+    await subscribed({ credits: [{ lineId: "career", credits: 1 }], notify: false });
+    const first = (await (await post("/subscriptions/book", creditBooking(), "client-token")).json()) as FreeRequestResponse;
+    const again = await post("/subscriptions/book", creditBooking({ startsAt: "2026-11-03T06:30:00.000Z" }), "client-token");
+    expect(again.status).toBe(409);
+    expect(await errorCode(again)).toBe("no_credit");
+
+    const cancelled = (await (await post(`/bookings/${first.bookingId}/cancel`, {}, "client-token")).json()) as CancelBookingResponse;
+    expect(cancelled.booking.status).toBe("cancelled");
+    expect(world.emails.at(-2)?.html).toContain("The credit is back in your Gold plan");
+    expect((await post("/subscriptions/book", creditBooking({ startsAt: "2026-11-03T06:30:00.000Z" }), "client-token")).status).toBe(200);
+  });
+
+  it("a pool line covers any of its consultations; others aren't covered", async () => {
+    await subscribed({ notify: false });
+    const vastu = await post("/subscriptions/book", creditBooking({ service: "vastu-shastra-consultation", details: { address: "Pusad" } }), "client-token");
+    expect(vastu.status).toBe(200);
+    expect(bookingRow(((await vastu.json()) as FreeRequestResponse).bookingId).subscription_line).toBe("pool");
+    const none = await post("/subscriptions/book", creditBooking({ service: "match-making", details: { birth, partner: birth } }), "client-token");
+    expect(await errorCode(none)).toBe("no_credit");
+    expect(((await none.json().catch(() => ({}))) as { error?: { message?: string } }).error?.message ?? "not_covered").toBe("not_covered");
+  });
+
+  it("a plan pool can hold a combo as well as singles, and a credit books the combo", async () => {
+    // A combo in the catalog, and a plan whose one pool holds a single and that combo.
+    world.tables.site_content!.push({ key: "services", published: { items: { "family-pack": { priceInr: 9999, durationMinutes: 45, categories: ["life"], icon: "chart", combo: { consultations: 3, form: [] } } } } });
+    world.tables.subscription_plans!.push({ ...gold, id: "0000000e-0000-4000-8000-00000000000e", name: { en: "Mix plan" }, lines: [{ id: "any", services: ["career-consultation", "family-pack"], credits: 2 }] });
+    await post(
+      "/admin/subscriptions",
+      { email: "Asha@Example.com", name: "Asha Patil", planId: "0000000e-0000-4000-8000-00000000000e", startDate: "2026-11-02", payment: { kind: "free" }, notify: false } satisfies AssignSubscriptionRequest,
+      "owner-token",
+    );
+
+    // The combo is covered: availability returns its form and the covering plan.
+    const times = (await (await app.request("/api/subscriptions/availability?service=family-pack", { headers: { Authorization: "Bearer client-token" } })).json()) as CreditAvailabilityResponse;
+    expect(times.plans).toEqual([expect.objectContaining({ name: "Mix plan", left: 2 })]);
+
+    // Booking the combo with a credit works (no payment), uses the pool line, and keeps the combo on the booking.
+    const response = await post("/subscriptions/book", creditBooking({ service: "family-pack", details: { answers: {} } }), "client-token");
+    expect(response.status).toBe(200);
+    const { bookingId, free } = (await response.json()) as FreeRequestResponse;
+    expect(free).toBe(true);
+    expect(bookingRow(bookingId)).toMatchObject({ status: "awaiting_approval", paid_by: "subscription", subscription_line: "any", plan_label: "Mix plan", amount_paise: 0 });
+    expect(bookingRow(bookingId).combo).toBeTruthy();
+  });
+
+  it("books a free credit by email with no sign-in (the public path)", async () => {
+    await subscribed({ notify: false });
+    // Covered check by email, no token.
+    const covered = (await (await app.request("/api/subscriptions/covered?service=career-consultation&email=asha@example.com")).json()) as CreditAvailabilityResponse;
+    expect(covered.plans).toEqual([expect.objectContaining({ name: "Gold plan", left: 2 })]);
+    expect(covered.asks).toBe("birth");
+
+    // Booking by email, no token: a guest request (no user_id) that uses the credit.
+    const response = await post("/subscriptions/book-by-email", { ...creditBooking(), email: "Asha@Example.com" });
+    expect(response.status).toBe(200);
+    const { bookingId, free } = (await response.json()) as FreeRequestResponse;
+    expect(free).toBe(true);
+    expect(bookingRow(bookingId)).toMatchObject({ status: "awaiting_approval", paid_by: "subscription", plan_label: "Gold plan", user_id: null, contact_email: "asha@example.com" });
+  });
+
+  it("the public email path refuses a junk email or an uncovered one", async () => {
+    await subscribed({ notify: false });
+    expect((await app.request("/api/subscriptions/covered?service=career-consultation&email=not-an-email")).status).toBe(400);
+    expect(await errorCode(await app.request("/api/subscriptions/covered?service=career-consultation&email=nobody@example.com"))).toBe("no_credit");
+  });
+
+  it("needs a signed-in client whose own plan it is", async () => {
+    expect((await post("/subscriptions/book", creditBooking(), undefined)).status).toBe(401);
+    expect(await errorCode(await post("/subscriptions/book", creditBooking(), "client-token"))).toBe("no_credit");
+    expect((await app.request("/api/subscriptions/availability?service=career-consultation", { headers: { Authorization: "Bearer client-token" } })).status).toBe(409);
+  });
+
+  it("refuses a time after the plan ends", async () => {
+    await subscribed({ lastDate: "2026-11-02", notify: false });
+    const late = await post("/subscriptions/book", creditBooking(), "client-token");
+    expect(await errorCode(late)).toBe("no_credit");
+  });
+
+  it("the sweep sends the expiry emails once each: ending soon, nudge, ended", async () => {
+    const sweep = async () => (await (await post("/cron/sweep", {}, undefined, { "x-cron-secret": "cron-secret" })).json()) as SweepResponse;
+    // A plan ending in 20 days with a credit left → "ending soon" and a nudge aren't both due at once; test ending then ended.
+    world.tables.client_subscriptions!.push({
+      id: "00000000-0000-4000-8000-0000000000e1",
+      email: "asha@example.com",
+      contact_name: "Asha",
+      locale: "en",
+      snapshot: { name: { en: "Gold plan" }, lines: [{ id: "career", services: ["career-consultation"], credits: 2 }], validity: { count: 6, unit: "months" } },
+      starts_at: new Date(clock - 170 * 86_400_000).toISOString(),
+      ends_at: new Date(clock + 20 * 86_400_000).toISOString(),
+      status: "active",
+      source: "assigned",
+      paid_by: "free",
+      amount_paise: 0,
+      notices_sent: [],
+    });
+    expect((await sweep()).planNotices).toBe(1);
+    const ending = world.emails.at(-1)!;
+    expect(ending.to).toBe("asha@example.com");
+    expect(ending.subject).toContain("Gold plan ends");
+    expect(ending.html).toContain("2 session");
+    // The nudge (unused credits, within 20 days, >2 days left) goes on the next run.
+    expect((await sweep()).planNotices).toBe(1);
+    expect(world.emails.at(-1)?.subject).toContain("still have sessions");
+    // Nothing more while it still runs.
+    expect((await sweep()).planNotices).toBe(0);
+    // Once it has ended, the "ended" email goes once.
+    world.tables.client_subscriptions!.at(-1)!.ends_at = new Date(clock - 86_400_000).toISOString();
+    expect((await sweep()).planNotices).toBe(1);
+    expect(world.emails.at(-1)?.subject).toContain("has ended");
+    expect((await sweep()).planNotices).toBe(0);
+  });
+
+  it("Siddhesh books a session with a client's credit from the dashboard", async () => {
+    const id = await subscribed({ notify: false });
+    const response = await post(
+      "/admin/bookings",
+      {
+        service: "career-consultation",
+        startsAt: TUESDAY_10,
+        locale: "en",
+        contact: { name: "Asha Patil", email: "asha@example.com", phone: "+919876543210" },
+        details: {},
+        payment: { kind: "subscription" },
+        notify: false,
+      } satisfies CreateOwnerBookingRequest,
+      "owner-token",
+    );
+    expect(response.status).toBe(200);
+    const { booking } = (await response.json()) as CreateOwnerBookingResponse;
+    expect(bookingRow(booking.id)).toMatchObject({ status: "confirmed", paid_by: "subscription", subscription_id: id, subscription_line: "career", amount_paise: 0 });
+    expect(booking.plan).toBe("Gold plan");
   });
 });

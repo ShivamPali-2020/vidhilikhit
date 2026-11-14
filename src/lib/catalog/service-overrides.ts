@@ -1,6 +1,6 @@
 import { bookingAsks, serviceCategories, serviceIcons } from "../../config/services.config.ts";
-import type { BookingAsks, ComboConfig, ServiceCategory, ServiceConfig, ServiceIconName } from "../../types/service.ts";
-import { cleanCombo } from "../combos/combo.ts";
+import type { BookingAsks, ComboConfig, ComboFormItem, ServiceCategory, ServiceConfig, ServiceIconName } from "../../types/service.ts";
+import { cleanCombo, cleanForm } from "../combos/combo.ts";
 
 /**
  * Consultation changes from the dashboard (content store key `services`) laid
@@ -26,6 +26,8 @@ export type ServiceOverride = {
   hidden?: boolean;
   /** A combo (only on consultations added in the dashboard). */
   combo?: ComboConfig;
+  /** A single consultation's extra questions after its built-in form (an empty list removes them). */
+  questions?: ComboFormItem[];
 };
 
 /** The `services` document. */
@@ -65,6 +67,8 @@ const cleanOverride = (raw: unknown): ServiceOverride => {
   if (typeof raw.hidden === "boolean") override.hidden = raw.hidden;
   const combo = cleanCombo(raw.combo);
   if (combo) override.combo = combo;
+  // A combo's own form is all it asks; extra questions are for single consultations.
+  else if (Array.isArray(raw.questions)) override.questions = cleanForm(raw.questions);
   return override;
 };
 
@@ -96,6 +100,7 @@ const complete = (slug: string, override: ServiceOverride): ServiceConfig | null
         asks,
         ...(override.featured ? { featured: true } : {}),
         ...(override.combo ? { combo: override.combo } : {}),
+        ...(!override.combo && override.questions?.length ? { questions: override.questions } : {}),
       }
     : null;
 };
@@ -111,7 +116,9 @@ export const applyServiceChanges = (base: readonly ServiceConfig[], raw: unknown
     const { hidden = false, ...change } = items[service.slug] ?? {};
     // The seed's consultations are never combos.
     delete change.combo;
-    return { ...service, ...change, hidden };
+    const live: LiveService = { ...service, ...change, hidden };
+    if (!live.questions?.length) delete live.questions;
+    return live;
   });
   const added = Object.entries(items)
     .filter(([slug]) => !base.some((service) => service.slug === slug))
