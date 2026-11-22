@@ -20,6 +20,23 @@ export type HealthResponse = {
   time: string;
 };
 
+/**
+ * `GET /api/health/deep`, watched by UptimeRobot: 200 with `ok: true`, or 503 with `ok: false`.
+ * `sweep`: `not_started` when the sweep has never run (no pg_cron, e.g. test), `late` when it last ran over 15 minutes ago.
+ */
+export type DeepHealthResponse = {
+  ok: boolean;
+  service: "vidhilikhit-api";
+  /** Server time, ISO 8601. */
+  time: string;
+  checks: {
+    database: "ok" | "down" | "not_configured";
+    sweep: "ok" | "late" | "not_started" | "unknown";
+  };
+  /** When the sweep last finished, ISO 8601; null when unknown or never. */
+  sweepRanAt: string | null;
+};
+
 /** Error body returned by every backend route on failure. */
 export type ApiErrorBody = {
   ok: false;

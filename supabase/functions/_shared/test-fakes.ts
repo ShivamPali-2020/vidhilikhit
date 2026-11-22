@@ -19,6 +19,7 @@ const KEYS: Record<string, string[]> = {
   client_loyalty: ["email"],
   client_badge_overrides: ["email", "kind"],
   client_tag_members: ["tag_id", "email"],
+  job_heartbeats: ["name"],
 };
 
 /** Only confirmed sessions take a time. */
@@ -88,6 +89,7 @@ export const createWorld = (now: () => number) => {
     client_subscriptions: [],
     subscription_events: [],
     plan_orders: [],
+    job_heartbeats: [],
   };
   const emails: {
     to: string;

@@ -73,6 +73,7 @@ import type { ClientPushKind, StaffPushKind } from "./push/push-copy.ts";
 import { createMarketing } from "./marketing/marketing.ts";
 import { createOffers } from "./offers/offers.ts";
 import { createPush } from "./push/push.ts";
+import { SWEEP_HEARTBEAT } from "./health.ts";
 import { createDb, DbError, OVERLAP } from "./supabase.ts";
 
 const MINUTE = 60_000;
@@ -2650,6 +2651,8 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       const reviewsAsked = await askForReviews();
       const campaignEmails = await marketing.sendDue();
       const planNotices = await sendPlanNotices();
+      // For outside monitoring (`GET /api/health/deep`): the sweep finished. Never stops the sweep's answer.
+      await db.upsert("job_heartbeats", { name: SWEEP_HEARTBEAT, ran_at: iso(now()) }).catch((error: unknown) => console.error("sweep heartbeat not written", error));
       return { ok: true, expired, declined, completed, calendarFlags, meetLinks, reminded, reviewsAsked, campaignEmails, planNotices };
     },
   };
