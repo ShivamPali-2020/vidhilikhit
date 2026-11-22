@@ -624,6 +624,7 @@
         "time_taken": "Paid after another session took the time: refunded",
         "refunded_by_owner": "Refund started by an owner",
         "contact_updated": "Client's contact details updated by an owner",
+        "direct_payment_changed": "How it was paid changed by an owner",
         "offer_applied": "Booked with an offer: {offer}",
         "gateway_offer": "Paid less with an offer at the payment gateway: {offer}",
         "gateway_cashback": "Paid with a cashback offer at the payment gateway: {offer}",
@@ -806,7 +807,7 @@
         "link": "Payment link",
         "subscription": "Plan credit"
       },
-      "outsideText": "They paid you directly (UPI, cash). The session is confirmed now.",
+      "outsideText": "They paid you directly (UPI, bank transfer, cash). The session is confirmed now.",
       "freeText": "No charge. The session is confirmed now.",
       "linkText": "They get a link to pay online. When they pay, the session confirms itself; until then the time is kept for them.",
       "amount": "Amount (₹)",
@@ -822,7 +823,7 @@
       "until": "Until {time}",
       "capped": "Until {time} (an hour before the session)",
       "note": "Note for the booking (optional)",
-      "notePlaceholder": "For example: Paid by UPI on 1 November.",
+      "notePlaceholder": "For example: Paid on 1 November, ₹500 off as agreed.",
       "subscriptionText": "A session on their plan. Nothing is charged; one credit is used when you confirm.",
       "plan": "On their {plan} · {left} left"
     },
@@ -2524,6 +2525,35 @@
     "earlier": "Earlier days",
     "later": "Later days"
   },
+  "directPayment": {
+    "method": "How they paid",
+    "methods": {
+      "upi": "UPI",
+      "bank_transfer": "Bank transfer",
+      "cash": "Cash",
+      "card": "Card",
+      "other": "Other"
+    },
+    "reference": "Reference ID (optional)",
+    "referencePlaceholder": "For example: 412345678901",
+    "referenceHints": {
+      "upi": "The UPI transaction ID (UTR), 12 digits, from the payment screen. Kept for invoices; only owners see it.",
+      "bank_transfer": "The bank's reference (NEFT, IMPS or RTGS). Kept for invoices; only owners see it.",
+      "cash": "A receipt number, if you gave one. Kept for invoices; only owners see it.",
+      "card": "The card machine's transaction or approval number. Kept for invoices; only owners see it.",
+      "other": "Anything that identifies the payment. Kept for invoices; only owners see it."
+    },
+    "title": "Payment",
+    "paidVia": "Paid by",
+    "none": "Not added",
+    "edit": "Edit",
+    "add": "Add how they paid",
+    "save": "Save",
+    "cancel": "Cancel",
+    "saved": "Payment details saved",
+    "error": "Couldn't save them. Please try again.",
+    "referenceShown": "Reference"
+  },
   "plans": {
     "title": "Plans",
     "text": "Credits for consultations, for a set time: clients book with them without paying each time. Give one to a client, or (soon) let them buy it online.",
@@ -2708,7 +2738,7 @@
       "outside": "Paid directly",
       "free": "Complimentary",
       "amount": "Amount paid",
-      "outsideText": "They paid you by UPI, cash or bank: it's recorded, nothing is charged.",
+      "outsideText": "They paid you by UPI, bank transfer or cash: it's recorded with its reference, nothing is charged.",
       "freeText": "A gift: nothing to pay. Their email says so."
     },
     "note": {
@@ -2799,6 +2829,7 @@
       "adjustedDown": "−{count} credits on {line} · {by}",
       "extended": "Last day {from} → {to} · {by}",
       "cancelled": "Cancelled · {by}",
+      "paymentDetails": "How it was paid changed · {by}",
       "someone": "the team"
     },
     "bookings": {

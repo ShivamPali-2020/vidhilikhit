@@ -13,6 +13,12 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 /** How a booking is paid (`bookings.paid_by`). */
 export type BookingPaidBy = "online" | "outside" | "free" | "subscription";
 
+/** How money paid to Siddhesh directly came (`bookings.paid_via`, a booking paid `outside`). */
+export type DirectPaymentMethod = "upi" | "bank_transfer" | "cash" | "card" | "other";
+
+/** How money paid directly came and its reference, as owners read them (each null when not given). */
+export type DirectPaymentDetails = { method: DirectPaymentMethod | null; reference: string | null };
+
 /** Where a booking stands (`public.booking_status`). */
 export type BookingStatus =
   | "held"
@@ -73,6 +79,13 @@ type BookingRow = {
   made_by: string | null;
   /** online: through the payment gateway; outside: paid to Siddhesh directly; free: no charge. */
   paid_by: BookingPaidBy;
+  /**
+   * Paid directly (`paid_by` = outside): how, and the payment's reference (a
+   * UPI transaction id, a bank reference, a receipt number) for invoices. Not
+   * readable from the website: owners get them through `booking_direct_payments()`.
+   */
+  paid_via: DirectPaymentMethod | null;
+  paid_reference: string | null;
   /** The offer it was booked with (a snapshot: "Diwali offer · DIWALI"), and an offer at the payment gateway (its name or id). */
   offer_id: string | null;
   offer_label: string | null;
@@ -710,6 +723,10 @@ export type Database = {
         }[];
       };
       offer_usage: { Args: Record<string, never>; Returns: { offer_id: string; uses: number; discount_paise: number; paid_paise: number }[] };
+      booking_direct_payments: {
+        Args: { p_ids: string[] };
+        Returns: { id: string; paid_via: DirectPaymentMethod | null; paid_reference: string | null }[];
+      };
       booking_amounts: {
         Args: { p_ids: string[] };
         Returns: {
@@ -768,6 +785,8 @@ export type Database = {
       adjust_subscription_credits: { Args: { p_id: string; p_line: string; p_credits: number; p_note: string }; Returns: undefined };
       extend_subscription: { Args: { p_id: string; p_ends_at: string; p_note: string }; Returns: undefined };
       cancel_subscription: { Args: { p_id: string; p_note: string }; Returns: undefined };
+      subscription_direct_payments: { Args: { p_ids: string[] }; Returns: { id: string; paid_via: DirectPaymentMethod | null; paid_reference: string | null }[] };
+      set_subscription_direct_payment: { Args: { p_id: string; p_method: DirectPaymentMethod | null; p_reference: string | null }; Returns: undefined };
       dashboard_subscriptions: {
         Args: { p_tab?: string; p_query?: string | null; p_limit?: number; p_offset?: number };
         Returns: (Pick<ClientSubscriptionRow, "id" | "email" | "contact_name" | "starts_at" | "ends_at" | "status" | "source" | "paid_by" | "created_at"> & { plan_name: string; total: number })[];

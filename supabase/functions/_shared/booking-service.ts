@@ -10,6 +10,7 @@ import type {
   CreateOrderRequest,
   CreateOrderResponse,
   CreateOwnerBookingRequest,
+  DirectPaymentRequest,
   CreateOwnerBookingResponse,
   CreditAvailabilityResponse,
   CreditBookingRequest,
@@ -33,7 +34,8 @@ import type {
 import type { BookingRules } from "../../../src/types/booking.ts";
 import type { CalendarFlag, CalendarFlagAction, CalendarGoogleResponse, CalendarSettings, CalendarSettingsRequest, GoogleBlock } from "../../../src/types/calendar.ts";
 import type { BookedOffer, GatewayOfferDetails } from "../../../src/types/offers.ts";
-import type { BookingPaidBy, BookingStatus, PaymentStatus, SentFileRow } from "../../../src/types/database.ts";
+import type { BookingPaidBy, BookingStatus, DirectPaymentMethod, PaymentStatus, SentFileRow } from "../../../src/types/database.ts";
+import { cleanReference } from "../../../src/lib/payments/direct.ts";
 import type { ComboFormItem, ServiceConfig } from "../../../src/types/service.ts";
 import { checkAnswers, questionsOf, snapshotOf, type ComboSnapshot } from "../../../src/lib/combos/combo.ts";
 import { creditWindowEnd, lineBalance, pickCredit, type CreditSource } from "../../../src/lib/subscriptions/credits.ts";
@@ -111,6 +113,9 @@ export type BookingRow = {
   /** The admin who made it in the dashboard; null when the client booked online. */
   made_by: string | null;
   paid_by: BookingPaidBy;
+  /** Paid directly: how, and its reference (owners read them, for invoices). */
+  paid_via?: DirectPaymentMethod | null;
+  paid_reference?: string | null;
   /** The consultation's price when booked online, and what offers took off (`amount_paise` is what's left to pay). */
   list_price_paise?: number | null;
   offer_id?: string | null;
@@ -1626,6 +1631,8 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
         source: "assigned",
         paid_by: input.payment.kind,
         amount_paise: input.payment.kind === "outside" ? input.payment.amountPaise : 0,
+        // Paid directly: how, and its reference (for invoices), when given.
+        ...(input.payment.kind === "outside" ? { paid_via: input.payment.method ?? null, paid_reference: cleanReference(input.payment.reference) } : {}),
         assigned_by: adminId,
         note,
       });
@@ -1834,6 +1841,24 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
     },
 
     /**
+     * An owner sets or corrects how a booking paid directly was paid (UPI,
+     * bank transfer…) and its reference, for invoices. Only on bookings paid
+     * directly (`outside`), in any state. Noted in the history without the
+     * values (the team reads the history, not money); nobody is emailed.
+     */
+    updateDirectPayment: async (bookingId: string, input: DirectPaymentRequest): Promise<PublicBooking> => {
+      const booking = await bookingById(bookingId);
+      if (!booking) throw new BookingProblem(404, "not_found", "No such booking.");
+      if (booking.paid_by !== "outside") throw new BookingProblem(409, "not_direct", "Only a booking paid directly has these.");
+      const patch = { paid_via: input.method ?? null, paid_reference: cleanReference(input.reference) };
+      if (patch.paid_via === (booking.paid_via ?? null) && patch.paid_reference === (booking.paid_reference ?? null)) return publicById(booking.id);
+      const [updated] = await db.update<BookingRow>(`bookings?id=eq.${q(booking.id)}`, patch);
+      if (!updated) throw new BookingProblem(409, "cannot_edit", "This booking just changed. Please reload.");
+      await db.insert("booking_events", { booking_id: booking.id, kind: "direct_payment_changed", from_status: updated.status, to_status: updated.status });
+      return toPublic(updated, null);
+    },
+
+    /**
      * The client changes what they shared (birth details, partner, property,
      * question) or their WhatsApp number, until the session starts. The
      * consultation's form rules still apply; the team is emailed and the
@@ -1947,6 +1972,8 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
         throw new BookingProblem(400, "bad_deadline", "The time to pay by must be at least 10 minutes away, and before the session.");
       }
       const amountPaise = input.payment.kind === "free" || input.payment.kind === "subscription" ? 0 : input.payment.amountPaise;
+      // Paid directly: how, and its reference (for invoices), when given.
+      const direct = input.payment.kind === "outside" ? { paid_via: input.payment.method ?? null, paid_reference: cleanReference(input.payment.reference) } : null;
       const shared = sharedDetails(service, input.details, false);
       const email = input.contact.email.trim().toLowerCase();
       // Paid with a credit of the client's plan: the one ending soonest that covers it at that time.
@@ -1973,6 +2000,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
           amount_paise: amountPaise,
           made_by: adminId,
           paid_by: link ? "online" : input.payment.kind,
+          ...(direct ?? {}),
           ...(credit
             ? {
                 subscription_id: credit.subscription.id,

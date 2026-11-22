@@ -15,6 +15,7 @@ import type { BookingAsks, BookingHistoryEntry, DashboardBooking, DashboardRefun
 import { BookingActions, type ActionResult } from "./BookingActions";
 import { BookingHistory } from "./BookingHistory";
 import { CalendarFlagCard } from "./calendar/CalendarFlagCard";
+import { DirectPaymentDetails } from "./DirectPaymentDetails";
 import { MeetingCard } from "./MeetingCard";
 import { OffersUsed } from "./offers/OffersUsed";
 import { PaymentLinkCard } from "./PaymentLinkCard";
@@ -395,6 +396,16 @@ export function BookingDetail({
                 </div>
               ) : null}
             </dl>
+            {isOwner && booking.paidBy === "outside" && booking.directPayment ? (
+              <DirectPaymentDetails
+                key={`${booking.id}-${loadedAt}`}
+                saved={booking.directPayment}
+                onSave={async ({ method, reference }) => {
+                  await api.updateDirectPayment(booking.id, { method, ...(reference ? { reference } : {}) }, token);
+                }}
+                onSaved={reload}
+              />
+            ) : null}
             {isOwner ? <OffersUsed booking={booking} labels={b.payment.used} /> : null}
             {lastFailure ? (
               <p className="mt-3 rounded-2xl bg-rose-600/10 px-3 py-2 text-sm text-rose-800 dark:text-rose-200">

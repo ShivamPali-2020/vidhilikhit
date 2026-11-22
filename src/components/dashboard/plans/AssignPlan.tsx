@@ -17,6 +17,7 @@ import { looksLikeEmail } from "@/lib/account/auth";
 import { cn } from "@/lib/utils/cn";
 import type { ClientSubscription, ClientSummary, Locale, PlanLabels, OfferLabels, SubscriptionPlan } from "@/types";
 import { useDashboard } from "../DashboardShell";
+import { DirectPaymentFields, type DirectPaymentDraft } from "../DirectPaymentFields";
 import { ChoiceChips, PageHeader, Panel, Segmented } from "../ui/controls";
 import { useToast } from "../ui/Toaster";
 import { consultationsText, validityText } from "./plan-words";
@@ -53,6 +54,8 @@ export function AssignPlan({ prices, previews }: { prices: Record<string, number
   const [credits, setCredits] = useState<Record<string, number>>({});
   const [kind, setKind] = useState<"outside" | "free">("free");
   const [amount, setAmount] = useState("");
+  // Paid directly: how, and its reference (for invoices).
+  const [direct, setDirect] = useState<DirectPaymentDraft>({ method: "upi", reference: "" });
   const [note, setNote] = useState("");
   const [notify, setNotify] = useState(true);
   const [subsFor, setSubsFor] = useState<{ email: string; rows: ClientSubscription[] } | null>(null);
@@ -157,7 +160,10 @@ export function AssignPlan({ prices, previews }: { prices: Record<string, number
           startDate,
           ...(lastDay && lastDay !== defaultLast ? { lastDate: lastDay } : {}),
           credits: plan.lines.filter((line) => creditsOf(line.id, line.credits) !== line.credits).map((line) => ({ lineId: line.id, credits: creditsOf(line.id, line.credits) })),
-          payment: kind === "free" ? { kind: "free" } : { kind: "outside", amountPaise },
+          payment:
+            kind === "free"
+              ? { kind: "free" }
+              : { kind: "outside", amountPaise, method: direct.method, ...(direct.reference.trim() ? { reference: direct.reference.trim() } : {}) },
           note: note.trim() || undefined,
           notify,
         },
@@ -356,6 +362,7 @@ export function AssignPlan({ prices, previews }: { prices: Record<string, number
                       </span>
                     </div>
                   ) : null}
+                  {kind === "outside" ? <DirectPaymentFields value={direct} onChange={setDirect} labels={content.directPayment} /> : null}
                 </div>
               </Panel>
 

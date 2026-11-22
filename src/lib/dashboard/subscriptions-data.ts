@@ -1,7 +1,7 @@
 import { lineBalance } from "@/lib/subscriptions/credits";
 import { cleanPlanLines, cleanPlanWords, cleanSnapshot, cleanValidity, PLAN_LIMITS } from "@/lib/subscriptions/plans";
 import { getSupabase } from "@/lib/supabase/client";
-import type { ClientSubscription, Json, PlanLine, PlanValidity, PlanWords, SubscriptionEvent, SubscriptionPlan } from "@/types";
+import type { ClientSubscription, DirectPaymentDetails, DirectPaymentMethod, Json, PlanLine, PlanValidity, PlanWords, SubscriptionEvent, SubscriptionPlan } from "@/types";
 
 /**
  * Plans and clients' subscriptions in the dashboard (docs/subscriptions/SKILL.md),
@@ -176,22 +176,35 @@ export const loadClientSubscriptions = async (email: string): Promise<ClientSubs
   return withLines((data ?? []) as SubscriptionRow[]);
 };
 
-/** One subscription with its credits, the team's changes and the bookings that used it; null when there's none. */
+/**
+ * One subscription with its credits, the team's changes and the bookings that
+ * used it; null when there's none. `directPayment`: how a plan paid directly
+ * was paid and its reference, for owners (null otherwise).
+ */
 export const loadSubscription = async (
   id: string,
-): Promise<{ subscription: ClientSubscription; events: SubscriptionEvent[]; bookings: { id: string; reference: string; serviceSlug: string; startsAt: string; status: string; lineId: string }[] } | null> => {
+): Promise<{
+  subscription: ClientSubscription;
+  events: SubscriptionEvent[];
+  bookings: { id: string; reference: string; serviceSlug: string; startsAt: string; status: string; lineId: string }[];
+  directPayment: DirectPaymentDetails | null;
+} | null> => {
   const supabase = await getSupabase();
   const { data, error } = await supabase.from("client_subscriptions").select(SUBSCRIPTION_COLUMNS).eq("id", id).maybeSingle();
   if (error) throw error;
   if (!data) return null;
   const [subscription] = await withLines([data as SubscriptionRow]);
   if (!subscription) return null;
-  const [events, bookings] = await Promise.all([
+  const [events, bookings, direct] = await Promise.all([
     supabase.from("subscription_events").select("id, kind, line_id, credits, from_ends_at, to_ends_at, note, by_name, created_at").eq("subscription_id", id).order("created_at"),
     supabase.from("bookings").select("id, reference, service_slug, starts_at, status, subscription_line").eq("subscription_id", id).order("starts_at", { ascending: false }),
+    // Owners only: team members get nothing back.
+    subscription.paidBy === "outside" ? supabase.rpc("subscription_direct_payments", { p_ids: [id] }) : Promise.resolve({ data: [], error: null }),
   ]);
   if (events.error) throw events.error;
   if (bookings.error) throw bookings.error;
+  if (direct.error) throw direct.error;
+  const [paid] = direct.data ?? [];
   return {
     subscription,
     events: (
@@ -215,6 +228,7 @@ export const loadSubscription = async (
       status: row.status,
       lineId: row.subscription_line,
     })),
+    directPayment: paid ? { method: paid.paid_via, reference: paid.paid_reference } : null,
   };
 };
 
@@ -308,6 +322,13 @@ export const adjustCredits = async (id: string, lineId: string, credits: number,
 export const extendSubscription = async (id: string, endsAt: string, note: string): Promise<void> => {
   const supabase = await getSupabase();
   const { error } = await supabase.rpc("extend_subscription", { p_id: id, p_ends_at: endsAt, p_note: note });
+  if (error) throw error;
+};
+
+/** Sets or corrects how a plan paid directly was paid and its reference (owners; "" for none). */
+export const setSubscriptionDirectPayment = async (id: string, method: DirectPaymentMethod, reference: string): Promise<void> => {
+  const supabase = await getSupabase();
+  const { error } = await supabase.rpc("set_subscription_direct_payment", { p_id: id, p_method: method, p_reference: reference || null });
   if (error) throw error;
 };
 

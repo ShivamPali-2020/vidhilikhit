@@ -271,6 +271,13 @@ export const loadBooking = async (
   if (!data) return null;
   const [booking] = await withPayments([data]);
   if (!booking) return null;
+  // Paid directly: how and its reference (owners; nothing comes back for team members).
+  if (booking.paidBy === "outside") {
+    const direct = await supabase.rpc("booking_direct_payments", { p_ids: [id] });
+    if (direct.error) throw direct.error;
+    const [row] = direct.data ?? [];
+    if (row) booking.directPayment = { method: row.paid_via, reference: row.paid_reference };
+  }
 
   const [history, nearby] = await Promise.all([
     supabase.from("booking_events").select("id, kind, from_status, to_status, note, created_at").eq("booking_id", id).order("id", { ascending: true }),

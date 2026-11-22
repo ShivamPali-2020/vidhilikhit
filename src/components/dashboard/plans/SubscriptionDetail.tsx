@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useEffect, useEffectEvent, useState } from "react";
 import { Button, buttonClasses } from "@/components/common/Button";
 import { fieldClass, labelClass } from "@/components/common/form/styles";
-import { adjustCredits, cancelSubscription, extendSubscription, loadSubscription } from "@/lib/dashboard/subscriptions-data";
+import { adjustCredits, cancelSubscription, extendSubscription, loadSubscription, setSubscriptionDirectPayment } from "@/lib/dashboard/subscriptions-data";
 import { creditsLeft, daysLeft, subscriptionState } from "@/lib/subscriptions/credits";
 import { istDate, istMidnight, lastDayOf } from "@/lib/subscriptions/plans";
 import { fillTemplate, formatLongDate, formatPaise } from "@/lib/format";
@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils/cn";
 import type { LineBalance, SubscriptionEvent } from "@/types";
 import { ApiError } from "@/lib/api/client";
 import { useDashboard } from "../DashboardShell";
+import { DirectPaymentDetails } from "../DirectPaymentDetails";
 import { Ask } from "../ui/Ask";
 import { BackLink, Panel } from "../ui/controls";
 import { StatusPill } from "../parts";
@@ -88,7 +89,7 @@ export function SubscriptionDetail({ serviceNames }: { serviceNames: Record<stri
     );
   }
 
-  const { subscription, events, bookings } = load;
+  const { subscription, events, bookings, directPayment } = load;
   const state = subscriptionState(subscription, now);
   const left = creditsLeft(subscription.lines);
   const days = daysLeft(subscription.endsAt, now);
@@ -265,6 +266,17 @@ export function SubscriptionDetail({ serviceNames }: { serviceNames: Record<stri
         </AnimatePresence>
       </Panel>
 
+      {isOwner && directPayment ? (
+        <Panel title={content.directPayment.title}>
+          <DirectPaymentDetails
+            key={`${subscription.id}-${attempt}`}
+            saved={directPayment}
+            onSave={({ method, reference }) => setSubscriptionDirectPayment(subscription.id, method, reference)}
+            onSaved={reload}
+          />
+        </Panel>
+      ) : null}
+
       <Panel title={d.bookings.title}>
         {bookings.length === 0 ? (
           <p className="text-sm text-muted">{d.bookings.none}</p>
@@ -312,6 +324,7 @@ const historyText = (event: SubscriptionEvent, d: ReturnType<typeof useDashboard
   const line = event.lineId ? names[event.lineId] ?? event.lineId : "";
   if (event.kind === "granted") return fillTemplate(d.history.granted, { by });
   if (event.kind === "cancelled") return fillTemplate(d.history.cancelled, { by });
+  if (event.kind === "payment_details") return fillTemplate(d.history.paymentDetails, { by });
   if (event.kind === "extended") {
     return fillTemplate(d.history.extended, {
       from: event.fromEndsAt ? formatLongDate(lastDayOf(event.fromEndsAt), "en") : "",

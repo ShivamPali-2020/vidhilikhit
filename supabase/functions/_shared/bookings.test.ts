@@ -1311,6 +1311,48 @@ describe("bookings the owner makes", () => {
     expect(world.razorpay).toHaveLength(0);
   });
 
+  it("paid to Siddhesh: keeps how it was paid and its reference, for invoices", async () => {
+    const body = (await (await make({ payment: { kind: "outside", amountPaise: 150000, method: "upi", reference: "  4123 4567  8901 " } })).json()) as CreateOwnerBookingResponse;
+    expect(bookingRow(body.booking.id)).toMatchObject({ paid_via: "upi", paid_reference: "4123 4567 8901" });
+    // Neither is required; an empty reference is none.
+    const plain = (await (await make({ startsAt: "2026-11-03T08:30:00.000Z", payment: { kind: "outside", amountPaise: 150000, reference: " " } })).json()) as CreateOwnerBookingResponse;
+    expect(bookingRow(plain.booking.id)).toMatchObject({ paid_via: null, paid_reference: null });
+    // Only for money paid directly, and only the known methods.
+    const free = (await (await make({ startsAt: "2026-11-03T10:30:00.000Z", payment: { kind: "free" } })).json()) as CreateOwnerBookingResponse;
+    expect(bookingRow(free.booking.id).paid_via).toBeUndefined();
+    const cheque = { kind: "outside", amountPaise: 150000, method: "cheque" } as unknown as CreateOwnerBookingRequest["payment"];
+    expect(await errorCode(await make({ startsAt: "2026-11-04T04:30:00.000Z", payment: cheque }))).toBe("bad_request");
+  });
+
+  it("an owner sets or corrects how it was paid later; noted without the values; not for the team or other bookings", async () => {
+    const online = await bookAndPay(undefined, ravi);
+    const body = (await (await make()).json()) as CreateOwnerBookingResponse;
+    const id = body.booking.id;
+    const change = (input: object, token = "owner-token", bookingId = id) => post(`/admin/bookings/${bookingId}/direct-payment`, input, token);
+
+    expect((await change({ method: "bank_transfer", reference: "NEFT N123456789" })).status).toBe(200);
+    expect(bookingRow(id)).toMatchObject({ paid_via: "bank_transfer", paid_reference: "NEFT N123456789" });
+    expect(world.tables.booking_events!.at(-1)).toMatchObject({ booking_id: id, kind: "direct_payment_changed" });
+    expect(JSON.stringify(world.tables.booking_events!.at(-1))).not.toContain("N123456789");
+    // The same again: nothing more is noted.
+    const noted = world.tables.booking_events!.length;
+    await change({ method: "bank_transfer", reference: "NEFT N123456789" });
+    expect(world.tables.booking_events!).toHaveLength(noted);
+    // Cleared.
+    await change({});
+    expect(bookingRow(id)).toMatchObject({ paid_via: null, paid_reference: null });
+
+    const refused = await change({ method: "upi" }, "team-token");
+    expect(refused.status).toBe(403);
+    expect(await errorCode(refused)).toBe("owner_only");
+    expect((await change({ method: "upi" }, "client-token")).status).toBe(403);
+    expect(await errorCode(await change({ method: "cheque" }))).toBe("bad_request");
+    expect(await errorCode(await change({ reference: "x".repeat(201) }))).toBe("bad_request");
+
+    expect(await errorCode(await change({ method: "upi" }, "owner-token", online))).toBe("not_direct");
+    expect(bookingRow(online).paid_via).toBeUndefined();
+  });
+
   it("free: says so in the email; the client can't cancel it online, and Siddhesh cancels it without a refund", async () => {
     world.tables.profiles!.push({ id: "user-client", email: "asha@example.com" });
     const body = (await (await make({ payment: { kind: "free" } })).json()) as CreateOwnerBookingResponse;
@@ -1873,6 +1915,18 @@ describe("plans and credits", () => {
 
   beforeEach(() => {
     world.tables.subscription_plans!.push({ ...gold });
+  });
+
+  it("a plan given as paid directly keeps how it was paid and its reference, for invoices", async () => {
+    const id = await subscribed({ payment: { kind: "outside", amountPaise: 999_900, method: "bank_transfer", reference: " IMPS  412345678901 " } });
+    expect(world.tables.client_subscriptions!.find((row) => row.id === id)).toMatchObject({ paid_by: "outside", amount_paise: 999_900, paid_via: "bank_transfer", paid_reference: "IMPS 412345678901" });
+    // Neither is required; a complimentary plan has none.
+    const plain = await subscribed({ email: "ravi@example.com", payment: { kind: "outside", amountPaise: 999_900 } });
+    expect(world.tables.client_subscriptions!.find((row) => row.id === plain)).toMatchObject({ paid_via: null, paid_reference: null });
+    const gift = await subscribed({ email: "meera@example.com" });
+    expect(world.tables.client_subscriptions!.find((row) => row.id === gift)?.paid_via).toBeUndefined();
+    const cheque = { kind: "outside", amountPaise: 999_900, method: "cheque" } as unknown as AssignSubscriptionRequest["payment"];
+    expect((await assign({ email: "neha@example.com", payment: cheque })).status).toBe(400);
   });
 
   it("a client buys a plan online: it's paid for, and the plan is theirs at once", async () => {
