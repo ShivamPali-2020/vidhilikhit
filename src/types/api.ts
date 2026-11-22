@@ -5,7 +5,7 @@
  * types only, no `@/` paths; the only imports are the (also self-contained)
  * database, offer and service types, by relative path.
  */
-import type { BookingPaidBy, BookingStatus, PaymentStatus } from "./database.ts";
+import type { BookingPaidBy, BookingStatus, DirectPaymentMethod, PaymentStatus } from "./database.ts";
 import type { OfferQuote, PublicOffer } from "./offers.ts";
 import type { BookingAsks, ComboFormItem } from "./service.ts";
 import type { PlanLine, PlanValidity, PlanWords } from "./subscription.ts";
@@ -18,6 +18,23 @@ export type HealthResponse = {
   runtime: string;
   /** Server time, ISO 8601. */
   time: string;
+};
+
+/**
+ * `GET /api/health/deep`, watched by UptimeRobot: 200 with `ok: true`, or 503 with `ok: false`.
+ * `sweep`: `not_started` when the sweep has never run (no pg_cron, e.g. test), `late` when it last ran over 15 minutes ago.
+ */
+export type DeepHealthResponse = {
+  ok: boolean;
+  service: "vidhilikhit-api";
+  /** Server time, ISO 8601. */
+  time: string;
+  checks: {
+    database: "ok" | "down" | "not_configured";
+    sweep: "ok" | "late" | "not_started" | "unknown";
+  };
+  /** When the sweep last finished, ISO 8601; null when unknown or never. */
+  sweepRanAt: string | null;
 };
 
 /** Error body returned by every backend route on failure. */
@@ -417,6 +434,9 @@ export type TeamDetailsRequest = {
   details: BookingDetailsInput;
 };
 
+/** Body of `POST /api/admin/bookings/:id/direct-payment` (owners): how a booking paid directly came, and its reference, set or corrected. */
+export type DirectPaymentRequest = DirectPaymentInput;
+
 /**
  * Body of `POST /api/admin/bookings/:id/reschedule`: the confirmed session's
  * new start (any time that doesn't clash with another confirmed session), and
@@ -428,12 +448,23 @@ export type RescheduleRequest = {
 };
 
 /**
+ * How money paid to Siddhesh directly came, and its reference (a UPI
+ * transaction id, a bank reference, a receipt number; for invoices). Both may
+ * be left out.
+ */
+export type DirectPaymentInput = {
+  method?: DirectPaymentMethod;
+  /** Up to 100 characters; "" for none. */
+  reference?: string;
+};
+
+/**
  * How a booking made in the dashboard is paid: already paid to Siddhesh
- * (UPI, cash), free, or a payment link the client pays online before `payBy`
- * (then it confirms itself).
+ * (UPI, cash…, with its reference), free, or a payment link the client pays
+ * online before `payBy` (then it confirms itself).
  */
 export type OwnerBookingPayment =
-  | { kind: "outside"; amountPaise: number }
+  | ({ kind: "outside"; amountPaise: number } & DirectPaymentInput)
   | { kind: "free" }
   | { kind: "link"; amountPaise: number; payBy: string }
   /** A credit of the client's plan (the one ending soonest that covers it at that time). */
@@ -685,7 +716,8 @@ export type AssignSubscriptionRequest = {
   lastDate?: string;
   /** Credits per line, for this client only (lines left out keep the plan's). */
   credits?: { lineId: string; credits: number }[];
-  payment: { kind: "outside"; amountPaise: number } | { kind: "free" };
+  /** Paid directly: the amount, and how it came and its reference (for invoices), both optional. */
+  payment: ({ kind: "outside"; amountPaise: number } & DirectPaymentInput) | { kind: "free" };
   note?: string;
   /** Email the client their plan. */
   notify: boolean;

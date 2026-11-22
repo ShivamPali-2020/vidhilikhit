@@ -36,6 +36,7 @@ import type {
   UiDictionary,
 } from "@/types";
 import { useDashboard } from "../DashboardShell";
+import { DirectPaymentFields, type DirectPaymentDraft } from "../DirectPaymentFields";
 import { IST, Notice } from "../parts";
 import { ChoiceChips, PageHeader, Panel, Segmented } from "../ui/controls";
 import { useToast } from "../ui/Toaster";
@@ -65,6 +66,8 @@ type Draft = {
   kind: Kind;
   /** Rupees, as typed. */
   amount: string;
+  /** Already paid: how, and its reference (for invoices). */
+  direct: DirectPaymentDraft;
   hours: Hours;
   note: string;
   notify: boolean;
@@ -89,6 +92,7 @@ const emptyDraft = (): Draft => ({
   question: "",
   kind: "outside",
   amount: "",
+  direct: { method: "upi", reference: "" },
   hours: "24",
   note: "",
   notify: true,
@@ -315,7 +319,7 @@ export function NewBooking({ services, formLabels, comboLabels }: { services: Bo
         : draft.kind === "subscription"
           ? { kind: "subscription" }
           : draft.kind === "outside"
-            ? { kind: "outside", amountPaise }
+            ? { kind: "outside", amountPaise, method: draft.direct.method, ...(draft.direct.reference.trim() ? { reference: draft.direct.reference.trim() } : {}) }
             : { kind: "link", amountPaise, payBy: new Date(deadline).toISOString() };
     setBusy(true);
     setProblem(null);
@@ -637,6 +641,7 @@ export function NewBooking({ services, formLabels, comboLabels }: { services: Bo
               ) : null}
             </div>
           ) : null}
+          {draft.kind === "outside" ? <DirectPaymentFields value={draft.direct} onChange={(direct) => set({ direct })} labels={content.directPayment} /> : null}
           <div>
             <label htmlFor={ids.note} className={labelClass}>
               {t.payment.note}

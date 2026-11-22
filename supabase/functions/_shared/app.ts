@@ -6,6 +6,7 @@ import { accountRoutes } from "./account.ts";
 import { BookingProblem, createBookingService } from "./booking-service.ts";
 import { bookingRoutes, PHONE } from "./bookings.ts";
 import type { BackendEnv } from "./env.ts";
+import { deepHealth } from "./health.ts";
 import { failure, UUID, type Fetch } from "./http.ts";
 import { cronRoutes, webhookRoutes } from "./jobs.ts";
 import { CampaignProblem } from "./marketing/marketing.ts";
@@ -69,6 +70,13 @@ export const createApp = (env: BackendEnv, fetcher: Fetch = fetch, now: () => nu
       time: new Date().toISOString(),
     };
     return c.json(body);
+  });
+
+  // For UptimeRobot (docs/deployment/SKILL.md → Monitoring): the database and the sweep; 503 when either is wrong.
+  app.get("/health/deep", async (c) => {
+    const body = await deepHealth(env, fetcher, now);
+    c.header("Cache-Control", "no-store");
+    return c.json(body, body.ok ? 200 : 503);
   });
 
   // The sales running now, for the website's prices and banner: public, kept a minute by browsers.

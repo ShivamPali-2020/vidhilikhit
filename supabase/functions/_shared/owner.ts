@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { meetingLink } from "../../../src/lib/booking-rules/meet.ts";
 import { attachmentName, attachmentProblem } from "../../../src/lib/notes/attachments.ts";
+import { DIRECT_PAYMENT_METHODS, REFERENCE_MAX } from "../../../src/lib/payments/direct.ts";
 import type {
   AddMeetRequest,
   AssignSubscriptionRequest,
@@ -12,6 +13,7 @@ import type {
   ConfirmRequest,
   CreateOwnerBookingRequest,
   CreateOwnerBookingResponse,
+  DirectPaymentRequest,
   GoogleConnectResponse,
   GoogleStatusResponse,
   OwnerActionResponse,
@@ -83,6 +85,10 @@ const CALENDAR_DAYS = 62;
 
 /** ₹1 (Razorpay's least) to ₹1,00,000. */
 const amountPaise = z.number().int().min(100).max(10_000_000);
+/** How money paid directly came, and its reference (both optional). */
+const directPayment = { method: z.enum(DIRECT_PAYMENT_METHODS).optional(), reference: z.string().max(REFERENCE_MAX * 2).optional() };
+const directPaymentBody = z.object(directPayment) satisfies z.ZodType<DirectPaymentRequest>;
+
 const ownerBookingBody = z.object({
   service: z.string().min(1).max(80),
   startsAt: z.iso.datetime(),
@@ -94,7 +100,7 @@ const ownerBookingBody = z.object({
   }),
   details: detailsSchema,
   payment: z.discriminatedUnion("kind", [
-    z.object({ kind: z.literal("outside"), amountPaise }),
+    z.object({ kind: z.literal("outside"), amountPaise, ...directPayment }),
     z.object({ kind: z.literal("free") }),
     z.object({ kind: z.literal("link"), amountPaise, payBy: z.iso.datetime() }),
     z.object({ kind: z.literal("subscription") }),
@@ -112,7 +118,7 @@ const assignBody = z.object({
   startDate: z.string().regex(DATE),
   lastDate: z.string().regex(DATE).optional(),
   credits: z.array(z.object({ lineId: z.string().min(1).max(40), credits: z.number().int().min(1).max(100) })).max(12).optional(),
-  payment: z.discriminatedUnion("kind", [z.object({ kind: z.literal("outside"), amountPaise: z.number().int().min(0).max(100_000_000) }), z.object({ kind: z.literal("free") })]),
+  payment: z.discriminatedUnion("kind", [z.object({ kind: z.literal("outside"), amountPaise: z.number().int().min(0).max(100_000_000), ...directPayment }), z.object({ kind: z.literal("free") })]),
   note: z.string().max(500).optional(),
   notify: z.boolean(),
 }) satisfies z.ZodType<AssignSubscriptionRequest>;
@@ -207,6 +213,16 @@ export const ownerRoutes = (env: BackendEnv, fetcher: Fetch, service: BookingSer
     const body = teamDetailsBody.safeParse(await c.req.json().catch(() => null));
     if (!body.success) return c.json(failure("bad_request", "Some details aren't valid."), 400);
     return c.json({ ok: true, booking: await service.updateDetailsByTeam(id, body.data.details) } satisfies BookingResponse);
+  });
+
+  // How a booking paid directly came, and its reference (owners: it's money, for invoices).
+  app.post("/bookings/:id/direct-payment", async (c) => {
+    if (!c.get("owner")) return c.json(ownersOnly(), 403);
+    const id = c.req.param("id");
+    if (!UUID.test(id)) return c.json(failure("not_found", "No such booking."), 404);
+    const body = directPaymentBody.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json(failure("bad_request", "Check how it was paid and the reference."), 400);
+    return c.json({ ok: true, booking: await service.updateDirectPayment(id, body.data) } satisfies BookingResponse);
   });
 
   app.post("/bookings/:id/reschedule", async (c) => {

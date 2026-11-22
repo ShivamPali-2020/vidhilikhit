@@ -21,6 +21,7 @@ supabase/functions/
   _shared/publish.ts  /content/publish: the dashboard's drafts go live, then Cloudflare's deploy hook rebuilds the site
   _shared/content.ts  what's live in the content store: consultations (published prices, hidden ones) and their names
   _shared/jobs.ts   POST /webhooks/<gateway> (/webhooks/cashfree, /webhooks/razorpay) and POST /cron/sweep
+  _shared/health.ts  GET /health/deep for UptimeRobot: the database answers and the sweep's heartbeat is fresh
   _shared/booking-service.ts  what a booking goes through (shared by the routes above)
   _shared/supabase.ts  REST access with the secret key; who a token belongs to; is_admin(), my_role() (roleOf)
   _shared/payments/  the payment gateway as a plug-in: provider.ts (the contract), razorpay.ts (orders with manual capture, capture, refunds, Checkout's signature, the webhook), cashfree.ts (orders charged at once, refunds, its webhook), index.ts (which gateway: PAYMENT_PROVIDER, Cashfree by default) - docs/booking-payments/SKILL.md → Payment providers
@@ -98,6 +99,7 @@ Never commit secrets; never put them in `NEXT_PUBLIC_*`.
 | Route | Who | What |
 |---|---|---|
 | `GET /api/health` | anyone | Is the backend up |
+| `GET /api/health/deep` | anyone (UptimeRobot) | `DeepHealthResponse`, `Cache-Control: no-store`: reads the sweep's row in `job_heartbeats` (so the database answered). 200 `ok: true`; 503 `ok: false` when the database is down or not set up, or the sweep last finished over 15 minutes ago (`late`). A sweep that never ran (`not_started`, a project without pg_cron like test) is fine. Says nothing private. The release pipeline keeps using the shallow `/health` |
 | `POST /api/account/welcome` | signed-in visitor (`Authorization: Bearer <access token>`) | Sends the welcome email once per account (`docs/supabase/SKILL.md` → Welcome email). Acts with the visitor's own session; tests stand in for Supabase and Resend through the `fetch` passed to `createApp` |
 | `GET /api/bookings/availability?service=<slug>` | anyone | Open times to the end of the booking window (rules: `booking.config.ts` with the dashboard's saved `availability` laid over it − confirmed sessions with their gap − `time_off` − Google busy times); for a combo also `form`, its form as published now |
 | `POST /api/bookings/order` | anyone (signed in: the booking joins the account) | Validates (zod), re-checks the time, holds it 10 min, creates the gateway's order (Razorpay: manual capture; the published price) With `marketing: true` (the tick box) the email is subscribed to marketing emails. |
@@ -138,7 +140,7 @@ Never commit secrets; never put them in `NEXT_PUBLIC_*`.
 | `GET /api/admin/campaigns/delivery?id=…` | owners only | What the email service did with an email it accepted (`emailDelivery`: Brevo's event log for that message, or Resend's last event), oldest first (`EmailDeliveryResponse`); 502 `unavailable` when the log can't be read |
 | `POST /api/marketing/unsubscribe` | anyone with the link's token | `{ token, campaign? }` (the unsubscribe page) or `?t=…&c=…` (a mail app's one-click button): no more marketing emails, counted on the campaign (`404 not_found` for an unknown token). `GET` with `?t=` only redirects to the website's unsubscribe page |
 | `POST /api/marketing/resubscribe` | anyone with the link's token | `{ token }`: "Subscribe again" |
-| `POST /api/cron/sweep` | `pg_cron` (`x-cron-secret`) | Unpaid orders, overdue confirmations, finished sessions, Google Calendar's changes (`calendarFlags`), the requests' grey events, Meet links for sessions without one (`meetLinks`), reminder and review request emails, the next batch of campaigns going out (`campaignEmails`); keeps the project awake |
+| `POST /api/cron/sweep` | `pg_cron` (`x-cron-secret`) | Unpaid orders, overdue confirmations, finished sessions, Google Calendar's changes (`calendarFlags`), the requests' grey events, Meet links for sessions without one (`meetLinks`), reminder and review request emails, the next batch of campaigns going out (`campaignEmails`); keeps the project awake. Finishes by writing its heartbeat (`job_heartbeats`, `booking-sweep`) for `/health/deep`; a failed write is logged, never fails the sweep |
 
 Booking errors are thrown as `BookingProblem(status, code, message)` and turned into `ApiErrorBody` centrally (`app.onError`). Details: `docs/booking-payments/SKILL.md`.
 

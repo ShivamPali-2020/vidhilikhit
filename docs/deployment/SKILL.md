@@ -65,6 +65,31 @@ Make the Supabase access token in the **production** Supabase account (booking.v
 - **Database:** a migration is never undone; a problem is fixed with a new migration in a release. Restoring a backup is the last resort, for lost data: into a new Supabase project (Supabase's guide "Restore from a dump": `roles.sql`, then `schema.sql`, then `data.sql` with `session_replication_role = replica`), never over the live one without a plan.
 - **A failed release** stops at the failed step and nothing after it runs: a failed backup or migration leaves the old function and site live (a migration that half-applied is rolled back by Postgres, each file runs in one transaction); a failed function deploy leaves the old site; a failed health check means everything is deployed, so look at what it names and roll back the website if clients are affected.
 
+## Monitoring (UptimeRobot)
+
+UptimeRobot's free plan watches production from outside. Its terms allow commercial use (since May 2026). It gives 50 monitors, checks every 5 minutes, HTTP and keyword monitors, and 1 status page. It has no heartbeat or cron monitors and no extra login seats. The release pipeline's health check tells you a release went out; UptimeRobot tells you when something breaks between releases.
+
+The backend gives it `GET /api/health/deep` (docs/backend/SKILL.md → Routes): 200 when the database answers and the 5-minute sweep finished in the last 15 minutes, 503 otherwise. The sweep writes a heartbeat (`job_heartbeats`) each time it finishes, so a stopped `booking-sweep` job, a missing `cron_secret` or `project_url`, or a broken function all show up as `sweep: "late"`. That covers the cron job a heartbeat monitor would watch, which the free plan lacks. The body says which check failed:
+`{ ok, checks: { database: "ok" | "down" | "not_configured", sweep: "ok" | "late" | "not_started" | "unknown" }, sweepRanAt }`.
+
+**Monitors** (UptimeRobot → New monitor, 5-minute interval):
+
+| Name | Type | URL | Down when |
+|---|---|---|---|
+| Website | Keyword, "exists", `Vidhilikhit` | `https://vidhilikhit.in/en/` | not 200, or the word is missing (a blank or parked page) |
+| Booking API | HTTP(s) | `https://phxxhjgznntrcbdqeeqr.supabase.co/functions/v1/api/health/deep` | not 2xx: database down or sweep late |
+| Test API (optional) | HTTP(s) | `https://jvafbdaadvygldiergic.supabase.co/functions/v1/api/health/deep` | the same, on test |
+
+Test has no pg_cron, so its sweep never runs and reports `not_started`, which counts as healthy. Only a sweep that ran and then stopped is "late".
+
+**Set-up (once):**
+1. Sign up at uptimerobot.com with **booking.vidhilikhit@gmail.com**, like the other production accounts. The free plan has no second login, so keep the password in the password manager both of you use.
+2. Create the monitors above. Alerts go to the account's email by default; add Siddhesh's phone through the UptimeRobot mobile app if he wants push alerts.
+3. Optional: Status pages → a public page with Website and Booking API (an `stats.uptimerobot.com/...` address; the free plan can't use a custom domain). Don't link it from the site.
+4. **Database first:** the Booking API monitor needs `20261123090000_job_heartbeats.sql` and the function that writes the heartbeat. Both go out with the next release. Until then `/health/deep` answers 404 (old function) or 503 `database: "down"` (no table).
+
+When it alerts: open the URL in a browser and read `checks`. `database: "down"` → Supabase status and the project's logs. `sweep: "late"` → Integrations → Cron → `booking-sweep` runs, and `select * from net._http_response order by created desc limit 5` in the SQL Editor. Website down → Cloudflare → `vidhilikhit-prod` → Deployments (roll back if a build broke it).
+
 ## Website (Cloudflare)
 
 - `wrangler.jsonc`: assets-only Worker; the top-level `name` **must** stay `vidhilikhit` (the test Worker), `env.production.name` `vidhilikhit-prod` (with `workers_dev` and preview URLs off, so production is only on vidhilikhit.in). `html_handling: auto-trailing-slash`, `not_found_handling: 404-page`.
@@ -155,6 +180,7 @@ Launched 2026-11-11 on vidhilikhit.in with WhatsApp booking (`NEXT_PUBLIC_ONLINE
 - [ ] Sign in with an email code and with Google; the welcome email arrives from `no-reply@vidhilikhit.in`.
 - [ ] Online booking: the rehearsal's ₹1 payment, confirmed and cancelled with a refund, before turning it on.
 - [ ] The sweep runs every 5 minutes (Integrations → Cron → `booking-sweep` succeeding).
+- [ ] UptimeRobot watches the website and `/api/health/deep` (Monitoring), and its alerts reach booking.vidhilikhit@gmail.com.
 - [ ] Notifications on a phone (the installed app).
 - [ ] `public/_redirects` checked against the Wix sitemap (301s), `/sitemap.xml` and `/robots.txt` on the real domain.
 - [ ] Google Search Console (domain property, verified by DNS) + Bing Webmaster Tools: submit `/sitemap.xml`, request indexing of `/en/`, `/hi/`, `/mr/`.

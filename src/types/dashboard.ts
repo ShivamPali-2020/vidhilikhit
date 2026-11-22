@@ -6,7 +6,7 @@
 import type { BirthDetails } from "./astro";
 import type { AvailabilitySettings } from "./booking";
 import type { CalendarFlag } from "./calendar";
-import type { BookingPaidBy, BookingStatus, PaymentStatus, ReviewStatus } from "./database";
+import type { BookingPaidBy, BookingStatus, DirectPaymentDetails, PaymentStatus, ReviewStatus } from "./database";
 import type { Locale } from "./i18n";
 import type { BookedOffer, GatewayOfferDetails } from "./offers";
 import type { BookingAsks, ComboFormItem } from "./service";
@@ -74,6 +74,12 @@ export type DashboardBooking = {
   calendarFlag?: CalendarFlag | null;
   /** Null when there's none, or for team members (only owners see payments). */
   payment: DashboardPayment | null;
+  /**
+   * Paid directly (`paidBy` = outside): how and its reference, for invoices.
+   * Owners only (`booking_direct_payments()`), and only on the booking's page;
+   * undefined elsewhere and for team members.
+   */
+  directPayment?: DirectPaymentDetails;
 };
 
 /** A consultation the team can book for a client (hidden ones too, marked), with its English name. */

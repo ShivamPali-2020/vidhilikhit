@@ -1872,6 +1872,29 @@ export const dashboardSchema = z.object({
   /** The time picker's labels (same shape as the booking page's). */
   time: bookingSchema.shape.time,
   /** Plans (`/dashboard/plans/`): clients with plans and the plans themselves; "{count}", "{date}", "{service}", "{services}", "{left}", "{total}" where they appear. */
+  /**
+   * Money paid to Siddhesh directly (a booking's "Already paid", a plan given
+   * as paid directly): how it came (`methods` by `DirectPaymentMethod`) and
+   * its reference with a hint per method (`DirectPaymentFields`), and the
+   * owners' lines and editor on a booking's or a plan's page (`DirectPaymentDetails`).
+   */
+  directPayment: z.object({
+    method: text,
+    methods: z.object({ upi: text, bank_transfer: text, cash: text, card: text, other: text }),
+    reference: text,
+    referencePlaceholder: text,
+    referenceHints: z.object({ upi: text, bank_transfer: text, cash: text, card: text, other: text }),
+    title: text,
+    paidVia: text,
+    referenceShown: text,
+    none: text,
+    edit: text,
+    add: text,
+    save: text,
+    cancel: text,
+    saved: text,
+    error: text,
+  }),
   plans: z.object({
     title: text,
     text: text,
@@ -2154,6 +2177,8 @@ export const dashboardSchema = z.object({
       adjustedDown: text,
       extended: text,
       cancelled: text,
+      /** How a plan paid directly was paid changed (the values aren't in the history). */
+      paymentDetails: text,
       someone: text,
     }),
     bookings: z.object({

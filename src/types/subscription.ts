@@ -90,7 +90,8 @@ export type ClientSubscription = {
 /** One change the team made to a subscription (`subscription_events`). */
 export type SubscriptionEvent = {
   id: number;
-  kind: "granted" | "adjusted" | "extended" | "cancelled";
+  /** `payment_details`: how a plan paid directly was paid changed (owners; the values aren't kept here). */
+  kind: "granted" | "adjusted" | "extended" | "cancelled" | "payment_details";
   lineId: string | null;
   credits: number | null;
   fromEndsAt: string | null;

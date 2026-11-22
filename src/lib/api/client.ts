@@ -6,6 +6,7 @@ import type {
   CreditBookingRequest,
   CampaignActionResponse,
   ChangeMeetRequest,
+  DirectPaymentRequest,
   ChoosePaymentGatewayRequest,
   EmailDeliveryResponse,
   PaymentGatewaysResponse,
@@ -154,6 +155,8 @@ export const api = {
     post<OwnerActionResponse>(`/admin/bookings/${encodeURIComponent(id)}/confirm`, { ...(startsAt ? { startsAt } : {}), ...(endsAt ? { endsAt } : {}) }, token),
   /** Owners and the team: correct or add what the client shared (nothing required; nobody emailed). */
   updateDetailsByTeam: (id: string, body: TeamDetailsRequest, token: string) => post<BookingResponse>(`/admin/bookings/${encodeURIComponent(id)}/details`, body, token),
+  /** Owners: how a booking paid directly came (UPI, bank transfer…) and its reference, set or corrected. */
+  updateDirectPayment: (id: string, body: DirectPaymentRequest, token: string) => post<BookingResponse>(`/admin/bookings/${encodeURIComponent(id)}/direct-payment`, body, token),
   /** Owner: moves a confirmed session to another time (the client is emailed), or changes its length (`endsAt`). */
   rescheduleBooking: (id: string, startsAt: string, token: string, endsAt?: string) =>
     post<OwnerActionResponse>(`/admin/bookings/${encodeURIComponent(id)}/reschedule`, endsAt ? { startsAt, endsAt } : { startsAt }, token),
