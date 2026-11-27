@@ -32,7 +32,7 @@ Phases 1–2 are committed. In production, booking stays on WhatsApp until launc
 
 | Area | Decision |
 |---|---|
-| Brand | "Vidhilikhit by Nakshatra Astrology"; same logo |
+| Brand | "Vidhilikhit by Nakshatra Astrology" (astrologer Siddhesh Sharad Joshi); same logo |
 | Languages | English, Hindi, Marathi |
 | Services | 9 bookable services (see §8) |
 | Booking | Guest checkout allowed; Razorpay; held until Siddhesh confirms; Google Meet |

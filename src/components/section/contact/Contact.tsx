@@ -1,4 +1,4 @@
-import { Mail, MapPin, MessageCircle, Phone, type LucideIcon } from "lucide-react";
+import { BadgeCheck, Mail, MapPin, MessageCircle, Phone, type LucideIcon } from "lucide-react";
 import { Container } from "@/components/common/Container";
 import { Reveal } from "@/components/common/motion/Reveal";
 import { StaggerGroup, StaggerItem } from "@/components/common/motion/Stagger";
@@ -9,8 +9,9 @@ import type { ContactContent, SectionProps } from "@/types";
 import { WhatsAppComposer } from "./WhatsAppComposer";
 
 /**
- * Ways to reach Siddhesh (WhatsApp, phone, email, address) and a message
- * composer that opens WhatsApp. The contact form that stores messages arrives
+ * Ways to reach Siddhesh (WhatsApp, phone, email, address), the business
+ * details (firm and astrologer's full name, as payment gateways look for) and a
+ * message composer that opens WhatsApp. The contact form that stores messages arrives
  * with Supabase in Phase 3.
  */
 export async function Contact({ id, content, locale }: SectionProps<ContactContent>) {
@@ -66,6 +67,22 @@ export async function Contact({ id, content, locale }: SectionProps<ContactConte
               );
             })}
           </StaggerGroup>
+          <Reveal>
+            <div className="mt-3 flex gap-4 rounded-3xl border border-border bg-subtle p-5">
+              <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-2xl bg-surface text-accent-ink ring-1 ring-border">
+                <BadgeCheck className="size-5" aria-hidden />
+              </span>
+              <div className="min-w-0">
+                <h3 className="font-semibold text-fg">{content.business.title}</h3>
+                <dl className="mt-2 grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">
+                  <dt className="text-muted">{content.business.firmLabel}</dt>
+                  <dd className="font-medium text-fg">{siteConfig.practice}</dd>
+                  <dt className="text-muted">{content.business.astrologerLabel}</dt>
+                  <dd className="font-medium text-fg">{siteConfig.astrologer.fullName}</dd>
+                </dl>
+              </div>
+            </div>
+          </Reveal>
         </div>
         <Reveal>
           <WhatsAppComposer form={content.form} email={contact.email} />

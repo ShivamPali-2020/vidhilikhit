@@ -14,6 +14,7 @@ export const baseSiteConfig = {
   alternateNames: ["Vidhilikhit by Nakshatra Astrology", "विधिलिखित", "Vidhi Likhit", "Nakshatra Astrology Pusad"],
   astrologer: {
     name: "Siddhesh",
+    fullName: "Siddhesh Sharad Joshi",
     yearsOfPractice: 10,
   },
   contact: {

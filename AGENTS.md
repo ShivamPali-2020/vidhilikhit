@@ -10,7 +10,7 @@ This block is written and re-added by `next dev` - verify at `node_modules/next/
 
 ## Vidhilikhit project guide
 
-Website for **Vidhilikhit by Nakshatra Astrology** (Vedic astrologer Siddhesh). Full plan: `docs/PLAN.md`.
+Website for **Vidhilikhit by Nakshatra Astrology** (Vedic astrologer Siddhesh; full name Siddhesh Sharad Joshi). Full plan: `docs/PLAN.md`.
 Before changing an area, read its skill in `docs/` (also linked into `.claude/skills/` for Claude Code):
 
 | Skill | Read before |
