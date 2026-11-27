@@ -11,7 +11,7 @@ Files: `src/components/section/meet-siddhesh/`.
 
 | Field | Type | Notes |
 |---|---|---|
-| `eyebrow`, `title`, `intro` | string | |
+| `eyebrow`, `title`, `intro` | string | On the home page `title` is his full name, "Siddhesh Sharad Joshi" ("सिद्धेश शरद जोशी" in hi/mr) |
 | `story` | string[] | Extra paragraphs, shown only in the `story` variant |
 | `quote` | string, optional | His own words as a pull quote |
 | `image` | `{ src, alt }` | Pre-optimised WebP under `public/` (now `/images/siddhesh.webp`, 720×720, cropped from the old site's photo) |

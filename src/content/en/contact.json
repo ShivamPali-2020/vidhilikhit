@@ -35,6 +35,11 @@
           "action": "Open in Google Maps"
         }
       },
+      "business": {
+        "title": "Business details",
+        "firmLabel": "Firm",
+        "astrologerLabel": "Astrologer"
+      },
       "form": {
         "title": "Send a message",
         "text": "Write your question here and it opens in WhatsApp, ready to send.",

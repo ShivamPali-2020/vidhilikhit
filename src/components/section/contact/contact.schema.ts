@@ -7,8 +7,8 @@ const methodSchema = z.object({
 });
 
 /**
- * Content of the contact section. Phone, WhatsApp, email and address come from
- * `site.config.ts`; only the words live here.
+ * Content of the contact section. Phone, WhatsApp, email, address, the firm's
+ * name and its astrologer come from `site.config.ts`; only the words live here.
  */
 export const contactSchema = z.object({
   eyebrow: z.string().min(1).optional(),
@@ -19,6 +19,12 @@ export const contactSchema = z.object({
     call: methodSchema,
     email: methodSchema,
     visit: methodSchema,
+  }),
+  /** The card naming the firm and its astrologer (both from `site.config.ts`). */
+  business: z.object({
+    title: z.string().min(1),
+    firmLabel: z.string().min(1),
+    astrologerLabel: z.string().min(1),
   }),
   /** Composer that turns the visitor's message into a WhatsApp chat (no data is stored). */
   form: z.object({

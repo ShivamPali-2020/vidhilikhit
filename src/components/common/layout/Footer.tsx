@@ -1,4 +1,4 @@
-import { ArrowUpRight, Heart, Languages, Lock, Mail, MapPin, MessageCircle, Phone, ShieldCheck, Video, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, BadgeCheck, Heart, Languages, Lock, Mail, MapPin, MessageCircle, Phone, ShieldCheck, Video, type LucideIcon } from "lucide-react";
 import { isFeatureOn } from "@/config/features.config";
 import { rashiSlugs } from "@/config/horoscope.config";
 import { navigationConfig } from "@/config/navigation.config";
@@ -30,7 +30,8 @@ type FooterProps = {
 type FooterLink = { label: string; href: string };
 
 /**
- * Site footer: brand, contact details (the `#contact` anchor), link columns
+ * Site footer: brand, contact details (the `#contact` anchor: the firm
+ * with its astrologer, then phone, WhatsApp, email and address), link columns
  * from `navigation.config.ts` (empty columns are skipped, so tool links appear
  * as the tools go live), "Get the app", trust badges, copyright and the "Made with love by"
  * credit (`siteConfig.credit`). (The GeoNames credit
@@ -41,7 +42,14 @@ export async function Footer({ locale, dict }: FooterProps) {
   const { contact } = siteConfig;
   const { address } = contact;
 
-  const contactItems = [
+  const contactItems: { icon: LucideIcon; label: string; value: string; detail?: string; href: string | null }[] = [
+    {
+      icon: BadgeCheck,
+      label: dict.footer.business,
+      value: siteConfig.practice,
+      detail: `${dict.footer.astrologer}: ${siteConfig.astrologer.fullName}`,
+      href: null,
+    },
     { icon: Phone, label: dict.footer.phone, value: contact.phoneDisplay, href: `tel:${contact.phoneE164}` },
     { icon: MessageCircle, label: dict.footer.whatsapp, value: contact.phoneDisplay, href: whatsappHref(dict.booking.general) },
     { icon: Mail, label: dict.footer.email, value: contact.email, href: `mailto:${contact.email}` },
@@ -116,7 +124,7 @@ export async function Footer({ locale, dict }: FooterProps) {
             {dict.footer.contactHeading}
           </h2>
           <StaggerGroup className="mt-6 space-y-4">
-            {contactItems.map(({ icon: Icon, label, value, href }) => (
+            {contactItems.map(({ icon: Icon, label, value, detail, href }) => (
               <StaggerItem key={label} className="flex items-start gap-3">
                 <span className="mt-0.5 inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-surface text-accent-ink ring-1 ring-border">
                   <Icon className="size-4" aria-hidden />
@@ -135,6 +143,7 @@ export async function Footer({ locale, dict }: FooterProps) {
                   ) : (
                     <span className="text-fg">{value}</span>
                   )}
+                  {detail ? <span className="block text-sm text-muted">{detail}</span> : null}
                 </span>
               </StaggerItem>
             ))}

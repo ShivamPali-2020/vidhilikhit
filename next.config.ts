@@ -17,6 +17,8 @@ const nextConfig: NextConfig = {
     // Each tree (`/`, `/[lang]`) has its own root layout, so one global 404 page
     // is needed for URLs that match no route at all.
     globalNotFound: true,
+    // Nudge coding agents when a Next.js security release is out.
+    agentUpgrade: "security",
   },
 };
 

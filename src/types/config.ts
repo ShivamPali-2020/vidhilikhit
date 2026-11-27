@@ -27,13 +27,16 @@ export type ContactDetails = {
 export type SiteConfig = {
   /** Brand name, as in the logo. */
   name: string;
-  /** Practice name shown under the brand. */
+  /** Practice name shown under the brand (also the firm's name in the footer, contact page and policies). */
   practice: string;
   /** Other names people search for (search engines read them from structured data). */
   alternateNames: readonly string[];
   /** The astrologer. */
   astrologer: {
+    /** How the site calls him ("Siddhesh"). */
     name: string;
+    /** His full name (Siddhesh Sharad Joshi): contact page, footer, policies, home page's Meet section. */
+    fullName: string;
     yearsOfPractice: number;
   };
   contact: ContactDetails;
