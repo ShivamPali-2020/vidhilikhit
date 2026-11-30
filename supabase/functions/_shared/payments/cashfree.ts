@@ -194,6 +194,7 @@ export const createCashfree = (env: BackendEnv, fetcher: Fetch, now: () => numbe
     configured: Boolean(env.cashfreeClientId && env.cashfreeClientSecret),
     live: env.cashfreeEnv === "production",
     canHold: false,
+    pageOnce: false,
 
     createOrder: async (input) => {
       const orderId = `${input.receipt.replace(/[^A-Za-z0-9_-]/g, "")}-${randomPart(8)}`.slice(-45);

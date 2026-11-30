@@ -248,7 +248,8 @@
       "meet": "Google Meet वर सत्र",
       "languages": "English · हिंदी · मराठी",
       "payments": "सुरक्षित ऑनलाइन पेमेंट"
-    }
+    },
+    "paymentsBy": "{gateway} द्वारे सुरक्षित ऑनलाइन पेमेंट"
   },
   "tools": {
     "form": {

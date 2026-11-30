@@ -3,7 +3,7 @@ import type { CheckoutSession, PaymentProviderId } from "../../../../src/types/a
 /**
  * The contract every payment gateway meets, so the booking code never talks
  * to one directly (`docs/booking-payments/SKILL.md` → Payment providers).
- * Razorpay (`razorpay.ts`) and Cashfree (`cashfree.ts`); another gateway is
+ * Razorpay (`razorpay.ts`), Cashfree (`cashfree.ts`) and PhonePe (`phonepe.ts`); another gateway is
  * one more file like them, listed in `index.ts` and picked with the
  * `PAYMENT_PROVIDER` secret.
  * The website's side is `src/lib/payments/`.
@@ -72,6 +72,13 @@ export type ProviderHealth = {
   message?: string | null;
 };
 
+/**
+ * The gateway's own payment page for an order, for a gateway that gives it
+ * only when the order is made (`pageOnce`): kept with the payment
+ * (`payments.checkout_url`), and when the order stops taking payments.
+ */
+export type CheckoutPage = { url: string; expiresAt: string };
+
 /** A refused gateway request; `message` is the gateway's own words, shown to the owner. */
 export class PaymentError extends Error {
   constructor(
@@ -97,6 +104,13 @@ export type PaymentProvider = {
    */
   canHold: boolean;
   /**
+   * The gateway gives its payment page only when the order is made (PhonePe),
+   * and the order stops taking payments soon after: `createOrder` returns the
+   * page to keep, `checkout` needs it back, and a payment link opened after
+   * it ran out gets a new order.
+   */
+  pageOnce: boolean;
+  /**
    * An order the client pays against, until `payBy` (gateways may keep it
    * open a little longer; a late payment still reaches Siddhesh as a
    * request). Held payments go back by themselves after `holdForMinutes`.
@@ -111,15 +125,15 @@ export type PaymentProvider = {
     payBy: string;
     customer: { name: string; email: string; phone: string };
     returnUrl: string;
-  }) => Promise<{ orderId: string }>;
+  }) => Promise<{ orderId: string; page?: CheckoutPage }>;
   /** Charges a held payment (when Siddhesh confirms), for the amount the client authorized. Never called when `canHold` is false. */
   capture: (paymentId: string, amountPaise: number) => Promise<void>;
   /** Gives back part or all of a charged payment (some gateways refund by order, so both ids come). */
   refund: (payment: { orderId: string; paymentId: string }, amountPaise: number, notes: Record<string, string>) => Promise<ProviderRefund>;
   /** Every attempt against an order: the gateway's own word when its webhook is late or missing. */
   attempts: (orderId: string) => Promise<PaymentAttempt[]>;
-  /** What the browser needs to open the gateway's payment window for an order. */
-  checkout: (orderId: string) => Promise<CheckoutSession>;
+  /** What the browser needs to open the gateway's payment window for an order (`page`: the one kept, for a `pageOnce` gateway). */
+  checkout: (orderId: string, page?: CheckoutPage | null) => Promise<CheckoutSession>;
   /**
    * The payment window's result as the browser handed it over, checked (a
    * signature, or asking the gateway). Null when it can't be trusted.

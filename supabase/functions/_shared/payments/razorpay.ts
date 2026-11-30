@@ -92,6 +92,7 @@ export const createRazorpay = (env: BackendEnv, fetcher: Fetch): PaymentProvider
     configured: Boolean(env.razorpayKeyId && env.razorpayKeySecret),
     live: env.razorpayKeyId.startsWith("rzp_live_"),
     canHold: true,
+    pageOnce: false,
 
     createOrder: async (input) => {
       const order = await call<{ id: string }>("/orders", {

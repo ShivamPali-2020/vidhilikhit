@@ -27,6 +27,7 @@ export type CheckoutOptions = {
 const OPENERS: Record<PaymentProviderId, () => Promise<(options: CheckoutOptions) => Promise<CheckoutOutcome>>> = {
   razorpay: async () => (await import("./razorpay")).openRazorpay,
   cashfree: async () => (await import("./cashfree")).openCashfree,
+  phonepe: async () => (await import("./phonepe")).openPhonePe,
 };
 
 /** Opens the gateway's window for an order and waits until the client pays or closes it. Throws if it can't load. */

@@ -4,6 +4,8 @@ import { rashiSlugs } from "@/config/horoscope.config";
 import { navigationConfig } from "@/config/navigation.config";
 import { siteConfig } from "@/config/site.config";
 import { whatsappHref } from "@/lib/booking";
+import { fillTemplate } from "@/lib/format";
+import { gatewayName, PUBLISHED_GATEWAY, trustGateway } from "@/lib/payments/names";
 import { getSingleServices } from "@/lib/catalog/get-catalog";
 import { getAstroNames } from "@/lib/content/get-astro-content";
 import { visibleNavItems } from "@/lib/navigation";
@@ -13,6 +15,7 @@ import { InstallApp } from "../app/InstallApp";
 import { Container } from "../Container";
 import { LocalizedLink } from "../LocalizedLink";
 import { Logo } from "../logo/Logo";
+import { GatewayMark } from "../payments/GatewayMark";
 import { StaggerGroup, StaggerItem } from "../motion/Stagger";
 
 const BADGE_ICONS: Record<BadgeIcon, LucideIcon> = {
@@ -184,13 +187,15 @@ export async function Footer({ locale, dict }: FooterProps) {
           <ul className="flex flex-wrap gap-2 border-t border-border py-6">
             {badges.map((badge) => {
               const Icon = BADGE_ICONS[badge.icon];
+              // Online payments with PhonePe name it ("Secure payments by PhonePe"); other gateways keep the generic words.
+              const gateway = badge.label === "payments" ? trustGateway(PUBLISHED_GATEWAY) : null;
               return (
                 <li
                   key={badge.label}
                   className="inline-flex items-center gap-2 rounded-full border border-border bg-surface/70 px-3 py-1.5 text-xs font-medium text-muted"
                 >
-                  <Icon className="size-3.5 text-accent-ink" aria-hidden />
-                  {dict.footer.badges[badge.label]}
+                  {gateway ? <GatewayMark id={gateway} /> : <Icon className="size-3.5 text-accent-ink" aria-hidden />}
+                  {gateway ? fillTemplate(dict.footer.paymentsBy, { gateway: gatewayName(gateway) }) : dict.footer.badges[badge.label]}
                 </li>
               );
             })}

@@ -20,6 +20,7 @@ Source of truth: `src/config/theme.config.ts`. `tailwind.config.ts` turns each t
 | `brand.indigo`, `brand.gold` | Fixed brand colours (logo, illustrations), same in both themes |
 | `brand.ivory`, `brand.lavender` | Text on the fixed indigo band (final call to action) |
 | `brand.whatsapp` | WhatsApp buttons (white icon passes 3:1) |
+| `brand.phonepe`, `brand.razorpay` | The gateway's mark in "Secure payments by …" (`GatewayMark`), on a white tile in both themes |
 | `graha.*` | The nine grahas in the hero illustration (`bg-graha-surya` …) |
 
 Every text pair has been checked to WCAG AA (≥ 4.5:1). Re-check if you change a value.

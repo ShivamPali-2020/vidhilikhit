@@ -100,7 +100,7 @@ export type BookableService = {
 export type DashboardPayment = {
   status: PaymentStatus;
   refundedPaise: number;
-  /** The gateway it was made with ("razorpay", "cashfree"), and the payment's id there. */
+  /** The gateway it was made with ("razorpay", "cashfree", "phonepe"), and the payment's id there. */
   provider: string;
   providerPaymentId: string | null;
   method: string | null;

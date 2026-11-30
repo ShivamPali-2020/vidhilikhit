@@ -11,6 +11,7 @@ import { answersFrom, ComboFields, type ComboDraft } from "@/components/common/c
 import { PhoneField } from "@/components/common/form/PhoneField";
 import { fieldClass, hintClass, labelClass } from "@/components/common/form/styles";
 import { LocalizedLink } from "@/components/common/LocalizedLink";
+import { GatewayMark } from "@/components/common/payments/GatewayMark";
 import { useSession } from "@/hooks/use-session";
 import { loadProfile } from "@/lib/account/account-data";
 import { meSnapshot, parseMe } from "@/lib/account/me";
@@ -21,10 +22,11 @@ import { localizedHref } from "@/lib/i18n/paths";
 import { savedCode, saveCode } from "@/lib/offers/live";
 import { normalizeCode } from "@/lib/offers/pricing";
 import { openCheckout } from "@/lib/payments/checkout";
+import { gatewayName, PUBLISHED_GATEWAY, trustGateway } from "@/lib/payments/names";
 import { completePhone, emptyPhone, phoneDraft } from "@/lib/phone/phone";
 import { siteConfig } from "@/config/site.config";
 import { cn } from "@/lib/utils/cn";
-import type { AvailabilityDay, BookingDetailsInput, ComboFormItem, CreateOrderResponse, Locale, OfferLabels, OfferQuote, PhoneDraft, Service, UiDictionary } from "@/types";
+import type { AvailabilityDay, BookingDetailsInput, ComboFormItem, CreateOrderResponse, Locale, OfferLabels, PhoneDraft, QuoteResponse, Service, UiDictionary } from "@/types";
 import type { BookingContent } from "./booking.schema";
 import { BookingSummary } from "./BookingSummary";
 import { PaymentCheck } from "./PaymentCheck";
@@ -142,7 +144,7 @@ export function BookingFlow({ service, content, formLabels, phoneLabels, duratio
   // The price: the backend's quote for this client (with their email, so their own offers apply) and their code.
   const [code, setCode] = useState("");
   const [codeFromLink, setCodeFromLink] = useState(false);
-  const [quote, setQuote] = useState<{ key: string; data: OfferQuote | null } | null>(null);
+  const [quote, setQuote] = useState<{ key: string; data: QuoteResponse | null } | null>(null);
   const [quoteRound, setQuoteRound] = useState(0);
 
   const signedIn = session.status === "signed-in" ? session.session : null;
@@ -307,6 +309,8 @@ export function BookingFlow({ service, content, formLabels, phoneLabels, duratio
     };
   }, [onPayStep, service.slug, quoteEmail, code, slot, quoteKey]);
   const quoted = quote?.data ?? null;
+  // PhonePe, when the client will pay with it (the live answer, else the one this build saw): named with its mark.
+  const payGateway = trustGateway(quoted?.gateway ?? PUBLISHED_GATEWAY);
   const checkingPrice = onPayStep && quote?.key !== quoteKey;
   const payPaise = quoted ? quoted.payPaise : service.priceInr * 100;
   const free = quoted?.payPaise === 0;
@@ -821,8 +825,11 @@ export function BookingFlow({ service, content, formLabels, phoneLabels, duratio
         </Button>
         {free ? null : (
           <p className="mt-3 flex items-start gap-2 text-xs text-muted">
-            <ShieldCheck className="mt-px size-3.5 shrink-0 text-accent-ink" aria-hidden />
-            {c.pay.secure}
+            {payGateway ? <GatewayMark id={payGateway} className="-mt-0.5" /> : <ShieldCheck className="mt-px size-3.5 shrink-0 text-accent-ink" aria-hidden />}
+            <span>
+              {payGateway ? <span className="font-medium text-fg">{fillTemplate(c.pay.securedBy, { gateway: gatewayName(payGateway) })} </span> : null}
+              {c.pay.secure}
+            </span>
           </p>
         )}
         <p className="mt-2 text-xs text-muted">

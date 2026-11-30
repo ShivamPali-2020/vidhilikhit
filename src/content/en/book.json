@@ -84,6 +84,7 @@
         "refund": "refund policy",
         "button": "Pay {amount}",
         "secure": "Secure payment: UPI, cards, net banking and wallets.",
+        "securedBy": "Payments secured by {gateway}.",
         "held": "Finish paying within {time}.",
         "resume": "Pay now",
         "expired": "The payment window has closed. Please choose a time again.",
