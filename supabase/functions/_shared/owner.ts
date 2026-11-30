@@ -57,7 +57,7 @@ const rescheduleBody = z.object({ startsAt: z.iso.datetime(), endsAt: z.iso.date
 const addMeetBody = z.object({ url: z.string().max(300).optional() }) satisfies z.ZodType<AddMeetRequest>;
 const changeMeetBody = z.object({ url: z.string().max(300), notify: z.boolean() }) satisfies z.ZodType<ChangeMeetRequest>;
 const sendCampaignBody = z.object({ at: z.iso.datetime().optional() }) satisfies z.ZodType<SendCampaignRequest>;
-const gatewayBody = z.object({ provider: z.enum(["razorpay", "cashfree"]) }) satisfies z.ZodType<ChoosePaymentGatewayRequest>;
+const gatewayBody = z.object({ provider: z.enum(["razorpay", "cashfree", "phonepe"]) }) satisfies z.ZodType<ChoosePaymentGatewayRequest>;
 const refundBody = z.object({
   amountPaise: z.number().int().min(0).max(10_000_000),
   cancel: z.boolean(),

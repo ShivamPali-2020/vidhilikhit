@@ -349,6 +349,8 @@ describe("booking with Cashfree", () => {
       gateways: [
         { id: "cashfree", configured: true, canHold: false, live: false },
         { id: "razorpay", configured: true, canHold: true, live: false },
+        // No PhonePe keys in this test: listed, but it can't be chosen.
+        { id: "phonepe", configured: false, canHold: false, live: false },
       ],
     } satisfies PaymentGatewaysResponse);
     expect((await gateways("team-token")).status).toBe(403);

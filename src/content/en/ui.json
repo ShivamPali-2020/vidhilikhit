@@ -248,7 +248,8 @@
       "meet": "Sessions on Google Meet",
       "languages": "English · हिंदी · मराठी",
       "payments": "Secure online payments"
-    }
+    },
+    "paymentsBy": "Secure payments by {gateway}"
   },
   "tools": {
     "form": {

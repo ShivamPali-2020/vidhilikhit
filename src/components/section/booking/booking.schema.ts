@@ -110,6 +110,8 @@ export const bookingSchema = z.object({
     /** "Pay {amount}". */
     button: text,
     secure: text,
+    /** "Payments secured by {gateway}": the gateway's name (and mark) before `secure`, when known. */
+    securedBy: text,
     /** While the time is held for payment: "{time}" left. */
     held: text,
     resume: text,

@@ -20,11 +20,11 @@ supabase/functions/
   _shared/owner.ts  /admin/* (new booking, confirm, reschedule, times, decline, refund, client details, Google connect, the Calendar page's Google side and settings) and GET /google/callback
   _shared/publish.ts  /content/publish: the dashboard's drafts go live, then Cloudflare's deploy hook rebuilds the site
   _shared/content.ts  what's live in the content store: consultations (published prices, hidden ones) and their names
-  _shared/jobs.ts   POST /webhooks/<gateway> (/webhooks/cashfree, /webhooks/razorpay) and POST /cron/sweep
+  _shared/jobs.ts   POST /webhooks/<gateway> (/webhooks/cashfree, /webhooks/razorpay, /webhooks/phonepe) and POST /cron/sweep
   _shared/health.ts  GET /health/deep for UptimeRobot: the database answers and the sweep's heartbeat is fresh
   _shared/booking-service.ts  what a booking goes through (shared by the routes above)
   _shared/supabase.ts  REST access with the secret key; who a token belongs to; is_admin(), my_role() (roleOf)
-  _shared/payments/  the payment gateway as a plug-in: provider.ts (the contract), razorpay.ts (orders with manual capture, capture, refunds, Checkout's signature, the webhook), cashfree.ts (orders charged at once, refunds, its webhook), index.ts (which gateway: PAYMENT_PROVIDER, Cashfree by default) - docs/booking-payments/SKILL.md → Payment providers
+  _shared/payments/  the payment gateway as a plug-in: provider.ts (the contract), razorpay.ts (orders with manual capture, capture, refunds, Checkout's signature, the webhook), phonepe.ts (orders charged at once in PhonePe's iframe, its OAuth token kept while warm, refunds, its webhook checked with SHA-256 of user name:password), cashfree.ts (orders charged at once, refunds, its webhook), index.ts (which gateway: PAYMENT_PROVIDER, Cashfree by default) - docs/booking-payments/SKILL.md → Payment providers
   _shared/push/     the app's notifications: push.ts (who gets what), webpush.ts (encryption + VAPID, Web Crypto only), push-copy.ts (words), routes.ts (/push/subscribe, /push/unsubscribe) - docs/app/SKILL.md
   _shared/marketing/ email marketing: marketing.ts (subscribing from a booking, who a campaign goes to: everyone subscribed or the Loyal clients who said yes, or chosen clients or a tag's, asked or not but never anyone who unsubscribed, worked out when it sends; scheduling, batches within the daily limit, unsubscribe), marketing-email.ts (the email, from the notes editor's text), marketing-copy.ts (words around it, en/hi/mr), routes.ts (/marketing/unsubscribe, /marketing/resubscribe) - docs/dashboard/SKILL.md → Campaigns
   _shared/google.ts  OAuth connect (state signed), busy times, events with Meet links
@@ -32,7 +32,7 @@ supabase/functions/
   _shared/http.ts   Fetch type, error body, bearer token, UUID check
   _shared/emails/   emails as code: brand.ts (theme colours, escaping), welcome-*.ts, booking-copy.ts + booking-emails.ts (en/hi/mr)
   _shared/env.ts    readEnv(source, runtime): typed settings from raw env vars
-  _shared/*.test.ts Vitest tests - run the app in Node; test-fakes.ts stands in for Supabase, Razorpay, Cashfree, Google, Resend and the deploy hook
+  _shared/*.test.ts Vitest tests - run the app in Node; test-fakes.ts stands in for Supabase, Razorpay, Cashfree, PhonePe, Google, Resend and the deploy hook
 supabase/config.toml  [functions.api] verify_jwt = false (routes check auth themselves)
 ```
 
@@ -82,8 +82,9 @@ Secrets in use:
 - `EMAIL_FROM`: the sender, `Vidhilikhit <no-reply@vidhilikhit.in>` with Brevo (it must be a verified sender there); without it, Resend's test sender.
 - `MARKETING_FROM` (optional): the sender of marketing emails, e.g. `Siddhesh · Vidhilikhit <no-reply@vidhilikhit.in>` (a verified Brevo sender); without it, `EMAIL_FROM`.
 - `MARKETING_DAILY_LIMIT` (optional, default 200): marketing emails per India day at most, so Brevo's free 300 a day leaves room for booking emails; `0` stops them.
-- `PAYMENT_PROVIDER`: `cashfree` (the default) or `razorpay`: the gateway until an owner chooses one in Settings (`payment_settings`). Set both gateways' keys to switch freely. When no gateway has its keys (or this names an unknown one), only new online bookings are off: availability, quote and order answer 503 `not_configured`, and so does a payment link from the dashboard; everything else (the status page, the dashboard's bookings made by hand, confirming, the sweep) works. New orders also answer 503 when the chosen gateway has no keys.
+- `PAYMENT_PROVIDER`: `cashfree` (the default), `razorpay` or `phonepe`: the gateway until an owner chooses one in Settings (`payment_settings`). Set both gateways' keys to switch freely. When no gateway has its keys (or this names an unknown one), only new online bookings are off: availability, quote and order answer 503 `not_configured`, and so does a payment link from the dashboard; everything else (the status page, the dashboard's bookings made by hand, confirming, the sweep) works. New orders also answer 503 when the chosen gateway has no keys.
 - `CASHFREE_CLIENT_ID`, `CASHFREE_CLIENT_SECRET` (also checks Cashfree's webhook signature), `CASHFREE_ENV` (`sandbox` or `production`).
+- `PHONEPE_CLIENT_ID`, `PHONEPE_CLIENT_SECRET`, `PHONEPE_CLIENT_VERSION` (PhonePe Business dashboard → Developer Settings; version `1` when unset), `PHONEPE_ENV` (`sandbox` or `production`), `PHONEPE_WEBHOOK_USERNAME`, `PHONEPE_WEBHOOK_PASSWORD` (what you typed for the webhook in PhonePe's dashboard; they check its calls).
 - `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`: keep them while any Razorpay payment is still to confirm or refund.
 - `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`: the app's notification keys, made by `node scripts/vapid-keys.mjs` (docs/app/SKILL.md). Without them no notification is sent.
 - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`: the calendar's OAuth client (its own Google Cloud project, "Vidhilikhit Calendar"; redirect URI `…/functions/v1/api/google/callback`).
@@ -103,7 +104,7 @@ Never commit secrets; never put them in `NEXT_PUBLIC_*`.
 | `POST /api/account/welcome` | signed-in visitor (`Authorization: Bearer <access token>`) | Sends the welcome email once per account (`docs/supabase/SKILL.md` → Welcome email). Acts with the visitor's own session; tests stand in for Supabase and Resend through the `fetch` passed to `createApp` |
 | `GET /api/bookings/availability?service=<slug>` | anyone | Open times to the end of the booking window (rules: `booking.config.ts` with the dashboard's saved `availability` laid over it − confirmed sessions with their gap − `time_off` − Google busy times); for a combo also `form`, its form as published now |
 | `POST /api/bookings/order` | anyone (signed in: the booking joins the account) | Validates (zod), re-checks the time, holds it 10 min, creates the gateway's order (Razorpay: manual capture; the published price) With `marketing: true` (the tick box) the email is subscribed to marketing emails. |
-| `POST /api/bookings/verify` | anyone | `{ bookingId, result }`: the payment window's result as the gateway gave it (Razorpay: order id, payment id, signature; Cashfree: the order id, checked by asking Cashfree), checked by that gateway (`verifyResult`); booking → awaiting approval, emails client + owners |
+| `POST /api/bookings/verify` | anyone | `{ bookingId, result }`: the payment window's result as the gateway gave it (Razorpay: order id, payment id, signature; Cashfree and PhonePe: the order id, checked by asking the gateway), checked by that gateway (`verifyResult`); booking → awaiting approval, emails client + owners |
 | `GET /api/bookings/:id` | anyone with the id | The status page's view (no contact details); `payment.failureReason` is the gateway's reason for the last failed attempt; `payment.refundingPaise` what's being refunded and isn't back yet |
 | `GET /api/bookings/:id/payment` | anyone with the id | The client's "Checking your payment" screen (asked every 4 s for up to 3 min): while a booking made in the last 2 days still waits for its payment, asks the gateway (`GET /orders/:id/payments` at Razorpay or Cashfree) and records what it says - a payment that went through moves the booking on as the webhook would, a failure keeps its reason - so the answer doesn't depend on the webhook. `{ state: "paid" \| "failed" \| "pending", booking }`; gateway unreachable: `pending` |
 | `POST /api/bookings/:id/cancel` | the booking's own account | Releases a held payment or refunds a charged one under the policy |
@@ -128,7 +129,7 @@ Never commit secrets; never put them in `NEXT_PUBLIC_*`.
 | `GET /api/content/publish` | owners and the team | Whether a deploy hook is set |
 | `POST /api/content/publish` | owners and the team | Every saved draft goes live (`publish_content()`, logged in `content_publishes`), then the deploy hook rebuilds the site: `{ publishedAt, keys, build: "started" \| "not_configured" \| "failed" }` |
 | `GET /api/google/callback` | Google (signed `state`) | Saves the connection (encrypted) and returns to the account page with `?google=…` |
-| `POST /api/webhooks/<gateway>` (`/cashfree`, `/razorpay`) | the gateway (its signature, `parseWebhook`) | Payment authorised / captured / failed (with the gateway's reason, kept as `failure_reason`), refunds settling |
+| `POST /api/webhooks/<gateway>` (`/cashfree`, `/razorpay`, `/phonepe`) | the gateway (its signature, `parseWebhook`) | Payment authorised / captured / failed (with the gateway's reason, kept as `failure_reason`), refunds settling |
 | `POST /api/push/subscribe`, `POST /api/push/unsubscribe` | signed-in visitor | This device's notifications on or off (`PushSubscribeRequest`, `PushUnsubscribeRequest`; `503 not_configured` without VAPID keys); docs/app/SKILL.md |
 | `POST /api/admin/campaigns/:id/send` | owners only | Optionally `{ at }` (within 60 days): checks the draft (`empty`, `no_recipients`, `bad_time`, `not_draft`, `not_configured`, `file_missing` naming the file), drops pictures taken out of its text, schedules it, and when it's due now starts sending at once (`CampaignActionResponse`). Campaign routes don't need the payment gateway's keys |
 | `POST /api/admin/campaigns/:id/cancel` | owners only | A scheduled campaign back to a draft, or one going out stopped (the rest skipped) |

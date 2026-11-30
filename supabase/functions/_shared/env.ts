@@ -41,7 +41,7 @@ export type BackendEnv = {
    * `SUPABASE_SECRET_KEYS`; it never leaves the backend.
    */
   supabaseSecretKey: string;
-  /** The payment gateway new orders use (`PAYMENT_PROVIDER`: `cashfree`, the default, or `razorpay`; see `payments/index.ts`). */
+  /** The payment gateway new orders use (`PAYMENT_PROVIDER`: `cashfree`, the default, `razorpay` or `phonepe`; see `payments/index.ts`). */
   paymentProvider: string;
   /** Razorpay API keys (`RAZORPAY_KEY_ID` is public; `RAZORPAY_KEY_SECRET` is not). Test keys until launch. */
   razorpayKeyId: string;
@@ -56,6 +56,20 @@ export type BackendEnv = {
   cashfreeClientId: string;
   cashfreeClientSecret: string;
   cashfreeEnv: "sandbox" | "production";
+  /**
+   * PhonePe's keys (`PHONEPE_CLIENT_ID`, `PHONEPE_CLIENT_SECRET`,
+   * `PHONEPE_CLIENT_VERSION`, from its Business dashboard → Developer
+   * Settings), which of its environments they're for (`PHONEPE_ENV`:
+   * `sandbox` for test keys, the default, or `production`), and the user name
+   * and password set for its webhook there (`PHONEPE_WEBHOOK_USERNAME`,
+   * `PHONEPE_WEBHOOK_PASSWORD`), which prove a webhook call is PhonePe's.
+   */
+  phonepeClientId: string;
+  phonepeClientSecret: string;
+  phonepeClientVersion: string;
+  phonepeEnv: "sandbox" | "production";
+  phonepeWebhookUsername: string;
+  phonepeWebhookPassword: string;
   /** The Google OAuth client for the calendar (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`). */
   googleClientId: string;
   googleClientSecret: string;
@@ -143,6 +157,12 @@ export const readEnv = (source: Record<string, string | undefined>, runtime: str
   cashfreeClientId: (source.CASHFREE_CLIENT_ID ?? "").trim(),
   cashfreeClientSecret: (source.CASHFREE_CLIENT_SECRET ?? "").trim(),
   cashfreeEnv: (source.CASHFREE_ENV ?? "").trim().toLowerCase() === "production" ? "production" : "sandbox",
+  phonepeClientId: (source.PHONEPE_CLIENT_ID ?? "").trim(),
+  phonepeClientSecret: (source.PHONEPE_CLIENT_SECRET ?? "").trim(),
+  phonepeClientVersion: (source.PHONEPE_CLIENT_VERSION ?? "").trim() || "1",
+  phonepeEnv: (source.PHONEPE_ENV ?? "").trim().toLowerCase() === "production" ? "production" : "sandbox",
+  phonepeWebhookUsername: (source.PHONEPE_WEBHOOK_USERNAME ?? "").trim(),
+  phonepeWebhookPassword: source.PHONEPE_WEBHOOK_PASSWORD ?? "",
   googleClientId: source.GOOGLE_CLIENT_ID ?? "",
   googleClientSecret: source.GOOGLE_CLIENT_SECRET ?? "",
   googleTokenKey: source.GOOGLE_TOKEN_KEY ?? "",

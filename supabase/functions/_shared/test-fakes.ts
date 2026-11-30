@@ -105,6 +105,10 @@ export const createWorld = (now: () => number) => {
   const razorpay: { path: string; body: Record<string, unknown> }[] = [];
   /** Calls to Cashfree's sandbox: method, path, body and headers. */
   const cashfree: { method: string; path: string; body: Record<string, unknown>; headers: Record<string, string> }[] = [];
+  /** Calls to PhonePe's sandbox (token included): method, path (after `/apis/pg-sandbox`), body and headers. */
+  const phonepe: { method: string; path: string; body: Record<string, unknown>; headers: Record<string, string> }[] = [];
+  /** PhonePe orders made, by our order id: the order as asked. */
+  const phonepeOrders: Record<string, Record<string, unknown>> = {};
   /** Supabase Storage: each file's bytes by `<bucket>/<path>`. */
   const storage = new Map<string, Uint8Array>();
   const google: { url: string; body: unknown }[] = [];
@@ -140,6 +144,12 @@ export const createWorld = (now: () => number) => {
     cashfreePayments: {} as Record<string, Record<string, unknown>[]>,
     /** The state Cashfree gives a new refund. */
     cashfreeRefundStatus: "PENDING",
+    /** What PhonePe's order status says, by our order id (an order made but not here: PENDING with no attempts). */
+    phonepeStatus: {} as Record<string, Record<string, unknown>>,
+    /** The state PhonePe gives a new refund. */
+    phonepeRefundState: "PENDING",
+    /** How many tokens PhonePe has given (each lasts an hour here). */
+    phonepeTokens: 0,
     /** What Resend says last happened to an email (`GET /emails/:id`). */
     resendLastEvent: "delivered",
     /** Brevo's log of what happened to emails (`GET /v3/smtp/statistics/events`), by message id. */
@@ -522,6 +532,34 @@ export const createWorld = (now: () => number) => {
       }
     }
 
+    if (url.origin === "https://api-preprod.phonepe.com" && url.pathname.startsWith("/apis/pg-sandbox/")) {
+      const path = url.pathname.slice("/apis/pg-sandbox".length);
+      const body = !rawBody ? {} : path === "/v1/oauth/token" ? Object.fromEntries(new URLSearchParams(rawBody)) : (JSON.parse(rawBody) as Record<string, unknown>);
+      phonepe.push({ method, path: `${path}${url.search}`, body, headers: Object.fromEntries(headers.entries()) });
+      if (path === "/v1/oauth/token") {
+        if (body.client_secret !== "phonepe-secret" || body.grant_type !== "client_credentials") return json({ code: "INVALID_CLIENT", message: "Client authentication failed" }, 400);
+        settings.phonepeTokens += 1;
+        return json({ access_token: `pp-token-${settings.phonepeTokens}`, token_type: "O-Bearer", issued_at: Math.floor(now() / 1000), expires_at: Math.floor(now() / 1000) + 3600 });
+      }
+      if (!/^O-Bearer pp-token-\d+$/.test(headers.get("authorization") ?? "")) return json({ code: "UNAUTHORIZED", message: "Unauthorized" }, 401);
+      if (method === "POST" && path === "/checkout/v2/pay") {
+        const id = String(body.merchantOrderId);
+        if (phonepeOrders[id]) return json({ code: "BAD_REQUEST", message: "Duplicate merchant order id" }, 400);
+        phonepeOrders[id] = body;
+        return json({ orderId: `OMO${++counter}`, state: "PENDING", expireAt: now() + Number(body.expireAfter) * 1000, redirectUrl: `https://mercury-uat.phonepe.com/transact/uat_v2?token=${id}` });
+      }
+      const status = /^\/checkout\/v2\/order\/([^/]+)\/status$/.exec(path);
+      if (method === "GET" && status) {
+        const id = status[1] ?? "";
+        if (settings.phonepeStatus[id]) return json({ orderId: `OMO-${id}`, amount: phonepeOrders[id]?.amount ?? 0, ...settings.phonepeStatus[id] });
+        if (phonepeOrders[id]) return json({ orderId: `OMO-${id}`, state: "PENDING", amount: phonepeOrders[id]?.amount, paymentDetails: [] });
+        return json({ code: "INVALID_MERCHANT_ORDER_ID", message: "No entry found for given merchant order id" }, 400);
+      }
+      if (method === "POST" && path === "/payments/v2/refund") {
+        return json({ refundId: `OMR${++counter}`, amount: body.amount, state: settings.phonepeRefundState });
+      }
+    }
+
     if (url.origin === "https://push.example") {
       const body = init?.body instanceof Uint8Array ? init.body : new Uint8Array(0);
       pushes.push({ endpoint: url.toString(), headers: Object.fromEntries(headers.entries()), body });
@@ -650,5 +688,5 @@ export const createWorld = (now: () => number) => {
     throw new Error(`unexpected fetch ${method} ${url}`);
   };
 
-  return { tables, emails, razorpay, cashfree, google, deployHooks, pushes, users, settings, storage, fetcher: fetcher as typeof fetch };
+  return { tables, emails, razorpay, cashfree, phonepe, phonepeOrders, google, deployHooks, pushes, users, settings, storage, fetcher: fetcher as typeof fetch };
 };

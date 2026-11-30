@@ -7,6 +7,8 @@
  *   src/generated/site.json       just the business details (small; client code imports it)
  *   src/generated/pages.json      which pages Siddhesh switched off (`{ hidden: [feature…] }`; client code imports it)
  *   src/generated/booking.json    how clients book (`{ mode: "whatsapp" | "online" }`, or `{}` before an owner chooses)
+ *   src/generated/payments.json   the gateway new orders use (`{ gateway: "phonepe" }`, or `{}` when the
+ *                                 backend's secret decides), for the footer's "Secure payments by …"
  *   public/build-info.json        when this build ran, the content it holds, and (for the
  *                                 production pipeline's health check) its commit,
  *                                 environment and Supabase host, all public
@@ -28,6 +30,7 @@ const files = {
   site: join(root, "src/generated/site.json"),
   pages: join(root, "src/generated/pages.json"),
   booking: join(root, "src/generated/booking.json"),
+  payments: join(root, "src/generated/payments.json"),
   info: join(root, "public/build-info.json"),
 };
 
@@ -50,6 +53,7 @@ const ensure = () => {
   if (!existsSync(files.site)) write(files.site, {});
   if (!existsSync(files.pages)) write(files.pages, {});
   if (!existsSync(files.booking)) write(files.booking, {});
+  if (!existsSync(files.payments)) write(files.payments, {});
   if (!existsSync(files.info)) write(files.info, { builtAt: null, contentVersion: null });
 };
 
@@ -59,6 +63,7 @@ const fromSeed = (reason) => {
   write(files.site, {});
   write(files.pages, {});
   write(files.booking, {});
+  write(files.payments, {});
   write(files.info, buildInfo(null));
 };
 
@@ -109,6 +114,17 @@ const pull = async () => {
   });
   if (reviews?.ok) published.reviews = await reviews.json();
   else if (reviews && reviews.status !== 404 && ci) throw new Error(`Supabase refused the reviews: ${reviews.status} ${await reviews.text()}`);
+
+  // The gateway new orders use (its id only). Never stops a build: without it the website names no gateway.
+  const gateway = await fetch(`${url}/rest/v1/rpc/current_payment_gateway`, {
+    method: "POST",
+    headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    body: "{}",
+    signal: AbortSignal.timeout(20_000),
+  })
+    .then(async (answer) => (answer.ok ? await answer.json() : null))
+    .catch(() => null);
+  write(files.payments, typeof gateway === "string" && /^[a-z]{2,20}$/.test(gateway) ? { gateway } : {});
 
   const versions = rows.map((row) => row.published_at).filter(Boolean).sort();
   write(files.published, published);

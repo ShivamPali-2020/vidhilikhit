@@ -140,7 +140,12 @@ export type QuoteRequest = {
 };
 
 /** Response of `POST /api/bookings/quote`. */
-export type QuoteResponse = { ok: true } & OfferQuote;
+/**
+ * Response of `POST /api/bookings/quote`. `gateway`: the gateway the order
+ * would be paid with (the pay step names it, with its logo), when there's
+ * something to pay and online payments are on.
+ */
+export type QuoteResponse = { ok: true; gateway?: PaymentProviderId } & OfferQuote;
 
 /** Response of `GET /api/offers`: the sales running now (and codes in the banner). */
 export type LiveOffersResponse = { ok: true; offers: PublicOffer[] };
@@ -216,7 +221,7 @@ export type FreeRequestResponse = {
 };
 
 /** The payment gateways the site can use (`docs/booking-payments/SKILL.md` → Payment providers). */
-export type PaymentProviderId = "razorpay" | "cashfree";
+export type PaymentProviderId = "razorpay" | "cashfree" | "phonepe";
 
 /** A payment gateway as the dashboard's Settings shows it. */
 export type PaymentGatewayInfo = {
@@ -288,6 +293,13 @@ export type CheckoutSession =
       sessionId: string;
       /** Which Cashfree the window talks to: test keys or live ones. */
       mode: "sandbox" | "production";
+    }
+  | {
+      provider: "phonepe";
+      /** Our order id at PhonePe (its `merchantOrderId`). */
+      orderId: string;
+      /** PhonePe's payment page for the order (`redirectUrl`), opened in its iframe. */
+      tokenUrl: string;
     };
 
 /** Response of `POST /api/bookings/order`: the booking and the payment window to open. */

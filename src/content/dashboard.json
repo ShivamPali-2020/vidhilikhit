@@ -1576,7 +1576,7 @@
       "deleted": "Offer deleted",
       "keep": "Keep it",
       "overlap": "“{offer}” also runs on some of these consultations. One offer per booking: the bigger discount applies.",
-      "gatewayNote": "Offers made in Cashfree's or Razorpay's own dashboard come on top of this one. Keep those off unless you want both.",
+      "gatewayNote": "Offers made in PhonePe's, Cashfree's or Razorpay's own dashboard come on top of this one. Keep those off unless you want both.",
       "problems": {
         "name": "Give it a name.",
         "code": "A code is 3 to 20 letters, numbers or hyphens.",

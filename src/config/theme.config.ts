@@ -50,6 +50,9 @@ export const themeConfig = {
     lavender: "#CFC4E6",
     /** WhatsApp button fill; white icon on it passes the 3:1 contrast needed for icons. */
     whatsapp: "#1DA851",
+    /** Payment gateways' marks in "Secure payments by …" (their own brand colours, drawn on a white tile in both themes). */
+    phonepe: "#5F259F",
+    razorpay: "#0C2451",
   },
   /** The nine grahas in the hero's orbit illustration, roughly their traditional colours. */
   graha: {

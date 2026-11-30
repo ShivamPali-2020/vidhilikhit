@@ -3,18 +3,20 @@ import type { BackendEnv } from "../env.ts";
 import type { Fetch } from "../http.ts";
 import type { PaymentProvider } from "./provider.ts";
 import { createCashfree } from "./cashfree.ts";
+import { createPhonePe } from "./phonepe.ts";
 import { createRazorpay } from "./razorpay.ts";
 
-export { PaymentError, type Charged, type PaymentAttempt, type PaymentEvent, type PaymentProvider, type ProviderRefund } from "./provider.ts";
+export { PaymentError, type Charged, type CheckoutPage, type PaymentAttempt, type PaymentEvent, type PaymentProvider, type ProviderRefund } from "./provider.ts";
 
 /** Every gateway the backend knows. A new one: its file, an entry here, its id in `PaymentProviderId`. */
 const PROVIDERS: Record<PaymentProviderId, (env: BackendEnv, fetcher: Fetch, now?: () => number) => PaymentProvider> = {
   cashfree: createCashfree,
   razorpay: createRazorpay,
+  phonepe: createPhonePe,
 };
 
 /**
- * The gateway new orders use (`PAYMENT_PROVIDER`: Cashfree by default, or Razorpay). An
+ * The gateway new orders use (`PAYMENT_PROVIDER`: Cashfree by default, Razorpay or PhonePe). An
  * id the backend doesn't know counts as not set up, so no order is made
  * with the wrong gateway.
  */
