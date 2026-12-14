@@ -230,7 +230,14 @@ export const accountSchema = z.object({
       pastToggle: text,
       explore: text,
       waiting: text,
-      flow: z.object({ title: text, service: text, time: text, details: text, phone: text, confirm: text, sending: text, booked: text, noTimes: text, error: text, usedUp: text, close: text, viewBooking: text }),
+      flow: z.object({ title: text, service: text, time: text, details: text, phone: text, confirm: text, sending: text, booked: text, noTimes: text, error: text, usedUp: text, close: text, viewBooking: text,
+        /** The profile lacks what this booking needs ("{items}"): fill it in here, or complete the profile. */
+        incomplete: text,
+        completeProfile: text,
+        /** Confirm pressed with something missing ("{items}"). */
+        missing: text,
+        items: z.object({ time: text, phone: text, birth: text, partner: text, address: text, question: text, answers: text }),
+      }),
     }),
   }),
 });

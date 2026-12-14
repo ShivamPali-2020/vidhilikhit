@@ -256,7 +256,11 @@
             "usedUp": "No credits left for this consultation.",
             "close": "Close",
             "viewBooking": "See the request",
-            "phone": "Your WhatsApp number"
+            "phone": "Your WhatsApp number",
+            "incomplete": "Your profile doesn't have {items} yet. Fill them in below to book now, or complete your profile so they're filled in for you every time.",
+            "completeProfile": "Complete my profile",
+            "missing": "To send your request, please add {items}.",
+            "items": { "time": "a time", "phone": "your WhatsApp number", "birth": "your birth details", "partner": "both people's birth details", "address": "the property's address", "question": "your question", "answers": "the required answers" }
           }
         },
         "journey": {
