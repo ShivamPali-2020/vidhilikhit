@@ -169,10 +169,10 @@ const render = ({ locale, subject, preview, badge, title, paragraphs, list, note
   const latin = locale === "en";
   const factRows = facts
     .map(
-      ([label, value]) => `
+      ([label, value], at) => `
 <tr>
-  <td valign="top" style="padding:10px 0;border-top:1px solid ${C.border};font-family:${EMAIL_FONTS.body};font-size:13px;line-height:20px;color:${C.muted};width:38%">${escapeHtml(label)}</td>
-  <td valign="top" style="padding:10px 0 10px 12px;border-top:1px solid ${C.border};font-family:${EMAIL_FONTS.body};font-size:14px;font-weight:600;line-height:21px;color:${C.fg};word-break:break-word">${escapeHtml(value)}</td>
+  <td valign="top" style="padding:10px 0;${at === 0 ? "" : `border-top:1px solid ${C.border};`}font-family:${EMAIL_FONTS.body};font-size:13px;line-height:20px;color:${C.muted};width:38%">${escapeHtml(label)}</td>
+  <td valign="top" style="padding:10px 0 10px 12px;${at === 0 ? "" : `border-top:1px solid ${C.border};`}font-family:${EMAIL_FONTS.body};font-size:14px;font-weight:600;line-height:21px;color:${C.fg};word-break:break-word">${escapeHtml(value)}</td>
 </tr>`,
     )
     .join("");
@@ -220,8 +220,8 @@ const render = ({ locale, subject, preview, badge, title, paragraphs, list, note
                   ${list.items
                     .map(
                       (item) => `<tr>
-                    <td valign="top" style="padding:5px 10px 5px 0;font-family:${EMAIL_FONTS.body};font-size:16px;line-height:24px;color:${C.gold}">&bull;</td>
-                    <td valign="top" style="padding:5px 0;${BODY_TEXT}">${escapeHtml(item)}</td>
+                    <td valign="top" width="16" style="width:16px;padding:5px 0;font-family:${EMAIL_FONTS.body};font-size:16px;line-height:24px;color:${C.gold}">&bull;</td>
+                    <td valign="top" style="padding:5px 0 5px 4px;${BODY_TEXT}">${escapeHtml(item)}</td>
                   </tr>`,
                     )
                     .join("")}
@@ -838,6 +838,12 @@ export type EmailSubscription = {
 const formatDay = (iso: string, locale: BookingLocale) =>
   new Intl.DateTimeFormat(INTL[locale], { dateStyle: "long", timeZone: "Asia/Kolkata", numberingSystem: "latn" }).format(new Date(iso));
 
+/** A plan's or credits' payment, for the facts: what was paid, or that it's a gift. */
+const paymentFact = (subscription: Pick<EmailSubscription, "paid_by" | "amount_paise">, locale: BookingLocale): string => {
+  const c = BOOKING_COPY[locale].subscription;
+  return subscription.paid_by === "free" ? c.paymentGift : fill(c.paymentPaid, { amount: formatAmount(subscription.amount_paise, locale) });
+};
+
 /**
  * To the client when a plan is theirs (assigned by Siddhesh, or bought): its
  * name, what it includes line by line, when it was given, from when until
@@ -868,21 +874,170 @@ export const subscriptionEmail = (subscription: EmailSubscription, siteUrl: stri
       preview: c.preview,
       badge: c.badge,
       title: fill(c.title, v),
-      paragraphs: [
-        fill(subscription.source === "assigned" ? c.assigned : c.bought, v),
-        subscription.paid_by === "free" ? c.gift : fill(c.paid, v),
-        ...(subscription.note ? [fill(c.note, v)] : []),
-      ],
+      paragraphs: [fill(subscription.source === "assigned" ? c.assigned : c.bought, v), ...(subscription.note ? [fill(c.note, v)] : [])],
       list: { heading: c.includes, items: lines },
-      afterNote: [fill(c.valid, v), fill(c.how, v), c.renew],
+      afterNote: [fill(c.valid, v), fill(c.how, v), c.rule, c.renew],
       facts: [
         [c.factPlan, subscription.plan],
         [c.factConsultations, String(total)],
         [c.factStarts, v.start],
         [c.factEnds, v.end],
+        [c.factPayment, paymentFact(subscription, locale)],
         [c.factGot, fill(subscription.source === "assigned" ? c.gotAssigned : c.gotBought, { date: formatDay(subscription.created_at, locale) })],
       ],
       button: { label: c.button, href: `${siteUrl}/${locale}/account/#plans` },
+    },
+    siteUrl,
+  );
+};
+
+/**
+ * To a client Siddhesh added by hand, when he asks (Add client → "Email them
+ * a welcome"): that he added them, what signing in with this email gives
+ * them, how signing in works, and a Sign in button to their account page.
+ */
+export const clientAddedEmail = (client: { name: string; email: string; locale: string }, siteUrl: string): RenderedEmail => {
+  const locale = bookingLocale(client.locale);
+  const c = BOOKING_COPY[locale].clientAdded;
+  const v = { name: firstName(client.name), email: client.email };
+  return render(
+    {
+      locale,
+      subject: c.subject,
+      preview: c.preview,
+      badge: c.badge,
+      title: fill(c.title, v),
+      paragraphs: [c.intro, c.account, c.how],
+      facts: [[c.factEmail, client.email]],
+      button: { label: c.button, href: `${siteUrl}/${locale}/account/` },
+    },
+    siteUrl,
+  );
+};
+
+/**
+ * To the client when Siddhesh gives them credits without a plan (a credit
+ * pack): from when until when they can be used, what they cover line by
+ * line, how to book with them, and a card with their name (when Siddhesh
+ * gave one), dates and what was paid (or that it's a gift). No renewing:
+ * more come from Siddhesh.
+ */
+export const creditsEmail = (subscription: EmailSubscription, siteUrl: string): RenderedEmail => {
+  const locale = bookingLocale(subscription.locale);
+  const c = BOOKING_COPY[locale].credits;
+  const p = BOOKING_COPY[locale].subscription;
+  const lastDay = new Date(Date.parse(subscription.ends_at) - 1).toISOString();
+  const v = {
+    name: firstName(subscription.contact_name),
+    plan: subscription.plan,
+    start: formatDay(subscription.starts_at, locale),
+    end: formatDay(lastDay, locale),
+    amount: formatAmount(subscription.amount_paise, locale),
+    email: subscription.email,
+    note: subscription.note ?? "",
+  };
+  const lines = subscription.lines.map((line) => fill(line.services.length > 1 ? p.pool : p.line, { count: String(line.credits), services: line.services.join(", ") }));
+  const total = subscription.lines.reduce((sum, line) => sum + line.credits, 0);
+  const named = namedCredits(subscription.plan);
+  return render(
+    {
+      locale,
+      subject: c.subject,
+      preview: c.preview,
+      badge: c.badge,
+      title: fill(c.title, v),
+      paragraphs: [fill(c.given, v), ...(subscription.note ? [fill(p.note, v)] : [])],
+      list: { heading: p.includes, items: lines },
+      afterNote: [fill(c.how, v), p.rule],
+      facts: [
+        // Siddhesh's own name for them; the default one says nothing the title doesn't.
+        ...(named ? [[c.factName, subscription.plan] as [string, string]] : []),
+        [p.factConsultations, String(total)],
+        [p.factStarts, v.start],
+        [p.factEnds, v.end],
+        [p.factPayment, paymentFact(subscription, locale)],
+        [p.factGot, fill(p.gotAssigned, { date: formatDay(subscription.created_at, locale) })],
+      ],
+      button: { label: c.button, href: `${siteUrl}/${locale}/account/#plans` },
+    },
+    siteUrl,
+  );
+};
+
+/** Whether a pack's name is Siddhesh's own, not the default "Session credits" (in any language). */
+const namedCredits = (plan: string) => !(["en", "hi", "mr"] as const).some((other) => BOOKING_COPY[other].credits.defaultName === plan);
+
+/**
+ * To the client when Siddhesh sends a payment link for credits: what they
+ * cover and from when until when, what to pay and by when (the link stops
+ * working after), and what happens once paid, with a Pay button to the
+ * link's page.
+ */
+export const creditsLinkEmail = (subscription: EmailSubscription & { pay_by: string }, payUrl: string, siteUrl: string): RenderedEmail => {
+  const locale = bookingLocale(subscription.locale);
+  const c = BOOKING_COPY[locale].credits;
+  const p = BOOKING_COPY[locale].subscription;
+  const lastDay = new Date(Date.parse(subscription.ends_at) - 1).toISOString();
+  const v = {
+    name: firstName(subscription.contact_name),
+    start: formatDay(subscription.starts_at, locale),
+    end: formatDay(lastDay, locale),
+    amount: formatAmount(subscription.amount_paise, locale),
+    deadline: formatWhen(subscription.pay_by, locale),
+    email: subscription.email,
+    note: subscription.note ?? "",
+  };
+  const lines = subscription.lines.map((line) => fill(line.services.length > 1 ? p.pool : p.line, { count: String(line.credits), services: line.services.join(", ") }));
+  const total = subscription.lines.reduce((sum, line) => sum + line.credits, 0);
+  return render(
+    {
+      locale,
+      subject: c.linkSubject,
+      preview: fill(c.linkPreview, v),
+      badge: c.linkBadge,
+      title: fill(c.linkTitle, v),
+      paragraphs: [fill(c.linkIntro, v), ...(subscription.note ? [fill(p.note, v)] : [])],
+      list: { heading: p.includes, items: lines },
+      afterNote: [fill(c.linkPay, v), fill(c.linkAfter, v)],
+      facts: [
+        ...(namedCredits(subscription.plan) ? [[c.factName, subscription.plan] as [string, string]] : []),
+        [p.factConsultations, String(total)],
+        [p.factStarts, v.start],
+        [p.factEnds, v.end],
+        [c.factAmount, v.amount],
+        [c.factPayBy, v.deadline],
+      ],
+      button: { label: fill(c.linkButton, v), href: payUrl },
+    },
+    siteUrl,
+  );
+};
+
+/** To the owners: a client paid a payment link for credits (they're theirs now, and emailed). */
+export const ownerCreditsPaidEmail = (
+  paid: { locale: BookingLocale; contact_name: string; email: string; plan: string; amount_paise: number; subscription_id: string; total: number },
+  siteUrl: string,
+): RenderedEmail => {
+  const { locale } = paid;
+  const c = BOOKING_COPY[locale].credits;
+  const f = BOOKING_COPY[locale].facts;
+  const v = { name: paid.contact_name || paid.email, plan: paid.plan, amount: formatAmount(paid.amount_paise, locale) };
+  return render(
+    {
+      locale,
+      subject: fill(c.ownerPaidSubject, v),
+      preview: fill(c.ownerPaidIntro, v),
+      badge: c.ownerPaidTitle,
+      title: c.ownerPaidTitle,
+      paragraphs: [fill(c.ownerPaidIntro, v)],
+      facts: [
+        [f.client, paid.contact_name || paid.email],
+        [f.email, paid.email],
+        [c.factName, paid.plan],
+        [BOOKING_COPY[locale].subscription.factConsultations, String(paid.total)],
+        [f.amount, v.amount],
+      ],
+      button: { label: c.ownerPaidButton, href: `${siteUrl}/dashboard/subscription/?id=${paid.subscription_id}` },
     },
     siteUrl,
   );
@@ -896,6 +1051,52 @@ export type EmailPlanNotice = {
   ends_at: string;
   credits_left: number;
   notice: "ending" | "nudge" | "ended";
+  /** A credit pack's notices speak of sessions and credits, and offer no renewal. */
+  kind?: "plan" | "credits";
+};
+
+/** A credit pack's expiry notice: "ending soon", an "unused credits" nudge, or "ended" (no renewing; more come from Siddhesh). */
+const creditsNoticeEmail = (notice: EmailPlanNotice, siteUrl: string): RenderedEmail => {
+  const locale = bookingLocale(notice.locale);
+  const c = BOOKING_COPY[locale].credits;
+  const n = BOOKING_COPY[locale].planNotice;
+  const lastDay = new Date(Date.parse(notice.ends_at) - 1).toISOString();
+  const v = { name: firstName(notice.contact_name), plan: notice.plan, date: formatDay(lastDay, locale), count: String(notice.credits_left) };
+  const account = { label: c.button, href: `${siteUrl}/${locale}/account/#plans` };
+  if (notice.notice === "ended") {
+    return render(
+      {
+        locale,
+        subject: c.endedSubject,
+        preview: c.endedPreview,
+        badge: c.endedBadge,
+        title: fill(c.endedTitle, v),
+        paragraphs: [fill(c.endedIntro, v), c.endedMore],
+        facts: [],
+        button: { label: c.endedButton, href: `${siteUrl}/${locale}/services/` },
+      },
+      siteUrl,
+    );
+  }
+  if (notice.notice === "nudge") {
+    return render(
+      { locale, subject: c.nudgeSubject, preview: c.nudgePreview, badge: n.nudgeBadge, title: fill(n.nudgeTitle, v), paragraphs: [fill(c.nudgeIntro, v), n.nudgeHow], facts: [], button: account },
+      siteUrl,
+    );
+  }
+  return render(
+    {
+      locale,
+      subject: fill(c.endingSubject, v),
+      preview: c.endingPreview,
+      badge: n.endingBadge,
+      title: fill(c.endingTitle, v),
+      paragraphs: [fill(c.endingIntro, v), ...(notice.credits_left > 0 ? [fill(n.endingLeft, v)] : []), c.endingMore],
+      facts: [],
+      button: account,
+    },
+    siteUrl,
+  );
 };
 
 /**
@@ -904,6 +1105,7 @@ export type EmailPlanNotice = {
  * points them to their account or the plans page to renew.
  */
 export const subscriptionNoticeEmail = (notice: EmailPlanNotice, siteUrl: string): RenderedEmail => {
+  if (notice.kind === "credits") return creditsNoticeEmail(notice, siteUrl);
   const locale = bookingLocale(notice.locale);
   const c = BOOKING_COPY[locale].planNotice;
   const lastDay = new Date(Date.parse(notice.ends_at) - 1).toISOString();

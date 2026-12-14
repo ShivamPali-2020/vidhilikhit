@@ -589,6 +589,35 @@
       "failed": "The payment didn't go through. Please try again.",
       "error": "That didn't work. Please try again.",
       "close": "Close"
+    },
+    "payLink": {
+      "metaTitle": "Pay for your sessions",
+      "eyebrow": "Sessions with Siddhesh",
+      "title": "Sessions for you, {name}",
+      "intro": "Siddhesh has set aside these sessions for you. Once you pay, they're yours to use from {start} to {end}.",
+      "includes": "What's included",
+      "toPay": "To pay",
+      "payBy": "Pay by {deadline}",
+      "pay": "Pay {amount}",
+      "opening": "Opening payment…",
+      "checking": "Confirming your payment…",
+      "after": "Once paid, sign in with {email} and book from your account, with nothing more to pay.",
+      "failed": "The payment didn't go through. Please try again.",
+      "inProgress": "A payment is already on its way. Please wait a moment, then refresh this page.",
+      "error": "That didn't work. Please try again.",
+      "paidTitle": "Your sessions are ready",
+      "paidText": "They're on {email}. Sign in with that email to book them from your account, with nothing more to pay.",
+      "account": "Go to my account",
+      "expiredTitle": "This payment link has expired",
+      "expiredText": "It could be paid until {deadline}. Message Siddhesh on WhatsApp and he'll send a new one.",
+      "cancelledTitle": "This payment link was withdrawn",
+      "cancelledText": "Message Siddhesh on WhatsApp if you'd still like these sessions.",
+      "missingTitle": "We couldn't find this payment link",
+      "missingText": "Please check the link in your email, or message Siddhesh on WhatsApp.",
+      "whatsapp": "Message on WhatsApp",
+      "whatsappMessage": "Hello Siddhesh, it's about my payment link for sessions ({email}).",
+      "retry": "Try again",
+      "loading": "Loading…"
     }
   }
 }

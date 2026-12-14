@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, CalendarClock, Check, ChevronDown, Crown, Loader2, Sparkles } from "lucide-react";
+import { ArrowRight, CalendarClock, Check, ChevronDown, Crown, Loader2, Sparkles, Ticket } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { buttonClasses } from "@/components/common/Button";
 import { LocalizedLink } from "@/components/common/LocalizedLink";
@@ -307,9 +307,12 @@ function PlanCard({
         <div aria-hidden className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-brand-gold via-accent to-brand-indigo" />
       ) : null}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-brand-gold to-accent px-3 py-1 text-sm font-semibold text-brand-indigo">
-          <Crown className="size-4" aria-hidden />
-          {plan.plan.name[locale] ?? plan.plan.name.en}
+        <span className="inline-flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-brand-gold to-accent px-3 py-1 text-sm font-semibold text-brand-indigo">
+            {plan.kind === "credits" ? <Ticket className="size-4" aria-hidden /> : <Crown className="size-4" aria-hidden />}
+            {plan.plan.name[locale] ?? plan.plan.name.en}
+          </span>
+          {plan.kind === "credits" ? <span className="rounded-full bg-brand-indigo px-2.5 py-0.5 text-xs font-semibold text-brand-gold">{content.creditsMark}</span> : null}
         </span>
         <div className="flex flex-wrap items-center gap-2">
           {active && remaining > 0 ? (
@@ -345,7 +348,9 @@ function PlanCard({
         ))}
       </ul>
 
-      {state === "ending" || state === "ended" || state === "cancelled" ? (
+      {plan.kind === "credits" ? (
+        state === "ending" && remaining > 0 ? <p className="mt-4 rounded-2xl border border-accent-ink/25 bg-accent/5 p-3.5 text-xs text-muted">{content.creditsEnding}</p> : null
+      ) : state === "ending" || state === "ended" || state === "cancelled" ? (
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-accent-ink/25 bg-accent/5 p-3.5">
           <p className="min-w-0 flex-1 text-xs text-muted">{content.renewHint}</p>
           <LocalizedLink href="/services/#plans" locale={locale} className={cn(buttonClasses({ variant: "secondary" }), "h-9 shrink-0 px-4 text-sm")}>

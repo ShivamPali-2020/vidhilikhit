@@ -37,12 +37,17 @@ export type EarnedBadge = { kind: BadgeKind | "tag"; name: string; color: BadgeC
 
 const MONTH = 30 * 86_400_000;
 
-/** Computes a client's automatic-badge standing from their session count and subscription history. */
+/**
+ * Computes a client's automatic-badge standing from their session count and
+ * subscription history. Credits given without a plan (credit packs) don't
+ * count: Premium and Long-term are about plans.
+ */
 export const standingFromPlans = (
   sessions: number,
-  plans: readonly { status: string; paidBy: string; startsAt: string; endsAt: string }[],
+  subscriptions: readonly { status: string; paidBy: string; startsAt: string; endsAt: string; kind?: string }[],
   now: number,
 ): ClientStanding => {
+  const plans = subscriptions.filter((plan) => plan.kind !== "credits");
   const paidPlan = plans.some(
     (plan) => plan.status === "active" && plan.paidBy !== "free" && Date.parse(plan.endsAt) > now && Date.parse(plan.startsAt) <= now,
   );

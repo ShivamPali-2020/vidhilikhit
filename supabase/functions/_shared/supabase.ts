@@ -16,6 +16,9 @@ export class DbError extends Error {
 /** Postgres: an exclusion constraint refused the row (two live bookings at the same time). */
 export const OVERLAP = "23P01";
 
+/** Postgres: a unique key refused the row (it's already there). */
+export const UNIQUE = "23505";
+
 /** The most rows Supabase's API returns for one request (`max_rows`). */
 const PAGE = 1000;
 

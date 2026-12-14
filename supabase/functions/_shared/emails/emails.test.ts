@@ -7,6 +7,8 @@ import {
   bookingDeclinedEmail,
   bookingMovedEmail,
   bookingReceivedEmail,
+  clientAddedEmail,
+  creditsEmail,
   meetLinkEmail,
   ownerNewBookingEmail,
   ownerPaidEmail,
@@ -15,6 +17,8 @@ import {
   reviewRequestEmail,
   serviceName,
   sessionReminderEmail,
+  subscriptionEmail,
+  subscriptionNoticeEmail,
 } from "./booking-emails.ts";
 import { EMAIL_BRAND, escapeHtml } from "./brand.ts";
 import { parseSender } from "./send.ts";
@@ -208,6 +212,79 @@ describe("booking emails", () => {
         expect(serviceName(slug, locale)).not.toBe(slug);
       }
     }
+  });
+});
+
+describe("a client added by hand", () => {
+  it("welcomes them in their language with a Sign in button, and the email to sign in with", () => {
+    for (const locale of ["en", "hi", "mr"] as const) {
+      const email = clientAddedEmail({ name: "Meera Joshi", email: "meera@example.com", locale }, "https://vidhilikhit.example");
+      expect(email.subject).toBe(BOOKING_COPY[locale].clientAdded.subject);
+      expect(email.html).toContain(`https://vidhilikhit.example/${locale}/account/`);
+      expect(email.html).toContain(BOOKING_COPY[locale].clientAdded.button);
+      expect(email.html).toContain("meera@example.com");
+      expect(email.text).toContain("Meera");
+    }
+  });
+
+  it("escapes the name the team typed", () => {
+    const email = clientAddedEmail({ name: "<b>Meera</b>", email: "meera@example.com", locale: "en" }, "https://vidhilikhit.example");
+    expect(email.html).not.toContain("<b>Meera</b>");
+    expect(email.html).toContain(escapeHtml("<b>Meera</b>"));
+  });
+});
+
+describe("credits given without a plan", () => {
+  const pack = {
+    contact_name: "Meera Joshi",
+    email: "meera@example.com",
+    plan: "Session credits",
+    lines: [{ credits: 2, services: ["Career"] }],
+    starts_at: "2026-11-01T18:30:00.000Z",
+    ends_at: "2027-01-31T18:30:00.000Z",
+    source: "assigned" as const,
+    paid_by: "free" as const,
+    amount_paise: 0,
+    created_at: "2026-11-01T05:00:00.000Z",
+  };
+
+  it("are emailed in each language with what they cover and until when, and no renewing", () => {
+    for (const locale of ["en", "hi", "mr"] as const) {
+      const email = creditsEmail({ ...pack, locale }, "https://vidhilikhit.example");
+      expect(email.subject).toBe(BOOKING_COPY[locale].credits.subject);
+      expect(email.html).toContain("2 × Career");
+      expect(email.html).toContain(`https://vidhilikhit.example/${locale}/account/#plans`);
+      expect(email.html).not.toContain(BOOKING_COPY[locale].subscription.renew);
+    }
+  });
+
+  it("keep the payment and Siddhesh's name for them in the facts card, not the opening lines", () => {
+    const plain = creditsEmail({ ...pack, locale: "en" }, "https://vidhilikhit.example");
+    expect(plain.text).toContain("Siddhesh has added these sessions for you, to use from 2 November 2026 to 31 January 2027.");
+    expect(plain.text).toContain("Payment: A gift from Siddhesh");
+    expect(plain.text).not.toContain("Name:");
+    expect(plain.text).toContain("If he can't, or the session is cancelled, it comes back to you.");
+
+    const named = creditsEmail({ ...pack, locale: "en", plan: "Diwali gift", paid_by: "outside", amount_paise: 499_900 }, "https://vidhilikhit.example");
+    expect(named.text).toContain("Name: Diwali gift");
+    expect(named.text).toContain("Payment: ₹4,999, paid");
+    expect(named.text).not.toContain("(Diwali gift)");
+    expect(named.text).not.toMatch(/^Paid:/m);
+    // Hindi's default name is a default too.
+    expect(creditsEmail({ ...pack, locale: "hi", plan: BOOKING_COPY.hi.credits.defaultName }, "https://x.example").text).not.toContain(`${BOOKING_COPY.hi.credits.factName}:`);
+  });
+
+  it("a plan's email shows its payment in the facts too", () => {
+    const plan = subscriptionEmail({ ...pack, locale: "en", plan: "Gold plan", source: "purchased", paid_by: "online", amount_paise: 1_000_000 }, "https://x.example");
+    expect(plan.text).toContain("Payment: ₹10,000, paid");
+    expect(plan.text).not.toMatch(/^Paid:/m);
+  });
+
+  it("their expiry emails speak of credits; a plan's keep the plan's words", () => {
+    const notice = { contact_name: "Meera", locale: "en", plan: "Session credits", ends_at: "2027-01-31T18:30:00.000Z", credits_left: 1 };
+    expect(subscriptionNoticeEmail({ ...notice, notice: "ended", kind: "credits" }, "https://x.example").subject).toBe("Your credits have ended");
+    expect(subscriptionNoticeEmail({ ...notice, notice: "nudge", kind: "credits" }, "https://x.example").subject).toBe("You still have sessions to book");
+    expect(subscriptionNoticeEmail({ ...notice, plan: "Gold plan", notice: "ended" }, "https://x.example").subject).toBe("Your Gold plan has ended");
   });
 });
 

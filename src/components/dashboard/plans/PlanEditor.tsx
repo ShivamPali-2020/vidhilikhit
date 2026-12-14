@@ -1,7 +1,7 @@
 "use client";
 
-import { Archive, Check, CircleDashed, Gift, Layers, Minus, Plus, RotateCcw, RotateCw, Sparkles, Trash2, Wand2, X } from "lucide-react";
-import { AnimatePresence, m } from "motion/react";
+import { Archive, Check, CircleDashed, Gift, Plus, RotateCcw, RotateCw, Sparkles, Trash2, Wand2 } from "lucide-react";
+import { AnimatePresence } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useState } from "react";
@@ -14,12 +14,13 @@ import { getSupabase } from "@/lib/supabase/client";
 import { cleanPlanLines, PLAN_LIMITS, planWordsIn, planWorthPaise, totalCredits } from "@/lib/subscriptions/plans";
 import { fillTemplate, formatPaise } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
-import type { Locale, OfferLabels, PlanLabels, PlanLine, PlanWords } from "@/types";
+import type { Locale, OfferLabels, PlanLabels, PlanWords } from "@/types";
 import { useDashboard } from "../DashboardShell";
 import { Ask } from "../ui/Ask";
 import { BackLink, Panel, Segmented, Switch } from "../ui/controls";
 import { SaveBar } from "../ui/SaveBar";
 import { useToast } from "../ui/Toaster";
+import { PlanLinesEditor } from "./PlanLinesEditor";
 import { validityText } from "./plan-words";
 
 /** A consultation a plan's line can give credits for. */
@@ -48,9 +49,6 @@ const PRESETS = [
   { count: 30, unit: "days" },
 ] as const;
 
-const lineId = (lines: readonly PlanLine[]) => {
-  for (let n = lines.length + 1; ; n += 1) if (!lines.some((line) => line.id === `l${n}`)) return `l${n}`;
-};
 const comparable = (fields: PlanFields) => JSON.stringify(fields);
 /** A price in whole rupees ending in 99 (₹8,437 → ₹8,399), never below ₹99. */
 const endIn99 = (paise: number) => Math.max(9_900, Math.floor(paise / 10_000) * 10_000 - 100);
@@ -235,9 +233,6 @@ export function PlanEditor({ services, previews }: { services: PlanService[]; pr
     );
   }
 
-  const setLine = (id: string, change: Partial<PlanLine>) => set({ lines: draft.lines.map((line) => (line.id === id ? { ...line, ...change } : line)) });
-  const toggleService = (line: PlanLine, slug: string) =>
-    setLine(line.id, { services: line.services.includes(slug) ? line.services.filter((item) => item !== slug) : [...line.services, slug].slice(0, PLAN_LIMITS.maxServicesPerLine) });
 
   const save = async () => {
     setTried(true);
@@ -365,92 +360,7 @@ export function PlanEditor({ services, previews }: { services: PlanService[]; pr
           </Panel>
 
           <Panel title={e.lines.title} text={e.lines.text}>
-            <ul className="space-y-3">
-              <AnimatePresence initial={false}>
-                {draft.lines.map((line) => {
-                  const linePrices = line.services.map((slug) => prices.get(slug)).filter((price): price is number => typeof price === "number");
-                  const lineWorth = linePrices.length > 0 ? Math.min(...linePrices) * line.credits : null;
-                  return (
-                    <m.li key={line.id} layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0 }} className="rounded-2xl border border-border bg-bg p-4">
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold", line.services.length > 1 ? "bg-brand-indigo text-brand-gold" : "bg-subtle text-muted")}>
-                          {line.services.length > 1 ? <Layers className="size-3.5" aria-hidden /> : null}
-                          {line.services.length > 1 ? e.lines.pool : e.lines.single}
-                        </span>
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-semibold uppercase tracking-wide text-muted">{e.lines.credits}</span>
-                          <div className="inline-flex items-center rounded-full border border-border bg-surface">
-                            <button
-                              type="button"
-                              aria-label={`${e.lines.credits} −1`}
-                              disabled={line.credits <= 1}
-                              onClick={() => setLine(line.id, { credits: line.credits - 1 })}
-                              className="grid size-9 place-items-center rounded-full text-fg disabled:opacity-30"
-                            >
-                              <Minus className="size-4" aria-hidden />
-                            </button>
-                            <span className="w-8 text-center font-display text-lg font-semibold tabular-nums text-fg">{line.credits}</span>
-                            <button
-                              type="button"
-                              aria-label={`${e.lines.credits} +1`}
-                              disabled={line.credits >= PLAN_LIMITS.maxCredits}
-                              onClick={() => setLine(line.id, { credits: line.credits + 1 })}
-                              className="grid size-9 place-items-center rounded-full text-fg disabled:opacity-30"
-                            >
-                              <Plus className="size-4" aria-hidden />
-                            </button>
-                          </div>
-                          <button
-                            type="button"
-                            aria-label={e.lines.remove}
-                            title={e.lines.remove}
-                            onClick={() => set({ lines: draft.lines.filter((item) => item.id !== line.id) })}
-                            className="grid size-9 place-items-center rounded-full text-muted transition-colors hover:bg-rose-600/10 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                          >
-                            <X className="size-4" aria-hidden />
-                          </button>
-                        </div>
-                      </div>
-                      <p className="mt-3 text-sm font-medium text-fg">{e.lines.pick}</p>
-                      <div className="mt-2 flex flex-wrap gap-2">
-                        {services.map((service) => {
-                          const on = line.services.includes(service.slug);
-                          return (
-                            <button
-                              key={service.slug}
-                              type="button"
-                              aria-pressed={on}
-                              onClick={() => toggleService(line, service.slug)}
-                              className={cn(
-                                "inline-flex h-9 max-w-full items-center gap-1.5 rounded-full border px-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
-                                on ? "border-primary bg-primary text-on-primary" : "border-border bg-surface text-fg hover:border-accent-ink/50",
-                              )}
-                            >
-                              {on ? <Check className="size-3.5 shrink-0" aria-hidden /> : service.combo ? <Layers className="size-3.5 shrink-0 text-accent-ink" aria-hidden /> : null}
-                              <span className="truncate">{service.name}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                      <p className="mt-2 text-xs text-muted">
-                        {line.services.length === 0 ? <span className="text-rose-700 dark:text-rose-300">{e.lines.pickOne}</span> : lineWorth !== null ? fillTemplate(e.lines.worthLine, { worth: formatPaise(lineWorth, "en") }) : null}
-                      </p>
-                    </m.li>
-                  );
-                })}
-              </AnimatePresence>
-            </ul>
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-              <Button
-                variant="secondary"
-                disabled={draft.lines.length >= PLAN_LIMITS.maxLines}
-                onClick={() => set({ lines: [...draft.lines, { id: lineId(draft.lines), services: [], credits: 1 }] })}
-              >
-                <Plus className="size-4" aria-hidden />
-                {e.lines.add}
-              </Button>
-              {count > 0 ? <span className="text-sm font-semibold text-fg">{fillTemplate(e.lines.total, { count })}</span> : null}
-            </div>
+            <PlanLinesEditor lines={draft.lines} onChange={(lines) => set({ lines })} services={services} prices={prices} labels={e.lines} />
             {problem(draft.lines.length === 0, e.lines.empty)}
           </Panel>
 

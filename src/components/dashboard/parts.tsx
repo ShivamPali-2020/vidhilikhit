@@ -36,8 +36,8 @@ export function StatusPill({ status, labels }: { status: BookingStatus; labels: 
 const pillLink =
   "inline-flex h-10 min-w-0 items-center gap-1.5 rounded-full border border-border px-3.5 text-sm font-medium text-fg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";
 
-/** Call, WhatsApp and email buttons for a client. */
-export function ContactLinks({ booking, labels }: { booking: DashboardBooking; labels: DashboardContent["booking"]["contact"] }) {
+/** Call, WhatsApp and email links for a client (from a booking, or their client summary). */
+export function ContactLinks({ booking, labels }: { booking: Pick<DashboardBooking, "contactPhone" | "contactEmail">; labels: DashboardContent["booking"]["contact"] }) {
   const digits = booking.contactPhone.replace(/\D/g, "");
   return (
     <div className="flex flex-wrap gap-2">

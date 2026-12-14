@@ -401,6 +401,8 @@ export type ClientSubscriptionRow = {
   status: "active" | "cancelled";
   source: "purchased" | "assigned";
   paid_by: "online" | "outside" | "free";
+  /** A plan, or credits given without one (a credit pack). */
+  kind: "plan" | "credits";
   assigned_by: string | null;
   note: string | null;
   cancelled_at: string | null;
@@ -425,6 +427,21 @@ export type SubscriptionEventRow = {
 type SubscriptionLineRow = { subscription_id: string; line_id: string; services: Json; credits: number; adjusted: number; waiting: number; used: number };
 
 import type { BadgeColor, BadgeKind } from "../lib/clients/badges";
+
+/** A client the team saved (`clients`): the team reads them; only the backend writes. */
+export type ClientRecordRow = {
+  email: string;
+  name: string;
+  phone: string;
+  locale: string;
+  gender: "male" | "female" | null;
+  birth_details: Json | null;
+  added_by: string | null;
+  added_by_name: string | null;
+  filled_profile_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
 
 export type Database = {
   public: {
@@ -566,6 +583,12 @@ export type Database = {
         Row: SubscriptionPlanRow;
         Insert: Partial<SubscriptionPlanWritable> & Pick<SubscriptionPlanWritable, "name" | "price_paise" | "validity_count" | "validity_unit" | "lines">;
         Update: Partial<SubscriptionPlanWritable>;
+        Relationships: [];
+      };
+      clients: {
+        Row: ClientRecordRow;
+        Insert: never;
+        Update: never;
         Relationships: [];
       };
       client_subscriptions: {
@@ -789,7 +812,25 @@ export type Database = {
       set_subscription_direct_payment: { Args: { p_id: string; p_method: DirectPaymentMethod | null; p_reference: string | null }; Returns: undefined };
       dashboard_subscriptions: {
         Args: { p_tab?: string; p_query?: string | null; p_limit?: number; p_offset?: number };
-        Returns: (Pick<ClientSubscriptionRow, "id" | "email" | "contact_name" | "starts_at" | "ends_at" | "status" | "source" | "paid_by" | "created_at"> & { plan_name: string; total: number })[];
+        Returns: (Pick<ClientSubscriptionRow, "id" | "email" | "contact_name" | "kind" | "starts_at" | "ends_at" | "status" | "source" | "paid_by" | "created_at"> & { plan_name: string; total: number })[];
+      };
+      dashboard_credit_links: {
+        Args: { p_email: string };
+        Returns: {
+          id: string;
+          email: string;
+          contact_name: string;
+          contact_phone: string;
+          locale: string;
+          snapshot: unknown;
+          starts_at: string;
+          ends_at: string;
+          amount_paise: number;
+          pay_by: string;
+          state: "waiting" | "expired" | "cancelled";
+          created_at: string;
+          made_by_name: string | null;
+        }[];
       };
       dashboard_subscription_counts: { Args: Record<string, never>; Returns: { active: number; ending: number; ended: number }[] };
       dashboard_reviews: {

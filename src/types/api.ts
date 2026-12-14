@@ -557,6 +557,29 @@ export type UpdateClientRequest = {
   newEmail?: string;
 };
 
+/**
+ * Body of `POST /api/admin/clients/new` (owners and the team): a client added
+ * by hand. Name and email required; the rest optional. `note` becomes a team
+ * note on the client; `notify` emails them a welcome with a Sign in button.
+ */
+export type AddClientRequest = {
+  name: string;
+  email: string;
+  /** International form, or "" when not known. */
+  phone: string;
+  locale: "en" | "hi" | "mr";
+  gender?: "male" | "female" | null;
+  birth?: BirthJson | null;
+  note?: string;
+  notify: boolean;
+};
+
+/** Response of `POST /api/admin/clients/new`: the client's email (lowercase), to open their page. */
+export type AddClientResponse = {
+  ok: true;
+  email: string;
+};
+
 /** Response of `POST /api/admin/clients`: the client's email now, and how many bookings changed. */
 export type UpdateClientResponse = {
   ok: true;
@@ -737,3 +760,67 @@ export type AssignSubscriptionRequest = {
 
 /** Response of `POST /api/admin/subscriptions`. */
 export type AssignSubscriptionResponse = { ok: true; subscriptionId: string };
+
+/**
+ * Body of `POST /api/admin/credits`: credits given without a plan (a credit
+ * pack). Owners and the team; the team gives complimentary credits only.
+ */
+export type GiveCreditsRequest = {
+  email: string;
+  /** The name to greet them by (else their latest booking's or saved record's), and their emails' language. */
+  name?: string;
+  locale?: "en" | "hi" | "mr";
+  /** What the client sees them called; "Session credits" (in their language) when empty. */
+  label?: string;
+  /** Credits for one consultation, or a pool shared by several, as a plan's lines. */
+  lines: { id: string; services: string[]; credits: number }[];
+  /** The first and last day they can be used on, Indian dates "YYYY-MM-DD". */
+  startDate: string;
+  lastDate: string;
+  /**
+   * Paid directly (owners): the amount, how it came and its reference; or
+   * complimentary; or a payment link (owners, online booking only): theirs
+   * once they pay `amountPaise` on the link's page, by `payBy` (1 hour to 7
+   * days away, and before the last day).
+   */
+  payment: ({ kind: "outside"; amountPaise: number } & DirectPaymentInput) | { kind: "free" } | { kind: "link"; amountPaise: number; payBy: string };
+  note?: string;
+  /** Email the client their credits (with a payment link: the link). */
+  notify: boolean;
+};
+
+/** Response of `POST /api/admin/credits`: the credit pack made, or (a payment link) the link to share. */
+export type GiveCreditsResponse = { ok: true; subscriptionId: string | null; link: { id: string; url: string } | null };
+
+/**
+ * Response of `GET /api/plans/link/:id`: a payment link for credits, for its
+ * public page (`/[lang]/plans/pay/?id=`). `waiting`: can be paid; `failed`:
+ * the last attempt failed (they can try again); `paid`: the credits are on
+ * the email; `expired`: not paid by `payBy`; `cancelled`: Siddhesh took it back.
+ */
+export type CreditLinkResponse = {
+  ok: true;
+  state: "waiting" | "failed" | "paid" | "expired" | "cancelled";
+  /** Siddhesh's name for them in the client's language; null for the default "Session credits". */
+  label: string | null;
+  contactName: string;
+  email: string;
+  locale: "en" | "hi" | "mr";
+  /** Consultations by slug: one, or a pool. */
+  lines: { credits: number; services: string[] }[];
+  /** Usable from `startsAt` until `endsAt` (exclusive: the last day is the day before). */
+  startsAt: string;
+  endsAt: string;
+  amountPaise: number;
+  payBy: string;
+};
+
+/** Response of `GET /api/plans/link/:id/checkout`: the payment window for a payment link. */
+export type CreditLinkCheckoutResponse = {
+  ok: true;
+  checkout: CheckoutSession;
+  amountPaise: number;
+  currency: "INR";
+  payBy: string;
+  contact: { name: string; email: string; phone: string };
+};

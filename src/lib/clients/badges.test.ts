@@ -61,6 +61,14 @@ describe("a client's badges", () => {
     );
     expect(result).toMatchObject({ sessions: 2, paidPlan: true, renewed: true });
   });
+
+  it("leaves out credits given without a plan: they make no one Premium or Long-term", () => {
+    const now = Date.parse("2026-11-12T00:00:00Z");
+    const credits = { status: "active", paidBy: "outside", kind: "credits", startsAt: "2025-01-01T00:00:00Z", endsAt: "2027-02-01T00:00:00Z" };
+    expect(standingFromPlans(0, [credits, { ...credits }], now)).toEqual({ sessions: 0, paidPlan: false, planMonths: 0, renewed: false });
+    const plan = { status: "active", paidBy: "online", kind: "plan", startsAt: "2026-08-01T00:00:00Z", endsAt: "2027-02-01T00:00:00Z" };
+    expect(standingFromPlans(0, [plan, credits], now)).toMatchObject({ paidPlan: true, renewed: false });
+  });
 });
 
 describe("the next badge", () => {

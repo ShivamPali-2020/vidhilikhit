@@ -4,11 +4,11 @@ import { CalendarPlus, ChevronRight, PencilLine, RotateCw, UserRound } from "luc
 import Link from "next/link";
 import { useEffect, useEffectEvent, useState } from "react";
 import { Button, buttonClasses } from "@/components/common/Button";
-import { clientsFrom } from "@/lib/dashboard/clients";
+import { clientsFrom, summaryWithoutBookings } from "@/lib/dashboard/clients";
 import { loadClient } from "@/lib/dashboard/client-data";
 import { fillTemplate, formatLongDate, formatPaise, formatWeekdayDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
-import type { BirthDetails, ClientSummary, DashboardBooking, DashboardReview } from "@/types";
+import type { BirthDetails, ClientRecord, ClientSummary, DashboardBooking, DashboardReview } from "@/types";
 import { useDashboard } from "../DashboardShell";
 import { TeamNotes } from "../notes/TeamNotes";
 import { amountLabel, ContactLinks, dotted, IST, StatusPill } from "../parts";
@@ -22,7 +22,7 @@ type Load =
   | { status: "waiting" }
   | { status: "missing" }
   | { status: "error" }
-  | { status: "ready"; summary: ClientSummary; bookings: DashboardBooking[]; birth: BirthDetails | null; account: boolean; reviews: DashboardReview[] };
+  | { status: "ready"; summary: ClientSummary; bookings: DashboardBooking[]; birth: BirthDetails | null; account: boolean; reviews: DashboardReview[]; record: ClientRecord | null };
 
 /** "Asha Patil · 15 August 1994 · 06:45 · Pusad". */
 const birthLine = (birth: BirthDetails) => [birth.name, formatLongDate(birth.date, "en"), birth.time, birth.place.name].filter(Boolean).join(" · ");
@@ -30,7 +30,8 @@ const birthLine = (birth: BirthDetails) => [birth.name, formatLongDate(birth.dat
 /**
  * One client (`/dashboard/client/?email=…`): how to reach them, their totals
  * (owners), birth details, every booking (each opens), the team's private
- * notes, and the reviews they sent. Owners edit their contact details
+ * notes, and the reviews they sent. Someone the team added (or gave a plan)
+ * who hasn't booked shows from what was saved, with who added them. Owners edit their contact details
  * (`EditClient`), saved on every booking of theirs, their type (Loyal and
  * tags, `ClientTypes`; the team sees it) and their marketing emails
  * (`ClientMarketing`).
@@ -58,17 +59,18 @@ export function ClientDetail({ serviceNames }: { serviceNames: Record<string, st
     let active = true;
     const now = Date.now();
     loadClient(email).then(
-      ({ bookings, profile, reviews }) => {
+      ({ bookings, profile, reviews, record, plan }) => {
         if (!active) return;
-        const [summary] = clientsFrom(bookings, now);
+        const summary = clientsFrom(bookings, now)[0] ?? summaryWithoutBookings(email, record, plan, isOwner);
         if (!summary) return setLoad({ status: "missing" });
         setLoad({
           status: "ready",
           summary,
           bookings,
-          birth: profile?.birth ?? bookings.find((booking) => booking.birth)?.birth ?? null,
+          birth: profile?.birth ?? bookings.find((booking) => booking.birth)?.birth ?? record?.birth ?? null,
           account: profile !== null || bookings.some((booking) => booking.hasAccount),
           reviews,
+          record,
         });
       },
       () => active && setLoad({ status: "error" }),
@@ -76,7 +78,7 @@ export function ClientDetail({ serviceNames }: { serviceNames: Record<string, st
     return () => {
       active = false;
     };
-  }, [email, attempt]);
+  }, [email, attempt, isOwner]);
 
   /** Saved: the page follows a corrected email, and loads again. */
   const saved = (next: string) => {
@@ -111,8 +113,7 @@ export function ClientDetail({ serviceNames }: { serviceNames: Record<string, st
     );
   }
 
-  const { summary, bookings, birth, account, reviews } = load;
-  const latest = [...bookings].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]!;
+  const { summary, bookings, birth, account, reviews, record } = load;
   const references = new Map(bookings.map((booking) => [booking.id, booking.reference]));
   const stats = [
     { label: c.stats.sessions, value: String(summary.sessions) },
@@ -132,22 +133,25 @@ export function ClientDetail({ serviceNames }: { serviceNames: Record<string, st
           <div className="min-w-0 flex-1">
             <h1 className="break-words font-display text-2xl font-semibold text-fg sm:text-3xl">{summary.name}</h1>
             <p className="text-sm text-muted [overflow-wrap:anywhere]">
-              {summary.email} · {summary.phone}
+              {[summary.email, summary.phone].filter(Boolean).join(" · ")}
             </p>
             <p className="mt-1 flex flex-wrap items-center gap-2 text-xs">
               <span className="inline-flex items-center gap-1 rounded-full bg-subtle px-2 py-0.5 font-medium text-muted">
                 <UserRound className="size-3" aria-hidden />
-                {account ? c.account : c.guest}
+                {account ? c.account : bookings.length > 0 ? c.guest : c.noAccount}
               </span>
               <span className="rounded-full bg-subtle px-2 py-0.5 font-medium text-muted">
                 {content.booking.languages[summary.locale as keyof typeof content.booking.languages] ?? summary.locale}
               </span>
-              <span className="text-muted">{fillTemplate(c.since, { date: formatLongDate(summary.firstBooked.slice(0, 10), "en") })}</span>
+              <span className="text-muted">{fillTemplate(bookings.length > 0 ? c.since : c.sinceAdded, { date: formatLongDate(summary.firstBooked.slice(0, 10), "en") })}</span>
             </p>
+            {record?.addedByName ? (
+              <p className="mt-1 text-xs text-muted">{fillTemplate(c.addedBy, { name: record.addedByName, date: formatLongDate(record.createdAt.slice(0, 10), "en") })}</p>
+            ) : null}
           </div>
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          <ContactLinks booking={latest} labels={content.booking.contact} />
+          <ContactLinks booking={{ contactPhone: summary.phone, contactEmail: summary.email }} labels={content.booking.contact} />
           <Link href={`/dashboard/booking/new/?email=${encodeURIComponent(summary.email)}`} className={buttonClasses({ variant: "secondary" })}>
             <CalendarPlus className="size-4" aria-hidden />
             {content.newBooking.forClient}
@@ -173,7 +177,8 @@ export function ClientDetail({ serviceNames }: { serviceNames: Record<string, st
       <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
         <div className="space-y-5">
           <Panel title={c.bookings}>
-            <ul className="-my-1 divide-y divide-border">
+            {bookings.length === 0 ? <p className="text-sm text-muted">{c.noBookings}</p> : null}
+            <ul className="-my-1 divide-y divide-border empty:hidden">
               {bookings.map((booking) => (
                 <li key={booking.id}>
                   <Link

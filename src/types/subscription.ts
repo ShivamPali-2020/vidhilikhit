@@ -45,6 +45,9 @@ export type PlanSnapshot = {
   validity: PlanValidity;
 };
 
+/** A plan given or bought, or credits given without a plan (a credit pack: no plan behind it, its label as the name). */
+export type SubscriptionKind = "plan" | "credits";
+
 /** How a subscription came: bought on the website, or assigned in the dashboard; and how it was paid. */
 export type SubscriptionSource = "purchased" | "assigned";
 export type SubscriptionPaidBy = "online" | "outside" | "free";
@@ -74,6 +77,8 @@ export type ClientSubscription = {
   contactName: string;
   locale: "en" | "hi" | "mr";
   planId: string | null;
+  /** A plan, or a credit pack (its label is `plan.name`). */
+  kind: SubscriptionKind;
   plan: PlanSnapshot;
   startsAt: string;
   endsAt: string;
@@ -85,6 +90,27 @@ export type ClientSubscription = {
   note: string | null;
   createdAt: string;
   lines: LineBalance[];
+};
+
+/**
+ * A payment link for credits not paid (yet): credits that become the client's
+ * once they pay on the link's page. Owners only (it holds the amount).
+ */
+export type CreditLink = {
+  id: string;
+  email: string;
+  contactName: string;
+  contactPhone: string;
+  locale: "en" | "hi" | "mr";
+  plan: PlanSnapshot;
+  startsAt: string;
+  endsAt: string;
+  amountPaise: number;
+  payBy: string;
+  /** `waiting`: can be paid; `expired`: not paid by `payBy`; `cancelled`: taken back. */
+  state: "waiting" | "expired" | "cancelled";
+  createdAt: string;
+  madeByName: string | null;
 };
 
 /** One change the team made to a subscription (`subscription_events`). */

@@ -1,7 +1,7 @@
 import { lineBalance } from "@/lib/subscriptions/credits";
 import { cleanPlanLines, cleanPlanWords, cleanSnapshot, cleanValidity, PLAN_LIMITS } from "@/lib/subscriptions/plans";
 import { getSupabase } from "@/lib/supabase/client";
-import type { ClientSubscription, DirectPaymentDetails, DirectPaymentMethod, Json, PlanLine, PlanValidity, PlanWords, SubscriptionEvent, SubscriptionPlan } from "@/types";
+import type { ClientSubscription, CreditLink, DirectPaymentDetails, DirectPaymentMethod, Json, PlanLine, PlanValidity, PlanWords, SubscriptionEvent, SubscriptionPlan } from "@/types";
 
 /**
  * Plans and clients' subscriptions in the dashboard (docs/subscriptions/SKILL.md),
@@ -118,6 +118,7 @@ type SubscriptionRow = {
   contact_name: string;
   locale: string;
   plan_id: string | null;
+  kind: "plan" | "credits";
   snapshot: Json;
   starts_at: string;
   ends_at: string;
@@ -128,7 +129,7 @@ type SubscriptionRow = {
   created_at: string;
 };
 
-const SUBSCRIPTION_COLUMNS = "id, email, contact_name, locale, plan_id, snapshot, starts_at, ends_at, status, source, paid_by, note, created_at";
+const SUBSCRIPTION_COLUMNS = "id, email, contact_name, locale, plan_id, kind, snapshot, starts_at, ends_at, status, source, paid_by, note, created_at";
 
 type LineRow = { subscription_id: string; line_id: string; services: unknown; credits: number; adjusted: number; waiting: number; used: number };
 
@@ -153,6 +154,7 @@ const withLines = async (rows: SubscriptionRow[], amounts = true): Promise<Clien
         contactName: row.contact_name,
         locale: row.locale === "hi" || row.locale === "mr" ? row.locale : "en",
         planId: row.plan_id,
+        kind: row.kind === "credits" ? "credits" : "plan",
         plan,
         startsAt: row.starts_at,
         endsAt: row.ends_at,
@@ -174,6 +176,37 @@ export const loadClientSubscriptions = async (email: string): Promise<ClientSubs
   const { data, error } = await supabase.from("client_subscriptions").select(SUBSCRIPTION_COLUMNS).eq("email", email.toLowerCase()).order("created_at", { ascending: false });
   if (error) throw error;
   return withLines((data ?? []) as SubscriptionRow[]);
+};
+
+/**
+ * A client's payment links for credits not paid yet, or ended in the last 14
+ * days (owners only: the team gets none). Paid ones are their credit packs.
+ */
+export const loadCreditLinks = async (email: string): Promise<CreditLink[]> => {
+  const supabase = await getSupabase();
+  const { data, error } = await supabase.rpc("dashboard_credit_links", { p_email: email });
+  if (error) throw error;
+  return (data ?? []).flatMap((row) => {
+    const plan = cleanSnapshot(row.snapshot);
+    if (!plan) return [];
+    return [
+      {
+        id: row.id,
+        email: row.email,
+        contactName: row.contact_name,
+        contactPhone: row.contact_phone,
+        locale: row.locale === "hi" || row.locale === "mr" ? row.locale : "en",
+        plan,
+        startsAt: row.starts_at,
+        endsAt: row.ends_at,
+        amountPaise: row.amount_paise,
+        payBy: row.pay_by,
+        state: row.state,
+        createdAt: row.created_at,
+        madeByName: row.made_by_name,
+      } satisfies CreditLink,
+    ];
+  });
 };
 
 /**
@@ -233,23 +266,23 @@ export const loadSubscription = async (
 };
 
 /** The plan each of these clients has running now (soonest ending first), by email: for the Clients list's badges. */
-export const loadRunningPlans = async (emails: readonly string[]): Promise<Map<string, { id: string; name: PlanWords; endsAt: string }>> => {
-  const result = new Map<string, { id: string; name: PlanWords; endsAt: string }>();
+export const loadRunningPlans = async (emails: readonly string[]): Promise<Map<string, { id: string; name: PlanWords; endsAt: string; credits: boolean }>> => {
+  const result = new Map<string, { id: string; name: PlanWords; endsAt: string; credits: boolean }>();
   if (emails.length === 0) return result;
   const supabase = await getSupabase();
   const now = new Date().toISOString();
   const { data, error } = await supabase
     .from("client_subscriptions")
-    .select("id, email, snapshot, ends_at")
+    .select("id, email, kind, snapshot, ends_at")
     .in("email", emails.map((email) => email.toLowerCase()))
     .eq("status", "active")
     .lte("starts_at", now)
     .gt("ends_at", now)
     .order("ends_at");
   if (error) throw error;
-  for (const row of (data ?? []) as { id: string; email: string; snapshot: Json; ends_at: string }[]) {
+  for (const row of (data ?? []) as { id: string; email: string; kind: string; snapshot: Json; ends_at: string }[]) {
     const plan = cleanSnapshot(row.snapshot);
-    if (plan && !result.has(row.email)) result.set(row.email, { id: row.id, name: plan.name, endsAt: row.ends_at });
+    if (plan && !result.has(row.email)) result.set(row.email, { id: row.id, name: plan.name, endsAt: row.ends_at, credits: row.kind === "credits" });
   }
   return result;
 };
@@ -260,6 +293,8 @@ export type SubscriptionListRow = {
   email: string;
   contactName: string;
   planName: string;
+  /** A plan, or a credit pack (the Credits mark). */
+  kind: "plan" | "credits";
   startsAt: string;
   endsAt: string;
   status: "active" | "cancelled";
@@ -286,6 +321,7 @@ export const loadSubscriptionsPage = async (
     email: string;
     contact_name: string;
     plan_name: string;
+    kind: "plan" | "credits";
     starts_at: string;
     ends_at: string;
     status: "active" | "cancelled";
@@ -300,6 +336,7 @@ export const loadSubscriptionsPage = async (
       email: row.email,
       contactName: row.contact_name,
       planName: row.plan_name,
+      kind: row.kind === "credits" ? "credits" : "plan",
       startsAt: row.starts_at,
       endsAt: row.ends_at,
       status: row.status,

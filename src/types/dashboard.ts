@@ -227,6 +227,19 @@ export type ClientSummary = {
   services: string[];
 };
 
+/** A client the team saved (`clients`): added by hand, or typed in while booking for them or giving them a plan. */
+export type ClientRecord = {
+  email: string;
+  name: string;
+  phone: string;
+  locale: string;
+  gender: "male" | "female" | null;
+  birth: BirthDetails | null;
+  /** Who added them, as the team knows them (null when not known). */
+  addedByName: string | null;
+  createdAt: string;
+};
+
 /** One row of the Clients page (`dashboard_clients()`): the sums, their Loyal and tags, and (owners) what they said about emails. */
 export type ClientRow = ClientSummary & {
   /** Owners only; null for team members. */

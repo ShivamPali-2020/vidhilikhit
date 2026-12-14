@@ -223,6 +223,9 @@ export const accountSchema = z.object({
       how: text,
       renew: text,
       renewHint: text,
+      /** Credits given without a plan: their mark, and the line when they end soon (no renewing). */
+      creditsMark: text,
+      creditsEnding: text,
       activeSection: text,
       pastToggle: text,
       explore: text,

@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, Crown, Gift, Plus, RotateCw, Search, Sparkles } from "lucide-react";
+import { ChevronRight, Crown, Gift, Plus, RotateCw, Search, Sparkles, Ticket } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Button, buttonClasses } from "@/components/common/Button";
@@ -83,18 +83,24 @@ export function PlansPage({ serviceNames }: { serviceNames: Record<string, strin
         }
         text={isOwner ? p.text : p.teamNote}
         actions={
-          isOwner ? (
-            <>
-              <Link href="/dashboard/subscription/new/" className={buttonClasses({ variant: "secondary" })}>
-                <Gift className="size-4" aria-hidden />
-                {p.assign}
-              </Link>
-              <Link href="/dashboard/plan/?new=1" className={buttonClasses()}>
-                <Plus className="size-4" aria-hidden />
-                {p.new}
-              </Link>
-            </>
-          ) : undefined
+          <>
+            <Link href="/dashboard/subscription/credits/" className={buttonClasses({ variant: "secondary" })}>
+              <Ticket className="size-4" aria-hidden />
+              {content.credits.button}
+            </Link>
+            {isOwner ? (
+              <>
+                <Link href="/dashboard/subscription/new/" className={buttonClasses({ variant: "secondary" })}>
+                  <Gift className="size-4" aria-hidden />
+                  {p.assign}
+                </Link>
+                <Link href="/dashboard/plan/?new=1" className={buttonClasses()}>
+                  <Plus className="size-4" aria-hidden />
+                  {p.new}
+                </Link>
+              </>
+            ) : null}
+          </>
         }
       />
 
@@ -225,7 +231,7 @@ export function PlansPage({ serviceNames }: { serviceNames: Record<string, strin
                         <span className="min-w-0 flex-1">
                           <span className="flex flex-wrap items-center gap-2">
                             <span className="min-w-0 truncate font-semibold text-fg">{row.contactName || row.email}</span>
-                            <PlanBadge name={row.planName} faded={state === "ended" || state === "cancelled"} />
+                            <PlanBadge name={row.planName} credits={row.kind === "credits"} faded={state === "ended" || state === "cancelled"} />
                           </span>
                           <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
                             <span className="truncate [overflow-wrap:anywhere]">{row.email}</span>

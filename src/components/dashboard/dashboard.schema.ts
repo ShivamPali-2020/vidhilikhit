@@ -739,6 +739,8 @@ export const dashboardSchema = z.object({
     columns: z.object({ client: text, sessions: text, paid: text, activity: text }),
     /** For team members (no money). */
     textTeam: text,
+    /** The Clients page's Add client button. */
+    addButton: text,
     loading: text,
     search: text,
     sort: z.object({ label: text, recent: text, paid: text, sessions: text }),
@@ -759,9 +761,16 @@ export const dashboardSchema = z.object({
       notFound: text,
       /** "{date}". */
       since: text,
+      /** A client with no bookings yet: "{date}" they were added (or given a plan). */
+      sinceAdded: text,
+      /** "{name}", "{date}": who added them by hand, and when. */
+      addedBy: text,
       stats: z.object({ sessions: text, bookings: text, paid: text }),
       account: text,
       guest: text,
+      /** Neither an account nor a booking yet. */
+      noAccount: text,
+      noBookings: text,
       birth: text,
       bookings: text,
       reviews: text,
@@ -776,6 +785,8 @@ export const dashboardSchema = z.object({
         phone: text,
         language: text,
         applies: text,
+        /** A client with no bookings: saved on their record only. */
+        appliesNone: text,
         save: text,
         cancel: text,
         saved: text,
@@ -783,6 +794,37 @@ export const dashboardSchema = z.object({
         invalidEmail: text,
         invalidPhone: text,
       }),
+    }),
+    /** Add client (`/dashboard/client/new/`, owners and the team). */
+    add: z.object({
+      back: text,
+      title: text,
+      text: text,
+      contact: text,
+      name: text,
+      email: text,
+      emailHint: text,
+      phone: text,
+      language: text,
+      languageHint: text,
+      gender: z.object({ label: text, male: text, female: text, none: text }),
+      birth: text,
+      birthText: text,
+      note: text,
+      notePlaceholder: text,
+      noteHint: text,
+      notify: text,
+      notifyHint: text,
+      save: text,
+      saving: text,
+      /** "{name}". */
+      saved: text,
+      /** "{email}": already a client, so their page opens. */
+      exists: text,
+      invalidName: text,
+      invalidEmail: text,
+      invalidPhone: text,
+      error: text,
     }),
     /** Owners: marketing emails on the list (filter, choosing clients to email) and on a client's page. "{name}", "{count}" where they apply. */
     marketing: z.object({
@@ -2112,6 +2154,66 @@ export const dashboardSchema = z.object({
     done: text,
     error: text,
     clash: z.object({ has: text, text: text, other: text }),
+  }),
+  /**
+   * Give credits without a plan (`/dashboard/subscription/credits/`, owners and
+   * the team; the team gives complimentary ones only). The client, payment
+   * and note fields use `assign`'s words.
+   */
+  credits: z.object({
+    title: text,
+    text: text,
+    /** On the Plans page and a client's plans panel. */
+    button: text,
+    /** Beside a credit pack's name in lists and on its page. */
+    mark: text,
+    lines: z.object({ title: text, text: text }),
+    label: z.object({ label: text, hint: text, placeholder: text }),
+    dates: z.object({ title: text, quick: text, monthOne: text, months: text, endHint: text }),
+    teamPayment: text,
+    notify: text,
+    notifyHint: text,
+    /** "{count}", "{worth}", "{start}", "{end}". */
+    summary: z.object({ title: text, sessions: text, worth: text, dates: text, unnamed: text }),
+    missingLines: text,
+    submit: text,
+    submitting: text,
+    done: text,
+    /** Give credits → Payment link (owners): "{count}", "{time}", "{amount}". */
+    link: z.object({
+      option: text,
+      text: text,
+      amount: text,
+      within: text,
+      hourOne: text,
+      dayOne: text,
+      days: text,
+      payBy: text,
+      tooLate: text,
+      notify: text,
+      notifyHint: text,
+      summary: text,
+      submit: text,
+      done: text,
+    }),
+    /** Payment links not paid yet, on a client's Plans panel (owners): "{amount}", "{time}", "{count}"; the WhatsApp message per language also "{name}", "{link}", "{deadline}". */
+    links: z.object({
+      title: text,
+      text: text,
+      expired: text,
+      cancelled: text,
+      sessions: text,
+      copy: text,
+      copied: text,
+      whatsapp: text,
+      message: z.object({ en: text, hi: text, mr: text }),
+      cancel: text,
+      cancelText: text,
+      cancelConfirm: text,
+      keep: text,
+      cancelledToast: text,
+      error: text,
+    }),
   }),
   /** One client's plan (`/dashboard/subscription/`): credits, changes, history. */
   subscription: z.object({

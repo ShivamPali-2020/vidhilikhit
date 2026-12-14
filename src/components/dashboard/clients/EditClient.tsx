@@ -110,7 +110,7 @@ export function EditClient({ client, onSaved, onClose }: { client: ClientSummary
           onChange={setLocale}
         />
       </div>
-      <p className="text-xs text-muted">{fillTemplate(t.applies, { count: client.bookings })}</p>
+      <p className="text-xs text-muted">{client.bookings > 0 ? fillTemplate(t.applies, { count: client.bookings }) : t.appliesNone}</p>
       {problem ? <Notice text={content.booking.errors.generic} error /> : null}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={busy}>

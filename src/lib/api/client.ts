@@ -1,7 +1,13 @@
 import { getPublicEnv } from "@/config/env";
 import type {
+  AddClientRequest,
+  AddClientResponse,
   AssignSubscriptionRequest,
   AssignSubscriptionResponse,
+  CreditLinkCheckoutResponse,
+  CreditLinkResponse,
+  GiveCreditsRequest,
+  GiveCreditsResponse,
   CreditAvailabilityResponse,
   CreditBookingRequest,
   CampaignActionResponse,
@@ -133,6 +139,9 @@ export const api = {
   verifyPlanPayment: (body: PlanVerifyRequest) => post<PlanOrderStatusResponse>("/plans/verify", body),
   /** How a plan purchase stands (the webhook may make the subscription first). */
   planOrderStatus: (id: string) => request<PlanOrderStatusResponse>(`/plans/order/${encodeURIComponent(id)}`),
+  /** A payment link for credits, for its page; `check` when back from paying (the backend asks the gateway too). */
+  creditLink: (id: string, check = false) => request<CreditLinkResponse>(`/plans/link/${encodeURIComponent(id)}${check ? "?check=1" : ""}`),
+  creditLinkCheckout: (id: string) => request<CreditLinkCheckoutResponse>(`/plans/link/${encodeURIComponent(id)}/checkout`),
   /** A consultation's price for this client: the best offer for them, and their code's status. */
   quote: (body: QuoteRequest) => post<QuoteResponse>("/bookings/quote", body),
   /**
@@ -169,6 +178,9 @@ export const api = {
     request<OwnerActionResponse>(`/admin/bookings/${encodeURIComponent(id)}/meet`, { method: "PUT", headers: { ...auth(token), "Content-Type": "application/json" }, body: JSON.stringify(body) }),
   /** Owner: gives a client a plan (theirs at once, emailed when `notify`). */
   assignSubscription: (body: AssignSubscriptionRequest, token: string) => post<AssignSubscriptionResponse>("/admin/subscriptions", body, token),
+  giveCredits: (body: GiveCreditsRequest, token: string) => post<GiveCreditsResponse>("/admin/credits", body, token),
+  /** Owners: take back a payment link for credits not paid yet. */
+  cancelCreditLink: (id: string, token: string) => post<{ ok: true }>(`/admin/credits/links/${encodeURIComponent(id)}/cancel`, {}, token),
   /** Owner: the open times a booking can move to (no minimum notice). */
   ownerTimes: (id: string, token: string) =>
     request<OwnerTimesResponse>(`/admin/bookings/${encodeURIComponent(id)}/times`, { headers: auth(token) }),
@@ -186,6 +198,7 @@ export const api = {
   refundBooking: (id: string, body: RefundRequest, token: string) => post<OwnerActionResponse>(`/admin/bookings/${encodeURIComponent(id)}/refund`, body, token),
   /** Owners: a client's contact details on all their bookings (a new email moves them). */
   updateClient: (body: UpdateClientRequest, token: string) => post<UpdateClientResponse>("/admin/clients", body, token),
+  addClient: (body: AddClientRequest, token: string) => post<AddClientResponse>("/admin/clients/new", body, token),
   /** Owner: emails the client their session notes with these files attached (sent as a form; the files aren't stored anywhere). */
   shareNotes: (id: string, files: File[], token: string) => {
     const form = new FormData();
