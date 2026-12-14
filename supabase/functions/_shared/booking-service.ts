@@ -192,6 +192,14 @@ export class BookingProblem extends Error {
 const iso = (instant: number) => new Date(instant).toISOString();
 const q = encodeURIComponent;
 
+/**
+ * A request with nothing to charge when it's confirmed: made free by an
+ * offer, or covered by a plan's credit (docs/subscriptions/SKILL.md), so it
+ * has no amount and no payment.
+ */
+const nothingToCharge = (booking: Pick<BookingRow, "paid_by" | "amount_paise">, payment: PaymentRow | null): boolean =>
+  (booking.paid_by === "free" || booking.paid_by === "subscription") && booking.amount_paise === 0 && !payment;
+
 /** Whether the details match what the consultation asks for. */
 const detailsComplete = (asks: ServiceConfig["asks"], details: BookingDetailsInput): boolean => {
   switch (asks) {
@@ -1963,8 +1971,9 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
     cancel: async (bookingId: string, userId: string): Promise<{ booking: PublicBooking; terms: CancellationTerms }> => {
       const booking = await bookingById(bookingId);
       if (!booking || booking.user_id !== userId) throw new BookingProblem(404, "not_found", "No such booking.");
-      // Paid to Siddhesh directly, or made free by him: changed through him (WhatsApp), not here. A free request they made themselves (an offer) they can cancel.
-      if (booking.paid_by === "outside" || (booking.paid_by === "free" && booking.made_by)) {
+      // Paid to Siddhesh directly, made free by him, or covered by a plan's credit: changed through him (WhatsApp), not here.
+      // A free request they made themselves (an offer) they can cancel.
+      if (booking.paid_by === "outside" || booking.paid_by === "subscription" || (booking.paid_by === "free" && booking.made_by)) {
         throw new BookingProblem(409, "cannot_cancel", "Please message Siddhesh to change this booking.");
       }
       const terms = cancellationTerms({ status: booking.status, startsAt: booking.starts_at, amountPaise: booking.amount_paise, now: now(), rules: bookingConfig });
@@ -2170,9 +2179,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       if (!booking) throw new BookingProblem(404, "not_found", "No such booking.");
       if (booking.status !== "awaiting_approval") throw new BookingProblem(409, "not_awaiting", "This booking isn't waiting for confirmation.");
       const payment = await paymentOf(booking.id);
-      // A request an offer made free has nothing to charge.
-      const free = booking.paid_by === "free" && booking.amount_paise === 0 && !payment;
-      if (!free && (!payment?.provider_payment_id || (payment.status !== "authorized" && payment.status !== "captured"))) {
+      if (!nothingToCharge(booking, payment) && (!payment?.provider_payment_id || (payment.status !== "authorized" && payment.status !== "captured"))) {
         throw new BookingProblem(409, "no_payment", "This booking has no held payment to charge.");
       }
 

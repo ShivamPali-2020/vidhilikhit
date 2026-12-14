@@ -725,6 +725,7 @@
       }
     },
     "madeByTeam": "Booked by the team",
+    "planCancelled": "Plan cancelled",
     "paymentLink": {
       "title": "Waiting for payment",
       "text": "The time is kept for {name} until {time}. When they pay, the session confirms itself and they get the Meet link.",

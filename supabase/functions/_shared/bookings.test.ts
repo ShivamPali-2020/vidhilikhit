@@ -2097,17 +2097,73 @@ describe("plans and credits", () => {
     expect(world.razorpay).toHaveLength(0);
   });
 
-  it("uses the line for that consultation, refuses when the credits are used up, and gives a cancelled one back", async () => {
+  it("uses the line for that consultation, refuses when the credits are used up, and gives a declined one back", async () => {
     await subscribed({ credits: [{ lineId: "career", credits: 1 }], notify: false });
     const first = (await (await post("/subscriptions/book", creditBooking(), "client-token")).json()) as FreeRequestResponse;
     const again = await post("/subscriptions/book", creditBooking({ startsAt: "2026-11-03T06:30:00.000Z" }), "client-token");
     expect(again.status).toBe(409);
     expect(await errorCode(again)).toBe("no_credit");
 
-    const cancelled = (await (await post(`/bookings/${first.bookingId}/cancel`, {}, "client-token")).json()) as CancelBookingResponse;
-    expect(cancelled.booking.status).toBe("cancelled");
-    expect(world.emails.at(-2)?.html).toContain("The credit is back in your Gold plan");
+    const declined = (await (await post(`/admin/bookings/${first.bookingId}/decline`, {}, "owner-token")).json()) as OwnerActionResponse;
+    expect(declined.booking.status).toBe("declined");
+    expect(world.emails.at(-1)?.html).toContain("The credit is back in your Gold plan");
     expect((await post("/subscriptions/book", creditBooking({ startsAt: "2026-11-03T06:30:00.000Z" }), "client-token")).status).toBe(200);
+  });
+
+  it("Siddhesh confirms a client's credit request: nothing is charged, and the credit counts as used", async () => {
+    const id = await subscribed({ credits: [{ lineId: "career", credits: 1 }], notify: false });
+    const { bookingId } = (await (await post("/subscriptions/book", creditBooking(), "client-token")).json()) as FreeRequestResponse;
+    const response = await post(`/admin/bookings/${bookingId}/confirm`, {}, "owner-token");
+    expect(response.status).toBe(200);
+    const { booking } = (await response.json()) as OwnerActionResponse;
+    expect(booking.status).toBe("confirmed");
+    expect(booking.plan).toBe("Gold plan");
+    expect(bookingRow(bookingId)).toMatchObject({ status: "confirmed", paid_by: "subscription", subscription_id: id, amount_paise: 0 });
+    // No gateway was asked for anything, and no payment exists.
+    expect(world.razorpay).toHaveLength(0);
+    expect(world.tables.payments!.filter((row) => row.booking_id === bookingId)).toHaveLength(0);
+    expect(historyOf(bookingId)).toContainEqual(["confirmed", null]);
+    const confirmed = world.emails.at(-1)!;
+    expect(confirmed.to).toBe("asha@example.com");
+    expect(confirmed.html).toContain("1 credit of your Gold plan");
+    // The plan's one Career credit is now used: another request is refused.
+    expect(await errorCode(await post("/subscriptions/book", creditBooking({ startsAt: "2026-11-03T06:30:00.000Z" }), "client-token"))).toBe("no_credit");
+  });
+
+  it("a credit request is confirmed at another time, even after the plan's last day (Siddhesh decides)", async () => {
+    await subscribed({ lastDate: "2026-11-04", notify: false });
+    const { bookingId } = (await (await post("/subscriptions/book", creditBooking(), "client-token")).json()) as FreeRequestResponse;
+    const later = "2026-11-10T04:30:00.000Z";
+    const response = await post(`/admin/bookings/${bookingId}/confirm`, { startsAt: later }, "owner-token");
+    expect(response.status).toBe(200);
+    expect(bookingRow(bookingId)).toMatchObject({ status: "confirmed", starts_at: later, paid_by: "subscription" });
+    expect(historyOf(bookingId)).toContainEqual(["confirmed_new_time", TUESDAY_10]);
+  });
+
+  it("a guest's credit request made by email is confirmed the same way", async () => {
+    await subscribed({ notify: false });
+    const { bookingId } = (await (await post("/subscriptions/book-by-email", { ...creditBooking(), email: "asha@example.com" })).json()) as FreeRequestResponse;
+    expect((await post(`/admin/bookings/${bookingId}/confirm`, {}, "owner-token")).status).toBe(200);
+    expect(bookingRow(bookingId)).toMatchObject({ status: "confirmed", user_id: null, paid_by: "subscription" });
+  });
+
+  it("a cancelled plan takes no new bookings, but a request already waiting can still be confirmed", async () => {
+    const id = await subscribed({ notify: false });
+    const { bookingId } = (await (await post("/subscriptions/book", creditBooking(), "client-token")).json()) as FreeRequestResponse;
+    world.tables.client_subscriptions!.find((row) => row.id === id)!.status = "cancelled";
+    expect(await errorCode(await post("/subscriptions/book", creditBooking({ startsAt: "2026-11-03T06:30:00.000Z" }), "client-token"))).toBe("no_credit");
+    expect(await errorCode(await post("/subscriptions/book-by-email", { ...creditBooking({ startsAt: "2026-11-03T06:30:00.000Z" }), email: "asha@example.com" }))).toBe("no_credit");
+    expect((await post(`/admin/bookings/${bookingId}/confirm`, {}, "owner-token")).status).toBe(200);
+    expect(bookingRow(bookingId).status).toBe("confirmed");
+  });
+
+  it("a client can't cancel a credit booking themselves; it's changed through Siddhesh", async () => {
+    await subscribed({ notify: false });
+    const { bookingId } = (await (await post("/subscriptions/book", creditBooking(), "client-token")).json()) as FreeRequestResponse;
+    expect(await errorCode(await post(`/bookings/${bookingId}/cancel`, {}, "client-token"))).toBe("cannot_cancel");
+    await post(`/admin/bookings/${bookingId}/confirm`, {}, "owner-token");
+    expect(await errorCode(await post(`/bookings/${bookingId}/cancel`, {}, "client-token"))).toBe("cannot_cancel");
+    expect(bookingRow(bookingId).status).toBe("confirmed");
   });
 
   it("a pool line covers any of its consultations; others aren't covered", async () => {

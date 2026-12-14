@@ -278,6 +278,12 @@ export const loadBooking = async (
     const [row] = direct.data ?? [];
     if (row) booking.directPayment = { method: row.paid_via, reference: row.paid_reference };
   }
+  // Paid with a plan's credit: whether that plan was cancelled since (a request can still be confirmed; the page says so).
+  if (booking.plan) {
+    const plan = await supabase.from("client_subscriptions").select("status").eq("id", booking.plan.subscriptionId).maybeSingle();
+    if (plan.error) throw plan.error;
+    booking.plan.cancelled = plan.data?.status === "cancelled";
+  }
 
   const [history, nearby] = await Promise.all([
     supabase.from("booking_events").select("id, kind, from_status, to_status, note, created_at").eq("booking_id", id).order("id", { ascending: true }),

@@ -232,6 +232,7 @@ export function BookingDetail({
                   {booking.plan.label || b.payment.subscription}
                 </Link>
               ) : null}
+              {booking.plan?.cancelled ? <span className="rounded-full bg-rose-600/10 px-2.5 py-0.5 text-xs font-semibold text-rose-700 dark:bg-rose-400/15 dark:text-rose-300">{b.planCancelled}</span> : null}
               {booking.madeByTeam ? <span className="rounded-full bg-subtle px-2.5 py-0.5 text-xs font-semibold text-muted">{b.madeByTeam}</span> : null}
             </div>
             <p className="text-sm text-muted">

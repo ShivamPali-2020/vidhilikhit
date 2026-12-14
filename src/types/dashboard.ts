@@ -68,8 +68,12 @@ export type DashboardBooking = {
   /** A single consultation's extra questions as they were when booked (null for none), and their answers in words (empty for none). */
   questions: ComboFormItem[] | null;
   extra: { section: string | null; label: string; value: string }[];
-  /** Paid with a credit of a client's plan (`paidBy` = subscription): which subscription, which line, and the plan's name then. */
-  plan: { subscriptionId: string; lineId: string; label: string } | null;
+  /**
+   * Paid with a credit of a client's plan (`paidBy` = subscription): which
+   * subscription, which line, and the plan's name then. `cancelled`: the plan
+   * was cancelled since (read on the booking's page only; undefined elsewhere).
+   */
+  plan: { subscriptionId: string; lineId: string; label: string; cancelled?: boolean } | null;
   /** Its event was moved or deleted in Google Calendar (the booking's page asks what to do). */
   calendarFlag?: CalendarFlag | null;
   /** Null when there's none, or for team members (only owners see payments). */

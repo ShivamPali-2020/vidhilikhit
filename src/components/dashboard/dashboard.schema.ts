@@ -629,6 +629,8 @@ export const dashboardSchema = z.object({
       same: text,
     }),
     madeByTeam: text,
+    /** Beside the plan's mark when the plan a credit came from was cancelled since. */
+    planCancelled: text,
     /** A payment link waiting to be paid: "{name}", "{time}" (the deadline) in `text`. */
     paymentLink: z.object({
       title: text,
