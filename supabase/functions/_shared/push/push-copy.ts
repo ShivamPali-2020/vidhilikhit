@@ -48,3 +48,9 @@ export const staffPushCopy: Record<StaffPushKind, Words> = {
   details: { title: "{name} changed their details", body: "{service} · {when}" },
   paid: { title: "{name} paid the payment link", body: "{service} · {when} is confirmed." },
 };
+
+/** To the team, with the "Having trouble paying?" follow-up (`{name}`, `{what}`, `{last}`: the last problem in plain words). */
+export const staffTroubleCopy: Words = {
+  title: "{name} couldn't pay",
+  body: "{what} · {last}. They've been emailed a link to try again.",
+};

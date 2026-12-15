@@ -91,6 +91,9 @@ export const createWorld = (now: () => number) => {
     client_subscriptions: [],
     subscription_events: [],
     plan_orders: [],
+    payment_failures: [],
+    payment_followups: [],
+    site_visits: [],
     job_heartbeats: [],
   };
   const emails: {
@@ -139,7 +142,7 @@ export const createWorld = (now: () => number) => {
     /** What the push service answers (410 = the device is gone). */
     pushStatus: 201,
     /** What Razorpay says was attempted against each order (`GET /orders/:id/payments`). */
-    orderPayments: {} as Record<string, { id: string; status: string; method?: string; error_description?: string | null; created_at: number }[]>,
+    orderPayments: {} as Record<string, { id: string; status: string; method?: string; error_description?: string | null; error_reason?: string | null; error_source?: string | null; created_at: number }[]>,
     /** Razorpay's payments by id (`GET /payments/:id`): what a payment was authorized for, and its offers. */
     razorpayPayments: {} as Record<string, Record<string, unknown>>,
     /** What Cashfree says was attempted against each order (`GET /pg/orders/:id/payments`). */
@@ -266,6 +269,69 @@ export const createWorld = (now: () => number) => {
   };
 
   const rpc = (name: string, args: Row) => {
+    // Insights (`20261218090000_insights.sql`): each failed try once; follow-ups claimed once; visits as called.
+    if (name === "note_payment_failure") {
+      const provider = String(args.p_provider ?? "");
+      if (tables.payment_failures!.some((row) => row.provider === provider && row.attempt === args.p_attempt)) return json(false);
+      tables.payment_failures!.push({
+        id: nextId(),
+        at: new Date(now()).toISOString(),
+        kind: args.p_kind,
+        booking_id: args.p_booking ?? null,
+        plan_order_id: args.p_order ?? null,
+        email: String(args.p_email).toLowerCase(),
+        provider,
+        attempt: args.p_attempt,
+        method: args.p_method ?? null,
+        code: args.p_code ?? null,
+        reason: args.p_reason ?? null,
+        source: args.p_source ?? null,
+        category: args.p_category,
+        amount_paise: args.p_amount ?? null,
+      });
+      return json(true);
+    }
+    if (name === "claim_payment_followups") {
+      const groups = new Map<string, Row[]>();
+      for (const row of tables.payment_failures!) {
+        const key = `${String(row.booking_id ?? "")}|${String(row.plan_order_id ?? "")}`;
+        groups.set(key, [...(groups.get(key) ?? []), row]);
+      }
+      const claimed: Row[] = [];
+      for (const rows of groups.values()) {
+        const last = rows.reduce((a, b) => (Date.parse(String(a.at)) >= Date.parse(String(b.at)) ? a : b));
+        const at = Date.parse(String(last.at));
+        if (at > now() - 3_600_000 || at < now() - 2 * 86_400_000) continue;
+        const taken = tables.payment_followups!.some(
+          (row) => (last.booking_id && row.booking_id === last.booking_id) || (last.plan_order_id && row.plan_order_id === last.plan_order_id),
+        );
+        if (taken) continue;
+        tables.payment_followups!.push({ booking_id: last.booking_id, plan_order_id: last.plan_order_id, sent_at: new Date(now()).toISOString(), outcome: "claimed" });
+        claimed.push({
+          booking_id: last.booking_id,
+          plan_order_id: last.plan_order_id,
+          email: last.email,
+          tries: rows.length,
+          last_at: last.at,
+          last_kind: last.kind,
+          last_category: last.category,
+          last_reason: last.reason,
+        });
+      }
+      return json(claimed);
+    }
+    if (name === "mark_payment_followup") {
+      for (const row of tables.payment_followups!) {
+        if ((args.p_booking && row.booking_id === args.p_booking) || (args.p_order && row.plan_order_id === args.p_order)) row.outcome = args.p_outcome;
+      }
+      return json(null);
+    }
+    if (name === "tidy_insights") return json(0);
+    if (name === "visitor_salt") return json([{ day: new Date(now() + 330 * 60_000).toISOString().slice(0, 10), salt: "test-salt" }]);
+    if (name === "record_visit") {
+      tables.site_visits!.push({ ...args });
+      return json(null);
+    }
     if (name === "expire_stale_holds") {
       let count = 0;
       for (const row of tables.bookings!) {

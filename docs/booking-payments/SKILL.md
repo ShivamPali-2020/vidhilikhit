@@ -244,6 +244,20 @@ The app's notifications go out at the same moments, to devices that turned them 
 
 Until a sending domain is verified, Resend delivers only to the Resend account's own address. The owner's emails therefore work, but the client's need the domain step (`docs/supabase/SKILL.md`). The Google Calendar invitation with the Meet link is sent by Google itself, so it reaches clients regardless.
 
+## Payment problems (recorded, followed up)
+
+Every way a payment can go wrong is kept for the dashboard's Insights → Payment problems (docs/dashboard/SKILL.md → Insights), for bookings, plans and credit links alike (`payment_failures`, `20261218090000_insights.sql`; backend `_shared/insights/payment-problems.ts`):
+- **error**: a try the gateway failed, with its code, words, source and method. Razorpay: `error_reason` / `error_code` / `error_source`; Cashfree: `error_details` or `USER_DROPPED` / `CANCELLED`; PhonePe: `detailedErrorCode` / `errorCode` (each gateway's `PaymentAttempt.failureCode` / `failureSource`, and the failed webhook event's `code`, `source`, `method`). Noted from the webhook (`recordFailure`, `failPlanOrder`) and whenever attempts are read (`checkPayment`, `freshPage`, a credit link's `?check=1`), once per gateway try (`unique (provider, attempt)`). A try that fails after one already went through isn't counted.
+- **dropped**: the payment window closed without paying and without an error; **not_opened**: it couldn't open (the gateway refused the order, or its script didn't load). The browser reports both (`openCheckout`'s `report`, `reportPaymentProblem` in `src/lib/insights/beacon.ts` → `POST /api/payments/problem`), and the backend notes `not_opened` itself when making the gateway's order fails. Only while it's still unpaid.
+- Each is sorted into plain words (`paymentCategory()`: wrong PIN, balance, declined, cancelled, timed out, limit, gateway, closed, not opened, other).
+
+**Follow-up, once, an hour later.** The sweep's `sendPaymentFollowups()` claims (`claim_payment_followups()`, between 1 hour and 2 days after the last try; one per booking or order, ever) anyone still unpaid and, only while it can still be paid (`troubleOf`):
+- a payment link (booking or credits) before its deadline → its page;
+- a website booking whose time is still open and who hasn't booked since → the consultation's booking page;
+- a plan checkout with no plan bought since → the plans section;
+
+emails the client **Having trouble paying?** (`paymentTroubleEmail`, their language: what it was for, the way to try again, WhatsApp), emails the owners (`ownerPaymentTroubleEmail`: tries, the last problem, a button to Insights → Payment problems) and pushes the staff (`staffTroubleCopy`). Otherwise it's marked `skipped`.
+
 ## How clients book (WhatsApp or online)
 
 Owners choose in Settings → **How clients book** (`settings/HowClientsBook.tsx`):

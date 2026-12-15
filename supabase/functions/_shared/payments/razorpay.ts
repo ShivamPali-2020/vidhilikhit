@@ -26,6 +26,10 @@ type RazorpayPayment = {
   status: string;
   method?: string;
   error_description?: string | null;
+  /** e.g. BAD_REQUEST_ERROR; `error_reason` is the finer one (incorrect_pin, insufficient_funds…); `error_source`: customer, bank, gateway… */
+  error_code?: string | null;
+  error_reason?: string | null;
+  error_source?: string | null;
   created_at: number;
   /** Only when asked for with `expand[]=offers`. */
   offers?: { items?: { id?: string }[] } | null;
@@ -123,6 +127,8 @@ export const createRazorpay = (env: BackendEnv, fetcher: Fetch): PaymentProvider
         status: STATUSES.find((status) => status === item.status) ?? "created",
         method: item.method ?? null,
         failureReason: item.error_description ?? null,
+        failureCode: item.error_reason ?? item.error_code ?? null,
+        failureSource: item.error_source ?? null,
         createdAt: item.created_at * 1000,
         ...chargedOf(item),
       }));
@@ -161,7 +167,17 @@ export const createRazorpay = (env: BackendEnv, fetcher: Fetch): PaymentProvider
           if (payment) events.push({ kind: "captured", orderId, paymentId: payment.id, method: payment.method ?? null, ...chargedOf(payment) });
           break;
         case "payment.failed":
-          if (payment) events.push({ kind: "failed", orderId, paymentId: payment.id, reason: payment.error_description ?? null });
+          if (payment) {
+            events.push({
+              kind: "failed",
+              orderId,
+              paymentId: payment.id,
+              reason: payment.error_description ?? null,
+              code: payment.error_reason ?? payment.error_code ?? null,
+              source: payment.error_source ?? null,
+              method: payment.method ?? null,
+            });
+          }
           break;
         case "refund.created":
         case "refund.processed":

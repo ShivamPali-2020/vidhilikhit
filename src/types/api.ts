@@ -127,6 +127,8 @@ export type CreateOrderRequest = {
    * `price_changed` and the page shows the new one first.
    */
   expectPaise?: number;
+  /** Where the client came from this visit (`trafficSource`, src/lib/insights/visits.ts), for Insights. */
+  source?: string;
 };
 
 /** Body of `POST /api/bookings/quote`: a consultation's price for this client, with their code. */
@@ -659,6 +661,8 @@ export type SweepResponse = {
   campaignEmails: number;
   /** Subscription expiry emails sent (ending soon, unused-credits nudges, ended). */
   planNotices: number;
+  /** "Having trouble paying?" follow-ups sent (Insights → Payment problems). */
+  paymentFollowups: number;
 };
 
 /** Body of `POST /api/admin/campaigns/:id/send` (owners): when to send it; now when left out. */
@@ -823,4 +827,19 @@ export type CreditLinkCheckoutResponse = {
   currency: "INR";
   payBy: string;
   contact: { name: string; email: string; phone: string };
+};
+
+/**
+ * Body of `POST /api/payments/problem` (anyone; Insights → Payment problems):
+ * the browser saw the payment window close without paying (`dropped`) or fail
+ * to open (`not_opened`), for a booking (`bookingId`) or a plan order or
+ * payment link for credits (`orderId`). `attempt`: the browser's own id for
+ * that try (8–60 letters, digits or dashes).
+ */
+export type PaymentProblemRequest = {
+  bookingId?: string;
+  orderId?: string;
+  kind: "dropped" | "not_opened";
+  attempt: string;
+  reason?: string;
 };

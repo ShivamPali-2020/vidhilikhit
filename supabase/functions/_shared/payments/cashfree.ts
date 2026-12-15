@@ -54,15 +54,17 @@ type CashfreePayment = {
   payment_message?: string | null;
   payment_time?: string | null;
   payment_completion_time?: string | null;
-  error_details?: { error_description?: string | null } | null;
+  error_details?: CashfreeError | null;
 };
+/** Why a payment failed: `error_reason` is the finer code (e.g. insufficient_funds), `error_source` whom it blames (customer, bank…). */
+type CashfreeError = { error_code?: string | null; error_description?: string | null; error_reason?: string | null; error_source?: string | null };
 type CashfreeRefund = { cf_refund_id: string | number; cf_payment_id?: string | number | null; refund_amount: number | string; refund_status: string };
 type CashfreeEvent = {
   type?: string;
   data?: {
     order?: { order_id?: string };
     payment?: CashfreePayment;
-    error_details?: { error_description?: string | null } | null;
+    error_details?: CashfreeError | null;
     payment_offers?: CashfreeOffer[] | null;
     refund?: CashfreeRefund;
     auto_refund?: CashfreeRefund;
@@ -92,6 +94,13 @@ const methodOf = (group: string | null | undefined): string | null => {
 /** Why a payment failed, in Cashfree's words (a webhook sends the error beside the payment). */
 const reasonOf = (payment: CashfreePayment, errors?: CashfreePayment["error_details"]) =>
   (errors ?? payment.error_details)?.error_description?.trim() || payment.payment_message?.trim() || null;
+
+/** The failure's code and whom it blames, when Cashfree says (a dropped or cancelled payment has its status as the code). */
+const failureOf = (payment: CashfreePayment, errors?: CashfreePayment["error_details"]) => {
+  const details = errors ?? payment.error_details;
+  const status = payment.payment_status === "USER_DROPPED" || payment.payment_status === "CANCELLED" ? payment.payment_status : null;
+  return { code: details?.error_reason?.trim() || details?.error_code?.trim() || status, source: details?.error_source?.trim() || null };
+};
 
 /** Rupees as Cashfree sends them (a number or a string), in paise; null when it sent none. */
 const paiseOf = (amount: number | string | null | undefined) =>
@@ -125,6 +134,7 @@ const toAttempt = (payment: CashfreePayment): PaymentAttempt => {
     status,
     method: methodOf(payment.payment_group),
     failureReason: status === "failed" ? reasonOf(payment) : null,
+    ...(status === "failed" ? (({ code, source }) => ({ failureCode: code, failureSource: source }))(failureOf(payment)) : {}),
     createdAt: Date.parse(payment.payment_completion_time ?? payment.payment_time ?? "") || 0,
     ...chargedOf(payment),
   };
@@ -287,7 +297,18 @@ export const createCashfree = (env: BackendEnv, fetcher: Fetch, now: () => numbe
           break;
         case "PAYMENT_FAILED_WEBHOOK":
         case "PAYMENT_USER_DROPPED_WEBHOOK":
-          if (payment && orderId) events.push({ kind: "failed", orderId, paymentId: String(payment.cf_payment_id), reason: reasonOf(payment, event.data?.error_details) });
+          if (payment && orderId) {
+            const failure = failureOf(payment, event.data?.error_details);
+            events.push({
+              kind: "failed",
+              orderId,
+              paymentId: String(payment.cf_payment_id),
+              reason: reasonOf(payment, event.data?.error_details),
+              code: failure.code ?? (event.type === "PAYMENT_USER_DROPPED_WEBHOOK" ? "USER_DROPPED" : null),
+              source: failure.source,
+              method: methodOf(payment.payment_group),
+            });
+          }
           break;
         case "REFUND_STATUS_WEBHOOK":
         case "AUTO_REFUND_STATUS_WEBHOOK":

@@ -8,6 +8,9 @@
  */
 
 /** A JSON value stored in a `jsonb` column. */
+/** The period every Insights function takes (src/lib/insights/periods.ts). */
+type InsightsArgs = { p_from: string; p_to: string; p_prev_from: string; p_prev_to: string; p_unit: string };
+
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 /** How a booking is paid (`bookings.paid_by`). */
@@ -810,6 +813,15 @@ export type Database = {
       cancel_subscription: { Args: { p_id: string; p_note: string }; Returns: undefined };
       subscription_direct_payments: { Args: { p_ids: string[] }; Returns: { id: string; paid_via: DirectPaymentMethod | null; paid_reference: string | null }[] };
       set_subscription_direct_payment: { Args: { p_id: string; p_method: DirectPaymentMethod | null; p_reference: string | null }; Returns: undefined };
+      // Insights (20261218090000_insights.sql): each answers one tab as JSON (src/types/insights.ts).
+      insights_overview: { Args: InsightsArgs; Returns: Json };
+      insights_bookings: { Args: InsightsArgs; Returns: Json };
+      insights_money: { Args: InsightsArgs; Returns: Json };
+      insights_clients: { Args: InsightsArgs; Returns: Json };
+      insights_plans: { Args: InsightsArgs; Returns: Json };
+      insights_website: { Args: InsightsArgs; Returns: Json };
+      insights_payments: { Args: InsightsArgs; Returns: Json };
+      insights_payment_problems: { Args: { p_from: string; p_to: string; p_outcome: string; p_limit: number; p_offset: number }; Returns: Json };
       dashboard_subscriptions: {
         Args: { p_tab?: string; p_query?: string | null; p_limit?: number; p_offset?: number };
         Returns: (Pick<ClientSubscriptionRow, "id" | "email" | "contact_name" | "kind" | "starts_at" | "ends_at" | "status" | "source" | "paid_by" | "created_at"> & { plan_name: string; total: number })[];

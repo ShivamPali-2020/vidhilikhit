@@ -21,6 +21,7 @@ import { fillTemplate, formatFullDateTime, formatLongDate, formatPaise } from "@
 import { localizedHref } from "@/lib/i18n/paths";
 import { savedCode, saveCode } from "@/lib/offers/live";
 import { normalizeCode } from "@/lib/offers/pricing";
+import { visitSource } from "@/lib/insights/beacon";
 import { openCheckout } from "@/lib/payments/checkout";
 import { gatewayName, PUBLISHED_GATEWAY, trustGateway } from "@/lib/payments/names";
 import { completePhone, emptyPhone, phoneDraft } from "@/lib/phone/phone";
@@ -376,6 +377,7 @@ export function BookingFlow({ service, content, formLabels, phoneLabels, duratio
         }),
         prefill: { name: name.trim(), email: email.trim(), contact: savedPhone ?? "" },
         timeoutSeconds: secondsUntil(order.holdExpiresAt),
+        report: { bookingId: order.bookingId },
       });
     } catch {
       // The window didn't load; the time stays held, so "Pay now" can try again.
@@ -432,6 +434,7 @@ export function BookingFlow({ service, content, formLabels, phoneLabels, duratio
     setPayment({ status: "preparing" });
     try {
       const contact = { name: name.trim(), email: email.trim(), phone: savedPhone };
+      const source = visitSource();
       const order = await api.createOrder(
         {
           service: service.slug,
@@ -443,6 +446,8 @@ export function BookingFlow({ service, content, formLabels, phoneLabels, duratio
           ...(code ? { code } : {}),
           // The total shown: the backend refuses if it changed meanwhile, so the client never pays a price they didn't see.
           ...(quoted ? { expectPaise: quoted.payPaise } : {}),
+          // Where this visit came from, for Insights.
+          ...(source ? { source } : {}),
         },
         signedIn?.access_token,
       );

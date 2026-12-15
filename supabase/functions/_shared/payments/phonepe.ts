@@ -92,6 +92,7 @@ const toAttempt = (detail: PhonePePaymentDetail, index: number, reason: string |
     status,
     method: phonepeMethod(detail.paymentMode),
     failureReason: status === "failed" ? (reason ?? words(detail.detailedErrorCode) ?? words(detail.errorCode)) : null,
+    failureCode: status === "failed" ? detail.detailedErrorCode?.trim() || detail.errorCode?.trim() || null : null,
     createdAt: millis(detail.timestamp),
     amountPaise: Number.isFinite(amount) && amount > 0 ? Math.round(amount) : null,
     offer: null,
@@ -303,7 +304,8 @@ export const createPhonePe = (env: BackendEnv, fetcher: Fetch, now: () => number
         if (state === "FAILED") {
           const failed = [...tried].reverse().find((attempt) => attempt.status === "failed");
           const reason = payload.errorContext?.description?.trim() || failed?.failureReason || words(payload.detailedErrorCode) || words(payload.errorCode);
-          return [{ kind: "failed", orderId, paymentId: failed?.id ?? `${orderId}-failed`, reason }];
+          const code = payload.detailedErrorCode?.trim() || payload.errorCode?.trim() || failed?.failureCode || null;
+          return [{ kind: "failed", orderId, paymentId: failed?.id ?? `${orderId}-failed`, reason, code, method: failed?.method ?? null }];
         }
         return [{ kind: "ignored" }];
       }

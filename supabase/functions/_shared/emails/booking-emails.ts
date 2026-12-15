@@ -1043,6 +1043,89 @@ export const ownerCreditsPaidEmail = (
   );
 };
 
+/**
+ * A payment that didn't go through, as the follow-up emails need it
+ * (docs/dashboard/SKILL.md → Insights → Payment problems). `what`: the
+ * consultation's, plan's or credits' name in the client's language; `open`
+ * says what's still there: a link to pay by `deadline`, a time still free to
+ * book again (`when`), or a plan.
+ */
+export type PaymentTrouble = {
+  locale: BookingLocale;
+  name: string;
+  email: string;
+  what: string;
+  open: "link" | "time" | "plan";
+  when: string | null;
+  deadline: string | null;
+  tries: number;
+  category: keyof (typeof BOOKING_COPY)["en"]["trouble"]["categories"];
+  reason: string | null;
+  payUrl: string;
+  whatsapp: string | null;
+};
+
+/** To the client, once, an hour after a payment that didn't go through: what's still open, Try again, and WhatsApp. */
+export const paymentTroubleEmail = (trouble: PaymentTrouble, siteUrl: string): RenderedEmail => {
+  const { locale } = trouble;
+  const c = BOOKING_COPY[locale].trouble;
+  const v = {
+    name: firstName(trouble.name),
+    what: trouble.what,
+    when: trouble.when ? formatWhen(trouble.when, locale) : "",
+    deadline: trouble.deadline ? formatWhen(trouble.deadline, locale) : "",
+  };
+  const open = trouble.open === "link" ? c.openLink : trouble.open === "time" ? c.openTime : c.openPlan;
+  const whatsapp = trouble.whatsapp ? `https://wa.me/${trouble.whatsapp}?text=${encodeURIComponent(fill(c.whatsappText, v))}` : null;
+  return render(
+    {
+      locale,
+      subject: c.subject,
+      preview: fill(c.preview, v),
+      badge: c.badge,
+      title: fill(c.title, v),
+      paragraphs: [fill(c.intro, v), fill(open, v)],
+      afterNote: [c.money, c.help],
+      facts: [
+        [c.factFor, trouble.what],
+        ...(trouble.when ? [[c.factWhen, v.when] as [string, string]] : []),
+        ...(trouble.open === "link" && trouble.deadline ? [[c.factPayBy, v.deadline] as [string, string]] : []),
+      ],
+      button: { label: c.button, href: trouble.payUrl },
+      link: whatsapp ? { label: c.whatsapp, href: whatsapp } : undefined,
+    },
+    siteUrl,
+  );
+};
+
+/** To the owners, with the client's follow-up: who couldn't pay, for what, how many tries and the last problem. */
+export const ownerPaymentTroubleEmail = (trouble: PaymentTrouble & { dashboardUrl: string }, locale: BookingLocale, siteUrl: string): RenderedEmail => {
+  const c = BOOKING_COPY[locale].trouble;
+  const f = BOOKING_COPY[locale].facts;
+  const last = c.categories[trouble.category] + (trouble.reason ? ` · ${trouble.reason}` : "");
+  const v = { name: trouble.name || trouble.email, what: trouble.what, tries: String(trouble.tries) };
+  return render(
+    {
+      locale,
+      subject: fill(c.ownerSubject, v),
+      preview: fill(c.ownerIntro, v),
+      badge: c.badge,
+      title: c.ownerTitle,
+      paragraphs: [fill(c.ownerIntro, v), c.ownerEmailed],
+      facts: [
+        [f.client, trouble.name || trouble.email],
+        [f.email, trouble.email],
+        [c.factFor, trouble.what],
+        ...(trouble.when ? [[c.factWhen, formatWhen(trouble.when, locale)] as [string, string]] : []),
+        [c.factTries, String(trouble.tries)],
+        [c.factLast, last],
+      ],
+      button: { label: c.ownerButton, href: trouble.dashboardUrl },
+    },
+    siteUrl,
+  );
+};
+
 /** A subscription expiry notice as its email needs it. */
 export type EmailPlanNotice = {
   contact_name: string;

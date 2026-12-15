@@ -10,7 +10,7 @@
       "subtitle": "Your birth details are personal. Here is how we look after them."
     },
     "policy": {
-      "updated": "2026-11-27",
+      "updated": "2026-12-15",
       "updatedLabel": "Last updated",
       "contentsLabel": "On this page",
       "intro": "This policy explains what information Vidhilikhit by Nakshatra Astrology (\"we\", \"us\") collects when you use this website or consult Siddhesh, how it is used, and the choices you have.",
@@ -29,7 +29,8 @@
             "Your questions, and any documents you share, such as a floor plan for Vastu.",
             "Payment confirmations. Card and UPI details are handled by the payment provider; we never see or store them.",
             "If you create an account: your email address, the name, gender, phone and birth details you add to it, and kundlis you save.",
-            "Basic technical data, such as browser type, recorded by our hosting provider to keep the site secure."
+            "Basic technical data, such as browser type, recorded by our hosting provider to keep the site secure.",
+            "A count of visits, without cookies: to know how many people visit each day, our server turns your internet address and browser into a scrambled code using a secret that changes every day, and deletes it when the day ends. Your internet address itself is never stored. We keep only daily totals (pages viewed, the site that sent you, phone or computer, language) for 13 months, then monthly totals. Browsers that ask not to be tracked aren't counted."
           ]
         },
         {
@@ -61,7 +62,7 @@
         {
           "heading": "Cookies and local storage",
           "paragraphs": [
-            "This website does not use advertising or tracking cookies. It stores a few small things in your browser so the site remembers them: your chosen language and colour theme, tool preferences such as the chart style and your rashi, and the birth details you enter in the free Kundli, Kundli Milan and Manglik tools, so you can come back and edit them. These stay on your device and are never sent to us; “Clear details” in those tools removes the birth details. When you sign in, a secure session is also stored so that you stay signed in; signing out removes it."
+            "This website does not use advertising or tracking cookies. It stores a few small things in your browser so the site remembers them: your chosen language and colour theme, tool preferences such as the chart style and your rashi, and the birth details you enter in the free Kundli, Kundli Milan and Manglik tools, so you can come back and edit them. These stay on your device and are never sent to us, except the name of the site that sent you here (for example Google or Instagram), which goes with a booking you make; “Clear details” in those tools removes the birth details. When you sign in, a secure session is also stored so that you stay signed in; signing out removes it."
           ]
         },
         {

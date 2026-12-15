@@ -108,6 +108,7 @@ export function PlanCheckout({
         description: fillTemplate(labels.title, { plan: plan.name }),
         prefill: { name: name.trim(), email: email.trim(), contact: savedPhone },
         timeoutSeconds: 1200,
+        report: { orderId: order.orderId },
       });
       if (outcome.kind === "dismissed" && outcome.failure !== null) {
         setStage("form");

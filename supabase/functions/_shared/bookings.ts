@@ -58,6 +58,7 @@ const orderBody = z.object({
   marketing: z.boolean().optional(),
   code: z.string().trim().max(40).optional(),
   expectPaise: z.number().int().min(0).max(100_000_000).optional(),
+  source: z.string().max(60).optional(),
 }) satisfies z.ZodType<CreateOrderRequest>;
 
 const quoteBody = z.object({

@@ -215,6 +215,7 @@ export function BookingStatusView({ content, serviceNames, locale }: BookingStat
         description: fillTemplate(s.payLink.checkout, { service, date: formatFullDateTime(booking.startsAt, locale, IST) }),
         prefill: { name: checkout.contact.name, email: checkout.contact.email, contact: checkout.contact.phone },
         timeoutSeconds: (Date.parse(checkout.holdExpiresAt) - Date.now()) / 1000,
+        report: { bookingId: booking.id },
       });
     } catch {
       setPayProblem(true);

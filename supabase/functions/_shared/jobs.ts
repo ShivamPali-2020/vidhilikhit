@@ -36,8 +36,8 @@ export const webhookRoutes = (service: BookingService) => {
           }
           break;
         case "failed":
-          await service.recordFailure(gateway.id, event.orderId, event.paymentId, event.reason);
-          await service.failPlanOrder(gateway.id, event.orderId);
+          await service.recordFailure(gateway.id, event.orderId, event.paymentId, event.reason, { code: event.code ?? null, source: event.source ?? null, method: event.method ?? null });
+          await service.failPlanOrder(gateway.id, event.orderId, { paymentId: event.paymentId, reason: event.reason, code: event.code ?? null, source: event.source ?? null, method: event.method ?? null });
           break;
         case "refund":
           await service.settleRefund(gateway.id, event.refund);

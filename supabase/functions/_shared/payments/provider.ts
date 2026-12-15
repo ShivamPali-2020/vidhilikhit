@@ -37,6 +37,9 @@ export type PaymentAttempt = Charged & {
   status: "created" | "authorized" | "captured" | "failed" | "refunded";
   method: string | null;
   failureReason: string | null;
+  /** The gateway's own code for a failure (e.g. Razorpay's `incorrect_pin`, Cashfree's `INSUFFICIENT_FUNDS`), and whom it blames (customer, bank, gateway…), when it says. */
+  failureCode?: string | null;
+  failureSource?: string | null;
   /** When it was attempted (ms since 1970), to find the latest failure. */
   createdAt: number;
 };
@@ -48,7 +51,7 @@ export type ProviderRefund = { id: string; paymentId: string; amountPaise: numbe
 export type PaymentEvent =
   | ({ kind: "authorized"; orderId: string; paymentId: string; method: string | null } & Charged)
   | ({ kind: "captured"; orderId: string; paymentId: string; method: string | null } & Charged)
-  | { kind: "failed"; orderId: string; paymentId: string; reason: string | null }
+  | { kind: "failed"; orderId: string; paymentId: string; reason: string | null; code?: string | null; source?: string | null; method?: string | null }
   | { kind: "refund"; refund: ProviderRefund }
   | { kind: "ignored" };
 

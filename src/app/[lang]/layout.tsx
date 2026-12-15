@@ -4,6 +4,7 @@ import { Footer } from "@/components/common/layout/Footer";
 import { Header } from "@/components/common/layout/Header";
 import { MobileTabBar } from "@/components/common/layout/MobileTabBar";
 import { Providers } from "@/components/common/providers/Providers";
+import { VisitCounter } from "@/components/common/VisitCounter";
 import { WhatsAppButton } from "@/components/common/WhatsAppButton";
 import { i18nConfig, isLocale } from "@/config/i18n.config";
 import { getAstroNames } from "@/lib/content/get-astro-content";
@@ -68,6 +69,8 @@ export default async function LanguageLayout({ children, params }: LayoutProps<"
           <Footer locale={lang} dict={dict} />
           <WhatsAppButton label={dict.a11y.whatsapp} message={dict.booking.general} aboveTabBar={hasMobileTabBar()} />
           <MobileTabBar locale={lang} dict={dict} />
+          {/* Insights' visitor counter: a daily hash, no cookies (docs/dashboard/SKILL.md → Insights). */}
+          <VisitCounter />
         </Providers>
       </body>
     </html>

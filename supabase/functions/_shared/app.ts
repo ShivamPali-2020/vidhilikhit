@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { z } from "zod";
-import type { ApiErrorBody, CreditLinkCheckoutResponse, CreditLinkResponse, HealthResponse, LiveOffersResponse, PlanOrderRequest, PlanOrderResponse, PlanOrderStatusResponse, PlanVerifyRequest, PublicPlansResponse } from "../../../src/types/api.ts";
+import type { ApiErrorBody, CreditLinkCheckoutResponse, PaymentProblemRequest, CreditLinkResponse, HealthResponse, LiveOffersResponse, PlanOrderRequest, PlanOrderResponse, PlanOrderStatusResponse, PlanVerifyRequest, PublicPlansResponse } from "../../../src/types/api.ts";
 import { accountRoutes } from "./account.ts";
 import { BookingProblem, createBookingService } from "./booking-service.ts";
 import { bookingRoutes, PHONE } from "./bookings.ts";
@@ -15,6 +15,9 @@ import { googleCallbackRoutes, ownerRoutes } from "./owner.ts";
 import { publishRoutes } from "./publish.ts";
 import { pushRoutes } from "./push/routes.ts";
 import { subscriptionRoutes } from "./subscriptions/routes.ts";
+import { visitRoutes } from "./insights/visits.ts";
+import { BROWSER_ATTEMPT } from "../../../src/lib/insights/payment-problems.ts";
+import { createDb } from "./supabase.ts";
 
 /**
  * Every route lives under `/api` - the Edge Function's name, which Supabase puts
@@ -34,6 +37,16 @@ const planOrderBody = z.object({
   marketing: z.boolean().optional(),
   expectPaise: z.number().int().min(0).max(100_000_000).optional(),
 }) satisfies z.ZodType<PlanOrderRequest>;
+
+const paymentProblemBody = z
+  .object({
+    bookingId: z.string().regex(UUID).optional(),
+    orderId: z.string().regex(UUID).optional(),
+    kind: z.enum(["dropped", "not_opened"]),
+    attempt: z.string().regex(BROWSER_ATTEMPT),
+    reason: z.string().max(200).optional(),
+  })
+  .refine((body) => Boolean(body.bookingId) !== Boolean(body.orderId)) satisfies z.ZodType<PaymentProblemRequest>;
 
 const planVerifyBody = z.object({
   orderId: z.string().min(1).max(80),
@@ -130,6 +143,23 @@ export const createApp = (env: BackendEnv, fetcher: Fetch = fetch, now: () => nu
     if (!UUID.test(id)) return c.json(failure("not_found", "No such payment link."), 404);
     return c.json({ ok: true, ...(await bookings.creditLinkCheckout(id)) } satisfies CreditLinkCheckoutResponse);
   });
+
+  // Insights (docs/dashboard/SKILL.md → Insights): what only the browser sees about a payment, sent as text (no preflight).
+  app.post("/payments/problem", async (c) => {
+    let raw: unknown = null;
+    try {
+      raw = JSON.parse((await c.req.text()).slice(0, 2000));
+    } catch {
+      raw = null;
+    }
+    const parsed = paymentProblemBody.safeParse(raw);
+    if (!parsed.success) return c.json(failure("bad_request", "Check the report."), 400);
+    await bookings.reportPaymentProblem(parsed.data);
+    return c.json({ ok: true as const });
+  });
+
+  // The website's visitor counter: counts a hash, never the address (always 204).
+  app.route("/visit", visitRoutes(createDb(env, fetcher), now));
 
   app.route("/account", accountRoutes(env, fetcher));
   app.route("/bookings", bookingRoutes(env, fetcher, bookings));

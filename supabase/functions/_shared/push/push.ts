@@ -58,6 +58,15 @@ export const createPush = (env: BackendEnv, fetcher: Fetch, db: Db, now: () => n
     }
   };
 
+  /** Every device of everyone on the team who turned notifications on. */
+  const toTeam = async (message: PushMessage) => {
+    const team = await db.select<{ email: string }>("admin_emails?select=email");
+    if (team.length === 0) return;
+    const list = team.map((row) => `"${row.email.toLowerCase()}"`).join(",");
+    const rows = await db.select<SubscriptionRow>(`push_subscriptions?select=*&email=in.(${q(list)})`);
+    for (const row of rows) await deliver(row, message);
+  };
+
   const words = async (booking: PushBooking, locale: BookingLocale, names: () => Promise<ServiceNames>) => ({
     service: serviceName(booking.service_slug, locale, await names()),
     when: formatWhen(booking.starts_at, locale),
@@ -111,21 +120,25 @@ export const createPush = (env: BackendEnv, fetcher: Fetch, db: Db, now: () => n
     toStaff: async (booking: PushBooking, kind: StaffPushKind, names: () => Promise<ServiceNames>) => {
       if (!configured) return;
       try {
-        const team = await db.select<{ email: string }>("admin_emails?select=email");
-        if (team.length === 0) return;
-        const list = team.map((row) => `"${row.email.toLowerCase()}"`).join(",");
-        const rows = await db.select<SubscriptionRow>(`push_subscriptions?select=*&email=in.(${q(list)})`);
-        if (rows.length === 0) return;
         const values = await words(booking, "en", names);
-        const message = {
+        await toTeam({
           title: fill(staffPushCopy[kind].title, values),
           body: fill(staffPushCopy[kind].body, values),
           url: `/dashboard/booking/?id=${booking.id}`,
           tag: `staff-${booking.id}`,
-        };
-        for (const row of rows) await deliver(row, message);
+        });
       } catch (error) {
         console.error(`staff push ${kind} failed`, error);
+      }
+    },
+
+    /** A message that isn't about one booking (a payment that didn't go through), to the same devices. */
+    toStaffMessage: async (message: PushMessage) => {
+      if (!configured) return;
+      try {
+        await toTeam(message);
+      } catch (error) {
+        console.error("staff push failed", error);
       }
     },
   };

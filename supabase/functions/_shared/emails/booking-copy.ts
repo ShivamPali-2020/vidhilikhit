@@ -299,6 +299,41 @@ export type BookingEmailCopy = {
     ownerPaidIntro: string;
     ownerPaidButton: string;
   };
+  /**
+   * A payment that didn't go through and wasn't paid within an hour
+   * (`{name}`, `{what}`, `{when}`, `{deadline}`, `{tries}`, `{reason}`): one
+   * email to the client with a way to try again, and one to the owners.
+   */
+  trouble: {
+    subject: string;
+    preview: string;
+    badge: string;
+    title: string;
+    intro: string;
+    money: string;
+    /** What's still open: a link to pay by a time, a time still free to book again, or a plan still there. */
+    openLink: string;
+    openTime: string;
+    openPlan: string;
+    help: string;
+    button: string;
+    whatsapp: string;
+    whatsappText: string;
+    /** Credits without a name. */
+    credits: string;
+    factFor: string;
+    factWhen: string;
+    factPayBy: string;
+    ownerSubject: string;
+    ownerTitle: string;
+    ownerIntro: string;
+    ownerEmailed: string;
+    ownerButton: string;
+    factTries: string;
+    factLast: string;
+    /** The kinds of problem, as the dashboard names them. */
+    categories: Record<"wrong_pin" | "balance" | "declined" | "cancelled" | "timed_out" | "limit" | "gateway" | "closed" | "not_opened" | "other", string>;
+  };
   /** After the time, so readers abroad know the zone. */
   zone: string;
   footer: string;
@@ -607,6 +642,44 @@ export const BOOKING_COPY = {
       ownerPaidIntro: "{name} paid {amount} for {plan}. The credits are theirs now, and they've been emailed.",
       ownerPaidButton: "Open the credits",
     },
+    trouble: {
+      subject: "Your payment didn't go through",
+      preview: "{what} is still waiting for you. Try again, or message Siddhesh on WhatsApp.",
+      badge: "Payment",
+      title: "Having trouble paying, {name}?",
+      intro: "Your payment for {what} didn't go through, so nothing has been booked yet.",
+      money: "If money left your account for a try that failed, your bank sends it back by itself, usually within a few working days.",
+      openLink: "It's still waiting for you: you can pay until {deadline}.",
+      openTime: "The time you chose, {when}, is still free. You can book it again whenever you're ready.",
+      openPlan: "It's still here for you whenever you're ready.",
+      help: "If it keeps failing, try another UPI app or a card, or message Siddhesh on WhatsApp and he'll help you.",
+      button: "Try again",
+      whatsapp: "Message on WhatsApp",
+      whatsappText: "Hello, I tried to pay for {what} on the website but the payment didn't go through.",
+      credits: "your session credits",
+      factFor: "For",
+      factWhen: "Time",
+      factPayBy: "Pay by",
+      ownerSubject: "{name} couldn't pay for {what}",
+      ownerTitle: "A payment didn't go through",
+      ownerIntro: "{name} tried to pay for {what} and hasn't paid in the hour since.",
+      ownerEmailed: "We've emailed them a link to try again. You may want to message them too.",
+      ownerButton: "Open Payment problems",
+      factTries: "Tries",
+      factLast: "Last problem",
+      categories: {
+        wrong_pin: "Wrong PIN or OTP",
+        balance: "Not enough balance",
+        declined: "Bank declined",
+        cancelled: "Cancelled in the payment app",
+        timed_out: "Timed out",
+        limit: "Over a limit",
+        gateway: "Gateway problem",
+        closed: "Closed without paying",
+        not_opened: "Payment window didn't open",
+        other: "Other",
+      },
+    },
     zone: "IST",
     footer: "Vidhilikhit by Nakshatra Astrology · Pusad, Maharashtra",
   },
@@ -913,6 +986,44 @@ export const BOOKING_COPY = {
       ownerPaidIntro: "{name} ने {plan} के लिए {amount} का भुगतान किया। क्रेडिट अब उनके हैं, और उन्हें ईमेल भेज दिया गया है।",
       ownerPaidButton: "क्रेडिट खोलें",
     },
+    trouble: {
+      subject: "आपका भुगतान पूरा नहीं हुआ",
+      preview: "{what} अब भी आपका इंतज़ार कर रहा है। फिर से कोशिश करें, या सिद्धेश को WhatsApp करें।",
+      badge: "भुगतान",
+      title: "{name}, भुगतान में दिक़्क़त आ रही है?",
+      intro: "{what} के लिए आपका भुगतान पूरा नहीं हुआ, इसलिए अभी कुछ बुक नहीं हुआ है।",
+      money: "अगर किसी असफल कोशिश में आपके खाते से पैसे कटे हैं, तो आपका बैंक उन्हें अपने आप लौटा देता है, आमतौर पर कुछ कार्य-दिवसों में।",
+      openLink: "यह अब भी आपके लिए है: आप {deadline} तक भुगतान कर सकते हैं।",
+      openTime: "आपका चुना हुआ समय, {when}, अब भी खाली है। जब चाहें इसे फिर से बुक कर सकते हैं।",
+      openPlan: "यह अब भी आपके लिए उपलब्ध है, जब भी आप तैयार हों।",
+      help: "अगर बार-बार दिक़्क़त आए, तो कोई दूसरा UPI ऐप या कार्ड आज़माएँ, या सिद्धेश को WhatsApp करें, वे आपकी मदद करेंगे।",
+      button: "फिर से कोशिश करें",
+      whatsapp: "WhatsApp पर संदेश भेजें",
+      whatsappText: "नमस्ते, मैंने वेबसाइट पर {what} के लिए भुगतान करने की कोशिश की, लेकिन भुगतान पूरा नहीं हुआ।",
+      credits: "आपके सत्र क्रेडिट",
+      factFor: "किसके लिए",
+      factWhen: "समय",
+      factPayBy: "भुगतान की अंतिम तिथि",
+      ownerSubject: "{name} {what} का भुगतान नहीं कर पाए",
+      ownerTitle: "एक भुगतान पूरा नहीं हुआ",
+      ownerIntro: "{name} ने {what} के लिए भुगतान करने की कोशिश की, लेकिन पिछले एक घंटे में भुगतान नहीं हुआ।",
+      ownerEmailed: "हमने उन्हें फिर से कोशिश करने का लिंक ईमेल कर दिया है। आप उन्हें संदेश भी भेज सकते हैं।",
+      ownerButton: "भुगतान की दिक़्क़तें खोलें",
+      factTries: "कोशिशें",
+      factLast: "आख़िरी दिक़्क़त",
+      categories: {
+        wrong_pin: "ग़लत PIN या OTP",
+        balance: "पर्याप्त बैलेंस नहीं",
+        declined: "बैंक ने मना किया",
+        cancelled: "पेमेंट ऐप में रद्द किया",
+        timed_out: "समय समाप्त",
+        limit: "सीमा से अधिक",
+        gateway: "गेटवे की दिक़्क़त",
+        closed: "बिना भुगतान बंद किया",
+        not_opened: "भुगतान विंडो नहीं खुली",
+        other: "अन्य",
+      },
+    },
     zone: "IST",
     footer: "Vidhilikhit by Nakshatra Astrology · पुसद, महाराष्ट्र",
   },
@@ -1218,6 +1329,44 @@ export const BOOKING_COPY = {
       ownerPaidTitle: "क्रेडिटचे पेमेंट झाले",
       ownerPaidIntro: "{name} यांनी {plan} साठी {amount} भरले. क्रेडिट आता त्यांचे आहेत, आणि त्यांना ईमेल पाठवला आहे.",
       ownerPaidButton: "क्रेडिट उघडा",
+    },
+    trouble: {
+      subject: "तुमचे पेमेंट पूर्ण झाले नाही",
+      preview: "{what} अजूनही तुमची वाट पाहत आहे. पुन्हा प्रयत्न करा, किंवा सिद्धेश यांना WhatsApp करा.",
+      badge: "पेमेंट",
+      title: "{name}, पेमेंट करताना अडचण येत आहे का?",
+      intro: "{what} साठी तुमचे पेमेंट पूर्ण झाले नाही, त्यामुळे अजून काहीही बुक झालेले नाही.",
+      money: "एखाद्या अयशस्वी प्रयत्नात तुमच्या खात्यातून पैसे गेले असतील, तर तुमची बँक ते आपोआप परत करते, साधारणपणे काही कामकाजाच्या दिवसांत.",
+      openLink: "हे अजूनही तुमच्यासाठी आहे: तुम्ही {deadline} पर्यंत पेमेंट करू शकता.",
+      openTime: "तुम्ही निवडलेली वेळ, {when}, अजूनही उपलब्ध आहे. तुम्हाला हवे तेव्हा ती पुन्हा बुक करू शकता.",
+      openPlan: "तुम्ही तयार असाल तेव्हा हे अजूनही तुमच्यासाठी उपलब्ध आहे.",
+      help: "पुन्हा पुन्हा अडचण आल्यास दुसरे UPI ॲप किंवा कार्ड वापरून पाहा, किंवा सिद्धेश यांना WhatsApp करा, ते तुम्हाला मदत करतील.",
+      button: "पुन्हा प्रयत्न करा",
+      whatsapp: "WhatsApp वर संदेश पाठवा",
+      whatsappText: "नमस्कार, मी वेबसाइटवर {what} साठी पेमेंट करण्याचा प्रयत्न केला, पण पेमेंट पूर्ण झाले नाही.",
+      credits: "तुमची सत्र क्रेडिट्स",
+      factFor: "कशासाठी",
+      factWhen: "वेळ",
+      factPayBy: "पेमेंटची अंतिम वेळ",
+      ownerSubject: "{name} {what} चे पेमेंट करू शकले नाहीत",
+      ownerTitle: "एक पेमेंट पूर्ण झाले नाही",
+      ownerIntro: "{name} यांनी {what} साठी पेमेंट करण्याचा प्रयत्न केला, पण गेल्या एका तासात पेमेंट झाले नाही.",
+      ownerEmailed: "आम्ही त्यांना पुन्हा प्रयत्न करण्याची लिंक ईमेल केली आहे. तुम्ही त्यांना संदेशही पाठवू शकता.",
+      ownerButton: "पेमेंटच्या अडचणी उघडा",
+      factTries: "प्रयत्न",
+      factLast: "शेवटची अडचण",
+      categories: {
+        wrong_pin: "चुकीचा PIN किंवा OTP",
+        balance: "पुरेशी शिल्लक नाही",
+        declined: "बँकेने नाकारले",
+        cancelled: "पेमेंट ॲपमध्ये रद्द केले",
+        timed_out: "वेळ संपली",
+        limit: "मर्यादेपेक्षा जास्त",
+        gateway: "गेटवेची अडचण",
+        closed: "पेमेंट न करता बंद केले",
+        not_opened: "पेमेंट विंडो उघडली नाही",
+        other: "इतर",
+      },
     },
     zone: "IST",
     footer: "Vidhilikhit by Nakshatra Astrology · पुसद, महाराष्ट्र",

@@ -4,6 +4,7 @@ import { cancellationTerms, confirmDeadline, type CancellationTerms } from "../.
 import { bookingWindow, isOpenSlot, openSlots, type BusyInterval } from "../../../src/lib/booking-rules/slots.ts";
 import type {
   AddClientRequest,
+  PaymentProblemRequest,
   AssignSubscriptionRequest,
   AvailabilityDay,
   BirthJson,
@@ -62,6 +63,9 @@ import {
   meetLinkEmail,
   ownerCancelledEmail,
   ownerCreditsPaidEmail,
+  ownerPaymentTroubleEmail,
+  paymentTroubleEmail,
+  type PaymentTrouble,
   ownerDetailsChangedEmail,
   ownerPaidEmail,
   paymentLinkEmail,
@@ -77,15 +81,18 @@ import {
 } from "./emails/booking-emails.ts";
 import { BOOKING_COPY } from "./emails/booking-copy.ts";
 import { sendEmail, toBase64 } from "./emails/send.ts";
+import { fill } from "./emails/brand.ts";
 import type { RenderedEmail } from "./emails/welcome-email.ts";
 import type { BackendEnv } from "./env.ts";
 import { blockOf, createGoogle, kindOf, SyncReset, type CalendarChanges, type GoogleEvent } from "./google.ts";
 import { UUID, type Fetch } from "./http.ts";
 import { createPaymentProvider, isProviderId, PaymentError, PROVIDER_IDS, providerById, type Charged, type CheckoutPage, type PaymentProvider, type ProviderRefund } from "./payments/index.ts";
-import type { ClientPushKind, StaffPushKind } from "./push/push-copy.ts";
+import { staffTroubleCopy, type ClientPushKind, type StaffPushKind } from "./push/push-copy.ts";
 import { createMarketing } from "./marketing/marketing.ts";
 import { createOffers } from "./offers/offers.ts";
 import { createPush } from "./push/push.ts";
+import { createPaymentProblems } from "./insights/payment-problems.ts";
+import { cleanSource } from "../../../src/lib/insights/visits.ts";
 import { SWEEP_HEARTBEAT } from "./health.ts";
 import { createDb, DbError, OVERLAP, UNIQUE } from "./supabase.ts";
 
@@ -335,6 +342,9 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
   const google = createGoogle(env, fetcher, db);
   const content = createContent(db);
   const push = createPush(env, fetcher, db, now);
+  const problems = createPaymentProblems(db);
+  /** A thrown error's words, short (for a payment window that couldn't open). */
+  const errorWords = (error: unknown): string | null => (error instanceof Error ? error.message.slice(0, 300) : null);
   const marketing = createMarketing(env, fetcher, db, now);
   const offers = createOffers(db, { now });
 
@@ -408,6 +418,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       console.error(`${gateway.id} attempts failed before a new order`, error);
       throw new BookingProblem(502, "payment_unavailable", "Payments are unavailable right now. Please try again.");
     });
+    await problems.noteAttempts(tried, { bookingId: booking.id, email: booking.contact_email, provider: gateway.id, amountPaise: payment.amount_paise });
     if (tried.some((attempt) => attempt.status === "captured" || attempt.status === "authorized" || attempt.status === "created")) {
       throw new BookingProblem(409, "payment_in_progress", "A payment for this booking is already on its way. Please wait a moment.");
     }
@@ -424,6 +435,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       });
     } catch (error) {
       console.error(`${gateway.id} new order failed`, error);
+      await problems.note({ kind: "not_opened", bookingId: booking.id, email: booking.contact_email, provider: gateway.id, attempt: `order-${booking.id}-${now()}`, reason: errorWords(error), amountPaise: payment.amount_paise });
       throw new BookingProblem(502, "payment_unavailable", "Payments are unavailable right now. Please try again.");
     }
     if (!made.page) throw new BookingProblem(502, "payment_unavailable", "Payments are unavailable right now. Please try again.");
@@ -855,6 +867,94 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       }
     }
     return added;
+  };
+
+  /** A payment that didn't go through an hour ago, as the follow-ups need it; null when it was paid since or can't be paid any more. */
+  type Followup = { booking_id: string | null; plan_order_id: string | null; email: string; tries: number; last_category: PaymentTrouble["category"]; last_reason: string | null };
+  const troubleOf = async (row: Followup): Promise<Omit<PaymentTrouble, "whatsapp"> | null> => {
+    const base = { tries: row.tries, category: row.last_category, reason: row.last_reason };
+    if (row.booking_id) {
+      const booking = await bookingById(row.booking_id);
+      if (!booking) return null;
+      const locale = bookingLocale(booking.locale);
+      const what = serviceName(booking.service_slug, locale, await content.serviceNames());
+      const person = { locale, name: booking.contact_name, email: booking.contact_email, what, when: booking.starts_at };
+      // A payment link the team sent, still open: pay it by its deadline.
+      if (payable(booking)) return { ...person, ...base, open: "link", deadline: booking.hold_expires_at, payUrl: statusPageOf(booking) };
+      if (booking.made_by !== null || (booking.status !== "held" && booking.status !== "expired")) return null;
+      // Booked again since (another time, another consultation): nothing to chase.
+      const later = await db.select<{ id: string }>(
+        `bookings?select=id&contact_email=eq.${q(booking.contact_email)}&created_at=gt.${q(booking.created_at)}&status=in.(awaiting_approval,confirmed,completed,no_show)&limit=1`,
+      );
+      if (later.length > 0) return null;
+      // Their time must still be free to book again.
+      const service = await serviceOf(booking.service_slug);
+      if (!service) return null;
+      const rules = await loadRules();
+      if (!isOpenSlot({ rules, durationMinutes: service.durationMinutes, now: now(), ...(await busyTimes(rules)) }, booking.starts_at)) return null;
+      return { ...person, ...base, open: "time", deadline: null, payUrl: `${env.siteUrl}/${locale}/book/${booking.service_slug}/` };
+    }
+    if (!row.plan_order_id) return null;
+    const [order] = await db.select<PlanOrderRow>(`plan_orders?select=*&id=eq.${q(row.plan_order_id)}`);
+    if (!order) return null;
+    const locale = bookingLocale(order.locale);
+    const named = planWordsIn(order.snapshot.name, locale);
+    const person = { locale, name: order.contact_name, email: order.email, when: null };
+    if (order.kind === "credits") {
+      const state = creditLinkState(order);
+      if (state !== "waiting" && state !== "failed") return null;
+      const unnamed = (Object.keys(BOOKING_COPY) as BookingLocale[]).some((other) => BOOKING_COPY[other].credits.defaultName === named);
+      return { ...person, ...base, what: unnamed ? BOOKING_COPY[locale].trouble.credits : named, open: "link", deadline: order.pay_by ?? null, payUrl: creditLinkUrl(order) };
+    }
+    if (order.status !== "created" && order.status !== "failed") return null;
+    const bought = await db.select<{ id: string }>(`plan_orders?select=id&email=eq.${q(order.email)}&kind=eq.plan&status=eq.paid&created_at=gt.${q(order.created_at)}&limit=1`);
+    if (bought.length > 0) return null;
+    return { ...person, ...base, what: named, open: "plan", deadline: null, payUrl: `${env.siteUrl}/${locale}/services/#plans` };
+  };
+
+  /**
+   * "Having trouble paying?" (docs/dashboard/SKILL.md → Insights → Payment
+   * problems): an hour after the last failed try on a booking or plan order
+   * that still isn't paid, one email to the client (Try again and WhatsApp,
+   * in their language), one to the owners (and the team with booking emails)
+   * and a notification. Once each, ever (`claim_payment_followups()`), and
+   * only while it can still be paid. Never throws: the sweep goes on.
+   */
+  const sendPaymentFollowups = async (): Promise<number> => {
+    let claimed: Followup[];
+    try {
+      claimed = await db.rpc<Followup[]>("claim_payment_followups", {});
+    } catch (error) {
+      console.error("payment follow-ups not claimed", error);
+      return 0;
+    }
+    let sent = 0;
+    let whatsapp: Promise<string> | undefined;
+    for (const row of claimed) {
+      const id = row.booking_id ?? row.plan_order_id ?? "";
+      try {
+        const found = await troubleOf(row);
+        if (!found) {
+          await db.rpc("mark_payment_followup", { p_booking: row.booking_id, p_order: row.plan_order_id, p_outcome: "skipped" });
+          continue;
+        }
+        const trouble: PaymentTrouble = { ...found, whatsapp: (await (whatsapp ??= content.whatsapp().catch(() => ""))) || null };
+        await send(trouble.email, paymentTroubleEmail(trouble, env.siteUrl), `pay-trouble-${id}`);
+        const dashboardUrl = `${env.siteUrl}/dashboard/insights/?tab=payments`;
+        await emailOwners((locale) => ownerPaymentTroubleEmail({ ...trouble, dashboardUrl }, locale, env.siteUrl), `owner-pay-trouble-${id}`);
+        await push.toStaffMessage({
+          title: fill(staffTroubleCopy.title, { name: trouble.name.split(" ")[0] || trouble.email }),
+          body: fill(staffTroubleCopy.body, { what: trouble.what, last: BOOKING_COPY.en.trouble.categories[trouble.category] }),
+          url: "/dashboard/insights/?tab=payments",
+          tag: `trouble-${id}`,
+        });
+        await db.rpc("mark_payment_followup", { p_booking: row.booking_id, p_order: row.plan_order_id, p_outcome: "emailed" });
+        sent += 1;
+      } catch (error) {
+        console.error(`payment follow-up ${id} failed`, error);
+      }
+    }
+    return sent;
   };
 
   /** The sweep's subscription expiry emails: ending soon, an unused-credits nudge, or ended; each goes once. */
@@ -1318,9 +1418,14 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
    * client's payment check may both report it). The client can try again
    * while the time is held; a later success still counts.
    */
-  const recordFailure = async (provider: string, orderId: string, paymentId: string, reason: string | null) => {
+  const recordFailure = async (provider: string, orderId: string, paymentId: string, reason: string | null, details: { code?: string | null; source?: string | null; method?: string | null } = {}) => {
     const payment = await paymentByOrder(provider, orderId);
+    // A try that failed after one went through doesn't count.
     if (!payment || (payment.status !== "created" && payment.status !== "failed")) return;
+    const booking = await bookingById(payment.booking_id);
+    if (booking) {
+      await problems.note({ kind: "error", bookingId: booking.id, email: booking.contact_email, provider, attempt: paymentId, reason, ...details, amountPaise: payment.amount_paise });
+    }
     if (payment.status === "failed" && payment.provider_payment_id === paymentId) return;
     const why = reason?.trim().slice(0, 300) || null;
     const noted = await db.update(`payments?id=eq.${payment.id}&status=in.(created,failed)`, {
@@ -1681,6 +1786,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
           offer_discount_paise: quote.discountPaise,
           offer_details: applied?.details ?? null,
           amount_paise: amountPaise,
+          source: cleanSource(input.source),
         });
       } catch (error) {
         // The offer ran out (or ended) a moment ago: the client sees the new price first.
@@ -1717,6 +1823,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       } catch (error) {
         console.error(`${gateway.id} order failed`, error);
         await move(booking, ["held"], "expired", "order_failed", { note: error instanceof Error ? error.message.slice(0, 400) : undefined });
+        await problems.note({ kind: "not_opened", bookingId: booking.id, email: booking.contact_email, provider: gateway.id, attempt: `order-${booking.id}`, reason: errorWords(error), amountPaise });
         throw new BookingProblem(502, "payment_unavailable", "Payments are unavailable right now. Please try again.");
       }
       await db.insert("payments", { booking_id: booking.id, provider: gateway.id, provider_order_id: orderId, amount_paise: amountPaise, status: "created", ...pageColumns(page) });
@@ -2014,6 +2121,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       if (check && order.status !== "paid") {
         const gateway = gatewayById(order.provider);
         const tried = gateway ? await gateway.attempts(order.provider_order_id).catch(() => []) : [];
+        await problems.noteAttempts(tried, { orderId: order.id, email: order.email, provider: order.provider, amountPaise: order.amount_paise });
         const paid = tried.find((attempt) => attempt.status === "captured" || attempt.status === "authorized");
         if (paid && (await finalizePlanOrder(order.provider, order.provider_order_id, paid.id, paid.status === "captured"))) order = await creditLinkOf(id);
       }
@@ -2057,6 +2165,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
             console.error(`${gateway.id} attempts failed before a new credits order`, error);
             throw new BookingProblem(502, "payment_unavailable", "Payments are unavailable right now. Please try again.");
           });
+          await problems.noteAttempts(tried, { orderId: order.id, email: order.email, provider: order.provider, amountPaise: order.amount_paise });
           if (tried.some((attempt) => attempt.status === "captured" || attempt.status === "authorized" || attempt.status === "created")) {
             throw new BookingProblem(409, "payment_in_progress", "A payment for these credits is already on its way. Please wait a moment.");
           }
@@ -2073,6 +2182,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
             });
           } catch (error) {
             console.error(`${gateway.id} new credits order failed`, error);
+            await problems.note({ kind: "not_opened", orderId: order.id, email: order.email, provider: gateway.id, attempt: `order-${order.id}-${now()}`, reason: errorWords(error), amountPaise: order.amount_paise });
             throw new BookingProblem(502, "payment_unavailable", "Payments are unavailable right now. Please try again.");
           }
           if (!made.page) throw new BookingProblem(502, "payment_unavailable", "Payments are unavailable right now. Please try again.");
@@ -2191,13 +2301,47 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
     finalizePlanPayment: (provider: string, orderId: string, paymentId: string, captured: boolean): Promise<boolean> => finalizePlanOrder(provider, orderId, paymentId, captured),
 
     /** The gateway's webhook says a payment for a plan order failed: mark it so, so the client can start again. */
-    failPlanOrder: async (provider: string, orderId: string): Promise<void> => {
-      await db.update(`plan_orders?provider=eq.${q(provider)}&provider_order_id=eq.${q(orderId)}&status=eq.created`, { status: "failed" });
+    failPlanOrder: async (
+      provider: string,
+      orderId: string,
+      failed: { paymentId: string; reason: string | null; code?: string | null; source?: string | null; method?: string | null } | null = null,
+    ): Promise<void> => {
+      const [order] = await db.select<PlanOrderRow>(`plan_orders?select=*&provider=eq.${q(provider)}&provider_order_id=eq.${q(orderId)}`);
+      if (!order) return;
+      if (failed) {
+        const { paymentId, ...details } = failed;
+        await problems.note({ kind: "error", orderId: order.id, email: order.email, provider, attempt: paymentId, ...details, amountPaise: order.amount_paise });
+      }
+      await db.update(`plan_orders?id=eq.${q(order.id)}&status=eq.created`, { status: "failed" });
     },
 
     recordAuthorization,
 
     recordFailure,
+
+    /**
+     * What only the browser sees (`POST /api/payments/problem`, for Insights):
+     * the payment window closed without paying and without an error
+     * (`dropped`), or never opened (`not_opened`), on a booking or a plan
+     * order that's still unpaid. Anything else is ignored. `attempt` is the
+     * browser's own id for that try, so a report sent twice counts once.
+     */
+    reportPaymentProblem: async (input: PaymentProblemRequest): Promise<void> => {
+      const reason = input.reason?.trim().slice(0, 200) || null;
+      const attempt = `web-${input.attempt}`;
+      if (input.bookingId) {
+        const booking = await bookingById(input.bookingId);
+        if (!booking || (booking.status !== "held" && booking.status !== "expired")) return;
+        const payment = await paymentOf(booking.id);
+        if (payment && payment.status !== "created" && payment.status !== "failed") return;
+        await problems.note({ kind: input.kind, bookingId: booking.id, email: booking.contact_email, provider: payment?.provider ?? null, attempt, reason, amountPaise: payment?.amount_paise ?? booking.amount_paise });
+        return;
+      }
+      if (!input.orderId) return;
+      const [order] = await db.select<PlanOrderRow>(`plan_orders?select=*&id=eq.${q(input.orderId)}`);
+      if (!order || (order.status !== "created" && order.status !== "failed")) return;
+      await problems.note({ kind: input.kind, orderId: order.id, email: order.email, provider: order.provider, attempt, reason, amountPaise: order.amount_paise });
+    },
 
     /**
      * The client's "checking your payment" screen: while a recent booking
@@ -2223,12 +2367,18 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
         } catch (error) {
           console.error(`${payment.provider} payments not readable`, error);
         }
+        // Every failed try (not just the last), each noted once, for Insights.
+        await problems.noteAttempts(attempts, { bookingId: booking.id, email: booking.contact_email, provider: payment.provider, amountPaise: payment.amount_paise });
         const through = attempts.find((attempt) => attempt.status === "authorized" || attempt.status === "captured");
         const latestFailed = attempts.filter((attempt) => attempt.status === "failed").sort((a, b) => b.createdAt - a.createdAt)[0];
         if (through) {
           await recordAuthorization(payment.provider, payment.provider_order_id, through.id, through.method, through.status === "captured", through);
         } else if (latestFailed && !attempts.some((attempt) => attempt.status === "created")) {
-          await recordFailure(payment.provider, payment.provider_order_id, latestFailed.id, latestFailed.failureReason);
+          await recordFailure(payment.provider, payment.provider_order_id, latestFailed.id, latestFailed.failureReason, {
+            code: latestFailed.failureCode ?? null,
+            source: latestFailed.failureSource ?? null,
+            method: latestFailed.method,
+          });
         }
         booking = (await bookingById(bookingId)) ?? booking;
         payment = await paymentOf(booking.id);
@@ -3180,9 +3330,12 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       const reviewsAsked = await askForReviews();
       const campaignEmails = await marketing.sendDue();
       const planNotices = await sendPlanNotices();
+      const paymentFollowups = await sendPaymentFollowups();
+      // Insights: yesterday's visitor hashes go, old days become months (docs/dashboard/SKILL.md → Insights).
+      await db.rpc("tidy_insights").catch((error: unknown) => console.error("insights not tidied", error));
       // For outside monitoring (`GET /api/health/deep`): the sweep finished. Never stops the sweep's answer.
       await db.upsert("job_heartbeats", { name: SWEEP_HEARTBEAT, ran_at: iso(now()) }).catch((error: unknown) => console.error("sweep heartbeat not written", error));
-      return { ok: true, expired, declined, completed, calendarFlags, meetLinks, reminded, reviewsAsked, campaignEmails, planNotices };
+      return { ok: true, expired, declined, completed, calendarFlags, meetLinks, reminded, reviewsAsked, campaignEmails, planNotices, paymentFollowups };
     },
   };
 };
