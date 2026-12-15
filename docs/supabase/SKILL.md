@@ -121,7 +121,7 @@ The bookings migration enables `pg_cron` and `pg_net` and schedules **`booking-s
 - **Keeping it small** (`tidy_insights()`, run by the sweep): hashes and secrets older than today go; finished days keep their top 10 pages and sources; days and payment failures older than 13 months (from the start of this month) merge into monthly rows. About 1 KB a day.
 - Tests: `supabase/tests/insights.test.ts`.
 
-`20261220090000_insights_tracking.sql` (Insights v2 tracking; replaces the visitor counter above: `visitor_salts`, `site_visitors`, `site_months`, `record_visit` and the old `site_days` are dropped):
+`20261220090000_insights_tracking.sql` (Insights v2 tracking, explained in `docs/dashboard/insights-tracking.md`; replaces the visitor counter above: `visitor_salts`, `site_visitors`, `site_months`, `record_visit` and the old `site_days` are dropped):
 - **`journey_steps()`**: the step names and bits (same as `JOURNEY_STEPS` in `src/lib/insights/journey.ts`; tested).
 - **`site_visits`** (backend only; RLS on, nothing granted): one row per visit (anonymous visitor ID, visit ID, `ref` `VL-XXXX`, start and last seen, new visitor, source, campaign, landing, language, device, city/region/country, views, steps, the first 80 events `[seconds, name, detail]`). `record_visit_events(...)` adds to it (refuses starts over a day old or in the future; the visitor must match). Kept 90 days.
 - **`site_days`**: one row per India day rolled from `site_visits` by `roll_site_day(day)` (visitors, new visitors, visits, views, steps incl. `looked`, maps of sources, landings, pages, consultations, devices, languages, cities); `closed` once the day is over. Kept 5 years. `site_totals(from, to)` adds them up for `insights_overview` / `insights_headline` / `insights_website`.
