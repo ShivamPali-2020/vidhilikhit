@@ -141,7 +141,7 @@ Every change goes through `move_booking()` (one step, recorded in `booking_event
 
 ## The dashboard and the client's list
 
-- **Refunds by an owner** (`POST /admin/bookings/:id/refund`, the booking page's **Refund** and **Cancel session**, `RefundPanel.tsx`): on any booking whose online payment was charged, any amount up to what's left after earlier refunds (pending ones count): **Full**, **Part** (₹, at least ₹1) or, when cancelling, **Nothing**; a note for the client; **Email the client** (on by default). Cancelling a session still to come also removes its calendar event and frees the time; the client's email says all, part or none comes back. Without cancelling (a finished session, goodwill), the booking stays as it is and the client gets "Your refund is on its way" (`refundIssuedEmail`). Normal speed, settled by the `refund.*` webhooks as before. Team members can't refund or cancel a confirmed session.
+- **Refunds by an owner** (`POST /admin/bookings/:id/refund`, the booking page's **Refund** and **Cancel session**, `RefundPanel.tsx`): on any booking whose online payment was charged, any amount up to what's left after earlier refunds (pending ones count): **Full**, **Part** (₹, at least ₹1) or, when cancelling, **Nothing**; a note for the client; **Email the client** (on by default). Cancelling a session still to come also removes its calendar event and frees the time; the client's email says all, part or none comes back. Without cancelling (a finished session, goodwill), the booking stays as it is and the client gets "Your refund is on its way" (`refundIssuedEmail`). Normal speed, settled by the `refund.*` webhooks as before. When the gateway refuses the refund, the cancellation still stands and the refund becomes one **to send by hand** (below; the response says `refund: "by_hand"`). Team members can't refund or cancel a confirmed session.
 - **Failed payments in the dashboard**: each failed attempt is in the booking's history with Razorpay's reason ("Payment failed · Reason: …"), and a booking still waiting for payment shows "The client's last payment failed: …" on its page. Unpaid bookings still stay out of Requests and the bookings lists (only confirmed money makes a request).
 - **Dashboard** (owners and the team, `/dashboard/`, `docs/dashboard/SKILL.md`):
   - **Requests to confirm**: soonest deadline first, each showing whether its time is already confirmed for someone else and how many other requests want it, with the client's details, Call / WhatsApp / email, and Confirm, Confirm at another time or Decline (with a note);
@@ -154,6 +154,54 @@ Every change goes through `move_booking()` (one step, recorded in `booking_event
   - shows only the person's own bookings, with the payment line (held / paid / refunded / released) and a Details link to the status page;
   - a long list scrolls inside its card (at most `min(36rem, 75vh)` tall), so it doesn't stretch the page past the column beside it;
   - "Cancel booking" first shows exactly what goes back (`cancellationTerms`, the same function the backend uses). Under 24 hours nothing goes back, so the panel leads with "Ask to move it" on WhatsApp (the policy's free reschedule, which Siddhesh does in the dashboard) and offers "Cancel without refund" second.
+
+## Refunds by hand
+
+PhonePe doesn't give every account a refund API, and any gateway can refuse a refund. So owners can send money back themselves (on the gateway's own dashboard, or by UPI, bank transfer or cash) and record it (`20261219090000_manual_refunds.sql`; sums in `src/lib/payments/refunds.ts`, shared with the dashboard).
+
+**The gateway is tried first.** Every refund the site owes (a request declined, cancelled or not confirmed in time, or paid after another session took its time; a client's cancellation; an owner's Refund or Cancel session) goes to the gateway as before (`refund()` in `booking-service.ts`). If the gateway refuses it, or fails it later by webhook, the booking goes ahead anyway. The money then becomes a refund **still to send by hand**: one `refunds` row per payment with `status = 'owed'` (`oweRefund`, `setOwed`).
+- The booking's history gets `refund_owed` (the amount and the gateway's words).
+- The owners are emailed (`ownerRefundByHandEmail`: client, amount, why, the gateway's order and payment ids) and pushed (`ownerByHandCopy`, owners only).
+- The booking stays `refund_pending`, and the client's page says "Refund on its way" (`refundingPaise` counts owed money).
+
+**What `refunds` holds now:**
+- gateway refunds (`by_hand` false: pending → processed or failed);
+- refunds sent by hand (`by_hand`, processed), with `via` (gateway / upi / bank_transfer / cash / card / other), `reference`, `refunded_on` (India date, today or earlier, from 2025), the client's `note`, and `by_user` / `by_name`;
+- refunds still to send by hand (`owed`);
+- a gateway refund stuck on its way that an owner marked done by hand (`failed` with `replaced_by_hand`; its later webhooks are ignored).
+
+Each refund is for a booking (`booking_id`; online ones also name `payment_id`) or for a plan or credit pack (`subscription_id`). The database guard `check_refund_total()` keeps owed + on its way + refunded within what was paid: the payment (online), the booking's amount (paid directly) or the plan's amount. It raises `refund_too_much`, which the backend turns into 409 `too_much`.
+
+**The sums** (`refundSums`): what's been given, what's coming, what's owed, and `canRefundPaise` = paid − given − coming. Owed money is part of `canRefundPaise`.
+- **Any refund settles what's owed first.** A gateway refund or one sent by hand shrinks the task.
+- A refund sent by hand records how much owed money it settled (`owed_paise`). Lowering or removing it puts that money back on the task (`owedAfterEdit`).
+- **Booking status:** a `refund_pending` booking becomes `refunded` once nothing is owed or on its way, or `cancelled` when nothing went back at all (Not owed). A `refunded` booking goes back to `refund_pending` if owed money reappears.
+
+**Owners only** (the team sees no money):
+- `POST /admin/bookings/:id/refunds` (`RefundByHandRequest`): any booking whose online payment was charged, or a booking paid directly. `replaces` marks a pending gateway refund as done by hand; it must be the refund's whole amount (`bad_amount`), and only while it's still pending (`not_on_its_way`).
+- `POST /admin/subscriptions/:id/refunds`: a plan or credit pack that was paid for (gifts: `not_refundable`). `cancelPlan` ends a running plan too, with a `cancelled` event "Ended with a refund."
+- `PATCH /admin/refunds/:id` (`RefundByHandEdit`) and `DELETE /admin/refunds/:id`: correct or remove a refund sent by hand. The client isn't told unless `notify` is on.
+- `POST /admin/refunds/:id/not-owed` (`NotOwedRequest`, a reason is required): a refund still to send by hand that isn't owed after all (for example, the client took another time or a credit). The client isn't told.
+- Other errors: `too_little` (under ₹1), `bad_day`, `too_much`, `not_found`.
+
+**Telling the client:** with `notify` (on by default for new refunds, off for edits), they get **Refund sent** (`refundSentEmail` / `planRefundSentEmail`: amount, day, how, reference, the note, the usual bank timing) and an app push (`refundSent`).
+
+**History:**
+- Booking events: `refund_owed`, `refund_by_hand`, `refund_by_hand_changed`, `refund_by_hand_removed`, `refund_not_owed`. Each note is one line of facts, e.g. "₹3,299 · sent 15 Dec 2026 · by UPI · ref 4123 · by Siddhesh".
+- Plan events: `refunded`, `refund_changed`, `refund_removed`.
+- Row-level security keeps these events for owners only. Team members and clients don't see them.
+
+**Webhooks:** a refund webhook we don't know (one sent from the gateway's dashboard) is linked to a refund by hand of the same amount that has no gateway id yet. Otherwise it's recorded as a new gateway refund (it settles what's owed). A failed refund webhook puts the money back on the task and tells the owners.
+
+**Past failures:** the migration turned refunds that failed silently before into tasks: charged payments whose booking was declined, expired, cancelled from a request, or left `refund_pending` with no refund, and refunds the gateway failed. Each one is noted in the booking's history.
+
+**The dashboard** (`RefundByHandPanel.tsx`, `RefundsList.tsx`; `docs/dashboard/SKILL.md`):
+- On a booking with something still to send by hand, the top shows the **To refund by hand · ₹X** card, with the gateway's order and payment ids, **Mark as refunded** and **Not owed**.
+- Otherwise the booking's actions offer **Mark as refunded** (online and paid directly).
+- The payment card's refunds list shows each refund sent by hand (day, how, reference, who, note) with **Change** and **Remove**, and a gateway refund still on its way with **Mark as done by hand**.
+- A plan's page has a **Refunds** card for owners, with the **Also cancel the plan** switch.
+- The home page lists every refund still to send by hand.
+- The client's status page adds "Refunded: ₹X" to a booking paid directly.
 
 ## Payment providers
 
@@ -235,8 +283,9 @@ When clients pay online **with PhonePe**, the website names it with its mark ("P
 ## Emails
 
 Sent by the backend through Brevo, or Resend while there's no Brevo key (`supabase/functions/_shared/emails/booking-*.ts`, en/hi/mr, in the booking's language):
-- to the client: received, confirmed (Meet link; the first-asked time when confirmed at another time), the meeting link when it's added later, new time (rescheduled), declined (or cancelled by an owner: all, part or none refunded), cancelled (what goes back, or that nothing does), a refund on its way (an owner's refund without cancelling), notes from your session (when Siddhesh shares them from the dashboard), the reminder the day before, and the review request after;
+- to the client: received, confirmed (Meet link; the first-asked time when confirmed at another time), the meeting link when it's added later, new time (rescheduled), declined (or cancelled by an owner: all, part or none refunded), cancelled (what goes back, or that nothing does), a refund on its way (an owner's refund without cancelling), refund sent (a refund sent by hand, when "Tell the client" is on; also for plans), notes from your session (when Siddhesh shares them from the dashboard), the reminder the day before, and the review request after;
 - to the team members with booking emails on (Team page; by default the owners): new request (warning when its time is already confirmed for someone else), client cancelled (in their profile's language). Their buttons open the booking in the dashboard.
+- to the owners only (whatever their booking-email switch): a refund to send by hand, when the gateway refused one (`ownerRefundByHandEmail`, with the gateway's order and payment ids).
 
 They need the backend secret `BREVO_API_KEY` (or, for testing, `RESEND_API_KEY`) and `EMAIL_FROM`. Without a key, bookings still work but no email is sent and nothing reports it, so check `npx supabase secrets list` first when an email doesn't arrive; failed sends are in the function logs (`email <key> failed (brevo): …`).
 

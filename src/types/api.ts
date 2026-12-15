@@ -5,7 +5,7 @@
  * types only, no `@/` paths; the only imports are the (also self-contained)
  * database, offer and service types, by relative path.
  */
-import type { BookingPaidBy, BookingStatus, DirectPaymentMethod, PaymentStatus } from "./database.ts";
+import type { BookingPaidBy, BookingStatus, DirectPaymentMethod, PaymentStatus, RefundVia } from "./database.ts";
 import type { OfferQuote, PublicOffer } from "./offers.ts";
 import type { BookingAsks, ComboFormItem } from "./service.ts";
 import type { PlanLine, PlanValidity, PlanWords } from "./subscription.ts";
@@ -341,11 +341,14 @@ export type PublicBooking = {
   confirmBy: string | null;
   /**
    * `failureReason`: why the last attempt failed, in the gateway's words (null
-   * when none failed). `refundingPaise`: refunds started but not finished.
+   * when none failed). `refundingPaise`: refunds started but not finished,
+   * and refunds Siddhesh still has to send by hand (the gateway refused them).
    */
   payment: { status: PaymentStatus; refundedPaise: number; refundingPaise: number; failureReason: string | null } | null;
   /** Online (through the payment gateway), paid to Siddhesh directly, or free. */
   paidBy: BookingPaidBy;
+  /** Paid directly (`paidBy` = outside): what Siddhesh has refunded by hand (0 when nothing). */
+  directRefundedPaise: number;
   /** The consultation's price before offers (`amountPaise` when none applied). */
   pricePaise: number;
   /** Our offer, as it was when booked ("Diwali offer · DIWALI"), and what it took off. */
@@ -417,6 +420,11 @@ export type OwnerActionResponse = {
    * (`not_connected`, `failed`, or no event: `pasted`).
    */
   calendar?: "added" | "moved" | "not_connected" | "failed" | "pasted" | "updated";
+  /**
+   * A refund: started at the payment gateway (`started`), or refused there
+   * and now a refund to send by hand (`by_hand`; the owners are emailed it).
+   */
+  refund?: "started" | "by_hand";
 };
 
 /**
@@ -543,6 +551,37 @@ export type RefundRequest = {
   /** Email the client. */
   notify: boolean;
 };
+
+/**
+ * Body of `POST /api/admin/bookings/:id/refunds` and
+ * `POST /api/admin/subscriptions/:id/refunds` (owners only): a refund Siddhesh
+ * sent by hand (on the gateway's own dashboard, or by UPI, bank or cash),
+ * recorded. It settles any refund still to do first. Never more than what can
+ * still go back.
+ */
+export type RefundByHandRequest = {
+  amountPaise: number;
+  /** How the money went back (`gateway`: on the gateway's own dashboard). */
+  via?: RefundVia;
+  /** The gateway's refund or transaction id, a UPI or bank reference (at most 100 characters). */
+  reference?: string;
+  /** The India date it was sent ("2026-12-15"), today or earlier. */
+  refundedOn: string;
+  /** Shown to the client in the email. */
+  note?: string;
+  /** Email the client (and tell their app). */
+  notify: boolean;
+  /** A gateway refund stuck on its way, done by hand instead (its whole amount). */
+  replaces?: string;
+  /** A plan or credit pack: end it now too (unused credits can't be booked; booked sessions stay). */
+  cancelPlan?: boolean;
+};
+
+/** Body of `PATCH /api/admin/refunds/:id` (owners only): a refund done by hand, corrected. The client is emailed only when `notify`. */
+export type RefundByHandEdit = Omit<RefundByHandRequest, "replaces" | "cancelPlan">;
+
+/** Body of `POST /api/admin/refunds/:id/not-owed` (owners only): a refund still to do that isn't owed after all, and why. */
+export type NotOwedRequest = { note: string };
 
 /**
  * Body of `POST /api/admin/clients` (owners only): a client's contact details,

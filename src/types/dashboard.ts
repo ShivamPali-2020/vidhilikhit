@@ -6,7 +6,7 @@
 import type { BirthDetails } from "./astro";
 import type { AvailabilitySettings } from "./booking";
 import type { CalendarFlag } from "./calendar";
-import type { BookingPaidBy, BookingStatus, DirectPaymentDetails, PaymentStatus, ReviewStatus } from "./database";
+import type { BookingPaidBy, BookingStatus, DirectPaymentDetails, PaymentStatus, RefundState, RefundVia, ReviewStatus } from "./database";
 import type { Locale } from "./i18n";
 import type { BookedOffer, GatewayOfferDetails } from "./offers";
 import type { BookingAsks, ComboFormItem } from "./service";
@@ -104,8 +104,9 @@ export type BookableService = {
 export type DashboardPayment = {
   status: PaymentStatus;
   refundedPaise: number;
-  /** The gateway it was made with ("razorpay", "cashfree", "phonepe"), and the payment's id there. */
+  /** The gateway it was made with ("razorpay", "cashfree", "phonepe"), and the order's and payment's ids there. */
   provider: string;
+  providerOrderId: string;
   providerPaymentId: string | null;
   method: string | null;
   /** Why the last attempt failed (the gateway's words), and when. */
@@ -123,14 +124,30 @@ export type BookingHistoryEntry = {
   createdAt: string;
 };
 
-/** A refund of a booking's payment (or a held payment the gateway released). */
+/**
+ * A refund of a booking or a plan (or a held payment the gateway released):
+ * at the gateway, sent by hand (`byHand`, with how, its reference, the day it
+ * was sent, the note and who recorded it), or still to send by hand (`owed`).
+ */
 export type DashboardRefund = {
   id: string;
   amountPaise: number;
-  status: "pending" | "processed" | "failed";
+  status: RefundState;
   reason: string;
   createdAt: string;
+  byHand: boolean;
+  via: RefundVia | null;
+  reference: string | null;
+  /** The India date it was sent ("2026-12-15"). */
+  refundedOn: string | null;
+  note: string | null;
+  byName: string | null;
+  /** A gateway refund stuck on its way that an owner marked done by hand. */
+  replacedByHand: boolean;
 };
+
+/** A refund still to send by hand (the gateway refused it), with its booking: the owners' home list. */
+export type OwedRefund = { id: string; amountPaise: number; createdAt: string; bookingId: string; contactName: string; serviceSlug: string; reference: string };
 
 /** How a request's time stands against the others. */
 export type RequestStanding = {

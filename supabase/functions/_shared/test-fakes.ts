@@ -39,6 +39,8 @@ const matches = (row: Row, params: URLSearchParams): boolean => {
     if (op === "eq" && String(field) !== value) return false;
     if (op === "neq" && String(field) === value) return false;
     if (op === "is" && value === "null" && field != null) return false;
+    if (op === "is" && value === "true" && field !== true) return false;
+    if (op === "is" && value === "false" && field !== false) return false;
     if (op === "not" && value === "is.null" && field == null) return false;
     if (op === "in") {
       const list = value.replace(/^\(|\)$/g, "").split(",").map((item) => item.replace(/^"|"$/g, ""));
@@ -212,6 +214,55 @@ export const createWorld = (now: () => number) => {
     const counts = lineCounts(subscription, String(row.subscription_line));
     if (!counts.line || !(counts.line.services as string[]).includes(String(row.service_slug))) return "plan_not_for_this";
     return counts.credits + counts.adjusted - counts.waiting - counts.used < 1 ? "plan_used_up" : null;
+  };
+
+  /**
+   * `20261219090000_manual_refunds.sql`: a refund's booking is its payment's,
+   * and what's owed, on its way and refunded never passes what was paid
+   * (`check_refund_total()`); null when it fits, else the database's refusal.
+   */
+  const refundTooMuch = (row: Row, ignoreId?: unknown): Response | null => {
+    if (row.status === "failed" || row.reason === "released") return null;
+    const counted = (other: Row) => other.id !== ignoreId && ["owed", "pending", "processed"].includes(String(other.status)) && other.reason !== "released";
+    const others = row.payment_id
+      ? tables.refunds!.filter((other) => other.payment_id === row.payment_id && counted(other))
+      : row.booking_id
+        ? tables.refunds!.filter((other) => other.booking_id === row.booking_id && !other.payment_id && counted(other))
+        : tables.refunds!.filter((other) => other.subscription_id === row.subscription_id && counted(other));
+    const paid = row.payment_id
+      ? Number(tables.payments!.find((payment) => payment.id === row.payment_id)?.amount_paise ?? 0)
+      : row.booking_id
+        ? Number(tables.bookings!.find((booking) => booking.id === row.booking_id)?.amount_paise ?? 0)
+        : Number(tables.client_subscriptions!.find((plan) => plan.id === row.subscription_id)?.amount_paise ?? 0);
+    const total = others.reduce((sum, other) => sum + Number(other.amount_paise), 0) + Number(row.amount_paise);
+    return total > paid ? json({ code: "P0001", message: "refund_too_much" }, 400) : null;
+  };
+
+  const insertRefund = (body: Row) => {
+    const payment = body.payment_id ? tables.payments!.find((row) => row.id === body.payment_id) : undefined;
+    const row: Row = {
+      id: nextId(),
+      created_at: new Date(now()).toISOString(),
+      booking_id: payment?.booking_id ?? null,
+      subscription_id: null,
+      provider_refund_id: null,
+      status: "pending",
+      reason: "",
+      by_hand: false,
+      via: null,
+      reference: null,
+      refunded_on: null,
+      note: null,
+      owed_paise: 0,
+      by_user: null,
+      by_name: null,
+      replaced_by_hand: false,
+      ...body,
+    };
+    const refused = refundTooMuch(row);
+    if (refused) return refused;
+    tables.refunds!.push(row);
+    return json([row], 201);
   };
 
   const insertBooking = (body: Row) => {
@@ -517,6 +568,7 @@ export const createWorld = (now: () => number) => {
     }
     if (method === "POST") {
       if (table === "bookings") return insertBooking(body as Row);
+      if (table === "refunds") return insertRefund(body as Row);
       const key = url.searchParams.get("on_conflict")?.split(",") ?? KEYS[table] ?? ["id"];
       const same = (a: Row, b: Row) => key.every((column) => a[column] === b[column]);
       if (prefer?.includes("merge-duplicates")) {
@@ -542,6 +594,12 @@ export const createWorld = (now: () => number) => {
       return json(created, 201);
     }
     if (method === "PATCH") {
+      if (table === "refunds") {
+        for (const row of found) {
+          const refused = "amount_paise" in (body as Row) || "status" in (body as Row) ? refundTooMuch({ ...row, ...(body as Row) }, row.id) : null;
+          if (refused) return refused;
+        }
+      }
       for (const row of found) Object.assign(row, body);
       return json(found);
     }

@@ -116,8 +116,12 @@ export type CreditLink = {
 /** One change the team made to a subscription (`subscription_events`). */
 export type SubscriptionEvent = {
   id: number;
-  /** `payment_details`: how a plan paid directly was paid changed (owners; the values aren't kept here). */
-  kind: "granted" | "adjusted" | "extended" | "cancelled" | "payment_details";
+  /**
+   * `payment_details`: how a plan paid directly was paid changed (owners; the
+   * values aren't kept here). `refunded` / `refund_changed` / `refund_removed`:
+   * a refund by hand recorded, changed or removed (owners; what changed is in the note).
+   */
+  kind: "granted" | "adjusted" | "extended" | "cancelled" | "payment_details" | "refunded" | "refund_changed" | "refund_removed";
   lineId: string | null;
   credits: number | null;
   fromEndsAt: string | null;

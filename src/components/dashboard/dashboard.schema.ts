@@ -162,6 +162,8 @@ export const dashboardSchema = z.object({
     sessions: z.object({ title: text, today: text, tomorrow: text, empty: text, all: text }),
     /** Payment links the team sent, not paid yet; "{time}" in `until`. */
     links: z.object({ title: text, text: text, until: text }),
+    /** Owners: refunds the gateway refused, to send by hand; "{date}" in `since`. */
+    owed: z.object({ title: text, text: text, since: text }),
   }),
   calendar: z.object({
     title: text,
@@ -446,7 +448,8 @@ export const dashboardSchema = z.object({
       gatewayPayment: text,
       method: text,
       refunds: text,
-      refundStatuses: z.object({ pending: text, processed: text, failed: text }),
+      /** A refund's state; `owed`: to send by hand (the gateway refused it). */
+      refundStatuses: z.object({ pending: text, processed: text, failed: text, owed: text }),
       released: text,
       releasing: text,
       /** Paid to Siddhesh directly (`outsideTeam`: as team members read it), a free session, a payment link not paid yet. */
@@ -526,6 +529,9 @@ export const dashboardSchema = z.object({
       done: text,
       doneCancel: text,
       doneCancelNone: text,
+      /** The gateway refused the refund: it's now to send by hand ("{amount}"). */
+      doneByHand: text,
+      doneCancelByHand: text,
       errors: z.object({ too_much: text, too_little: text, refund_failed: text, not_refundable: text, cannot_cancel: text }),
     }),
     history: z.object({
@@ -1940,6 +1946,80 @@ export const dashboardSchema = z.object({
     saved: text,
     error: text,
   }),
+  /**
+   * Owners: refunds sent by hand (docs/booking-payments/SKILL.md → Refunds by
+   * hand), on a booking's or a plan's page: recording one (`RefundByHandPanel`;
+   * "{amount}" where shown, `vias` by `RefundVia`), the refunds list with
+   * Change and Remove, a gateway refund stuck on its way marked done by hand,
+   * the card for a refund to send by hand (`owedCard`) and Not owed.
+   */
+  refunds: z.object({
+    button: text,
+    title: text,
+    editTitle: text,
+    doneTitle: text,
+    text: text,
+    doneText: text,
+    paid: text,
+    already: text,
+    owedNow: text,
+    howMuch: text,
+    all: text,
+    owed: text,
+    part: text,
+    amount: text,
+    amountHint: text,
+    tooMuch: text,
+    tooLittle: text,
+    via: text,
+    vias: z.object({ gateway: text, upi: text, bank_transfer: text, cash: text, card: text, other: text }),
+    reference: text,
+    referenceHint: text,
+    day: text,
+    badDay: text,
+    note: text,
+    notePlaceholder: text,
+    notify: text,
+    notifyHint: text,
+    notifyEditHint: text,
+    cancelPlan: text,
+    cancelPlanHint: text,
+    save: text,
+    saveEdit: text,
+    saving: text,
+    back: text,
+    done: text,
+    donePlanCancelled: text,
+    edited: text,
+    removed: text,
+    change: text,
+    remove: text,
+    removeAsk: text,
+    removeYes: text,
+    keep: text,
+    byHand: text,
+    /** "{name}", "{reference}", "{date}". */
+    by: text,
+    ref: text,
+    sentOn: text,
+    stuck: text,
+    markDone: text,
+    replaced: text,
+    owedCard: z.object({ title: text, text: text, since: text, order: text, payment: text, notOwed: text }),
+    notOwed: z.object({ title: text, text: text, why: text, placeholder: text, needed: text, yes: text, done: text }),
+    /** The Refunds card on a plan's page. */
+    plan: z.object({ title: text, none: text, left: text }),
+    /** The backend's refusals, by code. */
+    errors: z.object({
+      too_much: text,
+      too_little: text,
+      bad_day: text,
+      not_refundable: text,
+      not_on_its_way: text,
+      bad_amount: text,
+      not_found: text,
+    }),
+  }),
   plans: z.object({
     title: text,
     text: text,
@@ -2284,6 +2364,10 @@ export const dashboardSchema = z.object({
       cancelled: text,
       /** How a plan paid directly was paid changed (the values aren't in the history). */
       paymentDetails: text,
+      /** Owners: a refund by hand recorded, corrected or removed (its line is the step's note). */
+      refunded: text,
+      refundChanged: text,
+      refundRemoved: text,
       someone: text,
     }),
     bookings: z.object({

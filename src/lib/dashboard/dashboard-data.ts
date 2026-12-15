@@ -2,7 +2,7 @@ import { answerRows, questionsOf, snapshotOf } from "@/lib/combos/combo";
 import { birthFromJson } from "@/lib/account/birth-json";
 import { bookedOfferFrom, gatewayOfferFrom } from "@/lib/offers/details";
 import { getSupabase } from "@/lib/supabase/client";
-import type { AccountRole, BookingHistoryEntry, CalendarFlag, DashboardBooking, DashboardPayment, DashboardRefund, Json, ListPage } from "@/types";
+import type { AccountRole, BookingHistoryEntry, CalendarFlag, DashboardBooking, DashboardPayment, DashboardRefund, Json, ListPage, OwedRefund } from "@/types";
 import { PAGE_SIZE, totalOf } from "./paging";
 
 /**
@@ -103,7 +103,7 @@ const loadMoney = async (bookingIds: string[]): Promise<Money> => {
   const [payments, amounts] = await Promise.all([
     supabase
       .from("payments")
-      .select("booking_id, status, refunded_paise, provider, provider_payment_id, method, failure_reason, failed_at")
+      .select("booking_id, status, refunded_paise, provider, provider_order_id, provider_payment_id, method, failure_reason, failed_at")
       .in("booking_id", bookingIds),
     supabase.rpc("booking_amounts", { p_ids: bookingIds }),
   ]);
@@ -117,6 +117,7 @@ const loadMoney = async (bookingIds: string[]): Promise<Money> => {
           status: row.status,
           refundedPaise: row.refunded_paise,
           provider: row.provider,
+          providerOrderId: row.provider_order_id,
           providerPaymentId: row.provider_payment_id,
           method: row.method,
           failureReason: row.failure_reason,
@@ -261,6 +262,56 @@ export const loadOfferBookings = async (offerId: string, offset = 0, limit = PAG
   return { rows: await withPayments(data ?? []), total: count ?? 0 };
 };
 
+/**
+ * The refunds of a booking or a plan, oldest first (owners; none for team
+ * members): at the gateway, sent by hand, and still to send by hand.
+ */
+export const loadRefunds = async (column: "booking_id" | "subscription_id", id: string): Promise<DashboardRefund[]> => {
+  const supabase = await getSupabase();
+  const { data, error } = await supabase
+    .from("refunds")
+    .select("id, amount_paise, status, reason, created_at, by_hand, via, reference, refunded_on, note, by_name, replaced_by_hand")
+    .eq(column, id)
+    .order("created_at", { ascending: true });
+  if (error) throw error;
+  return (data ?? []).map((row) => ({
+    id: row.id,
+    amountPaise: row.amount_paise,
+    status: row.status,
+    reason: row.reason,
+    createdAt: row.created_at,
+    byHand: row.by_hand,
+    via: row.via,
+    reference: row.reference,
+    refundedOn: row.refunded_on,
+    note: row.note,
+    byName: row.by_name,
+    replacedByHand: row.replaced_by_hand,
+  }));
+};
+
+/**
+ * Owners: refunds the gateway refused, still to send by hand, oldest first,
+ * with their bookings (docs/booking-payments/SKILL.md → Refunds by hand).
+ * Team members get none (row-level security).
+ */
+export const loadOwedRefunds = async (): Promise<OwedRefund[]> => {
+  const supabase = await getSupabase();
+  const owed = await supabase.from("refunds").select("id, amount_paise, created_at, booking_id").eq("status", "owed").order("created_at", { ascending: true }).limit(100);
+  if (owed.error) throw owed.error;
+  const rows = (owed.data ?? []).filter((row): row is typeof row & { booking_id: string } => Boolean(row.booking_id));
+  if (rows.length === 0) return [];
+  const bookings = await supabase.from("bookings").select("id, contact_name, service_slug, reference").in("id", rows.map((row) => row.booking_id));
+  if (bookings.error) throw bookings.error;
+  const byId = new Map((bookings.data ?? []).map((row) => [row.id, row]));
+  return rows.flatMap((row) => {
+    const booking = byId.get(row.booking_id);
+    return booking
+      ? [{ id: row.id, amountPaise: row.amount_paise, createdAt: row.created_at, bookingId: row.booking_id, contactName: booking.contact_name, serviceSlug: booking.service_slug, reference: booking.reference }]
+      : [];
+  });
+};
+
 /** One booking with its history and refunds, plus the confirmed sessions it could clash with; null when it doesn't exist. */
 export const loadBooking = async (
   id: string,
@@ -297,19 +348,8 @@ export const loadBooking = async (
   ]);
   for (const result of [history, nearby]) if (result.error) throw result.error;
 
-  // Owners only: a team member reads no payment, so no refunds either.
-  let refunds: DashboardRefund[] = [];
-  const paymentRow = await supabase.from("payments").select("id").eq("booking_id", id).maybeSingle();
-  if (paymentRow.error) throw paymentRow.error;
-  if (paymentRow.data) {
-    const result = await supabase
-      .from("refunds")
-      .select("id, amount_paise, status, reason, created_at")
-      .eq("payment_id", paymentRow.data.id)
-      .order("created_at", { ascending: true });
-    if (result.error) throw result.error;
-    refunds = (result.data ?? []).map((row) => ({ id: row.id, amountPaise: row.amount_paise, status: row.status, reason: row.reason, createdAt: row.created_at }));
-  }
+  // Owners only: a team member reads no refunds (row-level security).
+  const refunds = await loadRefunds("booking_id", id);
 
   const around = (nearby.data ?? []).map((row) => bookingFrom(row, NO_MONEY));
   return {

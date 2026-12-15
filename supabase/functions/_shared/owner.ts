@@ -3,6 +3,7 @@ import { z } from "zod";
 import { meetingLink } from "../../../src/lib/booking-rules/meet.ts";
 import { attachmentName, attachmentProblem } from "../../../src/lib/notes/attachments.ts";
 import { DIRECT_PAYMENT_METHODS, REFERENCE_MAX } from "../../../src/lib/payments/direct.ts";
+import { REFUND_VIAS } from "../../../src/lib/payments/refunds.ts";
 import type {
   AddClientRequest,
   AddClientResponse,
@@ -20,8 +21,11 @@ import type {
   DirectPaymentRequest,
   GoogleConnectResponse,
   GoogleStatusResponse,
+  NotOwedRequest,
   OwnerActionResponse,
   OwnerTimesResponse,
+  RefundByHandEdit,
+  RefundByHandRequest,
   RefundRequest,
   RescheduleRequest,
   SendCampaignRequest,
@@ -68,6 +72,18 @@ const refundBody = z.object({
   note: z.string().max(400).optional(),
   notify: z.boolean(),
 }) satisfies z.ZodType<RefundRequest>;
+/** A refund sent by hand, as recorded (`RefundByHandRequest`); the day and the amount are checked again by the backend. */
+const byHandFields = {
+  amountPaise: z.number().int().min(100).max(10_000_000),
+  via: z.enum(REFUND_VIAS).optional(),
+  reference: z.string().max(REFERENCE_MAX * 2).optional(),
+  refundedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  note: z.string().max(400).optional(),
+  notify: z.boolean(),
+};
+const byHandBody = z.object({ ...byHandFields, replaces: z.string().regex(UUID).optional(), cancelPlan: z.boolean().optional() }) satisfies z.ZodType<RefundByHandRequest>;
+const byHandEditBody = z.object(byHandFields) satisfies z.ZodType<RefundByHandEdit>;
+const notOwedBody = z.object({ note: z.string().trim().min(1).max(300) }) satisfies z.ZodType<NotOwedRequest>;
 const clientBody = z.object({
   email: z.email().max(254),
   name: z.string().trim().min(1).max(80),
@@ -180,7 +196,10 @@ const allowedReturn = (env: BackendEnv, returnTo: string): string | null => {
  * - `POST /admin/bookings/:id/reschedule` (`{ startsAt, endsAt? }`: move a confirmed session to any time, or change its length)
  * - `GET /admin/bookings/:id/times`: open times the booking can move to
  * - `POST /admin/bookings/:id/decline` (a confirmed session: owners only)
- * - `POST /admin/bookings/:id/refund` (owners only; `RefundRequest`)
+ * - `POST /admin/bookings/:id/refund` (owners only; `RefundRequest`): a refund at the gateway (owed by hand when it won't take it)
+ * - `POST /admin/bookings/:id/refunds`, `POST /admin/subscriptions/:id/refunds` (owners only; `RefundByHandRequest`): a refund sent by hand, recorded
+ * - `PATCH`/`DELETE /admin/refunds/:id` (owners only; `RefundByHandEdit`): a refund sent by hand corrected or removed
+ * - `POST /admin/refunds/:id/not-owed` (owners only; `NotOwedRequest`): a refund still to send by hand that isn't owed after all
  * - `POST /admin/clients` (owners only; `UpdateClientRequest`): a client's contact details on all their bookings and their record
  * - `POST /admin/clients/new` (`AddClientRequest`): a client added by hand (`already_client` when the email is one), welcomed by email when asked
  * - `POST /admin/bookings/:id/meet` (optionally `{ url }`): a meeting link for a confirmed session without one
@@ -308,8 +327,57 @@ export const ownerRoutes = (env: BackendEnv, fetcher: Fetch, service: BookingSer
     if (!UUID.test(id)) return c.json(failure("not_found", "No such booking."), 404);
     const body = refundBody.safeParse(await c.req.json().catch(() => null));
     if (!body.success) return c.json(failure("bad_request", "Check the refund amount."), 400);
-    const booking = await service.refundByOwner(id, body.data);
-    return c.json({ ok: true, booking } satisfies OwnerActionResponse);
+    const { booking, refund } = await service.refundByOwner(id, body.data);
+    return c.json({ ok: true, booking, ...(refund ? { refund } : {}) } satisfies OwnerActionResponse);
+  });
+
+  // A refund sent by hand (on the gateway's own dashboard, or by UPI, bank or cash), recorded: owners (it's money).
+  app.post("/bookings/:id/refunds", async (c) => {
+    if (!c.get("owner")) return c.json(ownersOnly(), 403);
+    const id = c.req.param("id");
+    if (!UUID.test(id)) return c.json(failure("not_found", "No such booking."), 404);
+    const body = byHandBody.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json(failure("bad_request", "Check the amount, the day and the reference."), 400);
+    return c.json({ ok: true, booking: await service.refundByHand(id, body.data, c.get("userId")) } satisfies BookingResponse);
+  });
+
+  app.post("/subscriptions/:id/refunds", async (c) => {
+    if (!c.get("owner")) return c.json(ownersOnly(), 403);
+    const id = c.req.param("id");
+    if (!UUID.test(id)) return c.json(failure("not_found", "No such plan."), 404);
+    const body = byHandBody.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json(failure("bad_request", "Check the amount, the day and the reference."), 400);
+    await service.refundPlanByHand(id, body.data, c.get("userId"));
+    return c.json({ ok: true });
+  });
+
+  app.patch("/refunds/:id", async (c) => {
+    if (!c.get("owner")) return c.json(ownersOnly(), 403);
+    const id = c.req.param("id");
+    if (!UUID.test(id)) return c.json(failure("not_found", "No such refund."), 404);
+    const body = byHandEditBody.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json(failure("bad_request", "Check the amount, the day and the reference."), 400);
+    await service.editRefundByHand(id, body.data, c.get("userId"));
+    return c.json({ ok: true });
+  });
+
+  app.delete("/refunds/:id", async (c) => {
+    if (!c.get("owner")) return c.json(ownersOnly(), 403);
+    const id = c.req.param("id");
+    if (!UUID.test(id)) return c.json(failure("not_found", "No such refund."), 404);
+    await service.removeRefundByHand(id, c.get("userId"));
+    return c.json({ ok: true });
+  });
+
+  // A refund still to send by hand that isn't owed after all (the client took another time or a credit instead).
+  app.post("/refunds/:id/not-owed", async (c) => {
+    if (!c.get("owner")) return c.json(ownersOnly(), 403);
+    const id = c.req.param("id");
+    if (!UUID.test(id)) return c.json(failure("not_found", "No such refund."), 404);
+    const body = notOwedBody.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json(failure("bad_request", "Say why it isn't owed."), 400);
+    await service.notOwed(id, body.data, c.get("userId"));
+    return c.json({ ok: true });
   });
 
   app.post("/clients", async (c) => {

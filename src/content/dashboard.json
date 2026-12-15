@@ -159,6 +159,11 @@
       "title": "Waiting for payment",
       "text": "Payment links you sent. The session confirms itself when they pay.",
       "until": "Pay by {time}"
+    },
+    "owed": {
+      "title": "To refund by hand",
+      "text": "The payment gateway couldn't send these refunds. Send each one yourself, then mark it as refunded on its booking.",
+      "since": "Since {date}"
     }
   },
   "calendar": {
@@ -505,7 +510,8 @@
       "refundStatuses": {
         "pending": "Pending",
         "processed": "Done",
-        "failed": "Failed"
+        "failed": "Failed",
+        "owed": "To refund by hand"
       },
       "released": "Returned to the client (not confirmed)",
       "releasing": "Going back to the client (not confirmed)",
@@ -585,6 +591,8 @@
       "done": "Refund of {amount} started. It shows as done once the payment gateway finishes it.",
       "doneCancel": "Session cancelled. {amount} is on its way back to the client.",
       "doneCancelNone": "Session cancelled without a refund.",
+      "doneByHand": "The payment gateway couldn't send the refund. Send {amount} to the client yourself, then mark it as refunded (at the top of this page).",
+      "doneCancelByHand": "Session cancelled. The payment gateway couldn't send the refund: send {amount} to the client yourself, then mark it as refunded (at the top of this page).",
       "errors": {
         "too_much": "That's more than what's left to refund. Reload the page and try again.",
         "too_little": "Refund at least ₹1.",
@@ -631,7 +639,12 @@
         "gateway_cashback": "Paid with a cashback offer at the payment gateway: {offer}",
         "calendar_moved": "Moved in Google Calendar to {from}; the session wasn't changed",
         "calendar_removed": "Deleted from Google Calendar; the session wasn't changed",
-        "meet_changed": "Meeting link changed"
+        "meet_changed": "Meeting link changed",
+        "refund_owed": "Refund to send by hand",
+        "refund_by_hand": "Refunded by hand",
+        "refund_by_hand_changed": "Refund sent by hand changed",
+        "refund_by_hand_removed": "Refund sent by hand removed",
+        "refund_not_owed": "Refund marked as not owed"
       },
       "unnamedOffer": "no name given",
       "other": "Status changed",
@@ -2590,6 +2603,96 @@
     "error": "Couldn't save them. Please try again.",
     "referenceShown": "Reference"
   },
+  "refunds": {
+    "button": "Mark as refunded",
+    "title": "Mark a refund as sent",
+    "editTitle": "Change this refund",
+    "doneTitle": "Mark it as done by hand",
+    "text": "For money you sent back yourself: on the payment gateway's dashboard, or by UPI, bank transfer or cash. Nothing is sent from here.",
+    "doneText": "The payment gateway hasn't finished this refund. If you sent it yourself, record it here; what the gateway says about it later is ignored.",
+    "paid": "Paid {amount}",
+    "already": "{amount} refunded already",
+    "owedNow": "{amount} to send by hand",
+    "howMuch": "How much went back",
+    "all": "All that's left · {amount}",
+    "owed": "What's owed · {amount}",
+    "part": "Another amount",
+    "amount": "Amount (₹)",
+    "amountHint": "Between ₹1 and {amount}.",
+    "tooMuch": "That's more than the {amount} that can go back.",
+    "tooLittle": "Enter at least ₹1.",
+    "via": "How it went back",
+    "vias": {
+      "gateway": "Gateway dashboard",
+      "upi": "UPI",
+      "bank_transfer": "Bank transfer",
+      "cash": "Cash",
+      "card": "Card",
+      "other": "Other"
+    },
+    "reference": "Reference (optional)",
+    "referenceHint": "The refund ID or UTR number, to find it later.",
+    "day": "Sent on",
+    "badDay": "Pick today or an earlier day.",
+    "note": "Note for the client (optional)",
+    "notePlaceholder": "For example: Sorry for the trouble; I've sent the full amount back by UPI.",
+    "notify": "Tell the client",
+    "notifyHint": "They get an email and an app notification with the amount, the day and how it went back.",
+    "notifyEditHint": "Off: the change is only recorded here. On: they get an email with the corrected details.",
+    "cancelPlan": "Also cancel the plan",
+    "cancelPlanHint": "No more bookings can use it; sessions already made stay.",
+    "save": "Mark {amount} as refunded",
+    "saveEdit": "Save changes",
+    "saving": "Saving…",
+    "back": "Back",
+    "done": "Refund of {amount} recorded.",
+    "donePlanCancelled": "Refund of {amount} recorded and the plan cancelled.",
+    "edited": "Refund changed.",
+    "removed": "Refund removed. What it covered is back to be refunded.",
+    "change": "Change",
+    "remove": "Remove",
+    "removeAsk": "Remove this refund? Only for one recorded by mistake: what it covered goes back to be refunded. The client isn't told.",
+    "removeYes": "Remove it",
+    "keep": "Keep it",
+    "byHand": "By hand",
+    "by": "by {name}",
+    "ref": "ref {reference}",
+    "sentOn": "sent {date}",
+    "stuck": "Still on its way. Sent it yourself instead?",
+    "markDone": "Mark as done by hand",
+    "replaced": "Given up at the gateway; done by hand",
+    "owedCard": {
+      "title": "To refund by hand · {amount}",
+      "text": "The payment gateway couldn't send this refund. Send it to the client yourself (on the gateway's dashboard, or by UPI or bank transfer), then mark it as refunded.",
+      "since": "Waiting since {date}",
+      "order": "Gateway order",
+      "payment": "Gateway payment",
+      "notOwed": "Not owed"
+    },
+    "notOwed": {
+      "title": "Not owed after all?",
+      "text": "For when the client took another time or a credit instead. Nothing is sent and the client isn't told.",
+      "why": "Why",
+      "placeholder": "For example: Moved to another session instead.",
+      "needed": "Write why first.",
+      "yes": "It isn't owed",
+      "done": "Marked as not owed."
+    },
+    "plan": {
+      "title": "Refunds",
+      "none": "No refunds yet.",
+      "left": "{amount} can still go back."
+    },
+    "errors": {
+      "too_much": "That's more than can go back now. Reload the page and try again.",
+      "too_little": "Refund at least ₹1.",
+      "bad_day": "Pick today or an earlier day.",
+      "not_refundable": "Nothing was paid for this, so there's nothing to refund.",
+      "not_on_its_way": "That refund isn't on its way any more. Reload the page.",
+      "bad_amount": "A refund on its way is marked done for its whole amount.",
+      "not_found": "That refund changed. Reload the page."
+    }
+  },
   "plans": {
     "title": "Plans",
     "text": "Credits for consultations, for a set time: clients book with them without paying each time. Give one to a client, or (soon) let them buy it online.",
@@ -2939,6 +3042,9 @@
       "extended": "Last day {from} → {to} · {by}",
       "cancelled": "Cancelled · {by}",
       "paymentDetails": "How it was paid changed · {by}",
+      "refunded": "Refunded by hand · {by}",
+      "refundChanged": "Refund changed · {by}",
+      "refundRemoved": "Refund removed · {by}",
       "someone": "the team"
     },
     "bookings": {

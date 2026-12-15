@@ -31,8 +31,11 @@ import type {
   PlanOrderStatusResponse,
   PublicBooking,
   PublicPlan,
+  NotOwedRequest,
   QuoteRequest,
   QuoteResponse,
+  RefundByHandEdit,
+  RefundByHandRequest,
   RefundRequest,
   SentFile,
   SweepResponse,
@@ -41,8 +44,9 @@ import type {
 import type { BookingRules } from "../../../src/types/booking.ts";
 import type { CalendarFlag, CalendarFlagAction, CalendarGoogleResponse, CalendarSettings, CalendarSettingsRequest, GoogleBlock } from "../../../src/types/calendar.ts";
 import type { BookedOffer, GatewayOfferDetails } from "../../../src/types/offers.ts";
-import type { BookingPaidBy, BookingStatus, DirectPaymentMethod, PaymentStatus, SentFileRow } from "../../../src/types/database.ts";
+import type { BookingPaidBy, BookingStatus, DirectPaymentMethod, PaymentStatus, RefundState, RefundVia, SentFileRow } from "../../../src/types/database.ts";
 import { cleanReference } from "../../../src/lib/payments/direct.ts";
+import { cleanRefundDay, maxEditPaise, owedAfterEdit, owedAfterRefusal, owedPartOf, REFUND_MIN_PAISE, refundSums, type RefundSums } from "../../../src/lib/payments/refunds.ts";
 import type { ComboFormItem, ServiceConfig } from "../../../src/types/service.ts";
 import { checkAnswers, questionsOf, snapshotOf, type ComboSnapshot } from "../../../src/lib/combos/combo.ts";
 import { creditWindowEnd, lineBalance, pickCredit, type CreditSource } from "../../../src/lib/subscriptions/credits.ts";
@@ -64,8 +68,13 @@ import {
   ownerCancelledEmail,
   ownerCreditsPaidEmail,
   ownerPaymentTroubleEmail,
+  ownerRefundByHandEmail,
   paymentTroubleEmail,
+  planRefundSentEmail,
+  refundSentEmail,
+  type OwedReason,
   type PaymentTrouble,
+  type SentRefund,
   ownerDetailsChangedEmail,
   ownerPaidEmail,
   paymentLinkEmail,
@@ -74,6 +83,7 @@ import {
   sessionNotesEmail,
   sessionReminderEmail,
   ownerNewBookingEmail,
+  formatAmount,
   serviceName,
   subscriptionEmail,
   subscriptionNoticeEmail,
@@ -87,7 +97,7 @@ import type { BackendEnv } from "./env.ts";
 import { blockOf, createGoogle, kindOf, SyncReset, type CalendarChanges, type GoogleEvent } from "./google.ts";
 import { UUID, type Fetch } from "./http.ts";
 import { createPaymentProvider, isProviderId, PaymentError, PROVIDER_IDS, providerById, type Charged, type CheckoutPage, type PaymentProvider, type ProviderRefund } from "./payments/index.ts";
-import { staffTroubleCopy, type ClientPushKind, type StaffPushKind } from "./push/push-copy.ts";
+import { clientPushCopy, ownerByHandCopy, staffTroubleCopy, type ClientPushKind, type StaffPushKind } from "./push/push-copy.ts";
 import { createMarketing } from "./marketing/marketing.ts";
 import { createOffers } from "./offers/offers.ts";
 import { createPush } from "./push/push.ts";
@@ -188,6 +198,73 @@ export type PaymentRow = {
   /** The gateway's payment page and when its order stops taking payments, for a gateway that gives the page only once (PhonePe). */
   checkout_url?: string | null;
   checkout_expires_at?: string | null;
+};
+
+/** A `refunds` row (docs/booking-payments/SKILL.md → Refunds by hand). */
+type RefundRow = {
+  id: string;
+  payment_id: string | null;
+  booking_id: string | null;
+  subscription_id: string | null;
+  provider_refund_id: string | null;
+  amount_paise: number;
+  status: RefundState;
+  reason: string;
+  by_hand: boolean;
+  via: RefundVia | null;
+  reference: string | null;
+  refunded_on: string | null;
+  note: string | null;
+  owed_paise: number;
+  replaced_by_hand: boolean;
+  created_at: string;
+};
+
+/** A plan or credit pack, as its refunds need it. */
+type RefundedPlanRow = { id: string; email: string; contact_name: string; locale: string; snapshot: unknown; status: string; paid_by: string; amount_paise: number };
+
+/** Each gateway's own name (a brand, the same in every language). */
+const GATEWAY_NAMES: Record<string, string> = { razorpay: "Razorpay", cashfree: "Cashfree", phonepe: "PhonePe" };
+const gatewayLabel = (id: string) => GATEWAY_NAMES[id] ?? id;
+
+/** Why a refund was owed, as the owners' email words it (anything else: "Refund owed"). */
+const OWED_REASONS: readonly OwedReason[] = ["declined", "client_cancelled", "owner_cancelled", "owner_refund", "time_taken"];
+const owedReason = (reason: string): OwedReason => (OWED_REASONS as readonly string[]).includes(reason) ? (reason as OwedReason) : "other";
+
+/** How money refunded by hand went back, in a booking's history (English, like the dashboard). */
+const VIA_WORDS: Record<RefundVia, string> = { gateway: "on the gateway", upi: "by UPI", bank_transfer: "by bank transfer", cash: "in cash", card: "to their card", other: "another way" };
+
+/** "15 Dec 2026": an India date in a booking's history. */
+const historyDay = (day: string) => new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`));
+
+/** A refund by hand in one line for the history: "₹5,000 · sent 15 Dec 2026 · by UPI · ref 4123 · by Siddhesh". */
+const refundLine = (refund: { amountPaise: number; day: string; via: RefundVia | null; reference: string | null }, byName: string | null): string =>
+  [
+    formatAmount(refund.amountPaise, "en"),
+    `sent ${historyDay(refund.day)}`,
+    refund.via ? VIA_WORDS[refund.via] : null,
+    refund.reference ? `ref ${refund.reference}` : null,
+    byName ? `by ${byName}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ")
+    .slice(0, 500);
+
+/** What changed on a refund by hand, for the history: "₹5,000 → ₹4,000 · ref A → B · by Siddhesh" (the note changing says so, without it). */
+const refundChanges = (
+  before: { amountPaise: number; day: string; via: RefundVia | null; reference: string | null; note: string | null },
+  after: { amountPaise: number; day: string; via: RefundVia | null; reference: string | null; note: string | null },
+  byName: string | null,
+): string => {
+  const parts: string[] = [];
+  if (before.amountPaise !== after.amountPaise) parts.push(`${formatAmount(before.amountPaise, "en")} → ${formatAmount(after.amountPaise, "en")}`);
+  else parts.push(formatAmount(after.amountPaise, "en"));
+  if (before.day !== after.day) parts.push(`sent ${historyDay(before.day)} → ${historyDay(after.day)}`);
+  if (before.via !== after.via) parts.push(`${before.via ? VIA_WORDS[before.via] : "—"} → ${after.via ? VIA_WORDS[after.via] : "—"}`);
+  if (before.reference !== after.reference) parts.push(`ref ${before.reference ?? "—"} → ${after.reference ?? "—"}`);
+  if (before.note !== after.note) parts.push("note changed");
+  if (byName) parts.push(`by ${byName}`);
+  return parts.join(" · ").slice(0, 500);
 };
 
 /** A gateway's own offer on a payment: what it took off (0 for a cashback offer), its name, and all the gateway said about it. */
@@ -383,12 +460,13 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
   const bookingById = async (id: string) => (await db.select<BookingRow>(`bookings?select=*&id=eq.${q(id)}`))[0] ?? null;
   const paymentOf = async (bookingId: string) => (await db.select<PaymentRow>(`payments?select=*&booking_id=eq.${q(bookingId)}`))[0] ?? null;
 
-  /** A booking's payment as the client sees it: with what's being refunded and isn't back yet. */
+  /** A booking's payment as the client sees it: with what's being refunded and isn't back yet (refunds to send by hand too). */
   const shownPaymentOf = async (bookingId: string): Promise<ShownPayment | null> => {
     const payment = await paymentOf(bookingId);
     if (!payment) return null;
-    const pending = await db.select<{ amount_paise: number }>(`refunds?select=amount_paise&payment_id=eq.${q(payment.id)}&status=eq.pending`);
-    return { ...payment, refunding_paise: pending.reduce((sum, row) => sum + row.amount_paise, 0) };
+    // Started at the gateway, or still to send by hand: on its way, as the client sees it.
+    const coming = await db.select<{ amount_paise: number }>(`refunds?select=amount_paise&payment_id=eq.${q(payment.id)}&status=in.(pending,owed)`);
+    return { ...payment, refunding_paise: coming.reduce((sum, row) => sum + row.amount_paise, 0) };
   };
 
   /** The booking's page, where a gateway that had to leave the site sends the client back. */
@@ -535,13 +613,13 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
    * Who gets the team's booking emails (`admin_emails.notify`; by default the
    * owners), each with the language of their profile.
    */
-  const owners = async (): Promise<{ email: string; locale: BookingLocale }[]> => {
+  const owners = async (): Promise<{ email: string; owner: boolean; locale: BookingLocale }[]> => {
     const team = await db.select<{ email: string; is_owner: boolean; notify?: boolean | null }>("admin_emails?select=email,is_owner,notify");
     const rows = team.filter((row) => row.notify ?? row.is_owner);
     if (rows.length === 0) return [];
     const list = rows.map((row) => `"${row.email}"`).join(",");
     const profiles = await db.select<{ email: string; locale: string }>(`profiles?select=email,locale&email=in.(${q(list)})`);
-    return rows.map((row) => ({ email: row.email, locale: bookingLocale(profiles.find((profile) => profile.email === row.email)?.locale) }));
+    return rows.map((row) => ({ email: row.email, owner: row.is_owner, locale: bookingLocale(profiles.find((profile) => profile.email === row.email)?.locale) }));
   };
 
   const emailOwners = async (make: (locale: BookingLocale) => RenderedEmail, key: string) => {
@@ -722,7 +800,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
   const payable = (booking: BookingRow): boolean =>
     booking.status === "held" && booking.made_by !== null && booking.hold_expires_at !== null && Date.parse(booking.hold_expires_at) > now();
 
-  const toPublic = (booking: BookingRow, payment: ShownPayment | PaymentRow | null): PublicBooking => ({
+  const toPublic = (booking: BookingRow, payment: ShownPayment | PaymentRow | null, directRefundedPaise = 0): PublicBooking => ({
     id: booking.id,
     reference: booking.reference,
     serviceSlug: booking.service_slug,
@@ -742,6 +820,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
         }
       : null,
     paidBy: booking.paid_by,
+    directRefundedPaise,
     payLink: payable(booking),
     consultations: snapshotOf(booking.combo)?.consultations ?? null,
     plan: booking.paid_by === "subscription" ? (booking.plan_label ?? null) : null,
@@ -753,10 +832,104 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
   const publicById = async (id: string): Promise<PublicBooking> => {
     const booking = await bookingById(id);
     if (!booking) throw new BookingProblem(404, "not_found", "No such booking.");
-    return toPublic(booking, await shownPaymentOf(id));
+    // Paid directly: what Siddhesh has refunded by hand.
+    const direct = booking.paid_by === "outside" ? await db.select<{ amount_paise: number }>(`refunds?select=amount_paise&booking_id=eq.${q(id)}&payment_id=is.null&status=eq.processed`) : [];
+    return toPublic(booking, await shownPaymentOf(id), direct.reduce((sum, row) => sum + row.amount_paise, 0));
   };
 
-  /** Records a refund (new or updated); once processed, updates the payment's total and settles the booking. */
+  const refundsOf = (filter: string) => db.select<RefundRow>(`refunds?select=*&${filter}&order=created_at.asc`);
+  const countsOf = (rows: RefundRow[]) => rows.map((row) => ({ amountPaise: row.amount_paise, status: row.status, reason: row.reason }));
+
+  /** An online payment's refunds, their sums, and the refund still to send by hand (one at most). */
+  const paymentRefunds = async (payment: PaymentRow) => {
+    const rows = await refundsOf(`payment_id=eq.${q(payment.id)}`);
+    return { rows, sums: refundSums(payment.amount_paise, countsOf(rows)), owed: rows.find((row) => row.status === "owed") ?? null };
+  };
+
+  /** The refund still to send by hand set to `amountPaise`: made when there's none, gone at 0. */
+  const setOwed = async (payment: PaymentRow, owed: RefundRow | null, amountPaise: number, reason: string) => {
+    if (owed && amountPaise <= 0) await db.remove(`refunds?id=eq.${q(owed.id)}`);
+    else if (owed && owed.amount_paise !== amountPaise) await db.update(`refunds?id=eq.${q(owed.id)}`, { amount_paise: amountPaise });
+    else if (!owed && amountPaise > 0) {
+      await db.insert("refunds", { payment_id: payment.id, booking_id: payment.booking_id, amount_paise: amountPaise, status: "owed", reason: reason.slice(0, 200), by_hand: true });
+    }
+  };
+
+  /** A charged payment's refunded total and state, from its refunds done (after a refund by hand changed). */
+  const syncPayment = async (payment: PaymentRow) => {
+    const { sums } = await paymentRefunds(payment);
+    const total = Math.min(payment.amount_paise, sums.givenPaise);
+    await db.update(`payments?id=eq.${q(payment.id)}`, { refunded_paise: total, status: total >= payment.amount_paise ? "refunded" : "captured" });
+  };
+
+  /**
+   * A booking waiting for its refund (`refund_pending`) moves on once nothing
+   * is owed or on its way: refunded, or cancelled when nothing went back (the
+   * refund wasn't owed after all). One refunded waits again when money is
+   * owed again (a refund by hand removed or lowered). Returns whether it moved
+   * (the move is the history's line then).
+   */
+  const settleBooking = async (booking: { id: string; status: BookingStatus }, sums: RefundSums, kind: string, note?: string): Promise<boolean> => {
+    if (booking.status === "refund_pending" && sums.owedPaise === 0 && sums.comingPaise === 0) {
+      return Boolean(await move(booking, ["refund_pending"], sums.givenPaise > 0 ? "refunded" : "cancelled", kind, { note }));
+    }
+    if (booking.status === "refunded" && sums.owedPaise > 0) return Boolean(await move(booking, ["refunded"], "refund_pending", kind, { note }));
+    return false;
+  };
+
+  /** Owners only (it's money), on each owner's email and devices. Never throws. */
+  const tellOwners = async (make: (locale: BookingLocale) => RenderedEmail, key: string, message: { title: string; body: string; url: string; tag: string }) => {
+    try {
+      for (const owner of (await owners()).filter((row) => row.owner)) await send(owner.email, make(owner.locale), `${key}-${owner.email}`);
+    } catch (error) {
+      console.error(`owners email ${key} failed`, error);
+    }
+    await push.toOwnersMessage(message);
+  };
+
+  /**
+   * The gateway didn't take a refund the site owes (PhonePe gives no refunds
+   * to some accounts; a refund can also fail later): it becomes a refund to
+   * send by hand, settled when an owner marks it refunded. What was owed
+   * already is part of it. Noted in the booking's history; the owners are
+   * emailed (with the gateway's order and payment ids) and told on their
+   * devices. Never throws: the booking goes ahead either way.
+   */
+  const oweRefund = async (booking: BookingRow, payment: PaymentRow, amountPaise: number, reason: string, error: unknown) => {
+    const said = error instanceof Error ? error.message.slice(0, 200) : null;
+    try {
+      const { sums, owed } = await paymentRefunds(payment);
+      const owing = owedAfterRefusal(sums, amountPaise);
+      if (owing <= 0) return;
+      await setOwed(payment, owed, owing, owed?.reason || reason);
+      await noteOn(booking.id, "refund_owed", [formatAmount(owing, "en"), said].filter(Boolean).join(" · ").slice(0, 500));
+      const gateway = gatewayLabel(payment.provider);
+      const ctx = await context(booking);
+      const amount = formatAmount(owing, "en");
+      await tellOwners(
+        (locale) =>
+          ownerRefundByHandEmail({ ...ctx, locale, refundPaise: owing, gateway, orderId: payment.provider_order_id, paymentId: payment.provider_payment_id, reason: owedReason(reason), said }),
+        `refund-owed-${booking.id}-${now()}`,
+        {
+          title: fill(ownerByHandCopy.title, { name: booking.contact_name.split(" ")[0] ?? booking.contact_name }),
+          body: fill(ownerByHandCopy.body, { amount, gateway }),
+          url: `/dashboard/booking/?id=${booking.id}`,
+          tag: `refund-${booking.id}`,
+        },
+      );
+    } catch (recordError) {
+      console.error(`refund owed for ${booking.id} not recorded`, recordError);
+    }
+  };
+
+  /**
+   * Records a gateway refund (new or updated). New money going back settles
+   * what's owed first. A refund the gateway made that we didn't start (on its
+   * own dashboard), for the amount of one already recorded by hand, is that
+   * one. One that fails is owed instead (to send by hand). Once processed:
+   * the payment's total, and the booking settled when nothing's left to come.
+   * Refunds marked done by hand don't change with the gateway's later word.
+   */
   const settleRefund = async (provider: string, refund: ProviderRefund, reason = "") => {
     let payment = refund.paymentId ? (await db.select<PaymentRow>(`payments?select=*&provider=eq.${q(provider)}&provider_payment_id=eq.${q(refund.paymentId)}`))[0] : undefined;
     // A refund webhook without the payment's id (PhonePe sends the order and our refund id): the payment the refund was started on.
@@ -766,56 +939,170 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
     }
     if (!payment) return;
     const { status } = refund;
-    const [before] = await db.select<{ status: string }>(`refunds?select=status&provider_refund_id=eq.${q(refund.id)}`);
-    const existing = await db.update<{ id: string }>(`refunds?provider_refund_id=eq.${q(refund.id)}`, { status });
-    // A refund that fails after it started (the gateway says so later): noted once in the booking's history.
-    if (status === "failed" && before?.status !== "failed") await noteOn(payment.booking_id, "refund_failed", refund.id);
-    if (existing.length === 0) {
-      await db.insert("refunds", {
-        payment_id: payment.id,
-        provider_refund_id: refund.id,
-        amount_paise: refund.amountPaise,
-        status,
-        // A refund we didn't ask for is the gateway releasing a held payment.
-        reason: reason || (payment.status === "authorized" ? "released" : ""),
-      });
+    const [before] = await db.select<RefundRow>(`refunds?select=*&provider_refund_id=eq.${q(refund.id)}`);
+    if (before && (before.by_hand || before.replaced_by_hand)) {
+      console.error(`refund ${refund.id} is recorded by hand; the gateway's "${status}" is left as it is`);
+      return;
+    }
+    // A held payment the gateway lets go isn't a refund.
+    const releasing = payment.status === "authorized";
+    if (before) {
+      await db.update(`refunds?id=eq.${q(before.id)}`, { status });
+    } else {
+      if (!reason && !releasing && status !== "failed") {
+        const [same] = await db.select<RefundRow>(
+          `refunds?select=*&payment_id=eq.${q(payment.id)}&by_hand=is.true&status=eq.processed&provider_refund_id=is.null&amount_paise=eq.${refund.amountPaise}&limit=1`,
+        );
+        if (same) {
+          await db.update(`refunds?id=eq.${q(same.id)}`, { provider_refund_id: refund.id });
+          return;
+        }
+      }
+      const owed = !releasing && status !== "failed" ? (await paymentRefunds(payment)).owed : null;
+      if (owed) await setOwed(payment, owed, owed.amount_paise - owedPartOf(owed.amount_paise, refund.amountPaise), owed.reason);
+      try {
+        await db.insert("refunds", {
+          payment_id: payment.id,
+          booking_id: payment.booking_id,
+          provider_refund_id: refund.id,
+          amount_paise: refund.amountPaise,
+          status,
+          reason: reason || (releasing ? "released" : ""),
+        });
+      } catch (error) {
+        if (owed) await setOwed(payment, (await paymentRefunds(payment)).owed, owed.amount_paise, owed.reason).catch(() => undefined);
+        // More back than was paid: already recorded (by hand, before the gateway told us).
+        if (error instanceof DbError && error.message.includes("refund_too_much")) {
+          console.error(`refund ${refund.id} goes past what was paid; not recorded`);
+          return;
+        }
+        throw error;
+      }
+    }
+    // A refund that fails (now, or later as the gateway says): noted once, and owed to send by hand.
+    if (status === "failed" && before?.status !== "failed") {
+      await noteOn(payment.booking_id, "refund_failed", refund.id);
+      const booking = await bookingById(payment.booking_id);
+      if (booking && !releasing) await oweRefund(booking, payment, refund.amountPaise, before?.reason || reason || "owner_refund", new Error(`${gatewayLabel(provider)} said the refund failed.`));
     }
     if (status !== "processed") return;
     const processed = await db.select<{ amount_paise: number }>(`refunds?select=amount_paise&payment_id=eq.${payment.id}&status=eq.processed`);
     const total = Math.min(payment.amount_paise, processed.reduce((sum, row) => sum + row.amount_paise, 0));
     // A held payment given back (the request didn't go ahead): "Money returned to the client", once.
-    const released = payment.status === "authorized";
-    const changed = await db.update(`payments?id=eq.${payment.id}${released ? "&status=eq.authorized" : ""}`, {
+    const changed = await db.update(`payments?id=eq.${payment.id}${releasing ? "&status=eq.authorized" : ""}`, {
       refunded_paise: total,
       ...(total >= payment.amount_paise ? { status: "refunded" } : {}),
     });
-    if (released && changed.length > 0) await noteOn(payment.booking_id, "payment_released");
-    await move({ id: payment.booking_id }, ["refund_pending"], "refunded", "refund_processed", { note: refund.id });
+    if (releasing && changed.length > 0) await noteOn(payment.booking_id, "payment_released");
+    // Waiting for its refund: settled once nothing more is owed or on its way.
+    const { sums } = await paymentRefunds(payment);
+    if (sums.owedPaise === 0 && sums.comingPaise === 0) await move({ id: payment.booking_id }, ["refund_pending"], "refunded", "refund_processed", { note: refund.id });
   };
 
-  /** Refunds part or all of a charged payment and records it. */
-  const refund = async (booking: BookingRow, payment: PaymentRow, amountPaise: number, reason: string) => {
-    if (!payment.provider_payment_id) throw new BookingProblem(409, "no_payment", "This booking has no charged payment.");
-    const result = await gatewayOf(payment).refund({ orderId: payment.provider_order_id, paymentId: payment.provider_payment_id }, amountPaise, { booking_id: booking.id, reason });
-    // Recorded against the payment we refunded, whatever the gateway's reply says.
-    await settleRefund(payment.provider, { ...result, paymentId: payment.provider_payment_id }, reason);
+  /**
+   * Refunds part or all of a charged payment at its gateway and records it.
+   * When the gateway doesn't take it, it's owed instead: a refund to send by
+   * hand (`oweRefund`). Never throws for the gateway: what's owed goes back
+   * either way, and the booking goes ahead.
+   */
+  const refund = async (booking: BookingRow, payment: PaymentRow, amountPaise: number, reason: string): Promise<"started" | "by_hand"> => {
+    let result: ProviderRefund;
+    try {
+      if (!payment.provider_payment_id) throw new Error("This booking has no charged payment.");
+      result = await gatewayOf(payment).refund({ orderId: payment.provider_order_id, paymentId: payment.provider_payment_id }, amountPaise, { booking_id: booking.id, reason });
+    } catch (error) {
+      console.error("refund failed", error);
+      await oweRefund(booking, payment, amountPaise, reason, error);
+      return "by_hand";
+    }
+    // Recorded against the payment we refunded, whatever the gateway's reply says (a refund it failed at once is owed there).
+    await settleRefund(payment.provider, { ...result, paymentId: payment.provider_payment_id }, reason).catch((error: unknown) => console.error("refund not recorded", error));
+    return result.status === "failed" ? "by_hand" : "started";
   };
 
   /**
    * A request that won't go ahead (declined, cancelled, not confirmed in
    * time): a held payment simply lapses, and the gateway gives it back by
    * itself. One already charged (a gateway that can't hold) is refunded in
-   * full. Returns what was refunded, or undefined when it was released. A
-   * refund that can't start is logged; the payment then shows as charged on
-   * a declined booking in the dashboard, to settle by hand.
+   * full, or owed by hand when the gateway won't. Returns what goes back, or
+   * undefined when it was released.
    */
   const giveBack = async (booking: BookingRow, reason: string): Promise<number | undefined> => {
     const payment = await paymentOf(booking.id);
     if (payment?.status !== "captured") return undefined;
-    const amount = payment.amount_paise - payment.refunded_paise;
+    const amount = (await paymentRefunds(payment)).sums.canRefundPaise;
     if (amount <= 0) return undefined;
-    await refund(booking, payment, amount, reason).catch((error: unknown) => console.error("refund failed", error));
+    await refund(booking, payment, amount, reason);
     return amount;
+  };
+
+  /** A refund by hand as typed, checked: at least ₹1, the day (today or earlier, India time), the reference cleaned, the note trimmed. */
+  const cleanByHand = (input: RefundByHandEdit) => {
+    if (input.amountPaise < REFUND_MIN_PAISE) throw new BookingProblem(400, "too_little", "Refund at least ₹1.");
+    const day = cleanRefundDay(input.refundedOn, istDate(now()));
+    if (!day) throw new BookingProblem(400, "bad_day", "Choose the day it was sent: today or earlier.");
+    return { refunded_on: day, via: input.via ?? null, reference: cleanReference(input.reference), note: input.note?.trim().slice(0, 400) || null };
+  };
+
+  /** The database refused a refund past what was paid (two at once): said plainly. */
+  const refundProblem = (error: unknown) =>
+    error instanceof DbError && error.message.includes("refund_too_much") ? new BookingProblem(409, "too_much", "That's more than what's left to refund. Reload the page.") : error;
+
+  type RefundTarget = { payment: PaymentRow | null; paidPaise: number; rows: RefundRow[] };
+
+  /** What a booking can have refunded by hand: its charged online payment, or what was paid to Siddhesh directly; null when nothing was paid. */
+  const refundTargetOf = async (booking: BookingRow): Promise<RefundTarget | null> => {
+    if (booking.paid_by === "online") {
+      const payment = await paymentOf(booking.id);
+      if (!payment?.provider_payment_id || !["captured", "refunded"].includes(payment.status)) return null;
+      const rows = await refundsOf(`payment_id=eq.${q(payment.id)}`);
+      // A held payment the gateway let go was never charged.
+      if (rows.some((row) => row.reason === "released")) return null;
+      return { payment, paidPaise: payment.amount_paise, rows };
+    }
+    if (booking.paid_by === "outside" && booking.amount_paise > 0) {
+      return { payment: null, paidPaise: booking.amount_paise, rows: await refundsOf(`booking_id=eq.${q(booking.id)}&payment_id=is.null`) };
+    }
+    return null;
+  };
+
+  /** A booking's refund sums now: its payment's, or (paid directly) its own. */
+  const targetSums = async (booking: BookingRow, payment: PaymentRow | null): Promise<RefundSums> =>
+    payment ? (await paymentRefunds(payment)).sums : refundSums(booking.amount_paise, countsOf(await refundsOf(`booking_id=eq.${q(booking.id)}&payment_id=is.null`)));
+
+  /** A refund sent by hand and what it's for: a booking (with its payment when online) or a plan. */
+  const byHandRefund = async (refundId: string) => {
+    const [row] = await db.select<RefundRow>(`refunds?select=*&id=eq.${q(refundId)}`);
+    if (!row?.by_hand || row.status !== "processed") throw new BookingProblem(404, "not_found", "No such refund by hand. Reload the page.");
+    if (row.subscription_id) {
+      const [plan] = await db.select<RefundedPlanRow>(`client_subscriptions?select=id,email,contact_name,locale,snapshot,status,paid_by,amount_paise&id=eq.${q(row.subscription_id)}`);
+      if (!plan) throw new BookingProblem(404, "not_found", "No such plan.");
+      return { row, target: { booking: null, plan, payment: null, paidPaise: plan.amount_paise, rows: await refundsOf(`subscription_id=eq.${q(plan.id)}`) } };
+    }
+    const booking = row.booking_id ? await bookingById(row.booking_id) : null;
+    if (!booking) throw new BookingProblem(404, "not_found", "No such booking.");
+    const target = await refundTargetOf(booking);
+    if (!target) throw new BookingProblem(409, "not_refundable", "This booking has nothing paid to refund.");
+    return { row, target: { booking, plan: null, ...target } };
+  };
+
+  /** The client hears of a refund sent by hand: an email in their language, and their app. */
+  const tellRefundSent = async (booking: BookingRow, refund: SentRefund) => {
+    await send(booking.contact_email, refundSentEmail({ ...(await context(booking)), refund }), `refund-sent-${booking.id}-${now()}`);
+    await notifyClient(booking, "refundSent");
+  };
+
+  /** The client hears of a plan's refund sent by hand (and that it ended, when it did): an email and their app. */
+  const tellPlanRefundSent = async (plan: RefundedPlanRow, refund: SentRefund, cancelled: boolean) => {
+    const snapshot = cleanSnapshot(plan.snapshot);
+    const nameIn = (locale: string) => (snapshot ? planWordsIn(snapshot.name, locale) : "");
+    await send(plan.email, planRefundSentEmail({ contact_name: plan.contact_name, locale: plan.locale, plan: nameIn(plan.locale), cancelled }, refund, env.siteUrl), `plan-refund-${plan.id}-${now()}`);
+    await push.toEmail(plan.email, (locale) => ({
+      title: clientPushCopy[locale].refundSent.title,
+      body: fill(clientPushCopy[locale].refundSent.body, { service: nameIn(locale) }),
+      url: `/${locale}/account/#plans`,
+      tag: `plan-${plan.id}`,
+    }));
   };
 
   const removeCalendarEvent = async (booking: BookingRow) => {
@@ -1277,8 +1564,8 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       console.error(`paid link raced for ${booking.id}; refunding`);
       if (typeof patch.calendar_event_id === "string") await google.deleteEvent(patch.calendar_event_id).catch(() => undefined);
       const declined = await move(booking, ["held", "expired"], "refund_pending", "time_taken");
-      // If the refund can't start now, the booking shows "Refund pending" in the dashboard to settle by hand.
-      await refund(booking, charged, payment.amount_paise, "time_taken").catch((refundError: unknown) => console.error("refund failed", refundError));
+      // If the gateway won't take the refund, it's owed by hand (the booking shows "Refund pending" until then).
+      await refund(booking, charged, payment.amount_paise, "time_taken");
       if (declined) await send(booking.contact_email, bookingDeclinedEmail({ ...(await context(declined)), refundPaise: payment.amount_paise }), `declined-${booking.id}`);
       return publicById(booking.id);
     }
@@ -2506,14 +2793,12 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       } else {
         const moved = await move(booking, ["confirmed"], "refund_pending", "cancelled_by_client", { note: `refund ${terms.percent}%` });
         if (!moved) throw new BookingProblem(409, "cannot_cancel", "This booking just changed. Please reload.");
-        try {
-          if (!payment) throw new Error("no payment");
-          await refund(booking, payment, terms.amountPaise, "client_cancelled");
-        } catch (error) {
-          console.error("refund failed", error);
+        if (!payment) {
           await move(booking, ["refund_pending"], "confirmed", "refund_failed");
           throw new BookingProblem(502, "refund_failed", "The refund couldn't be started. Please try again.");
         }
+        // The gateway refunds it, or the owners send it by hand: the cancellation stands either way.
+        await refund(booking, payment, terms.amountPaise, "client_cancelled");
         await removeCalendarEvent(booking);
       }
 
@@ -2744,7 +3029,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
         // Another session was confirmed in this time a moment ago: give the money back.
         console.error(`confirm raced for ${booking.id}; refunding`);
         if (typeof patch.calendar_event_id === "string") await google.deleteEvent(patch.calendar_event_id).catch(() => undefined);
-        if (payment) await refund(booking, { ...payment, status: "captured" }, payment.amount_paise, "time_taken");
+        if (payment?.status === "captured") await refund(booking, payment, payment.amount_paise, "time_taken");
         throw new BookingProblem(409, "time_taken", "Another session was just confirmed at this time.");
       }
       if (!moved) throw new BookingProblem(409, "not_awaiting", "This booking just changed. Please reload.");
@@ -2923,22 +3208,14 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
         await send(booking.contact_email, bookingDeclinedEmail({ ...(await context(booking)), note: trimmed, refundPaise }), `declined-${booking.id}`);
       } else if (booking.status === "confirmed") {
         const payment = await paymentOf(booking.id);
-        const moved = await move(booking, ["confirmed"], "refund_pending", "declined", { note: trimmed || undefined });
+        if (!payment) throw new BookingProblem(409, "not_refundable", "This booking has no charged online payment to refund.");
+        const left = (await paymentRefunds(payment)).sums.canRefundPaise;
+        const moved = await move(booking, ["confirmed"], left > 0 ? "refund_pending" : "cancelled", "declined", { note: trimmed || undefined });
         if (!moved) throw new BookingProblem(409, "not_awaiting", "This booking just changed. Please reload.");
-        try {
-          if (!payment) throw new Error("no payment");
-          await refund(booking, payment, payment.amount_paise - payment.refunded_paise, "declined");
-        } catch (error) {
-          console.error("refund failed", error);
-          await move(booking, ["refund_pending"], "confirmed", "refund_failed");
-          throw new BookingProblem(502, "refund_failed", "The refund couldn't be started. Please try again.");
-        }
+        // The gateway refunds it, or the owners send it by hand: the cancellation stands either way.
+        if (left > 0) await refund(booking, payment, left, "declined");
         await removeCalendarEvent(booking);
-        await send(
-          booking.contact_email,
-          bookingDeclinedEmail({ ...(await context(booking)), note: trimmed, refundPaise: payment ? payment.amount_paise - payment.refunded_paise : 0 }),
-          `declined-${booking.id}`,
-        );
+        await send(booking.contact_email, bookingDeclinedEmail({ ...(await context(booking)), note: trimmed, refundPaise: left }), `declined-${booking.id}`);
       } else {
         throw new BookingProblem(409, "not_awaiting", "This booking can't be declined now.");
       }
@@ -2954,19 +3231,20 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
      * removed) and nothing back is allowed; without it the booking stays as
      * it is (a goodwill or part refund). The client is emailed when `notify`.
      */
-    refundByOwner: async (bookingId: string, input: RefundRequest): Promise<PublicBooking> => {
+    refundByOwner: async (bookingId: string, input: RefundRequest): Promise<{ booking: PublicBooking; refund?: "started" | "by_hand" }> => {
       const booking = await bookingById(bookingId);
       if (!booking) throw new BookingProblem(404, "not_found", "No such booking.");
       const payment = await paymentOf(booking.id);
       if (booking.paid_by !== "online" || !payment?.provider_payment_id || payment.status !== "captured") {
         throw new BookingProblem(409, "not_refundable", "This booking has no charged online payment to refund.");
       }
-      const earlier = await db.select<{ amount_paise: number }>(`refunds?select=amount_paise&payment_id=eq.${payment.id}&status=in.(pending,processed)`);
-      const left = payment.amount_paise - earlier.reduce((sum, row) => sum + row.amount_paise, 0);
+      // What's still to send by hand is part of what can go back: a refund settles it first.
+      const left = (await paymentRefunds(payment)).sums.canRefundPaise;
       const amount = input.amountPaise;
       if (amount > left) throw new BookingProblem(400, "too_much", "That's more than what's left to refund.");
-      if (amount < 100 && !(input.cancel && amount === 0)) throw new BookingProblem(400, "too_little", "Refund at least ₹1.");
+      if (amount < REFUND_MIN_PAISE && !(input.cancel && amount === 0)) throw new BookingProblem(400, "too_little", "Refund at least ₹1.");
       const note = input.note?.trim().slice(0, 400) ?? "";
+      let outcome: "started" | "by_hand" | undefined;
 
       if (input.cancel) {
         if (booking.status !== "confirmed" || Date.parse(booking.starts_at) <= now()) {
@@ -2974,34 +3252,186 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
         }
         const moved = await move(booking, ["confirmed"], amount > 0 ? "refund_pending" : "cancelled", "cancelled_by_owner", { note: note || undefined });
         if (!moved) throw new BookingProblem(409, "cannot_cancel", "This booking just changed. Please reload.");
-        if (amount > 0) {
-          try {
-            await refund(booking, payment, amount, "owner_cancelled");
-          } catch (error) {
-            console.error("refund failed", error);
-            await move(booking, ["refund_pending"], "confirmed", "refund_failed");
-            throw new BookingProblem(502, "refund_failed", "The refund couldn't be started. Please try again.");
-          }
-        }
+        // The gateway refunds it, or the owners send it by hand: the cancellation stands either way.
+        if (amount > 0) outcome = await refund(booking, payment, amount, "owner_cancelled");
         await removeCalendarEvent(booking);
         if (input.notify) {
           await send(booking.contact_email, bookingDeclinedEmail({ ...(await context(booking)), note, refundPaise: amount }), `declined-${booking.id}`);
           await notifyClient(booking, "declined");
         }
       } else {
-        try {
-          await refund(booking, payment, amount, "owner_refund");
-        } catch (error) {
-          console.error("refund failed", error);
-          throw new BookingProblem(502, "refund_failed", error instanceof PaymentError ? error.message : "The refund couldn't be started. Please try again.");
-        }
+        outcome = await refund(booking, payment, amount, "owner_refund");
         await db.insert("booking_events", { booking_id: booking.id, kind: "refunded_by_owner", from_status: booking.status, to_status: booking.status, note: note || null });
         if (input.notify) {
           await send(booking.contact_email, refundIssuedEmail({ ...(await context(booking)), note, refundPaise: amount }), `refund-${booking.id}-${now()}`);
           await notifyClient(booking, "refund");
         }
       }
+      return { booking: await publicById(booking.id), ...(outcome ? { refund: outcome } : {}) };
+    },
+
+    /**
+     * An owner records a refund sent by hand (docs/booking-payments/SKILL.md →
+     * Refunds by hand): on a charged online payment (it settles any refund
+     * still to send first) or on a booking paid directly. `replaces` gives up
+     * a gateway refund stuck on its way: it's done by hand instead. Never
+     * more than can still go back. The booking's history says who, how much,
+     * when, how and the reference; a booking waiting for its refund is then
+     * refunded. With `notify` the client is emailed and told in the app.
+     */
+    refundByHand: async (bookingId: string, input: RefundByHandRequest, adminId: string): Promise<PublicBooking> => {
+      const booking = await bookingById(bookingId);
+      if (!booking) throw new BookingProblem(404, "not_found", "No such booking.");
+      const target = await refundTargetOf(booking);
+      if (!target) throw new BookingProblem(409, "not_refundable", "This booking has nothing paid to refund.");
+      const clean = cleanByHand(input);
+      if (input.replaces) {
+        const stuck = target.rows.find((row) => row.id === input.replaces && !row.by_hand && row.status === "pending");
+        if (!stuck || !target.payment) throw new BookingProblem(409, "not_on_its_way", "That refund isn't on its way any more. Reload the page.");
+        if (input.amountPaise !== stuck.amount_paise) throw new BookingProblem(400, "bad_amount", "A refund on its way is marked done in full.");
+        // Given up at the gateway, and owed instead: settled just below.
+        const [given] = await db.update<RefundRow>(`refunds?id=eq.${q(stuck.id)}&status=eq.pending`, { status: "failed", replaced_by_hand: true });
+        if (!given) throw new BookingProblem(409, "not_on_its_way", "That refund isn't on its way any more. Reload the page.");
+        const fresh = await paymentRefunds(target.payment);
+        await setOwed(target.payment, fresh.owed, Math.min(fresh.sums.canRefundPaise, fresh.sums.owedPaise + stuck.amount_paise), fresh.owed?.reason || stuck.reason || "owner_refund");
+        target.rows = (await paymentRefunds(target.payment)).rows;
+      }
+      const sums = refundSums(target.paidPaise, countsOf(target.rows));
+      if (input.amountPaise > sums.canRefundPaise) throw new BookingProblem(400, "too_much", "That's more than what's left to refund.");
+      const owed = target.rows.find((row) => row.status === "owed") ?? null;
+      const part = owedPartOf(sums.owedPaise, input.amountPaise);
+      const byName = await adminName(adminId);
+      if (owed && target.payment) await setOwed(target.payment, owed, owed.amount_paise - part, owed.reason);
+      try {
+        await db.insert("refunds", {
+          payment_id: target.payment?.id ?? null,
+          booking_id: booking.id,
+          amount_paise: input.amountPaise,
+          status: "processed",
+          reason: owed && part > 0 ? owed.reason : "owner_refund",
+          by_hand: true,
+          ...clean,
+          owed_paise: part,
+          by_user: adminId,
+          by_name: byName,
+        });
+      } catch (error) {
+        if (owed && target.payment) await setOwed(target.payment, (await paymentRefunds(target.payment)).owed, owed.amount_paise, owed.reason).catch(() => undefined);
+        throw refundProblem(error);
+      }
+      if (target.payment) await syncPayment(target.payment);
+      const line = refundLine({ amountPaise: input.amountPaise, day: clean.refunded_on, via: clean.via, reference: clean.reference }, byName);
+      if (!(await settleBooking(booking, await targetSums(booking, target.payment), "refund_by_hand", line))) await noteOn(booking.id, "refund_by_hand", line);
+      if (input.notify) await tellRefundSent(booking, { amountPaise: input.amountPaise, day: clean.refunded_on, via: clean.via, reference: clean.reference, note: clean.note });
       return publicById(booking.id);
+    },
+
+    /**
+     * An owner records a refund of a plan or credit pack sent by hand (paid
+     * online or directly; a gift has nothing to refund). With `cancelPlan` it
+     * ends now (unused credits can't be booked; booked sessions stay). Both go
+     * in its history. With `notify` the client is emailed and told in the app.
+     */
+    refundPlanByHand: async (subscriptionId: string, input: RefundByHandRequest, adminId: string): Promise<void> => {
+      const [plan] = await db.select<RefundedPlanRow>(`client_subscriptions?select=id,email,contact_name,locale,snapshot,status,paid_by,amount_paise&id=eq.${q(subscriptionId)}`);
+      if (!plan) throw new BookingProblem(404, "not_found", "No such plan.");
+      if (plan.paid_by === "free" || plan.amount_paise <= 0) throw new BookingProblem(409, "not_refundable", "This plan was a gift: nothing was paid.");
+      const clean = cleanByHand(input);
+      const sums = refundSums(plan.amount_paise, countsOf(await refundsOf(`subscription_id=eq.${q(plan.id)}`)));
+      if (input.amountPaise > sums.canRefundPaise) throw new BookingProblem(400, "too_much", "That's more than what's left to refund.");
+      const byName = await adminName(adminId);
+      try {
+        await db.insert("refunds", { subscription_id: plan.id, amount_paise: input.amountPaise, status: "processed", reason: "plan_refund", by_hand: true, ...clean, by_user: adminId, by_name: byName });
+      } catch (error) {
+        throw refundProblem(error);
+      }
+      const line = refundLine({ amountPaise: input.amountPaise, day: clean.refunded_on, via: clean.via, reference: clean.reference }, null);
+      await db.insert("subscription_events", { subscription_id: plan.id, kind: "refunded", note: [line, clean.note].filter(Boolean).join(" · ").slice(0, 500), by_user: adminId, by_name: byName });
+      let cancelled = false;
+      if (input.cancelPlan && plan.status === "active") {
+        const ended = await db.update(`client_subscriptions?id=eq.${q(plan.id)}&status=eq.active`, { status: "cancelled", cancelled_at: iso(now()) });
+        if (ended.length > 0) {
+          cancelled = true;
+          await db.insert("subscription_events", { subscription_id: plan.id, kind: "cancelled", note: "Ended with a refund.", by_user: adminId, by_name: byName });
+        }
+      }
+      if (input.notify) await tellPlanRefundSent(plan, { amountPaise: input.amountPaise, day: clean.refunded_on, via: clean.via, reference: clean.reference, note: clean.note }, cancelled);
+    },
+
+    /**
+     * An owner corrects a refund sent by hand: the amount (never more than can
+     * go back; lowering one that settled a refund owed puts the difference
+     * back on it), how, the reference, the day or the note. The history (the
+     * booking's or the plan's) says what changed and who changed it. The client
+     * is emailed the refund as it is now only when `notify`.
+     */
+    editRefundByHand: async (refundId: string, input: RefundByHandEdit, adminId: string): Promise<void> => {
+      const { row, target } = await byHandRefund(refundId);
+      const clean = cleanByHand(input);
+      const sums = refundSums(target.paidPaise, countsOf(target.rows));
+      if (input.amountPaise > maxEditPaise(sums, row.amount_paise)) throw new BookingProblem(400, "too_much", "That's more than what's left to refund.");
+      const owed = target.rows.find((item) => item.status === "owed") ?? null;
+      const next = target.payment ? owedAfterEdit(row.owed_paise, sums.owedPaise, input.amountPaise) : { ownOwedPaise: 0, owedPaise: 0 };
+      // Money owed shrinks before the refund grows (and grows after it shrinks), so the total never passes what was paid.
+      if (target.payment && next.owedPaise < sums.owedPaise) await setOwed(target.payment, owed, next.owedPaise, owed?.reason || row.reason);
+      try {
+        await db.update(`refunds?id=eq.${q(row.id)}`, { amount_paise: input.amountPaise, owed_paise: next.ownOwedPaise, ...clean });
+      } catch (error) {
+        if (target.payment && next.owedPaise < sums.owedPaise) await setOwed(target.payment, (await paymentRefunds(target.payment)).owed, sums.owedPaise, owed?.reason || row.reason).catch(() => undefined);
+        throw refundProblem(error);
+      }
+      if (target.payment && next.owedPaise > sums.owedPaise) await setOwed(target.payment, owed, next.owedPaise, owed?.reason || row.reason);
+      if (target.payment) await syncPayment(target.payment);
+      const byName = await adminName(adminId);
+      const after = { amountPaise: input.amountPaise, day: clean.refunded_on, via: clean.via, reference: clean.reference, note: clean.note };
+      const line = refundChanges({ amountPaise: row.amount_paise, day: row.refunded_on ?? clean.refunded_on, via: row.via, reference: row.reference, note: row.note }, after, byName);
+      if (target.booking) {
+        if (!(await settleBooking(target.booking, await targetSums(target.booking, target.payment), "refund_by_hand_changed", line))) await noteOn(target.booking.id, "refund_by_hand_changed", line);
+        if (input.notify) await tellRefundSent(target.booking, after);
+      } else if (target.plan) {
+        await db.insert("subscription_events", { subscription_id: target.plan.id, kind: "refund_changed", note: line, by_user: adminId, by_name: byName });
+        if (input.notify) await tellPlanRefundSent(target.plan, after, target.plan.status === "cancelled");
+      }
+    },
+
+    /**
+     * An owner removes a refund sent by hand (recorded by mistake). What it
+     * settled of a refund owed is owed again (a booking refunded waits for its
+     * refund again). Noted in the history; the client isn't told.
+     */
+    removeRefundByHand: async (refundId: string, adminId: string): Promise<void> => {
+      const { row, target } = await byHandRefund(refundId);
+      const sums = refundSums(target.paidPaise, countsOf(target.rows));
+      const owed = target.rows.find((item) => item.status === "owed") ?? null;
+      const next = target.payment ? owedAfterEdit(row.owed_paise, sums.owedPaise, 0) : { ownOwedPaise: 0, owedPaise: 0 };
+      await db.remove(`refunds?id=eq.${q(row.id)}`);
+      if (target.payment && next.owedPaise > sums.owedPaise) await setOwed(target.payment, owed, next.owedPaise, owed?.reason || row.reason);
+      if (target.payment) await syncPayment(target.payment);
+      const byName = await adminName(adminId);
+      const line = refundLine({ amountPaise: row.amount_paise, day: row.refunded_on ?? istDate(now()), via: row.via, reference: row.reference }, byName);
+      if (target.booking) {
+        if (!(await settleBooking(target.booking, await targetSums(target.booking, target.payment), "refund_by_hand_removed", line))) await noteOn(target.booking.id, "refund_by_hand_removed", line);
+      } else if (target.plan) {
+        await db.insert("subscription_events", { subscription_id: target.plan.id, kind: "refund_removed", note: line, by_user: adminId, by_name: byName });
+      }
+    },
+
+    /**
+     * A refund still to send by hand that isn't owed after all (the client took
+     * another time or a credit instead), with why. Noted in the booking's
+     * history; a booking waiting for that refund is then cancelled (or
+     * refunded, when part went back). The client isn't told.
+     */
+    notOwed: async (refundId: string, input: NotOwedRequest, adminId: string): Promise<void> => {
+      const [row] = await db.select<RefundRow>(`refunds?select=*&id=eq.${q(refundId)}&status=eq.owed`);
+      if (!row?.payment_id || !row.booking_id) throw new BookingProblem(404, "not_found", "That refund isn't owed any more. Reload the page.");
+      const booking = await bookingById(row.booking_id);
+      const [payment] = await db.select<PaymentRow>(`payments?select=*&id=eq.${q(row.payment_id)}`);
+      if (!booking || !payment) throw new BookingProblem(404, "not_found", "No such booking.");
+      await db.remove(`refunds?id=eq.${q(row.id)}&status=eq.owed`);
+      const byName = await adminName(adminId);
+      const line = [formatAmount(row.amount_paise, "en"), input.note.trim().slice(0, 300), byName ? `by ${byName}` : null].filter(Boolean).join(" · ");
+      if (!(await settleBooking(booking, (await paymentRefunds(payment)).sums, "refund_not_owed", line))) await noteOn(booking.id, "refund_not_owed", line);
     },
 
     /**

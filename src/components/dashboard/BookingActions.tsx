@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, CalendarClock, Check, Loader2, RotateCcw, X } from "lucide-react";
+import { ArrowLeft, CalendarClock, Check, HandCoins, Loader2, RotateCcw, X } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { Button } from "@/components/common/Button";
 import { fieldClass, labelClass } from "@/components/common/form/styles";
@@ -8,6 +8,7 @@ import { TimePicker } from "@/components/section/booking/TimePicker";
 import { bookingConfig } from "@/config/booking.config";
 import { ApiError, api } from "@/lib/api/client";
 import { localDate } from "@/lib/booking-rules/slots";
+import { bookingRefunds } from "@/lib/dashboard/booking-refunds";
 import { istDateOf, rangeFromFields } from "@/lib/calendar/calendar";
 import { fillTemplate, formatWeekdayDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
@@ -15,13 +16,14 @@ import type { AvailabilityDay, DashboardBooking, DashboardRefund } from "@/types
 import { draftOf, rangeProblem, TimeRangeFields, type RangeDraft } from "./calendar/TimeRangeFields";
 import { useDashboard } from "./DashboardShell";
 import { IST, Notice } from "./parts";
+import { RefundByHandPanel } from "./RefundByHandPanel";
 import { RefundPanel } from "./RefundPanel";
 import { Segmented } from "./ui/controls";
 
 /** What happened after an action, for the page to show (it then loads again). */
 export type ActionResult = { text: string; error: boolean };
 
-type Panel = null | "move" | "decline" | "cancel" | "refund";
+type Panel = null | "move" | "decline" | "cancel" | "refund" | "byHand";
 
 type Times = { status: "loading" } | { status: "error" } | { status: "ready"; days: AvailabilityDay[] };
 
@@ -188,7 +190,9 @@ const dangerButton =
  *   Cancel session (asking how much goes back, `RefundPanel`; paid directly
  *   or free: just a note);
  * - owners: Refund, on any booking whose online payment was charged and
- *   isn't all refunded (a finished session too).
+ *   isn't all refunded (a finished session too); and Mark as refunded, for
+ *   money sent back by hand on such a booking or one paid directly
+ *   (`RefundByHandPanel`; a refund still to send by hand has its own card).
  * Its meeting link is on `MeetingCard`. Every action runs on the backend,
  * which checks it again; the page then loads the booking afresh.
  */
@@ -222,12 +226,15 @@ export function BookingActions({
   const isUpcoming = booking.status === "confirmed" && Date.parse(booking.startsAt) > now;
   // Paid to Siddhesh directly, or free: cancelling refunds nothing on the site.
   const offline = booking.paidBy !== "online";
-  // A charged online payment (owners see it): what's left to refund, pending refunds counted.
-  const paidPaise = !offline && booking.payment?.status === "captured" ? booking.amountPaise : null;
-  const leftPaise =
-    paidPaise === null ? 0 : paidPaise - refunds.filter((refund) => refund.reason !== "released" && refund.status !== "failed").reduce((sum, refund) => sum + refund.amountPaise, 0);
-  const canRefund = isOwner && paidPaise !== null && leftPaise >= 100;
-  if (!isRequest && !isUpcoming && !canRefund) return null;
+  // Owners: what was paid and what can still go back (refunds on their way count as gone; what's owed is part of it).
+  const money = isOwner ? bookingRefunds(booking, refunds) : null;
+  // A charged online payment: refunded at the gateway.
+  const paidPaise = money && !offline && booking.payment?.status === "captured" ? money.paidPaise : null;
+  const leftPaise = money?.sums.canRefundPaise ?? 0;
+  const canRefund = paidPaise !== null && leftPaise >= 100;
+  // Sent back by hand (a refund still to send by hand has its own card at the top).
+  const canByHand = money !== null && !isRequest && !money.owed && leftPaise >= 100;
+  if (!isRequest && !isUpcoming && !canRefund && !canByHand) return null;
 
   const run = async (work: () => Promise<string>) => {
     setBusy(true);
@@ -317,6 +324,12 @@ export function BookingActions({
                   {content.booking.refund.button}
                 </Button>
               ) : null}
+              {canByHand ? (
+                <Button variant="ghost" disabled={busy} onClick={() => open("byHand")}>
+                  <HandCoins className="size-4" aria-hidden />
+                  {content.refunds.button}
+                </Button>
+              ) : null}
             </>
           )}
         </div>
@@ -338,6 +351,20 @@ export function BookingActions({
           paidPaise={paidPaise ?? 0}
           leftPaise={leftPaise}
           mode={panel === "cancel" ? "cancel" : "refund"}
+          onDone={(result) => {
+            setPanel(null);
+            onDone(result);
+          }}
+          onBack={() => open(null)}
+        />
+      ) : null}
+
+      {panel === "byHand" && money ? (
+        <RefundByHandPanel
+          target={{ kind: "booking", id: booking.id }}
+          paidPaise={money.paidPaise}
+          sums={money.sums}
+          defaultVia={offline ? (booking.directPayment?.method ?? "upi") : "gateway"}
           onDone={(result) => {
             setPanel(null);
             onDone(result);

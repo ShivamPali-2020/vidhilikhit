@@ -57,6 +57,9 @@ import type {
   PublishStatusResponse,
   PushSubscribeRequest,
   PushUnsubscribeRequest,
+  NotOwedRequest,
+  RefundByHandEdit,
+  RefundByHandRequest,
   RefundRequest,
   ShareNotesResponse,
   TeamDetailsRequest,
@@ -196,6 +199,17 @@ export const api = {
     post<OwnerActionResponse>(`/admin/bookings/${encodeURIComponent(id)}/decline`, { note }, token),
   /** Owners: money back on a charged online payment, optionally cancelling the session (the client is emailed when `notify`). */
   refundBooking: (id: string, body: RefundRequest, token: string) => post<OwnerActionResponse>(`/admin/bookings/${encodeURIComponent(id)}/refund`, body, token),
+  /** Owners: a refund sent by hand (on the gateway's own dashboard, or by UPI, bank or cash), recorded on a booking. */
+  refundByHand: (id: string, body: RefundByHandRequest, token: string) => post<BookingResponse>(`/admin/bookings/${encodeURIComponent(id)}/refunds`, body, token),
+  /** Owners: a refund of a plan or credit pack sent by hand, recorded (and the plan ended with it when `cancelPlan`). */
+  refundPlanByHand: (id: string, body: RefundByHandRequest, token: string) => post<{ ok: true }>(`/admin/subscriptions/${encodeURIComponent(id)}/refunds`, body, token),
+  /** Owners: a refund sent by hand, corrected. */
+  editRefundByHand: (id: string, body: RefundByHandEdit, token: string) =>
+    request<{ ok: true }>(`/admin/refunds/${encodeURIComponent(id)}`, { method: "PATCH", headers: { ...auth(token), "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+  /** Owners: a refund sent by hand, removed (recorded by mistake). */
+  removeRefundByHand: (id: string, token: string) => request<{ ok: true }>(`/admin/refunds/${encodeURIComponent(id)}`, { method: "DELETE", headers: auth(token) }),
+  /** Owners: a refund still to send by hand that isn't owed after all. */
+  refundNotOwed: (id: string, body: NotOwedRequest, token: string) => post<{ ok: true }>(`/admin/refunds/${encodeURIComponent(id)}/not-owed`, body, token),
   /** Owners: a client's contact details on all their bookings (a new email moves them). */
   updateClient: (body: UpdateClientRequest, token: string) => post<UpdateClientResponse>("/admin/clients", body, token),
   addClient: (body: AddClientRequest, token: string) => post<AddClientResponse>("/admin/clients/new", body, token),

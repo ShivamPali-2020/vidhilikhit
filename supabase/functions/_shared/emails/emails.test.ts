@@ -12,8 +12,11 @@ import {
   meetLinkEmail,
   ownerNewBookingEmail,
   ownerPaidEmail,
+  ownerRefundByHandEmail,
   paymentLinkEmail,
+  planRefundSentEmail,
   refundIssuedEmail,
+  refundSentEmail,
   reviewRequestEmail,
   serviceName,
   sessionReminderEmail,
@@ -195,6 +198,67 @@ describe("booking emails", () => {
       expect(`${email.subject} ${email.text}`).not.toMatch(/\{\w+\}/);
     }
     expect(refundIssuedEmail({ booking: { ...booking, locale: "en" }, siteUrl, refundPaise: 75_000 }).text).not.toContain("His note");
+  });
+
+  it("tells the client a refund was sent by hand: how much, the day, how and its reference, in their language", () => {
+    const refund = { amountPaise: 75_000, day: "2026-12-14", via: "upi" as const, reference: "UTR4123", note: "Sorry for the wait" };
+    for (const locale of ["en", "hi", "mr"] as const) {
+      const email = refundSentEmail({ booking: { ...booking, locale }, siteUrl, refund });
+      expect(email.html).toContain(`lang="${locale}"`);
+      expect(email.text).toContain("750");
+      expect(email.text).toContain("UTR4123");
+      expect(email.text).toContain("Sorry for the wait");
+      expect(email.text).toContain(BOOKING_COPY[locale].refundSent.vias.upi);
+      expect(email.html).toContain(`${siteUrl}/${locale}/book/status/?id=${booking.id}`);
+      expect(`${email.subject} ${email.text}`).not.toMatch(/\{\w+\}/);
+    }
+    const plain = refundSentEmail({ booking: { ...booking, locale: "en" }, siteUrl, refund: { ...refund, via: null, reference: null, note: null } });
+    expect(plain.subject).toBe("Refund sent: Match Making");
+    expect(plain.text).toContain("14 December 2026");
+    expect(plain.text).not.toContain("UTR4123");
+    expect(plain.text).toContain(BOOKING_COPY.en.refundSent.timingNoReference);
+  });
+
+  it("tells a client their plan's refund was sent, and that the plan ended with it when it did", () => {
+    const refund = { amountPaise: 300_000, day: "2026-12-14", via: "bank_transfer" as const, reference: null, note: null };
+    for (const locale of ["en", "hi", "mr"] as const) {
+      const email = planRefundSentEmail({ contact_name: "Asha Patil", locale, plan: "Gold", cancelled: true }, refund, siteUrl);
+      expect(email.subject).toContain("Gold");
+      expect(email.text).toContain("3,000");
+      expect(email.text).toContain(BOOKING_COPY[locale].refundSent.vias.bank_transfer);
+      expect(email.html).toContain(`${siteUrl}/${locale}/account/#plans`);
+      expect(`${email.subject} ${email.text}`).not.toMatch(/\{\w+\}/);
+    }
+    const kept = planRefundSentEmail({ contact_name: "Asha Patil", locale: "en", plan: "Gold", cancelled: false }, refund, siteUrl);
+    const ended = planRefundSentEmail({ contact_name: "Asha Patil", locale: "en", plan: "Gold", cancelled: true }, refund, siteUrl);
+    expect(ended.text.length).toBeGreaterThan(kept.text.length);
+  });
+
+  it("tells the owners a refund is theirs to send by hand, with the gateway's ids to find the payment", () => {
+    for (const locale of ["en", "hi", "mr"] as const) {
+      const email = ownerRefundByHandEmail({
+        booking: { ...booking, locale: "en" },
+        siteUrl,
+        locale,
+        refundPaise: 219_900,
+        gateway: "PhonePe",
+        orderId: "vl_order_1",
+        paymentId: "OM123",
+        reason: "declined",
+        said: "Refunds aren't enabled for this merchant",
+      });
+      expect(email.html).toContain(`lang="${locale}"`);
+      expect(email.text).toContain("2,199");
+      expect(email.text).toContain("vl_order_1");
+      expect(email.text).toContain("OM123");
+      expect(email.text).toContain("Refunds aren't enabled for this merchant");
+      expect(email.text).toContain(BOOKING_COPY[locale].byHand.reasons.declined);
+      expect(email.html).toContain(`${siteUrl}/dashboard/booking/?id=${booking.id}`);
+      expect(`${email.subject} ${email.text}`).not.toMatch(/\{\w+\}/);
+    }
+    expect(ownerRefundByHandEmail({ booking: { ...booking, locale: "en" }, siteUrl, locale: "en", refundPaise: 219_900, gateway: "PhonePe", orderId: "o", paymentId: null, reason: "other", said: null }).subject).toBe(
+      "To refund by hand: Asha <Patil>, ₹2,199",
+    );
   });
 
   it("asks for a review with the review page already holding their name, consultation and reference", () => {

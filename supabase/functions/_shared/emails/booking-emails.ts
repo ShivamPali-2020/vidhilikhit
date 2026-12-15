@@ -1222,3 +1222,117 @@ export const subscriptionNoticeEmail = (notice: EmailPlanNotice, siteUrl: string
     siteUrl,
   );
 };
+
+/** A refund Siddhesh sent by hand, as its email needs it (`day`: the India date, "2026-12-15"). */
+export type SentRefund = {
+  amountPaise: number;
+  day: string;
+  via: keyof (typeof BOOKING_COPY)["en"]["refundSent"]["vias"] | null;
+  reference: string | null;
+  note: string | null;
+};
+
+/** "15 December 2026": a refund's India date in the email's language. */
+const refundDay = (day: string, locale: BookingLocale) => formatDay(`${day}T12:00:00+05:30`, locale);
+
+/** A refund's facts: how much, the day, how it went back and its reference (when given). */
+const refundFacts = (refund: SentRefund, locale: BookingLocale): [string, string][] => {
+  const c = BOOKING_COPY[locale].refundSent;
+  return [
+    [c.factAmount, formatAmount(refund.amountPaise, locale)],
+    [c.factDay, refundDay(refund.day, locale)],
+    ...(refund.via ? ([[c.factHow, c.vias[refund.via]]] as [string, string][]) : []),
+    ...(refund.reference ? ([[c.factReference, refund.reference]] as [string, string][]) : []),
+  ];
+};
+
+/**
+ * To the client when Siddhesh records a refund he sent by hand (on the
+ * gateway's own dashboard, or by UPI, bank or cash): how much, on which day,
+ * how and its reference, his note, and how long banks take.
+ */
+export const refundSentEmail = (context: Context & { refund: SentRefund }): RenderedEmail => {
+  const locale = bookingLocale(context.booking.locale);
+  const c = BOOKING_COPY[locale].refundSent;
+  const f = BOOKING_COPY[locale].facts;
+  const { refund } = context;
+  const v = values(context, locale, { amount: formatAmount(refund.amountPaise, locale), day: refundDay(refund.day, locale), note: refund.note ?? "" });
+  return render(
+    {
+      locale,
+      subject: fill(c.subject, v),
+      preview: fill(c.preview, v),
+      badge: c.badge,
+      title: c.title,
+      paragraphs: [fill(c.intro, v), ...(refund.note ? [fill(c.note, v)] : []), refund.reference ? c.timing : c.timingNoReference],
+      facts: [...refundFacts(refund, locale), [f.service, v.service], [f.reference, context.booking.reference]],
+      button: { label: c.button, href: statusPage(context, locale) },
+    },
+    context.siteUrl,
+  );
+};
+
+/** To the client when Siddhesh records a refund of their plan or credits sent by hand; says so when the plan ended with it. */
+export const planRefundSentEmail = (
+  plan: { contact_name: string; locale: string; plan: string; cancelled: boolean },
+  refund: SentRefund,
+  siteUrl: string,
+): RenderedEmail => {
+  const locale = bookingLocale(plan.locale);
+  const c = BOOKING_COPY[locale].refundSent;
+  const v = { name: firstName(plan.contact_name), plan: plan.plan, amount: formatAmount(refund.amountPaise, locale), day: refundDay(refund.day, locale), note: refund.note ?? "" };
+  return render(
+    {
+      locale,
+      subject: fill(c.planSubject, v),
+      preview: fill(c.preview, v),
+      badge: c.badge,
+      title: c.title,
+      paragraphs: [fill(c.planIntro, v), ...(plan.cancelled ? [fill(c.cancelled, v)] : []), ...(refund.note ? [fill(c.note, v)] : []), refund.reference ? c.timing : c.timingNoReference],
+      facts: [...refundFacts(refund, locale), [BOOKING_COPY[locale].subscription.factPlan, plan.plan]],
+      button: { label: c.planButton, href: `${siteUrl}/${locale}/account/#plans` },
+    },
+    siteUrl,
+  );
+};
+
+/** Why a refund was owed, for the owners' email (`refunds.reason`). */
+export type OwedReason = keyof (typeof BOOKING_COPY)["en"]["byHand"]["reasons"];
+
+/**
+ * To the owners when a gateway didn't take a refund the site owed: the
+ * booking went ahead, the client was told it's on its way, and the refund is
+ * theirs to send by hand (with the gateway's order and payment ids to find it
+ * there), then to mark in the booking.
+ */
+export const ownerRefundByHandEmail = (
+  context: Context & { locale: BookingLocale; refundPaise: number; gateway: string; orderId: string; paymentId: string | null; reason: OwedReason; said: string | null },
+): RenderedEmail => {
+  const { locale, booking } = context;
+  const c = BOOKING_COPY[locale].byHand;
+  const f = BOOKING_COPY[locale].facts;
+  const v = values(context, locale, { name: booking.contact_name, amount: formatAmount(context.refundPaise, locale), gateway: context.gateway });
+  return render(
+    {
+      locale,
+      subject: fill(c.subject, v),
+      preview: fill(c.preview, v),
+      badge: c.badge,
+      title: c.title,
+      paragraphs: [fill(c.intro, v), fill(c.how, v)],
+      facts: [
+        [c.factAmount, v.amount],
+        [f.client, booking.contact_name],
+        [c.factWhy, c.reasons[context.reason]],
+        ...(context.said ? ([[fill(c.factSaid, v), context.said]] as [string, string][]) : []),
+        [c.factGateway, context.gateway],
+        [c.factOrder, context.orderId],
+        ...(context.paymentId ? ([[c.factPayment, context.paymentId]] as [string, string][]) : []),
+        [f.service, v.service],
+        [f.reference, booking.reference],
+      ],
+      button: { label: c.button, href: dashboardPage(context) },
+    },
+    context.siteUrl,
+  );
+};

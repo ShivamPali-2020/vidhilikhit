@@ -334,6 +334,54 @@ export type BookingEmailCopy = {
     /** The kinds of problem, as the dashboard names them. */
     categories: Record<"wrong_pin" | "balance" | "declined" | "cancelled" | "timed_out" | "limit" | "gateway" | "closed" | "not_opened" | "other", string>;
   };
+  /**
+   * A refund Siddhesh sent by hand and recorded (`{name}`, `{amount}`,
+   * `{day}`, `{service}` or `{plan}`, `{note}`): to the client, for a booking
+   * or a plan. With the reference when he gave one.
+   */
+  refundSent: {
+    subject: string;
+    planSubject: string;
+    preview: string;
+    badge: string;
+    title: string;
+    intro: string;
+    planIntro: string;
+    /** The plan ended with the refund. */
+    cancelled: string;
+    note: string;
+    timing: string;
+    timingNoReference: string;
+    factAmount: string;
+    factDay: string;
+    factHow: string;
+    factReference: string;
+    /** How it went back (`refunds.via`). */
+    vias: Record<"gateway" | "upi" | "bank_transfer" | "cash" | "card" | "other", string>;
+    button: string;
+    planButton: string;
+  };
+  /**
+   * To the owners: a gateway didn't take a refund the site owed, so it's to
+   * send by hand (`{name}`, `{amount}`, `{service}`, `{gateway}`).
+   */
+  byHand: {
+    subject: string;
+    preview: string;
+    badge: string;
+    title: string;
+    intro: string;
+    how: string;
+    factAmount: string;
+    factWhy: string;
+    factSaid: string;
+    factGateway: string;
+    factOrder: string;
+    factPayment: string;
+    /** Why the refund was owed (`refunds.reason`). */
+    reasons: Record<"declined" | "client_cancelled" | "owner_cancelled" | "owner_refund" | "time_taken" | "other", string>;
+    button: string;
+  };
   /** After the time, so readers abroad know the zone. */
   zone: string;
   footer: string;
@@ -680,6 +728,56 @@ export const BOOKING_COPY = {
         other: "Other",
       },
     },
+    refundSent: {
+      subject: "Refund sent: {service}",
+      planSubject: "Refund sent: {plan}",
+      preview: "{amount} was sent back to you on {day}.",
+      badge: "Refund",
+      title: "Your refund has been sent",
+      intro: "Namaste {name}, Siddhesh sent you a refund of {amount} on {day} for your {service} booking.",
+      planIntro: "Namaste {name}, Siddhesh sent you a refund of {amount} on {day} for your {plan}.",
+      cancelled: "Your {plan} has ended, so it can't be used for new bookings. Sessions already booked with it go ahead as planned.",
+      note: "His note: “{note}”",
+      timing: "Banks usually show it within 5–7 working days. If you don't see it by then, give your bank the reference below.",
+      timingNoReference: "Banks usually show it within 5–7 working days.",
+      factAmount: "Refund",
+      factDay: "Sent on",
+      factHow: "How",
+      factReference: "Reference",
+      vias: {
+        gateway: "Back the way you paid",
+        upi: "UPI",
+        bank_transfer: "Bank transfer",
+        cash: "Cash",
+        card: "Card",
+        other: "Other",
+      },
+      button: "See your booking",
+      planButton: "See your plans",
+    },
+    byHand: {
+      subject: "To refund by hand: {name}, {amount}",
+      preview: "{gateway} didn't take the refund. Send it yourself, then mark it as refunded.",
+      badge: "Refund by hand",
+      title: "A refund to send by hand",
+      intro: "{gateway} didn't take the refund of {amount} for {name}'s {service} booking, so nothing has gone back yet. The booking has gone ahead as planned, and the client has been told their refund is on its way.",
+      how: "Refund it on {gateway}'s dashboard (or by UPI or bank transfer), then open the booking and press Mark as refunded, with the day and the reference. The client is emailed when you do.",
+      factAmount: "To refund",
+      factWhy: "Why",
+      factSaid: "{gateway} said",
+      factGateway: "Gateway",
+      factOrder: "Order ID",
+      factPayment: "Payment ID",
+      reasons: {
+        declined: "Request declined",
+        client_cancelled: "Cancelled by the client",
+        owner_cancelled: "Session cancelled",
+        owner_refund: "Refund from the dashboard",
+        time_taken: "Paid after the time was taken",
+        other: "Refund owed",
+      },
+      button: "Open the booking",
+    },
     zone: "IST",
     footer: "Vidhilikhit by Nakshatra Astrology · Pusad, Maharashtra",
   },
@@ -1024,6 +1122,56 @@ export const BOOKING_COPY = {
         other: "अन्य",
       },
     },
+    refundSent: {
+      subject: "रिफ़ंड भेज दिया गया: {service}",
+      planSubject: "रिफ़ंड भेज दिया गया: {plan}",
+      preview: "{day} को {amount} आपको वापस भेजे गए।",
+      badge: "रिफ़ंड",
+      title: "आपका रिफ़ंड भेज दिया गया है",
+      intro: "नमस्ते {name}, सिद्धेश ने {day} को आपकी {service} बुकिंग के लिए {amount} का रिफ़ंड भेजा है।",
+      planIntro: "नमस्ते {name}, सिद्धेश ने {day} को आपके {plan} के लिए {amount} का रिफ़ंड भेजा है।",
+      cancelled: "आपका {plan} समाप्त कर दिया गया है, इसलिए इससे नई बुकिंग नहीं हो सकेगी। इससे पहले से बुक सत्र तय समय पर होंगे।",
+      note: "उनका संदेश: “{note}”",
+      timing: "बैंक में दिखने में आमतौर पर 5–7 कार्य-दिवस लगते हैं। तब तक न दिखे, तो नीचे दिया रेफ़रेंस अपने बैंक को बताएँ।",
+      timingNoReference: "बैंक में दिखने में आमतौर पर 5–7 कार्य-दिवस लगते हैं।",
+      factAmount: "रिफ़ंड",
+      factDay: "भेजा गया",
+      factHow: "कैसे",
+      factReference: "रेफ़रेंस",
+      vias: {
+        gateway: "जिस तरीके से भुगतान किया था",
+        upi: "UPI",
+        bank_transfer: "बैंक ट्रांसफ़र",
+        cash: "नकद",
+        card: "कार्ड",
+        other: "अन्य",
+      },
+      button: "अपनी बुकिंग देखें",
+      planButton: "अपने प्लान देखें",
+    },
+    byHand: {
+      subject: "हाथ से रिफ़ंड करें: {name}, {amount}",
+      preview: "{gateway} ने रिफ़ंड नहीं लिया। इसे खुद भेजें, फिर रिफ़ंड हुआ मार्क करें।",
+      badge: "हाथ से रिफ़ंड",
+      title: "हाथ से भेजने वाला रिफ़ंड",
+      intro: "{gateway} ने {name} की {service} बुकिंग के {amount} का रिफ़ंड नहीं लिया, इसलिए अभी कुछ वापस नहीं गया है। बुकिंग तय तरीके से आगे बढ़ गई है, और क्लाइंट को बताया गया है कि रिफ़ंड आ रहा है।",
+      how: "इसे {gateway} के डैशबोर्ड से (या UPI या बैंक ट्रांसफ़र से) रिफ़ंड करें, फिर बुकिंग खोलकर दिन और रेफ़रेंस के साथ Mark as refunded दबाएँ। ऐसा करते ही क्लाइंट को ईमेल जाएगा।",
+      factAmount: "रिफ़ंड करना है",
+      factWhy: "क्यों",
+      factSaid: "{gateway} का जवाब",
+      factGateway: "गेटवे",
+      factOrder: "ऑर्डर ID",
+      factPayment: "पेमेंट ID",
+      reasons: {
+        declined: "अनुरोध अस्वीकार",
+        client_cancelled: "क्लाइंट ने रद्द किया",
+        owner_cancelled: "सत्र रद्द किया गया",
+        owner_refund: "डैशबोर्ड से रिफ़ंड",
+        time_taken: "समय भर जाने के बाद भुगतान",
+        other: "रिफ़ंड बाकी",
+      },
+      button: "बुकिंग खोलें",
+    },
     zone: "IST",
     footer: "Vidhilikhit by Nakshatra Astrology · पुसद, महाराष्ट्र",
   },
@@ -1367,6 +1515,56 @@ export const BOOKING_COPY = {
         not_opened: "पेमेंट विंडो उघडली नाही",
         other: "इतर",
       },
+    },
+    refundSent: {
+      subject: "रिफंड पाठवला: {service}",
+      planSubject: "रिफंड पाठवला: {plan}",
+      preview: "{day} रोजी {amount} तुम्हाला परत पाठवले.",
+      badge: "रिफंड",
+      title: "तुमचा रिफंड पाठवला आहे",
+      intro: "नमस्कार {name}, सिद्धेश यांनी {day} रोजी तुमच्या {service} बुकिंगसाठी {amount} चा रिफंड पाठवला आहे.",
+      planIntro: "नमस्कार {name}, सिद्धेश यांनी {day} रोजी तुमच्या {plan} साठी {amount} चा रिफंड पाठवला आहे.",
+      cancelled: "तुमचा {plan} संपवण्यात आला आहे, त्यामुळे त्यातून नवे बुकिंग करता येणार नाही. त्यातून आधीच बुक केलेली सत्रे ठरल्याप्रमाणे होतील.",
+      note: "त्यांचा संदेश: “{note}”",
+      timing: "बँकेत दिसायला साधारण 5–7 कामकाजाचे दिवस लागतात. तोपर्यंत न दिसल्यास खालील रेफरन्स तुमच्या बँकेला सांगा.",
+      timingNoReference: "बँकेत दिसायला साधारण 5–7 कामकाजाचे दिवस लागतात.",
+      factAmount: "रिफंड",
+      factDay: "पाठवला",
+      factHow: "कसा",
+      factReference: "रेफरन्स",
+      vias: {
+        gateway: "ज्या मार्गाने पेमेंट केले त्याच मार्गाने",
+        upi: "UPI",
+        bank_transfer: "बँक ट्रान्सफर",
+        cash: "रोख",
+        card: "कार्ड",
+        other: "इतर",
+      },
+      button: "तुमचे बुकिंग पाहा",
+      planButton: "तुमचे प्लान पाहा",
+    },
+    byHand: {
+      subject: "हाताने रिफंड करा: {name}, {amount}",
+      preview: "{gateway} ने रिफंड घेतला नाही. तो स्वतः पाठवा, मग रिफंड झाला असे मार्क करा.",
+      badge: "हाताने रिफंड",
+      title: "हाताने पाठवायचा रिफंड",
+      intro: "{gateway} ने {name} यांच्या {service} बुकिंगचा {amount} चा रिफंड घेतला नाही, त्यामुळे अजून काहीही परत गेलेले नाही. बुकिंग ठरल्याप्रमाणे पुढे गेले आहे, आणि क्लायंटला रिफंड येत असल्याचे कळवले आहे.",
+      how: "तो {gateway} च्या डॅशबोर्डवरून (किंवा UPI किंवा बँक ट्रान्सफरने) रिफंड करा, मग बुकिंग उघडून दिवस आणि रेफरन्ससह Mark as refunded दाबा. तसे करताच क्लायंटला ईमेल जाईल.",
+      factAmount: "रिफंड करायचा",
+      factWhy: "का",
+      factSaid: "{gateway} चे उत्तर",
+      factGateway: "गेटवे",
+      factOrder: "ऑर्डर ID",
+      factPayment: "पेमेंट ID",
+      reasons: {
+        declined: "विनंती नाकारली",
+        client_cancelled: "क्लायंटने रद्द केले",
+        owner_cancelled: "सत्र रद्द केले",
+        owner_refund: "डॅशबोर्डवरून रिफंड",
+        time_taken: "वेळ भरल्यानंतर पेमेंट",
+        other: "रिफंड बाकी",
+      },
+      button: "बुकिंग उघडा",
     },
     zone: "IST",
     footer: "Vidhilikhit by Nakshatra Astrology · पुसद, महाराष्ट्र",

@@ -29,7 +29,8 @@ const problemText = (error: unknown, labels: DashboardContent["booking"]["refund
  * (all that's left, a part, or - when cancelling - nothing), a note for the
  * client, and whether to email them. In `cancel` mode the session is
  * cancelled too (a confirmed one still to come). The backend checks the
- * amount again against what's left after earlier refunds.
+ * amount again against what's left after earlier refunds. When the gateway
+ * refuses it, the refund is to send by hand instead (and the page says so).
  */
 export function RefundPanel({
   booking,
@@ -79,7 +80,12 @@ export function RefundPanel({
     setBusy(true);
     setProblem(null);
     try {
-      await api.refundBooking(booking.id, { amountPaise: refundPaise, cancel: mode === "cancel", note: note.trim() || undefined, notify }, token);
+      const result = await api.refundBooking(booking.id, { amountPaise: refundPaise, cancel: mode === "cancel", note: note.trim() || undefined, notify }, token);
+      // The gateway refused it: it's now to send by hand (the card at the top of the page).
+      if (result.refund === "by_hand") {
+        onDone({ text: fillTemplate(mode === "refund" ? r.doneByHand : r.doneCancelByHand, { amount: money }), error: true });
+        return;
+      }
       onDone({
         text: mode === "refund" ? fillTemplate(r.done, { amount: money }) : refundPaise > 0 ? fillTemplate(r.doneCancel, { amount: money }) : r.doneCancelNone,
         error: false,

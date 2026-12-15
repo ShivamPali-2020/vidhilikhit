@@ -139,13 +139,39 @@ type PaymentRow = {
   updated_at: string;
 };
 
+/**
+ * Where a refund stands (`refunds.status`): `owed` = still to refund by hand
+ * (the gateway refused it), `pending` = on its way at the gateway,
+ * `processed` = back with the client, `failed` = the gateway gave up.
+ */
+export type RefundState = "owed" | "pending" | "processed" | "failed";
+
+/** How money refunded by hand went back (`refunds.via`): `gateway` = on the gateway's own dashboard. */
+export type RefundVia = "gateway" | DirectPaymentMethod;
+
 type RefundRow = {
   id: string;
-  payment_id: string;
+  /** An online booking's payment; null for a booking paid directly or a plan. */
+  payment_id: string | null;
+  /** What was refunded: a booking, or a plan or credit pack. */
+  booking_id: string | null;
+  subscription_id: string | null;
   provider_refund_id: string | null;
   amount_paise: number;
-  status: "pending" | "processed" | "failed";
+  status: RefundState;
   reason: string;
+  /** Done by hand (recorded by an owner), or still to do by hand (`owed`). */
+  by_hand: boolean;
+  via: RefundVia | null;
+  reference: string | null;
+  /** The India date the money was sent (by hand). */
+  refunded_on: string | null;
+  note: string | null;
+  /** How much of this refund settled money the site owed. */
+  owed_paise: number;
+  by_user: string | null;
+  by_name: string | null;
+  replaced_by_hand: boolean;
   created_at: string;
   updated_at: string;
 };
@@ -416,7 +442,7 @@ export type ClientSubscriptionRow = {
 export type SubscriptionEventRow = {
   id: number;
   subscription_id: string;
-  kind: "granted" | "adjusted" | "extended" | "cancelled";
+  kind: "granted" | "adjusted" | "extended" | "cancelled" | "payment_details" | "refunded" | "refund_changed" | "refund_removed";
   line_id: string | null;
   credits: number | null;
   from_ends_at: string | null;

@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarClock, Crown, Loader2, Minus, Plus, RotateCw, User, X } from "lucide-react";
+import { CalendarClock, Crown, HandCoins, Loader2, Minus, Plus, RotateCw, User, X } from "lucide-react";
 import { AnimatePresence, m } from "motion/react";
 import Link from "next/link";
 import { useEffect, useEffectEvent, useState } from "react";
@@ -10,11 +10,14 @@ import { adjustCredits, cancelSubscription, extendSubscription, loadSubscription
 import { creditsLeft, daysLeft, subscriptionState } from "@/lib/subscriptions/credits";
 import { istDate, istMidnight, lastDayOf } from "@/lib/subscriptions/plans";
 import { fillTemplate, formatLongDate, formatPaise } from "@/lib/format";
+import { REFUND_MIN_PAISE, refundSums } from "@/lib/payments/refunds";
 import { cn } from "@/lib/utils/cn";
 import type { LineBalance, SubscriptionEvent } from "@/types";
 import { ApiError } from "@/lib/api/client";
 import { useDashboard } from "../DashboardShell";
 import { DirectPaymentDetails } from "../DirectPaymentDetails";
+import { RefundByHandPanel } from "../RefundByHandPanel";
+import { RefundsList } from "../RefundsList";
 import { Ask } from "../ui/Ask";
 import { BackLink, Panel } from "../ui/controls";
 import { StatusPill } from "../parts";
@@ -32,7 +35,8 @@ type Load = { status: "loading" } | { status: "error" } | { status: "missing" } 
  * back" and "Book with it"; "Change the last day" and, for owners, "Cancel
  * the plan"; the sessions booked with it; and the history of the team's
  * changes. The team can change credits and the last day; only owners see the
- * amount and cancel. Every change is recorded.
+ * amount, cancel, and record refunds sent by hand (Refunds: the plan can be
+ * cancelled with one). Every change is recorded.
  */
 export function SubscriptionDetail({ serviceNames }: { serviceNames: Record<string, string> }) {
   const { content, isOwner } = useDashboard();
@@ -45,6 +49,7 @@ export function SubscriptionDetail({ serviceNames }: { serviceNames: Record<stri
   const [adjusting, setAdjusting] = useState<{ lineId: string; sign: 1 | -1 } | null>(null);
   const [extending, setExtending] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [refunding, setRefunding] = useState(false);
   const [now] = useState(() => Date.now());
 
   const read = useEffectEvent(() => setId(new URLSearchParams(window.location.search).get("id")));
@@ -89,7 +94,15 @@ export function SubscriptionDetail({ serviceNames }: { serviceNames: Record<stri
     );
   }
 
-  const { subscription, events, bookings, directPayment } = load;
+  const { subscription, events, bookings, directPayment, refunds } = load;
+  // Owners: a plan that was paid for can take refunds sent by hand.
+  const paidPaise = isOwner && subscription.paidBy !== "free" ? (subscription.amountPaise ?? 0) : 0;
+  const sums = refundSums(paidPaise, refunds);
+  const refunded = (result: { text: string; error: boolean }) => {
+    toast({ text: result.text, ...(result.error ? { tone: "error" as const } : {}) });
+    setRefunding(false);
+    reload();
+  };
   const state = subscriptionState(subscription, now);
   const left = creditsLeft(subscription.lines);
   const days = daysLeft(subscription.endsAt, now);
@@ -278,6 +291,39 @@ export function SubscriptionDetail({ serviceNames }: { serviceNames: Record<stri
         </Panel>
       ) : null}
 
+      {paidPaise > 0 ? (
+        <Panel title={content.refunds.plan.title}>
+          {refunds.length === 0 ? (
+            <p className="text-sm text-muted">{content.refunds.plan.none}</p>
+          ) : (
+            <RefundsList refunds={refunds} sums={sums} paidPaise={paidPaise} target={{ kind: "plan", id: subscription.id }} labels={content.booking.payment} onDone={refunded} />
+          )}
+          {sums.canRefundPaise >= REFUND_MIN_PAISE ? (
+            refunding ? (
+              <div className="mt-3">
+                <RefundByHandPanel
+                  target={{ kind: "plan", id: subscription.id }}
+                  paidPaise={paidPaise}
+                  sums={sums}
+                  defaultVia={subscription.paidBy === "online" ? "gateway" : (directPayment?.method ?? "upi")}
+                  canCancelPlan={subscription.status === "active"}
+                  onDone={refunded}
+                  onBack={() => setRefunding(false)}
+                />
+              </div>
+            ) : (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                <p className="text-xs text-muted">{fillTemplate(content.refunds.plan.left, { amount: formatPaise(sums.canRefundPaise, "en") })}</p>
+                <Button variant="secondary" onClick={() => setRefunding(true)}>
+                  <HandCoins className="size-4" aria-hidden />
+                  {content.refunds.button}
+                </Button>
+              </div>
+            )
+          ) : null}
+        </Panel>
+      ) : null}
+
       <Panel title={d.bookings.title}>
         {bookings.length === 0 ? (
           <p className="text-sm text-muted">{d.bookings.none}</p>
@@ -307,7 +353,8 @@ export function SubscriptionDetail({ serviceNames }: { serviceNames: Record<stri
               <span className="min-w-0">
                 <span className="text-fg">{historyText(event, d, serviceNames)}</span>
                 <span className="block text-xs text-muted">{formatLongDate(istDate(Date.parse(event.createdAt)), "en")}</span>
-                {event.note ? <span className="mt-0.5 block text-xs text-muted">“{event.note}”</span> : null}
+                {/* A refund's note is its line of facts (amount, day, how, reference), shown as it is. */}
+                {event.note ? <span className="mt-0.5 block text-xs text-muted [overflow-wrap:anywhere]">{REFUND_EVENTS.has(event.kind) ? event.note : `“${event.note}”`}</span> : null}
               </span>
             </li>
           ))}
@@ -319,6 +366,9 @@ export function SubscriptionDetail({ serviceNames }: { serviceNames: Record<stri
   );
 }
 
+/** History kinds about refunds sent by hand (owners only). */
+const REFUND_EVENTS = new Set<SubscriptionEvent["kind"]>(["refunded", "refund_changed", "refund_removed"]);
+
 /** A change in words ("+2 credits on 5 × Career Consultation · Siddhesh"). */
 const historyText = (event: SubscriptionEvent, d: ReturnType<typeof useDashboard>["content"]["subscription"], names: Record<string, string>): string => {
   const by = event.byName || d.history.someone;
@@ -326,6 +376,9 @@ const historyText = (event: SubscriptionEvent, d: ReturnType<typeof useDashboard
   if (event.kind === "granted") return fillTemplate(d.history.granted, { by });
   if (event.kind === "cancelled") return fillTemplate(d.history.cancelled, { by });
   if (event.kind === "payment_details") return fillTemplate(d.history.paymentDetails, { by });
+  if (event.kind === "refunded") return fillTemplate(d.history.refunded, { by });
+  if (event.kind === "refund_changed") return fillTemplate(d.history.refundChanged, { by });
+  if (event.kind === "refund_removed") return fillTemplate(d.history.refundRemoved, { by });
   if (event.kind === "extended") {
     return fillTemplate(d.history.extended, {
       from: event.fromEndsAt ? formatLongDate(lastDayOf(event.fromEndsAt), "en") : "",

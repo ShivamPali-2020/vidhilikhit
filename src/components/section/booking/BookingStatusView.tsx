@@ -74,7 +74,10 @@ const paymentLine = (booking: PublicBooking, labels: BookingContent["status"]["p
 
 const moneyLine = (booking: PublicBooking, labels: BookingContent["status"]["payment"], locale: Locale): string => {
   const amount = formatPaise(booking.amountPaise, locale);
-  if (booking.paidBy === "outside") return `${labels.outside}: ${amount}`;
+  // Paid to Siddhesh directly: what he sent back by hand, too.
+  if (booking.paidBy === "outside") {
+    return [`${labels.outside}: ${amount}`, ...(booking.directRefundedPaise > 0 ? [fillTemplate(labels.refunded, { amount: formatPaise(booking.directRefundedPaise, locale) })] : [])].join(" · ");
+  }
   const payment = booking.payment;
   if (!payment || payment.status === "created") return labels.pending;
   if (payment.status === "failed") return payment.failureReason ? `${labels.failed}: ${payment.failureReason}` : labels.failed;
