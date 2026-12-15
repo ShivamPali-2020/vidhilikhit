@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Crown, Loader2, X } from "lucide-react";
+import { Check, Crown, Loader2, UserRoundPen, X } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
 import { BirthFields, completeBirth, emptyBirth, type BirthDraft } from "@/components/common/astro/BirthFields";
@@ -12,7 +12,9 @@ import { TimePicker } from "@/components/section/booking/TimePicker";
 import { ApiError, api } from "@/lib/api/client";
 import { localizedHref } from "@/lib/i18n/paths";
 import { checkAnswers } from "@/lib/combos/combo";
-import { completePhone, emptyPhone, phoneDraft } from "@/lib/phone/phone";
+import { phoneToBook, profileGaps, requestGaps, savedPhoneOf, type CreditBookingGap } from "@/lib/account/credit-booking";
+import { emptyPhone, phoneDraft } from "@/lib/phone/phone";
+import { fillTemplate } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
 import type { AccountContent, AvailabilityDay, BirthDetails, BirthJson, BookingDetailsInput, ClientSubscription, Locale, PhoneDraft, PlanBookableService, UiDictionary } from "@/types";
 import type { BookingLabels } from "./AccountView";
@@ -74,9 +76,12 @@ export function PlanBookingFlow({
   const [address, setAddress] = useState("");
   const [question, setQuestion] = useState("");
   const [answers, setAnswers] = useState<ComboDraft>({});
-  const savedPhone = completePhone(phoneDraft(contact.phone || ""));
+  // None saved (or not a complete number): the form asks for it, and the typed one is used.
+  const savedPhone = savedPhoneOf(contact.phone);
   const [phone, setPhone] = useState<PhoneDraft>(() => (contact.phone ? phoneDraft(contact.phone) : emptyPhone()));
-  const phoneValue = savedPhone ?? completePhone(phone);
+  const phoneValue = phoneToBook(savedPhone, phone);
+  // What the profile lacks for this consultation: said at the top, with a way to complete the profile.
+  const [gapsInProfile] = useState(() => profileGaps(service.asks, { phone: savedPhone, birth: savedBirth }));
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
@@ -123,6 +128,23 @@ export function PlanBookingFlow({
     }
   })();
   const detailsOk = formOk && Boolean(phoneValue);
+  const answersOk = service.asks === null ? checkAnswers(form, answersFrom(answers)).ok : extraForm.length === 0 || checkAnswers(extraForm, answersFrom(answers)).ok;
+  const gaps = requestGaps({
+    slot,
+    asks: service.asks,
+    birth: Boolean(completeBirth(birth)),
+    partner: Boolean(completeBirth(partner)),
+    address: address.trim().length > 0,
+    question: question.trim().length > 0,
+    answers: answersOk,
+    phone: Boolean(phoneValue),
+  });
+  const list = (items: CreditBookingGap[]) => new Intl.ListFormat(locale === "en" ? "en-IN" : locale, { type: "conjunction" }).format(items.map((item) => f.items[item]));
+  /** Closes the form and opens the account's Details tab (the hash switches tabs). */
+  const completeProfile = () => {
+    onClose();
+    window.location.hash = "profile";
+  };
 
   const details = (): BookingDetailsInput => {
     if (service.asks === null) return { answers: checkAnswers(form, answersFrom(answers)).answers };
@@ -200,6 +222,15 @@ export function PlanBookingFlow({
               </div>
               <div>
                 <p className="mb-2 font-display font-semibold text-fg">{f.details}</p>
+                {gapsInProfile.length > 0 ? (
+                  <div className="mb-4 flex flex-col gap-3 rounded-2xl border border-accent-ink/30 bg-accent/[0.08] p-4 sm:flex-row sm:items-center">
+                    <UserRoundPen className="size-5 shrink-0 text-accent-ink" aria-hidden />
+                    <p className="min-w-0 flex-1 text-pretty text-sm text-fg">{fillTemplate(f.incomplete, { items: list(gapsInProfile) })}</p>
+                    <Button variant="secondary" onClick={completeProfile} className="h-9 shrink-0 px-3 text-sm">
+                      {f.completeProfile}
+                    </Button>
+                  </div>
+                ) : null}
                 <div className="space-y-5">
                   {service.asks === "birth" ? <BirthFields value={birth} onChange={setBirth} labels={formLabels} locale={locale} showErrors={tried} /> : null}
                   {service.asks === "couple"
@@ -254,6 +285,11 @@ export function PlanBookingFlow({
         {!done && (load.status === "ready") ? (
           <footer className="border-t border-border px-5 py-4">
             {error ? <p role="alert" className="mb-3 rounded-xl bg-rose-600/10 px-3 py-2 text-sm text-rose-800 dark:text-rose-200">{error}</p> : null}
+            {tried && !error && gaps.length > 0 ? (
+              <p role="alert" className="mb-3 rounded-xl bg-rose-600/10 px-3 py-2 text-sm text-rose-800 dark:text-rose-200">
+                {fillTemplate(f.missing, { items: list(gaps) })}
+              </p>
+            ) : null}
             <Button onClick={() => void submit()} disabled={busy} size="lg" className="w-full">
               {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Crown className="size-4" aria-hidden />}
               {busy ? f.sending : f.confirm}

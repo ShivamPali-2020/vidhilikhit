@@ -68,8 +68,12 @@ export type DashboardBooking = {
   /** A single consultation's extra questions as they were when booked (null for none), and their answers in words (empty for none). */
   questions: ComboFormItem[] | null;
   extra: { section: string | null; label: string; value: string }[];
-  /** Paid with a credit of a client's plan (`paidBy` = subscription): which subscription, which line, and the plan's name then. */
-  plan: { subscriptionId: string; lineId: string; label: string } | null;
+  /**
+   * Paid with a credit of a client's plan (`paidBy` = subscription): which
+   * subscription, which line, and the plan's name then. `cancelled`: the plan
+   * was cancelled since (read on the booking's page only; undefined elsewhere).
+   */
+  plan: { subscriptionId: string; lineId: string; label: string; cancelled?: boolean } | null;
   /** Its event was moved or deleted in Google Calendar (the booking's page asks what to do). */
   calendarFlag?: CalendarFlag | null;
   /** Null when there's none, or for team members (only owners see payments). */
@@ -221,6 +225,19 @@ export type ClientSummary = {
   paidPaise: number | null;
   /** Consultations booked, most recent first. */
   services: string[];
+};
+
+/** A client the team saved (`clients`): added by hand, or typed in while booking for them or giving them a plan. */
+export type ClientRecord = {
+  email: string;
+  name: string;
+  phone: string;
+  locale: string;
+  gender: "male" | "female" | null;
+  birth: BirthDetails | null;
+  /** Who added them, as the team knows them (null when not known). */
+  addedByName: string | null;
+  createdAt: string;
 };
 
 /** One row of the Clients page (`dashboard_clients()`): the sums, their Loyal and tags, and (owners) what they said about emails. */

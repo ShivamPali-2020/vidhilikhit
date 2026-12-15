@@ -1,12 +1,14 @@
-import { Crown } from "lucide-react";
+import { Crown, Ticket } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 
 /**
  * A client's plan as a badge, wherever the dashboard shows a client (the
  * Clients list, a client's page, a booking paid with a credit): gold, with a
- * crown, the plan's name. `compact` for table rows.
+ * crown, the plan's name; a ticket instead for credits given without a plan
+ * (`credits`). `compact` for table rows.
  */
-export function PlanBadge({ name, compact = false, faded = false, className }: { name: string; compact?: boolean; faded?: boolean; className?: string }) {
+export function PlanBadge({ name, compact = false, faded = false, credits = false, className }: { name: string; compact?: boolean; faded?: boolean; credits?: boolean; className?: string }) {
+  const Icon = credits ? Ticket : Crown;
   return (
     <span
       className={cn(
@@ -16,7 +18,7 @@ export function PlanBadge({ name, compact = false, faded = false, className }: {
         className,
       )}
     >
-      <Crown className={compact ? "size-2.5 shrink-0" : "size-3.5 shrink-0"} aria-hidden />
+      <Icon className={compact ? "size-2.5 shrink-0" : "size-3.5 shrink-0"} aria-hidden />
       <span className="truncate">{name}</span>
     </span>
   );

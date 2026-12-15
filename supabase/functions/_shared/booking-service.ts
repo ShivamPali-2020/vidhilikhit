@@ -3,8 +3,11 @@ import { settingsFromRow, withSettings, type AvailabilityRow } from "../../../sr
 import { cancellationTerms, confirmDeadline, type CancellationTerms } from "../../../src/lib/booking-rules/refunds.ts";
 import { bookingWindow, isOpenSlot, openSlots, type BusyInterval } from "../../../src/lib/booking-rules/slots.ts";
 import type {
+  AddClientRequest,
   AssignSubscriptionRequest,
   AvailabilityDay,
+  BirthJson,
+  GiveCreditsRequest,
   BookingCheckoutResponse,
   BookingDetailsInput,
   CreateOrderRequest,
@@ -14,7 +17,10 @@ import type {
   CreateOwnerBookingResponse,
   CreditAvailabilityResponse,
   CreditBookingRequest,
+  CreditLinkCheckoutResponse,
+  CreditLinkResponse,
   FreeRequestResponse,
+  GiveCreditsResponse,
   PaymentCheckResponse,
   PaymentGatewaysResponse,
   PaymentHealth,
@@ -40,7 +46,7 @@ import type { ComboFormItem, ServiceConfig } from "../../../src/types/service.ts
 import { checkAnswers, questionsOf, snapshotOf, type ComboSnapshot } from "../../../src/lib/combos/combo.ts";
 import { creditWindowEnd, lineBalance, pickCredit, type CreditSource } from "../../../src/lib/subscriptions/credits.ts";
 import { cleanPlanLines, cleanPlanWords, cleanSnapshot, cleanValidity, istDate, istMidnight, PLAN_LIMITS, planEndsAt, planWordsIn, planWorth } from "../../../src/lib/subscriptions/plans.ts";
-import type { LineBalance, PlanSnapshot } from "../../../src/types/subscription.ts";
+import type { LineBalance, PlanSnapshot, PlanWords } from "../../../src/types/subscription.ts";
 import { createContent } from "./content.ts";
 import {
   bookingCancelledEmail,
@@ -49,9 +55,13 @@ import {
   bookingLocale,
   bookingMovedEmail,
   bookingReceivedEmail,
+  clientAddedEmail,
+  creditsEmail,
+  creditsLinkEmail,
   meetChangedEmail,
   meetLinkEmail,
   ownerCancelledEmail,
+  ownerCreditsPaidEmail,
   ownerDetailsChangedEmail,
   ownerPaidEmail,
   paymentLinkEmail,
@@ -65,20 +75,22 @@ import {
   subscriptionNoticeEmail,
   type BookingLocale,
 } from "./emails/booking-emails.ts";
+import { BOOKING_COPY } from "./emails/booking-copy.ts";
 import { sendEmail, toBase64 } from "./emails/send.ts";
 import type { RenderedEmail } from "./emails/welcome-email.ts";
 import type { BackendEnv } from "./env.ts";
 import { blockOf, createGoogle, kindOf, SyncReset, type CalendarChanges, type GoogleEvent } from "./google.ts";
-import type { Fetch } from "./http.ts";
+import { UUID, type Fetch } from "./http.ts";
 import { createPaymentProvider, isProviderId, PaymentError, PROVIDER_IDS, providerById, type Charged, type CheckoutPage, type PaymentProvider, type ProviderRefund } from "./payments/index.ts";
 import type { ClientPushKind, StaffPushKind } from "./push/push-copy.ts";
 import { createMarketing } from "./marketing/marketing.ts";
 import { createOffers } from "./offers/offers.ts";
 import { createPush } from "./push/push.ts";
 import { SWEEP_HEARTBEAT } from "./health.ts";
-import { createDb, DbError, OVERLAP } from "./supabase.ts";
+import { createDb, DbError, OVERLAP, UNIQUE } from "./supabase.ts";
 
 const MINUTE = 60_000;
+const DAY = 24 * 60 * MINUTE;
 
 /** The owner can move a session up to this many days ahead, even when clients can book fewer. */
 const OWNER_DAYS_AHEAD = 60;
@@ -191,6 +203,14 @@ export class BookingProblem extends Error {
 
 const iso = (instant: number) => new Date(instant).toISOString();
 const q = encodeURIComponent;
+
+/**
+ * A request with nothing to charge when it's confirmed: made free by an
+ * offer, or covered by a plan's credit (docs/subscriptions/SKILL.md), so it
+ * has no amount and no payment.
+ */
+const nothingToCharge = (booking: Pick<BookingRow, "paid_by" | "amount_paise">, payment: PaymentRow | null): boolean =>
+  (booking.paid_by === "free" || booking.paid_by === "subscription") && booking.amount_paise === 0 && !payment;
 
 /** Whether the details match what the consultation asks for. */
 const detailsComplete = (asks: ServiceConfig["asks"], details: BookingDetailsInput): boolean => {
@@ -460,6 +480,43 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
   /** Sends one email (Brevo or Resend); never throws, as a failed email mustn't undo a booking. */
   const send = async (to: string, email: RenderedEmail, key: string) => {
     await sendEmail(env, fetcher, to, email, key);
+  };
+
+  /** The name the team knows an admin by: their name on the Team page, else their email (null when unknown). */
+  const adminName = async (adminId: string): Promise<string | null> => {
+    const [admin] = await db.select<{ email: string }>(`profiles?select=email&id=eq.${q(adminId)}`);
+    if (!admin) return null;
+    const [team] = await db.select<{ name: string }>(`admin_emails?select=name&email=eq.${q(admin.email.toLowerCase())}`);
+    return team?.name?.trim() || admin.email;
+  };
+
+  /**
+   * Saves a client the team typed in while booking for them or giving them a
+   * plan (`clients`), so they're on the Clients list from then on; one already
+   * saved is left as it is. Never throws: the booking or plan is what matters.
+   */
+  const saveClient = async (client: { email: string; name: string; phone?: string; locale?: string; birth?: BirthJson | null }, adminId: string) => {
+    const name = client.name.trim().slice(0, 80);
+    if (!name) return;
+    try {
+      await db.insertMany(
+        "clients",
+        [
+          {
+            email: client.email,
+            name,
+            phone: client.phone ?? "",
+            locale: bookingLocale(client.locale),
+            birth_details: client.birth ?? null,
+            added_by: adminId,
+            added_by_name: await adminName(adminId),
+          },
+        ],
+        "email",
+      );
+    } catch (error) {
+      console.error("client not saved", error);
+    }
   };
 
   /**
@@ -804,12 +861,21 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
   const sendPlanNotices = async (): Promise<number> => {
     type NoticeRow = { id: string; email: string; contact_name: string; locale: string; snapshot: unknown; starts_at: string; ends_at: string; notice: "ending" | "nudge" | "ended"; credits_left: number };
     const due = await db.rpc<NoticeRow[]>("claim_subscription_notices", { p_limit: 20 });
+    // Which are credit packs (their emails speak of sessions, with no renewing).
+    const packs = due.length === 0 ? new Set<string>() : new Set((await db.select<{ id: string }>(`client_subscriptions?select=id&kind=eq.credits&id=in.(${due.map((row) => row.id).join(",")})`)).map((row) => row.id));
     let sent = 0;
     for (const row of due) {
       const plan = cleanSnapshot(row.snapshot);
       const name = plan ? planWordsIn(plan.name, row.locale) : "";
       try {
-        await send(row.email, subscriptionNoticeEmail({ contact_name: row.contact_name, locale: row.locale, plan: name, ends_at: row.ends_at, credits_left: row.credits_left, notice: row.notice }, env.siteUrl), `plan-${row.notice}-${row.id}`);
+        await send(
+          row.email,
+          subscriptionNoticeEmail(
+            { contact_name: row.contact_name, locale: row.locale, plan: name, ends_at: row.ends_at, credits_left: row.credits_left, notice: row.notice, kind: packs.has(row.id) ? "credits" : "plan" },
+            env.siteUrl,
+          ),
+          `plan-${row.notice}-${row.id}`,
+        );
         sent += 1;
       } catch (error) {
         console.error(`plan notice not sent for ${row.id}`, error);
@@ -1288,10 +1354,36 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
     amount_paise: number;
     provider: string;
     provider_order_id: string;
-    status: "created" | "paid" | "failed";
+    status: "created" | "paid" | "failed" | "cancelled";
     subscription_id: string | null;
     marketing: boolean;
     created_at: string;
+    /** A payment link for credits (docs/subscriptions/SKILL.md → Credit packs → Payment link): 'credits', with a time to pay by. */
+    kind?: "plan" | "credits";
+    pay_by?: string | null;
+    made_by?: string | null;
+    made_by_name?: string | null;
+    note?: string | null;
+    checkout_url?: string | null;
+    checkout_expires_at?: string | null;
+  };
+
+  /** A payment link's page, in the client's language. */
+  const creditLinkUrl = (order: Pick<PlanOrderRow, "id" | "locale">) => `${env.siteUrl}/${bookingLocale(order.locale)}/plans/pay/?id=${order.id}`;
+  /** The lines with the consultations' names, for emails. */
+  const namedLines = (lines: PlanSnapshot["lines"], locale: BookingLocale, names: Awaited<ReturnType<typeof content.serviceNames>>) =>
+    lines.map((line) => ({ credits: line.credits, services: line.services.map((slug) => serviceName(slug, locale, names)) }));
+  /** Where a payment link stands. Unpaid past its time to pay by, it has expired (worked out here, so nothing sweeps it). */
+  const creditLinkState = (order: PlanOrderRow): CreditLinkResponse["state"] => {
+    if (order.status === "paid") return "paid";
+    if (order.status === "cancelled") return "cancelled";
+    if (Date.parse(order.pay_by ?? "") <= now()) return "expired";
+    return order.status === "failed" ? "failed" : "waiting";
+  };
+  const creditLinkOf = async (id: string): Promise<PlanOrderRow> => {
+    const [order] = UUID.test(id) ? await db.select<PlanOrderRow>(`plan_orders?select=*&id=eq.${q(id)}&kind=eq.credits`) : [];
+    if (!order?.pay_by) throw new BookingProblem(404, "not_found", "No such payment link.");
+    return order;
   };
 
   // A purchase starts today, unless the buyer still runs this same plan: then it's a renewal, starting the day after that one ends (so nothing is lost).
@@ -1309,11 +1401,50 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
     email: order.email,
   });
 
+  /**
+   * A paid payment link becomes the client's credit pack (given by whoever
+   * made the link, paid online), recorded as `granted`; the client gets their
+   * credits email and the owners hear it was paid.
+   */
+  const creditsFromLink = async (order: PlanOrderRow) => {
+    const locale = bookingLocale(order.locale);
+    const subscription = await db.insert<SubscriptionRow>("client_subscriptions", {
+      email: order.email,
+      contact_name: order.contact_name,
+      locale,
+      plan_id: null,
+      kind: "credits",
+      snapshot: order.snapshot,
+      starts_at: order.starts_at,
+      ends_at: order.ends_at,
+      status: "active",
+      source: "assigned",
+      paid_by: "online",
+      amount_paise: order.amount_paise,
+      assigned_by: order.made_by ?? null,
+      note: order.note ?? null,
+    });
+    await db.update(`plan_orders?id=eq.${q(order.id)}`, { subscription_id: subscription.id });
+    await db.insert("subscription_events", { subscription_id: subscription.id, kind: "granted", note: order.note ?? null, by_user: order.made_by ?? null, by_name: order.made_by_name ?? null });
+    const names = await content.serviceNames();
+    await send(order.email, creditsEmail({ ...subscription, plan: planWordsIn(order.snapshot.name, locale), lines: namedLines(order.snapshot.lines, locale, names) }, env.siteUrl), `credits-${subscription.id}`);
+    const total = order.snapshot.lines.reduce((sum, line) => sum + line.credits, 0);
+    await emailOwners(
+      (owner) =>
+        ownerCreditsPaidEmail(
+          { locale: owner, contact_name: order.contact_name, email: order.email, plan: planWordsIn(order.snapshot.name, owner), amount_paise: order.amount_paise, subscription_id: subscription.id, total },
+          env.siteUrl,
+        ),
+      `owner-credits-paid-${subscription.id}`,
+    );
+  };
+
   // A paid plan order becomes a subscription (source 'purchased', paid_by 'online'), once. Captures first for a gateway that holds (a plan is a direct sale). Returns whether it acted.
   const finalizePlanOrder = async (provider: string, orderId: string, paymentId: string, captured: boolean): Promise<boolean> => {
     // Claim it so only one of (the payment window, the webhook) acts on it.
+    // Any unpaid order: money that went through counts even when an earlier attempt failed or Siddhesh cancelled the link meanwhile.
     const [order] = await db.update<PlanOrderRow>(
-      `plan_orders?provider=eq.${q(provider)}&provider_order_id=eq.${q(orderId)}&status=eq.created`,
+      `plan_orders?provider=eq.${q(provider)}&provider_order_id=eq.${q(orderId)}&status=in.(created,failed,cancelled)`,
       { status: "paid", provider_payment_id: paymentId },
     );
     if (!order) return false;
@@ -1329,6 +1460,10 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       }
     }
     const locale = bookingLocale(order.locale);
+    if (order.kind === "credits") {
+      await creditsFromLink(order);
+      return true;
+    }
     const subscription = await db.insert<SubscriptionRow>("client_subscriptions", {
       email: order.email,
       contact_name: order.contact_name,
@@ -1699,22 +1834,21 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
         ends_at: iso(endsAt),
         status: "active",
         source: "assigned",
-        paid_by: input.payment.kind,
+        paid_by: input.payment.kind === "outside" ? "outside" : "free",
         amount_paise: input.payment.kind === "outside" ? input.payment.amountPaise : 0,
         // Paid directly: how, and its reference (for invoices), when given.
         ...(input.payment.kind === "outside" ? { paid_via: input.payment.method ?? null, paid_reference: cleanReference(input.payment.reference) } : {}),
         assigned_by: adminId,
         note,
       });
-      const [admin] = await db.select<{ email: string }>(`profiles?select=email&id=eq.${q(adminId)}`);
-      const [team] = admin ? await db.select<{ name: string }>(`admin_emails?select=name&email=eq.${q(admin.email.toLowerCase())}`) : [];
       await db.insert("subscription_events", {
         subscription_id: subscription.id,
         kind: "granted",
         note,
         by_user: adminId,
-        by_name: team?.name?.trim() || admin?.email || null,
+        by_name: await adminName(adminId),
       });
+      await saveClient({ email, name: subscription.contact_name, locale }, adminId);
       if (input.notify) {
         const names = await content.serviceNames();
         await send(
@@ -1731,6 +1865,241 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
         );
       }
       return subscription.id;
+    },
+
+    /**
+     * Credits given without a plan (a credit pack, docs/subscriptions/SKILL.md
+     * → Credit packs): a client's subscription with no plan behind it, holding
+     * the lines Siddhesh chose (one consultation, or a pool), usable from the
+     * first to the last day he set (a last day is required). Named by his
+     * label, else "Session credits" in each language. Owners give them paid
+     * directly or complimentary; the team, complimentary only. Recorded as
+     * `granted`, the client saved as a client, and emailed when `notify`.
+     */
+    giveCredits: async (input: GiveCreditsRequest, adminId: string, owner: boolean): Promise<Omit<GiveCreditsResponse, "ok">> => {
+      if (!owner && input.payment.kind !== "free") throw new BookingProblem(403, "owner_only", "Only an owner can record a payment.");
+      const link = input.payment.kind === "link" ? input.payment : null;
+      const gateway = link ? (await chosenGateway()).gateway : null;
+      if (link) {
+        if (!onlinePayments || !gateway?.configured) throw new BookingProblem(503, "not_configured", "Online payments aren't set up yet.");
+        // Links already sent stay payable until their time; only new ones stop.
+        if ((await content.bookingMode()) === "whatsapp") throw new BookingProblem(409, "online_off", "Clients book on WhatsApp now, so payment links are off.");
+        if (!(link.amountPaise >= 100)) throw new BookingProblem(400, "bad_amount", "A payment link needs an amount of at least ₹1.");
+      }
+      const known = new Set((await content.services()).map((service) => service.slug));
+      const lines = cleanPlanLines(input.lines, known);
+      if (lines.length === 0 || lines.length !== input.lines.length) throw new BookingProblem(400, "bad_lines", "Choose the consultations and how many credits.");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(input.startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(input.lastDate)) throw new BookingProblem(400, "bad_dates", "Check the dates.");
+      const startsAt = istMidnight(input.startDate);
+      const endsAt = istMidnight(input.lastDate) + DAY;
+      const days = Math.round((endsAt - startsAt) / DAY);
+      if (!(endsAt > startsAt) || endsAt <= now() || days > PLAN_LIMITS.maxDays) {
+        throw new BookingProblem(400, "bad_dates", `The last day must be on or after the first, not in the past, and within ${PLAN_LIMITS.maxDays} days.`);
+      }
+      const payBy = link ? Date.parse(link.payBy) : 0;
+      // A link: at least an hour to pay (a few minutes' grace for the form), at most 7 days, and before the last day.
+      if (link && (!(payBy >= now() + 55 * MINUTE) || payBy > now() + 7 * DAY + 5 * MINUTE || payBy > endsAt)) {
+        throw new BookingProblem(400, "bad_deadline", "The time to pay by must be 1 hour to 7 days away, and before the last day.");
+      }
+      const email = input.email.trim().toLowerCase();
+      const [latest] = await db.select<{ contact_name: string; contact_phone: string; locale: string }>(
+        `bookings?select=contact_name,contact_phone,locale&contact_email=eq.${q(email)}&order=created_at.desc&limit=1`,
+      );
+      const [record] = await db.select<{ name: string; phone: string | null; locale: string }>(`clients?select=name,phone,locale&email=eq.${q(email)}`);
+      const locale = input.locale ?? bookingLocale(latest?.locale ?? record?.locale);
+      const label = input.label?.trim().slice(0, PLAN_LIMITS.name);
+      const name: PlanWords = label ? { en: label } : { en: BOOKING_COPY.en.credits.defaultName, hi: BOOKING_COPY.hi.credits.defaultName, mr: BOOKING_COPY.mr.credits.defaultName };
+      const snapshot: PlanSnapshot = { name, lines, validity: { count: days, unit: "days" } };
+      const note = input.note?.trim().slice(0, 500) || null;
+      const contactName = (input.name?.trim() || latest?.contact_name || record?.name || "").slice(0, 80);
+      if (link && gateway) {
+        const id = crypto.randomUUID();
+        const order = { id, locale };
+        const phone = latest?.contact_phone || record?.phone || "";
+        let made: { orderId: string; page?: CheckoutPage };
+        try {
+          made = await gateway.createOrder({
+            amountPaise: link.amountPaise,
+            receipt: `credits-${id.slice(0, 30)}`,
+            notes: { kind: "credits", email },
+            holdForMinutes: 20,
+            payBy: iso(payBy),
+            customer: { name: contactName || email, email, phone },
+            returnUrl: creditLinkUrl(order),
+          });
+        } catch (error) {
+          console.error(`${gateway.id} credits link order failed`, error);
+          throw new BookingProblem(502, "payment_unavailable", "The payment link couldn't be made. Please try again.");
+        }
+        const row = await db.insert<PlanOrderRow>("plan_orders", {
+          id,
+          kind: "credits",
+          plan_id: null,
+          snapshot,
+          email,
+          contact_name: contactName,
+          contact_phone: phone,
+          locale,
+          starts_at: iso(startsAt),
+          ends_at: iso(endsAt),
+          amount_paise: link.amountPaise,
+          provider: gateway.id,
+          provider_order_id: made.orderId,
+          status: "created",
+          pay_by: iso(payBy),
+          made_by: adminId,
+          made_by_name: await adminName(adminId),
+          note,
+          ...(made.page ? { checkout_url: made.page.url, checkout_expires_at: made.page.expiresAt } : {}),
+        });
+        await saveClient({ email, name: contactName, locale }, adminId);
+        if (input.notify) {
+          const names = await content.serviceNames();
+          await send(
+            email,
+            creditsLinkEmail(
+              { ...row, source: "assigned", paid_by: "online", plan: planWordsIn(name, locale), lines: namedLines(lines, locale, names), pay_by: iso(payBy) },
+              creditLinkUrl(row),
+              env.siteUrl,
+            ),
+            `credits-link-${id}`,
+          );
+        }
+        return { subscriptionId: null, link: { id, url: creditLinkUrl(row) } };
+      }
+      const subscription = await db.insert<SubscriptionRow>("client_subscriptions", {
+        email,
+        contact_name: contactName,
+        locale,
+        plan_id: null,
+        kind: "credits",
+        snapshot,
+        starts_at: iso(startsAt),
+        ends_at: iso(endsAt),
+        status: "active",
+        source: "assigned",
+        paid_by: input.payment.kind,
+        amount_paise: input.payment.kind === "outside" ? input.payment.amountPaise : 0,
+        ...(input.payment.kind === "outside" ? { paid_via: input.payment.method ?? null, paid_reference: cleanReference(input.payment.reference) } : {}),
+        assigned_by: adminId,
+        note,
+      });
+      await db.insert("subscription_events", { subscription_id: subscription.id, kind: "granted", note, by_user: adminId, by_name: await adminName(adminId) });
+      await saveClient({ email, name: subscription.contact_name, locale }, adminId);
+      if (input.notify) {
+        const names = await content.serviceNames();
+        await send(
+          email,
+          creditsEmail(
+            {
+              ...subscription,
+              plan: planWordsIn(name, locale),
+              lines: lines.map((line) => ({ credits: line.credits, services: line.services.map((slug) => serviceName(slug, locale, names)) })),
+            },
+            env.siteUrl,
+          ),
+          `credits-${subscription.id}`,
+        );
+      }
+      return { subscriptionId: subscription.id, link: null };
+    },
+
+    /**
+     * A payment link for credits, for its public page. `check`: the client is
+     * back from paying, so ask the gateway too when neither the payment window
+     * nor the webhook has said it was paid yet (the credits are given here then).
+     */
+    creditLink: async (id: string, check = false): Promise<Omit<CreditLinkResponse, "ok">> => {
+      let order = await creditLinkOf(id);
+      if (check && order.status !== "paid") {
+        const gateway = gatewayById(order.provider);
+        const tried = gateway ? await gateway.attempts(order.provider_order_id).catch(() => []) : [];
+        const paid = tried.find((attempt) => attempt.status === "captured" || attempt.status === "authorized");
+        if (paid && (await finalizePlanOrder(order.provider, order.provider_order_id, paid.id, paid.status === "captured"))) order = await creditLinkOf(id);
+      }
+      const locale = bookingLocale(order.locale);
+      const plan = planWordsIn(order.snapshot.name, locale);
+      return {
+        state: creditLinkState(order),
+        label: (Object.keys(BOOKING_COPY) as BookingLocale[]).some((other) => BOOKING_COPY[other].credits.defaultName === plan) ? null : plan,
+        contactName: order.contact_name,
+        email: order.email,
+        locale,
+        lines: order.snapshot.lines.map((line) => ({ credits: line.credits, services: line.services })),
+        startsAt: order.starts_at,
+        endsAt: order.ends_at,
+        amountPaise: order.amount_paise,
+        payBy: order.pay_by ?? order.created_at,
+      };
+    },
+
+    /**
+     * The payment window for a payment link (its page's Pay button), until its
+     * time to pay by. A gateway whose page is given once (PhonePe) gets a new
+     * order when the kept page ran out and nothing is on its way on the old one.
+     */
+    creditLinkCheckout: async (id: string): Promise<Omit<CreditLinkCheckoutResponse, "ok">> => {
+      const order = await creditLinkOf(id);
+      const state = creditLinkState(order);
+      if (state !== "waiting" && state !== "failed") throw new BookingProblem(409, "not_payable", "This payment link can't be paid now.");
+      const gateway = gatewayById(order.provider);
+      if (!gateway?.configured) throw new BookingProblem(503, "not_configured", "Payments are unavailable right now. Please try again.");
+      // Trying again after a failed attempt: waiting again, so the page's check doesn't stop at the old failure.
+      if (order.status === "failed") await db.update(`plan_orders?id=eq.${q(order.id)}&status=eq.failed`, { status: "created" });
+      let orderId = order.provider_order_id;
+      let page: CheckoutPage | null = null;
+      if (gateway.pageOnce) {
+        const expiresAt = Date.parse(order.checkout_expires_at ?? "");
+        if (order.checkout_url && expiresAt - PAGE_MARGIN_MS > now()) {
+          page = { url: order.checkout_url, expiresAt: order.checkout_expires_at ?? iso(expiresAt) };
+        } else {
+          const tried = await gateway.attempts(order.provider_order_id).catch((error: unknown) => {
+            console.error(`${gateway.id} attempts failed before a new credits order`, error);
+            throw new BookingProblem(502, "payment_unavailable", "Payments are unavailable right now. Please try again.");
+          });
+          if (tried.some((attempt) => attempt.status === "captured" || attempt.status === "authorized" || attempt.status === "created")) {
+            throw new BookingProblem(409, "payment_in_progress", "A payment for these credits is already on its way. Please wait a moment.");
+          }
+          let made: { orderId: string; page?: CheckoutPage };
+          try {
+            made = await gateway.createOrder({
+              amountPaise: order.amount_paise,
+              receipt: `credits-${order.id.slice(0, 30)}`,
+              notes: { kind: "credits", email: order.email },
+              holdForMinutes: 20,
+              payBy: order.pay_by ?? iso(now() + 20 * MINUTE),
+              customer: { name: order.contact_name || order.email, email: order.email, phone: order.contact_phone },
+              returnUrl: creditLinkUrl(order),
+            });
+          } catch (error) {
+            console.error(`${gateway.id} new credits order failed`, error);
+            throw new BookingProblem(502, "payment_unavailable", "Payments are unavailable right now. Please try again.");
+          }
+          if (!made.page) throw new BookingProblem(502, "payment_unavailable", "Payments are unavailable right now. Please try again.");
+          // Only while the old order is still the one kept: two clicks at once make one new order count.
+          const [moved] = await db.update<PlanOrderRow>(
+            `plan_orders?id=eq.${q(order.id)}&provider_order_id=eq.${q(order.provider_order_id)}&status=eq.created`,
+            { provider_order_id: made.orderId, checkout_url: made.page.url, checkout_expires_at: made.page.expiresAt },
+          );
+          if (!moved) throw new BookingProblem(409, "payment_in_progress", "A payment for these credits is already on its way. Please wait a moment.");
+          orderId = made.orderId;
+          page = made.page;
+        }
+      }
+      return {
+        checkout: await gateway.checkout(orderId, page),
+        amountPaise: order.amount_paise,
+        currency: "INR",
+        payBy: order.pay_by ?? iso(now()),
+        contact: { name: order.contact_name, email: order.email, phone: order.contact_phone },
+      };
+    },
+
+    /** Siddhesh takes back a payment link not paid yet (its page says so; nobody is emailed). A payment already on its way still gives the credits. */
+    cancelCreditLink: async (id: string): Promise<void> => {
+      const order = await creditLinkOf(id);
+      const [cancelled] = await db.update(`plan_orders?id=eq.${q(order.id)}&status=in.(created,failed)`, { status: "cancelled" });
+      if (!cancelled) throw new BookingProblem(409, "not_cancellable", "This payment link was paid or cancelled already.");
     },
 
     /**
@@ -1963,8 +2332,9 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
     cancel: async (bookingId: string, userId: string): Promise<{ booking: PublicBooking; terms: CancellationTerms }> => {
       const booking = await bookingById(bookingId);
       if (!booking || booking.user_id !== userId) throw new BookingProblem(404, "not_found", "No such booking.");
-      // Paid to Siddhesh directly, or made free by him: changed through him (WhatsApp), not here. A free request they made themselves (an offer) they can cancel.
-      if (booking.paid_by === "outside" || (booking.paid_by === "free" && booking.made_by)) {
+      // Paid to Siddhesh directly, made free by him, or covered by a plan's credit: changed through him (WhatsApp), not here.
+      // A free request they made themselves (an offer) they can cancel.
+      if (booking.paid_by === "outside" || booking.paid_by === "subscription" || (booking.paid_by === "free" && booking.made_by)) {
         throw new BookingProblem(409, "cannot_cancel", "Please message Siddhesh to change this booking.");
       }
       const terms = cancellationTerms({ status: booking.status, startsAt: booking.starts_at, amountPaise: booking.amount_paise, now: now(), rules: bookingConfig });
@@ -2092,6 +2462,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
         to_status: booking.status,
         note: input.note?.trim().slice(0, 400) || null,
       });
+      await saveClient({ email, name: booking.contact_name, phone: booking.contact_phone, locale: booking.locale, birth: input.details.birth ?? null }, adminId);
 
       if (link) {
         try {
@@ -2170,9 +2541,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       if (!booking) throw new BookingProblem(404, "not_found", "No such booking.");
       if (booking.status !== "awaiting_approval") throw new BookingProblem(409, "not_awaiting", "This booking isn't waiting for confirmation.");
       const payment = await paymentOf(booking.id);
-      // A request an offer made free has nothing to charge.
-      const free = booking.paid_by === "free" && booking.amount_paise === 0 && !payment;
-      if (!free && (!payment?.provider_payment_id || (payment.status !== "authorized" && payment.status !== "captured"))) {
+      if (!nothingToCharge(booking, payment) && (!payment?.provider_payment_id || (payment.status !== "authorized" && payment.status !== "captured"))) {
         throw new BookingProblem(409, "no_payment", "This booking has no held payment to charge.");
       }
 
@@ -2486,26 +2855,85 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
     },
 
     /**
-     * An owner corrects a client's contact details on every booking of theirs
-     * (name, WhatsApp number, the language of their emails). A new email moves
-     * the bookings to it - into that email's account if it has one, else they
-     * wait for it to sign in - and the team's notes, their marketing
-     * subscription, tags and Loyal with them. Each booking's
-     * history notes it; nobody is emailed.
+     * The team adds a client by hand (Add client): name and email, and what
+     * else they know (WhatsApp number, language, gender, birth details). An
+     * email that's already a client (saved, booked, or given a plan) is
+     * refused with `already_client`, so the dashboard opens them instead.
+     * The note becomes a team note on the client; `notify` emails them a
+     * welcome with a Sign in button.
      */
-    updateClient: async (input: UpdateClientRequest): Promise<{ email: string; bookings: number }> => {
+    addClient: async (input: AddClientRequest, adminId: string): Promise<{ email: string }> => {
+      const email = input.email.trim().toLowerCase();
+      const name = input.name.trim().slice(0, 80);
+      const [saved] = await db.select<{ email: string }>(`clients?select=email&email=eq.${q(email)}`);
+      // Their own unpaid attempts on the website don't make someone a client; the team's payment links do.
+      const booked = (await db.select<{ status: BookingStatus; made_by: string | null }>(`bookings?select=status,made_by&contact_email=eq.${q(email)}`)).some(
+        (row) => !(row.status === "held" || row.status === "expired") || row.made_by !== null,
+      );
+      const [planned] = await db.select<{ id: string }>(`client_subscriptions?select=id&email=eq.${q(email)}&limit=1`);
+      if (saved || booked || planned) throw new BookingProblem(409, "already_client", "This email is already a client.");
+      try {
+        await db.insert("clients", {
+          email,
+          name,
+          phone: input.phone,
+          locale: input.locale,
+          gender: input.gender ?? null,
+          birth_details: input.birth ?? null,
+          added_by: adminId,
+          added_by_name: await adminName(adminId),
+        });
+      } catch (error) {
+        // Added by someone else a moment ago.
+        if (error instanceof DbError && error.code === UNIQUE) throw new BookingProblem(409, "already_client", "This email is already a client.");
+        throw error;
+      }
+      const note = input.note?.trim();
+      if (note) await db.insert("team_notes", { client_email: email, body: note.slice(0, 4000), updated_by: adminId });
+      if (input.notify) await send(email, clientAddedEmail({ name, email, locale: input.locale }, env.siteUrl), `client-added-${email}`);
+      return { email };
+    },
+
+    /**
+     * An owner corrects a client's contact details (name, WhatsApp number,
+     * the language of their emails): on every booking of theirs and on their
+     * saved record (a client with neither bookings nor a record, only a plan,
+     * gets a record). A new email moves the bookings to it - into that
+     * email's account if it has one, else they wait for it to sign in - and
+     * the record, their plans, the team's notes, their marketing
+     * subscription, tags and Loyal with them. Each booking's history notes
+     * it; nobody is emailed.
+     */
+    updateClient: async (input: UpdateClientRequest, adminId: string): Promise<{ email: string; bookings: number }> => {
       const from = input.email.trim().toLowerCase();
       const to = (input.newEmail ?? from).trim().toLowerCase();
       const found = await db.select<{ id: string }>(`bookings?select=id&contact_email=eq.${q(from)}`);
-      if (found.length === 0) throw new BookingProblem(404, "not_found", "No bookings with this email.");
-      const patch: Record<string, string | null> = { contact_name: input.name.trim(), contact_phone: input.phone, locale: input.locale };
+      const [record] = await db.select<{ email: string }>(`clients?select=email&email=eq.${q(from)}`);
+      const plans = await db.select<{ id: string }>(`client_subscriptions?select=id&email=eq.${q(from)}`);
+      if (found.length === 0 && !record && plans.length === 0) throw new BookingProblem(404, "not_found", "No client with this email.");
+      const details = { name: input.name.trim(), phone: input.phone, locale: input.locale };
+
+      const patch: Record<string, string | null> = { contact_name: details.name, contact_phone: details.phone, locale: details.locale };
       if (to !== from) {
         const [account] = await db.select<{ id: string }>(`profiles?select=id&email=eq.${q(to)}`);
         patch.contact_email = to;
         patch.user_id = account?.id ?? null;
       }
-      const updated = await db.update<BookingRow>(`bookings?contact_email=eq.${q(from)}`, patch);
+      const updated = found.length > 0 ? await db.update<BookingRow>(`bookings?contact_email=eq.${q(from)}`, patch) : [];
+
+      if (record) {
+        await db.update(`clients?email=eq.${q(from)}`, details);
+        if (to !== from) {
+          // The new email's own record (if it has one) is kept; this one goes.
+          const [taken] = await db.select<{ email: string }>(`clients?select=email&email=eq.${q(to)}`);
+          if (taken) await db.remove(`clients?email=eq.${q(from)}`);
+          else await db.update(`clients?email=eq.${q(from)}`, { email: to });
+        }
+      } else if (found.length === 0) {
+        await saveClient({ email: to, ...details }, adminId);
+      }
       if (to !== from) {
+        await db.update(`client_subscriptions?email=eq.${q(from)}`, { email: to });
         await db.update(`team_notes?client_email=eq.${q(from)}`, { client_email: to });
         await marketing.moveClient(from, to);
       }

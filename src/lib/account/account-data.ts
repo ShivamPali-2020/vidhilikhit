@@ -337,12 +337,12 @@ export const loadMySubscriptions = async (): Promise<ClientSubscription[]> => {
   if (!email) return [];
   const { data, error } = await supabase
     .from("client_subscriptions")
-    .select("id, email, contact_name, locale, plan_id, snapshot, starts_at, ends_at, status, source, paid_by, note, created_at")
+    .select("id, email, contact_name, locale, plan_id, kind, snapshot, starts_at, ends_at, status, source, paid_by, note, created_at")
     .eq("email", email)
     .order("ends_at", { ascending: false });
   if (error) throw error;
   const rows = (data ?? []) as {
-    id: string; email: string; contact_name: string; locale: string; plan_id: string | null; snapshot: Json;
+    id: string; email: string; contact_name: string; locale: string; plan_id: string | null; kind: "plan" | "credits"; snapshot: Json;
     starts_at: string; ends_at: string; status: "active" | "cancelled"; source: "purchased" | "assigned"; paid_by: "online" | "outside" | "free"; note: string | null; created_at: string;
   }[];
   if (rows.length === 0) return [];
@@ -357,6 +357,7 @@ export const loadMySubscriptions = async (): Promise<ClientSubscription[]> => {
       contactName: row.contact_name,
       locale: row.locale === "hi" || row.locale === "mr" ? row.locale : "en",
       planId: row.plan_id,
+      kind: row.kind === "credits" ? "credits" : "plan",
       plan,
       startsAt: row.starts_at,
       endsAt: row.ends_at,

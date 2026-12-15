@@ -147,7 +147,7 @@
           "points": [
             "It's covered by your {plan}: one credit is used, with nothing to pay.",
             "Siddhesh confirms within 24 hours. If this time doesn't suit him, he'll get in touch to agree another.",
-            "The credit is only used once he confirms; if he can't, or you cancel, it comes back."
+            "The credit is only used once he confirms; if he can't, or the session is cancelled, it comes back."
           ]
         },
         "check": {

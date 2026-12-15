@@ -84,13 +84,13 @@ export type BookingEmailCopy = {
     title: string;
     assigned: string;
     bought: string;
-    gift: string;
-    paid: string;
     includes: string;
     line: string;
     pool: string;
     valid: string;
     how: string;
+    /** When a credit is used, and that it comes back. */
+    rule: string;
     renew: string;
     note: string;
     button: string;
@@ -99,6 +99,9 @@ export type BookingEmailCopy = {
     factEnds: string;
     factConsultations: string;
     factGot: string;
+    factPayment: string;
+    paymentPaid: string;
+    paymentGift: string;
     gotAssigned: string;
     gotBought: string;
   };
@@ -243,6 +246,59 @@ export type BookingEmailCopy = {
     paidTitle: string;
     paidIntro: string;
   };
+  /**
+   * Siddhesh added them as a client (the dashboard's Add client, when he asks
+   * to email them): `{name}` first name, `{email}` the address to sign in with.
+   */
+  clientAdded: { subject: string; preview: string; badge: string; title: string; intro: string; account: string; how: string; button: string; factEmail: string };
+  /**
+   * Credits given without a plan (a credit pack): the email when they're
+   * given, and its expiry emails. `{plan}` is the pack's label (or
+   * `defaultName`); `{start}`, `{end}`, `{date}`, `{count}`, `{email}`, `{name}`.
+   */
+  credits: {
+    defaultName: string;
+    subject: string;
+    preview: string;
+    badge: string;
+    title: string;
+    given: string;
+    how: string;
+    button: string;
+    /** Only when Siddhesh named the credits. */
+    factName: string;
+    endingSubject: string;
+    endingPreview: string;
+    endingTitle: string;
+    endingIntro: string;
+    endingMore: string;
+    nudgeSubject: string;
+    nudgePreview: string;
+    nudgeIntro: string;
+    endedSubject: string;
+    endedPreview: string;
+    endedBadge: string;
+    endedTitle: string;
+    endedIntro: string;
+    endedMore: string;
+    endedButton: string;
+    /** A payment link for credits (`{name}`, `{amount}`, `{start}`, `{end}`, `{deadline}`, `{email}`). */
+    linkSubject: string;
+    linkPreview: string;
+    linkBadge: string;
+    linkTitle: string;
+    linkIntro: string;
+    linkPay: string;
+    linkAfter: string;
+    linkButton: string;
+    factAmount: string;
+    factPayBy: string;
+    /** To the owners when a link is paid (`{name}`, `{plan}`, `{amount}`). */
+    ownerPaidSubject: string;
+    ownerPaidTitle: string;
+    ownerPaidIntro: string;
+    ownerPaidButton: string;
+  };
   /** After the time, so readers abroad know the zone. */
   zone: string;
   footer: string;
@@ -339,13 +395,12 @@ export const BOOKING_COPY = {
       title: "Welcome to your {plan}, {name}",
       assigned: "Siddhesh has set up your {plan}. Here is everything it includes.",
       bought: "Thank you for choosing the {plan}. Here is everything it includes.",
-      gift: "It's a gift from Siddhesh: there's nothing to pay.",
-      paid: "Paid: {amount}.",
       includes: "What's included",
       line: "{count} × {services}",
       pool: "{count} of any of: {services}",
       valid: "It runs from {start} to {end}. Book your sessions for any time before it ends.",
-      how: "To book, sign in on the website with this email ({email}) and open your account: each consultation in your plan has its own Book button, with nothing to pay. A credit is used only once Siddhesh confirms the time; if he can't, or you cancel, it comes back.",
+      how: "To book, sign in on the website with this email ({email}) and open your account. Each consultation in your plan has its own Book button, with nothing to pay.",
+      rule: "A credit is used only once Siddhesh confirms the time. If he can't, or the session is cancelled, it comes back to you.",
       renew: "You can renew from 30 days before it ends; a renewed plan starts the day after this one, so nothing is lost.",
       note: "His note: “{note}”",
       button: "Open my plan",
@@ -354,6 +409,9 @@ export const BOOKING_COPY = {
       factEnds: "Valid until",
       factConsultations: "Consultations",
       factGot: "Given",
+      factPayment: "Payment",
+      paymentPaid: "{amount}, paid",
+      paymentGift: "A gift from Siddhesh",
       gotAssigned: "{date}, by Siddhesh",
       gotBought: "{date}, bought online",
     },
@@ -498,6 +556,57 @@ export const BOOKING_COPY = {
       paidTitle: "Payment received",
       paidIntro: "{name} paid {amount} for the session you booked. It's confirmed, and the client has the meeting details.",
     },
+    clientAdded: {
+      subject: "Siddhesh has added you as a client",
+      preview: "Your bookings, plans and session notes, in one place.",
+      badge: "Welcome",
+      title: "Namaste {name}",
+      intro: "Siddhesh has added you as a client of Vidhilikhit, so your consultations with him are kept together for you.",
+      account: "Sign in with this email to see your bookings, any plan he gives you and the notes he shares after a session, and to book your next consultation.",
+      how: "There's no password: we email you a sign-in code, or you can continue with Google if this is your Gmail address.",
+      button: "Sign in",
+      factEmail: "Sign in with",
+    },
+    credits: {
+      defaultName: "Session credits",
+      subject: "Siddhesh has added sessions for you",
+      preview: "Your consultations with Siddhesh, ready to book.",
+      badge: "Your credits",
+      title: "Sessions for you, {name}",
+      given: "Siddhesh has added these sessions for you, to use from {start} to {end}.",
+      how: "To book, sign in on the website with this email ({email}) and open your account. Each consultation has its own Book button, with nothing to pay.",
+      button: "Open my account",
+      factName: "Name",
+      endingSubject: "Your sessions can be used until {date}",
+      endingPreview: "A little while left to book them.",
+      endingTitle: "Your sessions end soon, {name}",
+      endingIntro: "Your {plan} can be used until {date}.",
+      endingMore: "If you'd like more sessions after that, just message Siddhesh.",
+      nudgeSubject: "You still have sessions to book",
+      nudgePreview: "Book them before they end.",
+      nudgeIntro: "You have {count} session(s) left in your {plan}, usable until {date}.",
+      endedSubject: "Your credits have ended",
+      endedPreview: "Thank you for being with Siddhesh.",
+      endedBadge: "Ended",
+      endedTitle: "Your credits have ended, {name}",
+      endedIntro: "Your {plan} could be used until {date}, so they can't be used for new bookings now.",
+      endedMore: "If you'd like more sessions, message Siddhesh or see his consultations.",
+      endedButton: "See consultations",
+      linkSubject: "Sessions with Siddhesh, yours once you pay",
+      linkPreview: "Pay {amount} to have your sessions.",
+      linkBadge: "Payment link",
+      linkTitle: "Sessions for you, {name}",
+      linkIntro: "Siddhesh has set aside these sessions for you. Once you pay, they're yours to use from {start} to {end}.",
+      linkPay: "Pay {amount} by {deadline} with the button below. The link stops working after that.",
+      linkAfter: "Once it's paid, we'll email you. Then sign in on the website with this email ({email}) and book from your account, with nothing more to pay.",
+      linkButton: "Pay {amount}",
+      factAmount: "To pay",
+      factPayBy: "Pay by",
+      ownerPaidSubject: "Paid: {name}, {plan}",
+      ownerPaidTitle: "Credits paid for",
+      ownerPaidIntro: "{name} paid {amount} for {plan}. The credits are theirs now, and they've been emailed.",
+      ownerPaidButton: "Open the credits",
+    },
     zone: "IST",
     footer: "Vidhilikhit by Nakshatra Astrology · Pusad, Maharashtra",
   },
@@ -591,13 +700,12 @@ export const BOOKING_COPY = {
       title: "आपके {plan} में स्वागत है, {name}",
       assigned: "सिद्धेश जी ने आपका {plan} शुरू कर दिया है। इसमें क्या-क्या शामिल है, यह रहा।",
       bought: "{plan} चुनने के लिए धन्यवाद। इसमें क्या-क्या शामिल है, यह रहा।",
-      gift: "यह सिद्धेश जी की ओर से उपहार है: कुछ भी देना नहीं है।",
-      paid: "भुगतान: {amount}।",
       includes: "इसमें शामिल",
       line: "{count} × {services}",
       pool: "इनमें से कोई भी {count}: {services}",
       valid: "यह {start} से {end} तक चलेगा। इसके खत्म होने से पहले किसी भी समय अपने सत्र बुक करें।",
-      how: "बुक करने के लिए, वेबसाइट पर इसी ईमेल ({email}) से साइन इन करें और अपना खाता खोलें: प्लान के हर परामर्श का अपना बुक बटन है, बिना किसी भुगतान के। क्रेडिट तभी लगता है जब सिद्धेश जी समय की पुष्टि करें; अगर वे न कर सकें या आप रद्द करें, तो यह वापस आ जाता है।",
+      how: "बुक करने के लिए, वेबसाइट पर इसी ईमेल ({email}) से साइन इन करें और अपना खाता खोलें। प्लान के हर परामर्श का अपना बुक बटन है, बिना किसी भुगतान के।",
+      rule: "क्रेडिट तभी लगता है जब सिद्धेश जी समय की पुष्टि करें। अगर वे न कर सकें या सत्र रद्द हो, तो यह आपको वापस मिल जाता है।",
       renew: "खत्म होने से 30 दिन पहले से आप इसे नवीनीकृत कर सकते हैं; नया प्लान इसके अगले दिन से शुरू होगा, इसलिए कुछ भी नहीं खोता।",
       note: "उनका संदेश: “{note}”",
       button: "मेरा प्लान खोलें",
@@ -606,6 +714,9 @@ export const BOOKING_COPY = {
       factEnds: "वैध तक",
       factConsultations: "परामर्श",
       factGot: "दिया गया",
+      factPayment: "भुगतान",
+      paymentPaid: "{amount}, भुगतान किया गया",
+      paymentGift: "सिद्धेश जी की ओर से उपहार",
       gotAssigned: "{date}, सिद्धेश जी द्वारा",
       gotBought: "{date}, ऑनलाइन खरीदा",
     },
@@ -751,6 +862,57 @@ export const BOOKING_COPY = {
       paidTitle: "भुगतान मिल गया",
       paidIntro: "{name} ने आपके द्वारा बुक किए गए सत्र के लिए {amount} का भुगतान किया। इसकी पुष्टि हो गई है और क्लाइंट को मीटिंग की जानकारी मिल गई है।",
     },
+    clientAdded: {
+      subject: "सिद्धेश जी ने आपको क्लाइंट के रूप में जोड़ा है",
+      preview: "आपकी बुकिंग, प्लान और सत्र के नोट्स, एक ही जगह।",
+      badge: "स्वागत है",
+      title: "नमस्ते {name}",
+      intro: "सिद्धेश जी ने आपको Vidhilikhit के क्लाइंट के रूप में जोड़ा है, ताकि उनके साथ आपके परामर्श आपके लिए एक जगह रहें।",
+      account: "अपनी बुकिंग, उनके द्वारा दिया गया कोई भी प्लान और सत्र के बाद साझा किए गए नोट्स देखने के लिए, और अगला परामर्श बुक करने के लिए इसी ईमेल से साइन इन करें।",
+      how: "कोई पासवर्ड नहीं है: हम आपको साइन-इन कोड ईमेल करते हैं, या यह आपका Gmail पता हो तो Google से आगे बढ़ें।",
+      button: "साइन इन करें",
+      factEmail: "इस ईमेल से साइन इन करें",
+    },
+    credits: {
+      defaultName: "सत्र क्रेडिट",
+      subject: "सिद्धेश जी ने आपके लिए सत्र जोड़े हैं",
+      preview: "सिद्धेश जी के साथ आपके परामर्श, बुक करने के लिए तैयार।",
+      badge: "आपके क्रेडिट",
+      title: "आपके लिए सत्र, {name}",
+      given: "सिद्धेश जी ने आपके लिए ये सत्र जोड़े हैं, जिनका उपयोग आप {start} से {end} तक कर सकते हैं।",
+      how: "बुक करने के लिए, वेबसाइट पर इसी ईमेल ({email}) से साइन इन करें और अपना खाता खोलें। हर परामर्श का अपना बुक बटन है, बिना किसी भुगतान के।",
+      button: "मेरा खाता खोलें",
+      factName: "नाम",
+      endingSubject: "आपके सत्र {date} तक उपयोग किए जा सकते हैं",
+      endingPreview: "इन्हें बुक करने के लिए थोड़ा समय बाकी है।",
+      endingTitle: "आपके सत्र जल्द समाप्त होंगे, {name}",
+      endingIntro: "आपके {plan} का उपयोग {date} तक किया जा सकता है।",
+      endingMore: "उसके बाद और सत्र चाहिए हों, तो बस सिद्धेश जी को संदेश करें।",
+      nudgeSubject: "आपके पास अभी भी बुक करने के लिए सत्र हैं",
+      nudgePreview: "समाप्त होने से पहले इन्हें बुक करें।",
+      nudgeIntro: "आपके {plan} में {count} सत्र बाकी हैं, जिनका उपयोग {date} तक हो सकता है।",
+      endedSubject: "आपके क्रेडिट समाप्त हो गए हैं",
+      endedPreview: "सिद्धेश जी के साथ रहने के लिए धन्यवाद।",
+      endedBadge: "समाप्त",
+      endedTitle: "आपके क्रेडिट समाप्त हो गए हैं, {name}",
+      endedIntro: "आपके {plan} का उपयोग {date} तक हो सकता था, इसलिए अब नई बुकिंग के लिए इनका उपयोग नहीं हो सकता।",
+      endedMore: "और सत्र चाहिए हों, तो सिद्धेश जी को संदेश करें या उनके परामर्श देखें।",
+      endedButton: "परामर्श देखें",
+      linkSubject: "सिद्धेश जी के साथ सत्र, भुगतान के बाद आपके",
+      linkPreview: "अपने सत्र पाने के लिए {amount} का भुगतान करें।",
+      linkBadge: "भुगतान लिंक",
+      linkTitle: "आपके लिए सत्र, {name}",
+      linkIntro: "सिद्धेश जी ने आपके लिए ये सत्र रखे हैं। भुगतान के बाद आप इनका उपयोग {start} से {end} तक कर सकते हैं।",
+      linkPay: "नीचे दिए बटन से {deadline} तक {amount} का भुगतान करें। उसके बाद यह लिंक काम नहीं करेगा।",
+      linkAfter: "भुगतान होते ही हम आपको ईमेल करेंगे। फिर वेबसाइट पर इसी ईमेल ({email}) से साइन इन करें और अपने खाते से बुक करें, बिना किसी और भुगतान के।",
+      linkButton: "{amount} का भुगतान करें",
+      factAmount: "भुगतान राशि",
+      factPayBy: "भुगतान की समय-सीमा",
+      ownerPaidSubject: "भुगतान: {name}, {plan}",
+      ownerPaidTitle: "क्रेडिट का भुगतान हुआ",
+      ownerPaidIntro: "{name} ने {plan} के लिए {amount} का भुगतान किया। क्रेडिट अब उनके हैं, और उन्हें ईमेल भेज दिया गया है।",
+      ownerPaidButton: "क्रेडिट खोलें",
+    },
     zone: "IST",
     footer: "Vidhilikhit by Nakshatra Astrology · पुसद, महाराष्ट्र",
   },
@@ -844,13 +1006,12 @@ export const BOOKING_COPY = {
       title: "तुमच्या {plan} मध्ये स्वागत आहे, {name}",
       assigned: "सिद्धेश यांनी तुमचा {plan} सुरू केला आहे. यात काय काय समाविष्ट आहे, ते हे.",
       bought: "{plan} निवडल्याबद्दल धन्यवाद. यात काय काय समाविष्ट आहे, ते हे.",
-      gift: "ही सिद्धेश यांच्याकडून भेट आहे: काहीही भरायचे नाही.",
-      paid: "पेमेंट: {amount}.",
       includes: "यात समाविष्ट",
       line: "{count} × {services}",
       pool: "यापैकी कोणतेही {count}: {services}",
       valid: "हा {start} पासून {end} पर्यंत चालेल. तो संपण्यापूर्वी कधीही तुमची सत्रे बुक करा.",
-      how: "बुक करण्यासाठी, वेबसाइटवर याच ईमेलने ({email}) साइन इन करा आणि तुमचे खाते उघडा: प्लानमधील प्रत्येक सल्ल्याला स्वतःचे बुक बटण आहे, कोणतेही पेमेंट न करता. सिद्धेश वेळ निश्चित करतील तेव्हाच क्रेडिट वापरले जाते; ते करू शकले नाहीत किंवा तुम्ही रद्द केल्यास ते परत येते.",
+      how: "बुक करण्यासाठी, वेबसाइटवर याच ईमेलने ({email}) साइन इन करा आणि तुमचे खाते उघडा. प्लानमधील प्रत्येक सल्ल्याला स्वतःचे बुक बटण आहे, कोणतेही पेमेंट न करता.",
+      rule: "सिद्धेश वेळ निश्चित करतील तेव्हाच क्रेडिट वापरले जाते. ते करू शकले नाहीत किंवा सत्र रद्द झाल्यास ते तुम्हाला परत मिळते.",
       renew: "संपण्याच्या 30 दिवस आधीपासून तुम्ही तो नूतनीकरण करू शकता; नवा प्लान याच्या दुसऱ्या दिवसापासून सुरू होईल, त्यामुळे काहीही वाया जात नाही.",
       note: "त्यांचा संदेश: “{note}”",
       button: "माझा प्लान उघडा",
@@ -859,6 +1020,9 @@ export const BOOKING_COPY = {
       factEnds: "वैध पर्यंत",
       factConsultations: "सल्ले",
       factGot: "दिला",
+      factPayment: "पेमेंट",
+      paymentPaid: "{amount}, भरले",
+      paymentGift: "सिद्धेश यांच्याकडून भेट",
       gotAssigned: "{date}, सिद्धेश यांच्याकडून",
       gotBought: "{date}, ऑनलाइन खरेदी",
     },
@@ -1003,6 +1167,57 @@ export const BOOKING_COPY = {
       paidSubject: "पेमेंट मिळाले: {name}, {date}",
       paidTitle: "पेमेंट मिळाले",
       paidIntro: "तुम्ही बुक केलेल्या सत्रासाठी {name} यांनी {amount} भरले. त्याची पुष्टी झाली असून क्लायंटला मीटिंगची माहिती मिळाली आहे.",
+    },
+    clientAdded: {
+      subject: "सिद्धेश यांनी तुम्हाला क्लायंट म्हणून जोडले आहे",
+      preview: "तुमची बुकिंग, प्लान आणि सत्राच्या नोट्स, एकाच ठिकाणी.",
+      badge: "स्वागत आहे",
+      title: "नमस्कार {name}",
+      intro: "सिद्धेश यांनी तुम्हाला Vidhilikhit चे क्लायंट म्हणून जोडले आहे, जेणेकरून त्यांच्यासोबतचे तुमचे सल्ले तुमच्यासाठी एकत्र राहतील.",
+      account: "तुमची बुकिंग, त्यांनी दिलेला कोणताही प्लान आणि सत्रानंतर शेअर केलेल्या नोट्स पाहण्यासाठी, आणि पुढचा सल्ला बुक करण्यासाठी याच ईमेलने साइन इन करा.",
+      how: "पासवर्ड नाही: आम्ही तुम्हाला साइन-इन कोड ईमेल करतो, किंवा हा तुमचा Gmail पत्ता असल्यास Google ने पुढे जा.",
+      button: "साइन इन करा",
+      factEmail: "या ईमेलने साइन इन करा",
+    },
+    credits: {
+      defaultName: "सत्र क्रेडिट",
+      subject: "सिद्धेश यांनी तुमच्यासाठी सत्रे जोडली आहेत",
+      preview: "सिद्धेश यांच्यासोबत तुमचे सल्ले, बुक करण्यासाठी तयार.",
+      badge: "तुमचे क्रेडिट",
+      title: "तुमच्यासाठी सत्रे, {name}",
+      given: "सिद्धेश यांनी तुमच्यासाठी ही सत्रे जोडली आहेत, {start} ते {end} या काळात वापरण्यासाठी.",
+      how: "बुक करण्यासाठी, वेबसाइटवर याच ईमेलने ({email}) साइन इन करा आणि तुमचे खाते उघडा. प्रत्येक सल्ल्याचे स्वतःचे बुक बटण आहे, काहीही न भरता.",
+      button: "माझे खाते उघडा",
+      factName: "नाव",
+      endingSubject: "तुमची सत्रे {date} पर्यंत वापरता येतील",
+      endingPreview: "ती बुक करण्यासाठी थोडा वेळ बाकी आहे.",
+      endingTitle: "तुमची सत्रे लवकरच संपतील, {name}",
+      endingIntro: "तुमचे {plan} {date} पर्यंत वापरता येतील.",
+      endingMore: "त्यानंतर आणखी सत्रे हवी असल्यास, फक्त सिद्धेश यांना संदेश करा.",
+      nudgeSubject: "तुमच्याकडे अजून बुक करायची सत्रे आहेत",
+      nudgePreview: "संपण्यापूर्वी ती बुक करा.",
+      nudgeIntro: "तुमच्या {plan} मध्ये {count} सत्रे बाकी आहेत, {date} पर्यंत वापरता येतील.",
+      endedSubject: "तुमचे क्रेडिट संपले आहेत",
+      endedPreview: "सिद्धेश यांच्यासोबत असल्याबद्दल धन्यवाद.",
+      endedBadge: "संपले",
+      endedTitle: "तुमचे क्रेडिट संपले आहेत, {name}",
+      endedIntro: "तुमचे {plan} {date} पर्यंत वापरता येत होते, त्यामुळे आता नव्या बुकिंगसाठी ते वापरता येणार नाहीत.",
+      endedMore: "आणखी सत्रे हवी असल्यास, सिद्धेश यांना संदेश करा किंवा त्यांचे सल्ले पहा.",
+      endedButton: "सल्ले पहा",
+      linkSubject: "सिद्धेश यांच्यासोबत सत्रे, पेमेंट केल्यावर तुमची",
+      linkPreview: "तुमची सत्रे मिळवण्यासाठी {amount} भरा.",
+      linkBadge: "पेमेंट लिंक",
+      linkTitle: "तुमच्यासाठी सत्रे, {name}",
+      linkIntro: "सिद्धेश यांनी तुमच्यासाठी ही सत्रे राखून ठेवली आहेत. पेमेंट केल्यावर ती {start} ते {end} या काळात वापरता येतील.",
+      linkPay: "खालील बटणाने {deadline} पर्यंत {amount} भरा. त्यानंतर ही लिंक चालणार नाही.",
+      linkAfter: "पेमेंट होताच आम्ही तुम्हाला ईमेल करू. मग वेबसाइटवर याच ईमेलने ({email}) साइन इन करा आणि तुमच्या खात्यातून बुक करा, आणखी काहीही न भरता.",
+      linkButton: "{amount} भरा",
+      factAmount: "भरायची रक्कम",
+      factPayBy: "पेमेंटची मुदत",
+      ownerPaidSubject: "पेमेंट: {name}, {plan}",
+      ownerPaidTitle: "क्रेडिटचे पेमेंट झाले",
+      ownerPaidIntro: "{name} यांनी {plan} साठी {amount} भरले. क्रेडिट आता त्यांचे आहेत, आणि त्यांना ईमेल पाठवला आहे.",
+      ownerPaidButton: "क्रेडिट उघडा",
     },
     zone: "IST",
     footer: "Vidhilikhit by Nakshatra Astrology · पुसद, महाराष्ट्र",

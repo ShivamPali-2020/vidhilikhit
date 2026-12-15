@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { z } from "zod";
-import type { ApiErrorBody, HealthResponse, LiveOffersResponse, PlanOrderRequest, PlanOrderResponse, PlanOrderStatusResponse, PlanVerifyRequest, PublicPlansResponse } from "../../../src/types/api.ts";
+import type { ApiErrorBody, CreditLinkCheckoutResponse, CreditLinkResponse, HealthResponse, LiveOffersResponse, PlanOrderRequest, PlanOrderResponse, PlanOrderStatusResponse, PlanVerifyRequest, PublicPlansResponse } from "../../../src/types/api.ts";
 import { accountRoutes } from "./account.ts";
 import { BookingProblem, createBookingService } from "./booking-service.ts";
 import { bookingRoutes, PHONE } from "./bookings.ts";
@@ -116,6 +116,19 @@ export const createApp = (env: BackendEnv, fetcher: Fetch = fetch, now: () => nu
     const id = c.req.param("id");
     if (!UUID.test(id)) return c.json(failure("not_found", "No such order."), 404);
     return c.json({ ok: true, ...(await bookings.planOrderStatus(id)) } satisfies PlanOrderStatusResponse);
+  });
+
+  // A payment link for credits (docs/subscriptions/SKILL.md → Credit packs → Payment link): its page, and paying it (then `/plans/verify`).
+  app.get("/plans/link/:id", async (c) => {
+    const id = c.req.param("id");
+    if (!UUID.test(id)) return c.json(failure("not_found", "No such payment link."), 404);
+    return c.json({ ok: true, ...(await bookings.creditLink(id, c.req.query("check") === "1")) } satisfies CreditLinkResponse);
+  });
+
+  app.get("/plans/link/:id/checkout", async (c) => {
+    const id = c.req.param("id");
+    if (!UUID.test(id)) return c.json(failure("not_found", "No such payment link."), 404);
+    return c.json({ ok: true, ...(await bookings.creditLinkCheckout(id)) } satisfies CreditLinkCheckoutResponse);
   });
 
   app.route("/account", accountRoutes(env, fetcher));

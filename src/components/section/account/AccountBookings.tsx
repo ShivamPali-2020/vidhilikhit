@@ -526,7 +526,8 @@ function BookingCard({
   featured?: boolean;
 }) {
   const isUpcoming = isUpcomingBooking(booking, now);
-  // Paid to Siddhesh directly, or made free by him: changed through him (WhatsApp). Their own free request (an offer) they can cancel.
+  // Paid to Siddhesh directly, made free by him, or covered by a plan's credit: changed through him (WhatsApp; the backend refuses too).
+  // Their own free request (an offer) they can cancel.
   const terms =
     isUpcoming && (booking.paidBy === "online" || (booking.paidBy === "free" && booking.ownBooking))
       ? cancellationTerms({ status: booking.status, startsAt: booking.startsAt, amountPaise: booking.amountPaise, now, rules: bookingConfig })

@@ -4,9 +4,13 @@ import { meetingLink } from "../../../src/lib/booking-rules/meet.ts";
 import { attachmentName, attachmentProblem } from "../../../src/lib/notes/attachments.ts";
 import { DIRECT_PAYMENT_METHODS, REFERENCE_MAX } from "../../../src/lib/payments/direct.ts";
 import type {
+  AddClientRequest,
+  AddClientResponse,
   AddMeetRequest,
   AssignSubscriptionRequest,
   AssignSubscriptionResponse,
+  GiveCreditsRequest,
+  GiveCreditsResponse,
   ChangeMeetRequest,
   BookingResponse,
   CampaignActionResponse,
@@ -72,6 +76,17 @@ const clientBody = z.object({
   newEmail: z.email().max(254).optional(),
 }) satisfies z.ZodType<UpdateClientRequest>;
 
+const addClientBody = z.object({
+  name: z.string().trim().min(1).max(80),
+  email: z.email().max(254),
+  phone: z.union([z.literal(""), z.string().regex(PHONE)]),
+  locale: z.enum(["en", "hi", "mr"]),
+  gender: z.enum(["male", "female"]).nullable().optional(),
+  birth: detailsSchema.shape.birth.nullable(),
+  note: z.string().max(4000).optional(),
+  notify: z.boolean(),
+}) satisfies z.ZodType<AddClientRequest>;
+
 const calendarSettingsBody = z.object({
   alsoInvite: z.array(z.email().max(254)).max(10),
   calendars: z.array(z.email().max(254)).max(5),
@@ -123,6 +138,26 @@ const assignBody = z.object({
   notify: z.boolean(),
 }) satisfies z.ZodType<AssignSubscriptionRequest>;
 
+const creditsBody = z.object({
+  email: z.email().max(254),
+  name: z.string().trim().max(80).optional(),
+  locale: z.enum(["en", "hi", "mr"]).optional(),
+  label: z.string().trim().max(80).optional(),
+  lines: z
+    .array(z.object({ id: z.string().min(1).max(40), services: z.array(z.string().min(1).max(80)).min(1).max(12), credits: z.number().int().min(1).max(100) }))
+    .min(1)
+    .max(12),
+  startDate: z.string().regex(DATE),
+  lastDate: z.string().regex(DATE),
+  payment: z.discriminatedUnion("kind", [
+    z.object({ kind: z.literal("outside"), amountPaise: z.number().int().min(0).max(100_000_000), ...directPayment }),
+    z.object({ kind: z.literal("free") }),
+    z.object({ kind: z.literal("link"), amountPaise: z.number().int().min(100).max(100_000_000), payBy: z.iso.datetime() }),
+  ]),
+  note: z.string().max(500).optional(),
+  notify: z.boolean(),
+}) satisfies z.ZodType<GiveCreditsRequest>;
+
 /** Only pages of the website (or local development) may be returned to after connecting Google. */
 const allowedReturn = (env: BackendEnv, returnTo: string): string | null => {
   try {
@@ -146,10 +181,13 @@ const allowedReturn = (env: BackendEnv, returnTo: string): string | null => {
  * - `GET /admin/bookings/:id/times`: open times the booking can move to
  * - `POST /admin/bookings/:id/decline` (a confirmed session: owners only)
  * - `POST /admin/bookings/:id/refund` (owners only; `RefundRequest`)
- * - `POST /admin/clients` (owners only; `UpdateClientRequest`): a client's contact details on all their bookings
+ * - `POST /admin/clients` (owners only; `UpdateClientRequest`): a client's contact details on all their bookings and their record
+ * - `POST /admin/clients/new` (`AddClientRequest`): a client added by hand (`already_client` when the email is one), welcomed by email when asked
  * - `POST /admin/bookings/:id/meet` (optionally `{ url }`): a meeting link for a confirmed session without one
  * - `PUT /admin/bookings/:id/meet` (`{ url, notify }`): a confirmed session's meeting link changed to any https link
  * - `POST /admin/subscriptions` (owners; `AssignSubscriptionRequest`): a plan given to a client
+ * - `POST /admin/credits` (`GiveCreditsRequest`; the team: complimentary only): credits given without a plan (a credit pack), or (owners) a payment link for them
+ * - `POST /admin/credits/links/:id/cancel` (owners): a payment link for credits taken back before it's paid
  * - `POST /admin/bookings/:id/notes/share` (a form with `files`): emails the client their session notes with the files attached (never stored)
  * - `GET /admin/google`, `POST /admin/google/connect`, `POST /admin/google/disconnect` (connecting: owners only)
  * - `GET /admin/calendar?from=&to=`: Google's events and busy times for the Calendar page (titles: owners only)
@@ -191,6 +229,22 @@ export const ownerRoutes = (env: BackendEnv, fetcher: Fetch, service: BookingSer
     if (!body.success) return c.json(failure("bad_request", "Check the plan, the dates and the payment."), 400);
     const subscriptionId = await service.assignSubscription(body.data, c.get("userId"));
     return c.json({ ok: true, subscriptionId } satisfies AssignSubscriptionResponse);
+  });
+
+  // Credits without a plan: owners, and the team when they're complimentary (no money).
+  app.post("/credits", async (c) => {
+    const body = creditsBody.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json(failure("bad_request", "Check the consultations, the dates and the payment."), 400);
+    return c.json({ ok: true, ...(await service.giveCredits(body.data, c.get("userId"), c.get("owner"))) } satisfies GiveCreditsResponse);
+  });
+
+  // Taking back a payment link for credits not paid yet: owners (it holds an amount).
+  app.post("/credits/links/:id/cancel", async (c) => {
+    if (!c.get("owner")) return c.json(ownersOnly(), 403);
+    const id = c.req.param("id");
+    if (!UUID.test(id)) return c.json(failure("not_found", "No such payment link."), 404);
+    await service.cancelCreditLink(id);
+    return c.json({ ok: true });
   });
 
   app.get("/times", async (c) => {
@@ -262,7 +316,14 @@ export const ownerRoutes = (env: BackendEnv, fetcher: Fetch, service: BookingSer
     if (!c.get("owner")) return c.json(ownersOnly(), 403);
     const body = clientBody.safeParse(await c.req.json().catch(() => null));
     if (!body.success) return c.json(failure("bad_request", "Check the client's details."), 400);
-    return c.json({ ok: true, ...(await service.updateClient(body.data)) } satisfies UpdateClientResponse);
+    return c.json({ ok: true, ...(await service.updateClient(body.data, c.get("userId"))) } satisfies UpdateClientResponse);
+  });
+
+  // Owners and the team add a client they know of (no money involved).
+  app.post("/clients/new", async (c) => {
+    const body = addClientBody.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json(failure("bad_request", "Check the client's details."), 400);
+    return c.json({ ok: true, ...(await service.addClient(body.data, c.get("userId"))) } satisfies AddClientResponse);
   });
 
   app.post("/campaigns/:id/send", async (c) => {

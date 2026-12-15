@@ -725,6 +725,7 @@
       }
     },
     "madeByTeam": "Booked by the team",
+    "planCancelled": "Plan cancelled",
     "paymentLink": {
       "title": "Waiting for payment",
       "text": "The time is kept for {name} until {time}. When they pay, the session confirms itself and they get the Meet link.",
@@ -863,8 +864,9 @@
   },
   "clients": {
     "title": "Clients",
-    "text": "Everyone who has booked, with their sessions and what they've paid.",
-    "textTeam": "Everyone who has booked, with their sessions.",
+    "text": "Everyone who has booked, been added or given a plan, with their sessions and what they've paid.",
+    "textTeam": "Everyone who has booked, been added or given a plan, with their sessions.",
+    "addButton": "Add client",
     "columns": {
       "client": "Client",
       "sessions": "Sessions",
@@ -890,8 +892,10 @@
     "detail": {
       "back": "All clients",
       "loading": "Loading the client…",
-      "notFound": "No bookings with this email.",
+      "notFound": "No client with this email.",
       "since": "Booked since {date}",
+      "sinceAdded": "Client since {date}",
+      "addedBy": "Added by {name} on {date}",
       "stats": {
         "sessions": "Sessions",
         "bookings": "Bookings",
@@ -899,6 +903,8 @@
       },
       "account": "Has an account",
       "guest": "Booked as a guest",
+      "noAccount": "No account yet",
+      "noBookings": "No bookings yet.",
       "birth": "Birth details (from their profile)",
       "bookings": "Bookings",
       "reviews": "Their reviews",
@@ -912,6 +918,7 @@
         "phone": "WhatsApp number",
         "language": "Language of their emails",
         "applies": "Saved on all {count} of their bookings. Their own account profile stays as they set it.",
+        "appliesNone": "Saved on their client record. Their own account profile stays as they set it.",
         "save": "Save details",
         "cancel": "Cancel",
         "saved": "Client details saved.",
@@ -919,6 +926,34 @@
         "invalidEmail": "Enter a full email address.",
         "invalidPhone": "Check the number, or leave it empty."
       }
+    },
+    "add": {
+      "back": "All clients",
+      "title": "Add client",
+      "text": "Someone you know of who hasn't booked on the website yet. They show on Clients at once, so you can book for them, give them a plan and keep notes.",
+      "contact": "Contact",
+      "name": "Name",
+      "email": "Email",
+      "emailHint": "Their bookings, plans and notes are kept under it. When they sign in with it, they see them.",
+      "phone": "WhatsApp number (optional)",
+      "language": "Language of their emails",
+      "languageHint": "Booking emails and the welcome go in this language.",
+      "gender": { "label": "Gender (optional)", "male": "Male", "female": "Female", "none": "Not given" },
+      "birth": "Birth details (optional)",
+      "birthText": "Fills their booking forms, and their account when they sign up.",
+      "note": "Note for the team (optional)",
+      "notePlaceholder": "How you know them, what they asked about…",
+      "noteHint": "Private: saved as a team note on the client. They never see it.",
+      "notify": "Email them a welcome",
+      "notifyHint": "A short email in their language saying you added them, with a Sign in button. Leave it off if you only want to note them down.",
+      "save": "Add client",
+      "saving": "Adding…",
+      "saved": "{name} added.",
+      "exists": "{email} is already a client, so their page is open.",
+      "invalidName": "Enter their name.",
+      "invalidEmail": "Enter a full email address.",
+      "invalidPhone": "Check the number, or leave it empty.",
+      "error": "The client couldn't be added. Please try again."
     },
     "marketing": {
       "filter": {
@@ -2762,6 +2797,79 @@
       "has": "Already has this plan",
       "text": "{name} has this plan running until {date}. Giving it again would overlap. Renew it instead - a renewal starts the day after the current one ends - or pick a different plan.",
       "other": "{name} already has {count} running, but this one is different, so it's fine."
+    }
+  },
+  "credits": {
+    "title": "Give credits",
+    "text": "Sessions for a client without a plan: which consultations and how many, until when they can be used, and how they were paid. They're theirs at once.",
+    "button": "Give credits",
+    "mark": "Credits",
+    "lines": {
+      "title": "Consultations",
+      "text": "Credits for one consultation, or a pool they choose from (“any 2 of these”)."
+    },
+    "label": {
+      "label": "What they're called (optional)",
+      "hint": "Shown to the client, as typed. Left empty, they see “Session credits” in their language.",
+      "placeholder": "Session credits"
+    },
+    "dates": {
+      "title": "When they can be used",
+      "quick": "Last day in",
+      "monthOne": "1 month",
+      "months": "{count} months",
+      "endHint": "Sessions must take place by this day. You can change it later."
+    },
+    "teamPayment": "Complimentary: a gift, nothing to pay. Only owners record payments.",
+    "notify": "Email them their credits",
+    "notifyHint": "In their language: what's included, until when, and how to book.",
+    "summary": {
+      "title": "Summary",
+      "sessions": "{count} sessions",
+      "worth": "Worth {worth} at today's prices",
+      "dates": "{start} → {end}",
+      "unnamed": "Session credits"
+    },
+    "missingLines": "the consultations",
+    "submit": "Give credits",
+    "submitting": "Giving them…",
+    "done": "Credits given. They're on their account now.",
+    "link": {
+      "option": "Payment link",
+      "text": "They pay online on a page of their own; the credits are theirs once it's paid. Not paid in time, the link stops working.",
+      "amount": "Amount to pay",
+      "within": "Pay within",
+      "hourOne": "1 hour",
+      "dayOne": "1 day",
+      "days": "{count} days",
+      "payBy": "They can pay until {time}.",
+      "tooLate": "That's after the last day. Choose a shorter time to pay, or a later last day.",
+      "notify": "Email them the payment link",
+      "notifyHint": "In their language: what's included, what to pay and by when, with a Pay button.",
+      "summary": "Payment link · {amount}",
+      "submit": "Send payment link",
+      "done": "Payment link made. Copy it or send it on WhatsApp from their Plans."
+    },
+    "links": {
+      "title": "Waiting for payment",
+      "text": "{amount} by {time}. Once it's paid, the credits are theirs and you get an email.",
+      "expired": "Not paid by {time}: the link has expired.",
+      "cancelled": "Cancelled: the link no longer works.",
+      "sessions": "{count} sessions",
+      "copy": "Copy link",
+      "copied": "Payment link copied.",
+      "whatsapp": "Send on WhatsApp",
+      "message": {
+        "en": "Namaste {name}! I've set aside sessions for you.\n\nPlease pay {amount} here to have them: {link}\n\nThe link works until {deadline}.",
+        "hi": "नमस्ते {name}! मैंने आपके लिए सत्र रखे हैं।\n\nइन्हें पाने के लिए कृपया यहाँ {amount} का भुगतान करें: {link}\n\nयह लिंक {deadline} तक काम करेगा।",
+        "mr": "नमस्कार {name}! मी तुमच्यासाठी सत्रे राखून ठेवली आहेत.\n\nती मिळवण्यासाठी कृपया येथे {amount} भरा: {link}\n\nही लिंक {deadline} पर्यंत चालेल."
+      },
+      "cancel": "Cancel link",
+      "cancelText": "The link stops working. The client isn't emailed: tell them yourself.",
+      "cancelConfirm": "Cancel link",
+      "keep": "Keep it",
+      "cancelledToast": "Cancelled. The payment link no longer works.",
+      "error": "That didn't work. Please try again."
     }
   },
   "subscription": {

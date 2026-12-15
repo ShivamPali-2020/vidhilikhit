@@ -221,7 +221,7 @@
           "text": "Choose how you hear from Siddhesh and get reminders on this device."
         },
         "plans": {
-          "title": "Your plans",
+          "title": "Your plans & credits",
           "none": "",
           "loading": "Loading your plans…",
           "daysLeft": "{count} days left",
@@ -234,9 +234,11 @@
           "book": "Book a session",
           "book1": "Book",
           "choose": "Which consultation?",
-          "how": "One credit is used when Siddhesh confirms your time - nothing to pay. If he can't take it, or you cancel, it comes back.",
+          "how": "One credit is used when Siddhesh confirms your time - nothing to pay. If he can't take it, or the session is cancelled, it comes back.",
           "renew": "Renew",
           "renewHint": "Your plan ends soon - renew to keep your sessions going.",
+          "creditsMark": "Credits",
+          "creditsEnding": "These end soon - book your sessions before then, or message Siddhesh for more.",
           "activeSection": "Active plans",
           "pastToggle": "Past & cancelled plans ({count})",
           "explore": "See plans",
@@ -254,7 +256,11 @@
             "usedUp": "No credits left for this consultation.",
             "close": "Close",
             "viewBooking": "See the request",
-            "phone": "Your WhatsApp number"
+            "phone": "Your WhatsApp number",
+            "incomplete": "Your profile doesn't have {items} yet. Fill them in below to book now, or complete your profile so they're filled in for you every time.",
+            "completeProfile": "Complete my profile",
+            "missing": "To send your request, please add {items}.",
+            "items": { "time": "a time", "phone": "your WhatsApp number", "birth": "your birth details", "partner": "both people's birth details", "address": "the property's address", "question": "your question", "answers": "the required answers" }
           }
         },
         "journey": {

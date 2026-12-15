@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { DashboardBooking } from "@/types";
-import { clientsFrom, netPaise } from "./clients";
+import type { ClientRecord, DashboardBooking } from "@/types";
+import { clientsFrom, netPaise, summaryWithoutBookings } from "./clients";
 
 const NOW = Date.parse("2026-11-10T12:00:00Z");
 const booking = (id: string, email: string, startsAt: string, status: DashboardBooking["status"], payment: DashboardBooking["payment"], extra: Partial<DashboardBooking> = {}): DashboardBooking => ({
@@ -87,5 +87,44 @@ describe("clients", () => {
     expect(netPaise({ status: "captured", refundedPaise: 100_000 }, 329_900)).toBe(229_900);
     expect(netPaise({ status: "authorized", refundedPaise: 0 }, 329_900)).toBe(0);
     expect(netPaise(null, 329_900)).toBe(0);
+  });
+});
+
+describe("summaryWithoutBookings", () => {
+  const record: ClientRecord = {
+    email: "meera@example.com",
+    name: "Meera Joshi",
+    phone: "+919800000001",
+    locale: "mr",
+    gender: "female",
+    birth: null,
+    addedByName: "Priya",
+    createdAt: "2026-12-01T05:00:00.000Z",
+  };
+  const plan = { contactName: "Meera J", locale: "hi", createdAt: "2026-11-20T05:00:00.000Z" };
+
+  it("a client added by hand: their saved details, no sessions, since they were added", () => {
+    expect(summaryWithoutBookings("meera@example.com", record, plan, true)).toEqual({
+      email: "meera@example.com",
+      name: "Meera Joshi",
+      phone: "+919800000001",
+      locale: "mr",
+      bookings: 0,
+      sessions: 0,
+      upcoming: null,
+      lastSession: null,
+      firstBooked: "2026-12-01T05:00:00.000Z",
+      paidPaise: 0,
+      services: [],
+    });
+  });
+
+  it("someone who only has a plan: from the plan; team members see no money", () => {
+    expect(summaryWithoutBookings("meera@example.com", null, plan, false)).toMatchObject({ name: "Meera J", phone: "", locale: "hi", firstBooked: plan.createdAt, paidPaise: null });
+    expect(summaryWithoutBookings("meera@example.com", null, { ...plan, contactName: " " }, true)?.name).toBe("meera");
+  });
+
+  it("nobody at all: null", () => {
+    expect(summaryWithoutBookings("meera@example.com", null, null, true)).toBeNull();
   });
 });

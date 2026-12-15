@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type {
+  AddClientRequest,
   AssignSubscriptionRequest,
   AssignSubscriptionResponse,
   AvailabilityResponse,
@@ -12,7 +13,10 @@ import type {
   CreateOwnerBookingResponse,
   CreditAvailabilityResponse,
   CreditBookingRequest,
+  CreditLinkCheckoutResponse,
+  CreditLinkResponse,
   FreeRequestResponse,
+  GiveCreditsResponse,
   GoogleConnectResponse,
   OwnerActionResponse,
   OwnerTimesResponse,
@@ -24,6 +28,7 @@ import type {
   RefundRequest,
   ShareNotesResponse,
   SweepResponse,
+  GiveCreditsRequest,
 } from "../../../src/types/api.ts";
 import type { CalendarEventResponse, CalendarFlagResponse, CalendarGoogleResponse, CalendarSettingsResponse } from "../../../src/types/calendar.ts";
 import { createApp } from "./app.ts";
@@ -889,6 +894,94 @@ describe("an owner updates a client's details", () => {
     expect(await errorCode(await update({ phone: "98765" }))).toBe("bad_request");
     expect(bookingRow(world.tables.bookings![0]!.id as string).contact_name).toBe("Asha Patil");
   });
+
+  it("edits a client added by hand who hasn't booked, and moves their record, plans and notes to a corrected email", async () => {
+    world.tables.clients!.push({ email: "asha@example.com", name: "Asha", phone: "", locale: "en" });
+    world.tables.client_subscriptions!.push({ id: "s1", email: "asha@example.com", contact_name: "Asha", status: "active" });
+    world.tables.team_notes!.push({ id: "n1", client_email: "asha@example.com", body: "Met at the temple" });
+    const response = await update({ newEmail: "asha.patil@example.com" });
+    expect(await response.json()).toEqual({ ok: true, email: "asha.patil@example.com", bookings: 0 });
+    expect(world.tables.clients).toEqual([expect.objectContaining({ email: "asha.patil@example.com", name: "Asha P. Patil", phone: "+919811111111", locale: "mr" })]);
+    expect(world.tables.client_subscriptions![0]).toMatchObject({ email: "asha.patil@example.com" });
+    expect(world.tables.team_notes![0]).toMatchObject({ client_email: "asha.patil@example.com" });
+  });
+
+  it("a corrected email that's already a saved client keeps that record", async () => {
+    world.tables.clients!.push({ email: "asha@example.com", name: "Asha", phone: "", locale: "en" }, { email: "asha.patil@example.com", name: "Asha Patil", phone: "", locale: "hi" });
+    await update({ newEmail: "asha.patil@example.com" });
+    expect(world.tables.clients).toEqual([expect.objectContaining({ email: "asha.patil@example.com", name: "Asha Patil", locale: "hi" })]);
+  });
+
+  it("a client who only has a plan gets a record with the corrected details", async () => {
+    world.tables.client_subscriptions!.push({ id: "s1", email: "asha@example.com", contact_name: "Asha", status: "active" });
+    expect((await update({})).status).toBe(200);
+    expect(world.tables.clients).toEqual([expect.objectContaining({ email: "asha@example.com", name: "Asha P. Patil", phone: "+919811111111", locale: "mr", added_by: "user-owner" })]);
+  });
+});
+
+describe("adding a client", () => {
+  const added = (overrides: Partial<AddClientRequest> = {}): AddClientRequest => ({
+    name: "Meera Joshi",
+    email: "Meera@Example.com",
+    phone: "+919800000001",
+    locale: "mr",
+    gender: "female",
+    birth,
+    note: "Referred by Asha",
+    notify: false,
+    ...overrides,
+  });
+  const add = (overrides: Partial<AddClientRequest> = {}, token = "owner-token") => post("/admin/clients/new", added(overrides), token);
+
+  it("saves who added them, with what the team knows, and the note as a team note", async () => {
+    world.tables.profiles!.push({ id: "user-team", email: "helper@example.com" });
+    world.tables.admin_emails!.push({ email: "helper@example.com", is_owner: false, name: "Priya" });
+    const response = await add({}, "team-token");
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true, email: "meera@example.com" });
+    expect(world.tables.clients).toEqual([
+      expect.objectContaining({ email: "meera@example.com", name: "Meera Joshi", phone: "+919800000001", locale: "mr", gender: "female", birth_details: birth, added_by: "user-team", added_by_name: "Priya" }),
+    ]);
+    expect(world.tables.team_notes).toEqual([expect.objectContaining({ client_email: "meera@example.com", body: "Referred by Asha", updated_by: "user-team" })]);
+    // Not asked to email them: nothing sent.
+    expect(world.emails).toHaveLength(0);
+  });
+
+  it("emails a welcome in their language when asked, with a Sign in button to their account", async () => {
+    await add({ notify: true, note: undefined, gender: null, birth: null, phone: "" });
+    const email = world.emails.at(-1)!;
+    expect(email).toMatchObject({ to: "meera@example.com", subject: "सिद्धेश यांनी तुम्हाला क्लायंट म्हणून जोडले आहे", key: "client-added-meera@example.com" });
+    expect(email.html).toContain("नमस्कार Meera");
+    expect(email.html).toContain("/mr/account/");
+    expect(world.tables.team_notes).toHaveLength(0);
+  });
+
+  it("an email that's already a client (saved, booked or with a plan) isn't added again", async () => {
+    await add();
+    expect(await errorCode(await add({ name: "Someone else" }))).toBe("already_client");
+    expect(world.tables.clients).toHaveLength(1);
+
+    await bookAndPay();
+    expect(await errorCode(await add({ email: "asha@example.com" }))).toBe("already_client");
+    world.tables.client_subscriptions!.push({ id: "s1", email: "neha@example.com", contact_name: "Neha", status: "active" });
+    expect(await errorCode(await add({ email: "neha@example.com" }))).toBe("already_client");
+    expect(world.tables.clients).toHaveLength(1);
+  });
+
+  it("someone whose only booking is an unpaid attempt on the website can still be added", async () => {
+    await post("/bookings/order", order({ contact: { name: "Ravi", email: "ravi@example.com", phone: "+919876543210" } }));
+    expect(world.tables.bookings!.at(-1)).toMatchObject({ contact_email: "ravi@example.com", status: "held" });
+    expect((await add({ email: "ravi@example.com" })).status).toBe(200);
+  });
+
+  it("needs the team, a name, a real email and a sensible number", async () => {
+    expect((await add({}, "client-token")).status).toBe(403);
+    expect((await post("/admin/clients/new", added())).status).toBe(401);
+    expect(await errorCode(await add({ name: " " }))).toBe("bad_request");
+    expect(await errorCode(await add({ email: "meera" }))).toBe("bad_request");
+    expect(await errorCode(await add({ phone: "98000" }))).toBe("bad_request");
+    expect(world.tables.clients).toHaveLength(0);
+  });
 });
 
 describe("the team role", () => {
@@ -1297,6 +1390,15 @@ describe("bookings the owner makes", () => {
     const signature = await hmacHex("razorpay-secret", `${orderId}|${paymentId}`);
     return post("/bookings/verify", { bookingId: id, result: { razorpay_order_id: orderId, razorpay_payment_id: paymentId, razorpay_signature: signature } });
   };
+
+  it("saves a new client typed in, with their birth details, and leaves one already saved as it is", async () => {
+    expect((await make({ details: { birth }, payment: linkTo(3) })).status).toBe(200);
+    expect(world.tables.clients).toEqual([
+      expect.objectContaining({ email: "asha@example.com", name: "Asha Patil", phone: "+919876543210", locale: "en", birth_details: birth, added_by: "user-owner" }),
+    ]);
+    await make({ startsAt: "2026-11-03T08:30:00.000Z", contact: { name: "Asha P.", email: "asha@example.com", phone: "+919876543210" } });
+    expect(world.tables.clients).toEqual([expect.objectContaining({ name: "Asha Patil" })]);
+  });
 
   it("paid to Siddhesh: confirmed at once, in the calendar with Meet, the client emailed, in their account", async () => {
     world.tables.profiles!.push({ id: "user-client", email: "asha@example.com" });
@@ -2027,8 +2129,13 @@ describe("plans and credits", () => {
     expect(email.html).toContain("1 of any of: Prasna Analysis, Vastu-Shastra Consultation");
     // The consultations are a bullet list now, not one run-on line.
     expect(email.html).not.toContain("3 × Career Consultation · 1 of any of");
-    expect(email.html).toContain("a gift from Siddhesh");
+    expect(email.text).toContain("Payment: A gift from Siddhesh");
     expect(email.html).toContain("1 May 2027");
+  });
+
+  it("giving a plan to a new email saves them as a client", async () => {
+    await subscribed({ notify: false });
+    expect(world.tables.clients).toEqual([expect.objectContaining({ email: "asha@example.com", name: "Asha Patil", added_by: "user-owner" })]);
   });
 
   it("won't give the same plan twice while it's running, but a renewal starting later is fine", async () => {
@@ -2055,7 +2162,7 @@ describe("plans and credits", () => {
   it("a paid-directly plan keeps its amount and says what was paid", async () => {
     const id = await subscribed({ payment: { kind: "outside", amountPaise: 899_900 }, lastDate: "2027-01-31", notify: true });
     expect(world.tables.client_subscriptions!.find((item) => item.id === id)).toMatchObject({ paid_by: "outside", amount_paise: 899_900, ends_at: "2027-01-31T18:30:00.000Z" });
-    expect(world.emails.at(-1)?.html).toContain("Paid: ₹8,999");
+    expect(world.emails.at(-1)?.text).toContain("Payment: ₹8,999, paid");
   });
 
   it("a client books with a credit even while clients book on WhatsApp, and the request reaches Siddhesh", async () => {
@@ -2097,17 +2204,73 @@ describe("plans and credits", () => {
     expect(world.razorpay).toHaveLength(0);
   });
 
-  it("uses the line for that consultation, refuses when the credits are used up, and gives a cancelled one back", async () => {
+  it("uses the line for that consultation, refuses when the credits are used up, and gives a declined one back", async () => {
     await subscribed({ credits: [{ lineId: "career", credits: 1 }], notify: false });
     const first = (await (await post("/subscriptions/book", creditBooking(), "client-token")).json()) as FreeRequestResponse;
     const again = await post("/subscriptions/book", creditBooking({ startsAt: "2026-11-03T06:30:00.000Z" }), "client-token");
     expect(again.status).toBe(409);
     expect(await errorCode(again)).toBe("no_credit");
 
-    const cancelled = (await (await post(`/bookings/${first.bookingId}/cancel`, {}, "client-token")).json()) as CancelBookingResponse;
-    expect(cancelled.booking.status).toBe("cancelled");
-    expect(world.emails.at(-2)?.html).toContain("The credit is back in your Gold plan");
+    const declined = (await (await post(`/admin/bookings/${first.bookingId}/decline`, {}, "owner-token")).json()) as OwnerActionResponse;
+    expect(declined.booking.status).toBe("declined");
+    expect(world.emails.at(-1)?.html).toContain("The credit is back in your Gold plan");
     expect((await post("/subscriptions/book", creditBooking({ startsAt: "2026-11-03T06:30:00.000Z" }), "client-token")).status).toBe(200);
+  });
+
+  it("Siddhesh confirms a client's credit request: nothing is charged, and the credit counts as used", async () => {
+    const id = await subscribed({ credits: [{ lineId: "career", credits: 1 }], notify: false });
+    const { bookingId } = (await (await post("/subscriptions/book", creditBooking(), "client-token")).json()) as FreeRequestResponse;
+    const response = await post(`/admin/bookings/${bookingId}/confirm`, {}, "owner-token");
+    expect(response.status).toBe(200);
+    const { booking } = (await response.json()) as OwnerActionResponse;
+    expect(booking.status).toBe("confirmed");
+    expect(booking.plan).toBe("Gold plan");
+    expect(bookingRow(bookingId)).toMatchObject({ status: "confirmed", paid_by: "subscription", subscription_id: id, amount_paise: 0 });
+    // No gateway was asked for anything, and no payment exists.
+    expect(world.razorpay).toHaveLength(0);
+    expect(world.tables.payments!.filter((row) => row.booking_id === bookingId)).toHaveLength(0);
+    expect(historyOf(bookingId)).toContainEqual(["confirmed", null]);
+    const confirmed = world.emails.at(-1)!;
+    expect(confirmed.to).toBe("asha@example.com");
+    expect(confirmed.html).toContain("1 credit of your Gold plan");
+    // The plan's one Career credit is now used: another request is refused.
+    expect(await errorCode(await post("/subscriptions/book", creditBooking({ startsAt: "2026-11-03T06:30:00.000Z" }), "client-token"))).toBe("no_credit");
+  });
+
+  it("a credit request is confirmed at another time, even after the plan's last day (Siddhesh decides)", async () => {
+    await subscribed({ lastDate: "2026-11-04", notify: false });
+    const { bookingId } = (await (await post("/subscriptions/book", creditBooking(), "client-token")).json()) as FreeRequestResponse;
+    const later = "2026-11-10T04:30:00.000Z";
+    const response = await post(`/admin/bookings/${bookingId}/confirm`, { startsAt: later }, "owner-token");
+    expect(response.status).toBe(200);
+    expect(bookingRow(bookingId)).toMatchObject({ status: "confirmed", starts_at: later, paid_by: "subscription" });
+    expect(historyOf(bookingId)).toContainEqual(["confirmed_new_time", TUESDAY_10]);
+  });
+
+  it("a guest's credit request made by email is confirmed the same way", async () => {
+    await subscribed({ notify: false });
+    const { bookingId } = (await (await post("/subscriptions/book-by-email", { ...creditBooking(), email: "asha@example.com" })).json()) as FreeRequestResponse;
+    expect((await post(`/admin/bookings/${bookingId}/confirm`, {}, "owner-token")).status).toBe(200);
+    expect(bookingRow(bookingId)).toMatchObject({ status: "confirmed", user_id: null, paid_by: "subscription" });
+  });
+
+  it("a cancelled plan takes no new bookings, but a request already waiting can still be confirmed", async () => {
+    const id = await subscribed({ notify: false });
+    const { bookingId } = (await (await post("/subscriptions/book", creditBooking(), "client-token")).json()) as FreeRequestResponse;
+    world.tables.client_subscriptions!.find((row) => row.id === id)!.status = "cancelled";
+    expect(await errorCode(await post("/subscriptions/book", creditBooking({ startsAt: "2026-11-03T06:30:00.000Z" }), "client-token"))).toBe("no_credit");
+    expect(await errorCode(await post("/subscriptions/book-by-email", { ...creditBooking({ startsAt: "2026-11-03T06:30:00.000Z" }), email: "asha@example.com" }))).toBe("no_credit");
+    expect((await post(`/admin/bookings/${bookingId}/confirm`, {}, "owner-token")).status).toBe(200);
+    expect(bookingRow(bookingId).status).toBe("confirmed");
+  });
+
+  it("a client can't cancel a credit booking themselves; it's changed through Siddhesh", async () => {
+    await subscribed({ notify: false });
+    const { bookingId } = (await (await post("/subscriptions/book", creditBooking(), "client-token")).json()) as FreeRequestResponse;
+    expect(await errorCode(await post(`/bookings/${bookingId}/cancel`, {}, "client-token"))).toBe("cannot_cancel");
+    await post(`/admin/bookings/${bookingId}/confirm`, {}, "owner-token");
+    expect(await errorCode(await post(`/bookings/${bookingId}/cancel`, {}, "client-token"))).toBe("cannot_cancel");
+    expect(bookingRow(bookingId).status).toBe("confirmed");
   });
 
   it("a pool line covers any of its consultations; others aren't covered", async () => {
@@ -2208,6 +2371,267 @@ describe("plans and credits", () => {
     expect((await sweep()).planNotices).toBe(1);
     expect(world.emails.at(-1)?.subject).toContain("has ended");
     expect((await sweep()).planNotices).toBe(0);
+  });
+
+  describe("credits without a plan (credit packs)", () => {
+    const gift = (overrides: Partial<GiveCreditsRequest> = {}): GiveCreditsRequest => ({
+      email: "Asha@Example.com",
+      name: "Asha Patil",
+      lines: [
+        { id: "l1", services: ["career-consultation"], credits: 2 },
+        { id: "l2", services: ["prasna-analysis", "vastu-shastra-consultation"], credits: 1 },
+      ],
+      startDate: "2026-11-02",
+      lastDate: "2027-01-31",
+      payment: { kind: "free" },
+      notify: true,
+      ...overrides,
+    });
+    const give = (overrides: Partial<GiveCreditsRequest> = {}, token = "owner-token") => post("/admin/credits", gift(overrides), token);
+    const given = async (overrides: Partial<GiveCreditsRequest> = {}, token = "owner-token") => ((await (await give(overrides, token)).json()) as AssignSubscriptionResponse).subscriptionId;
+
+    it("gives credits with no plan behind them, named \"Session credits\" in each language, emailed with what they cover", async () => {
+      const id = await given({ note: "For your family" });
+      const row = world.tables.client_subscriptions!.find((item) => item.id === id)!;
+      expect(row).toMatchObject({ email: "asha@example.com", contact_name: "Asha Patil", kind: "credits", plan_id: null, source: "assigned", paid_by: "free", amount_paise: 0, assigned_by: "user-owner" });
+      // From midnight India time on the first day to midnight after the last.
+      expect(row.starts_at).toBe("2026-11-01T18:30:00.000Z");
+      expect(row.ends_at).toBe("2027-01-31T18:30:00.000Z");
+      expect(row.snapshot).toEqual({
+        name: { en: "Session credits", hi: "सत्र क्रेडिट", mr: "सत्र क्रेडिट" },
+        lines: gift().lines,
+        validity: { count: 91, unit: "days" },
+      });
+      expect(world.tables.subscription_events!.find((event) => event.subscription_id === id)).toMatchObject({ kind: "granted", note: "For your family" });
+      expect(world.tables.clients).toEqual([expect.objectContaining({ email: "asha@example.com", name: "Asha Patil" })]);
+      const email = world.emails.at(-1)!;
+      expect(email).toMatchObject({ to: "asha@example.com", subject: "Siddhesh has added sessions for you", key: `credits-${id}` });
+      expect(email.html).toContain("2 × Career Consultation");
+      expect(email.html).toContain("1 of any of: Prasna Analysis, Vastu-Shastra Consultation");
+      expect(email.text).not.toContain("Name: Session credits"); // the default name says nothing the title doesn't
+      expect(email.text).toContain("Payment: A gift from Siddhesh");
+      expect(email.html).toContain("31 January 2027");
+      expect(email.html).not.toContain("renew");
+    });
+
+    it("keeps Siddhesh's label, and what was paid directly", async () => {
+      const id = await given({ label: "Diwali gift", locale: "hi", payment: { kind: "outside", amountPaise: 300_000, method: "upi", reference: "UPI 123" } });
+      expect(world.tables.client_subscriptions!.find((item) => item.id === id)).toMatchObject({
+        snapshot: expect.objectContaining({ name: { en: "Diwali gift" } }),
+        paid_by: "outside",
+        amount_paise: 300_000,
+        paid_via: "upi",
+        paid_reference: "UPI 123",
+        locale: "hi",
+      });
+      const email = world.emails.at(-1)!;
+      expect(email.subject).toBe("सिद्धेश जी ने आपके लिए सत्र जोड़े हैं");
+      expect(email.html).toContain("Diwali gift");
+    });
+
+    it("a client books with them like a plan's credits, and Siddhesh confirms", async () => {
+      await given({ lines: [{ id: "l1", services: ["career-consultation"], credits: 1 }], notify: false });
+      const times = (await (await app.request("/api/subscriptions/availability?service=career-consultation", { headers: { Authorization: "Bearer client-token" } })).json()) as CreditAvailabilityResponse;
+      expect(times.plans).toEqual([expect.objectContaining({ name: "Session credits", left: 1 })]);
+      const { bookingId } = (await (await post("/subscriptions/book", creditBooking(), "client-token")).json()) as FreeRequestResponse;
+      expect(bookingRow(bookingId)).toMatchObject({ paid_by: "subscription", plan_label: "Session credits", subscription_line: "l1" });
+      expect((await post(`/admin/bookings/${bookingId}/confirm`, {}, "owner-token")).status).toBe(200);
+      expect(await errorCode(await post("/subscriptions/book", creditBooking({ startsAt: "2026-11-03T06:30:00.000Z" }), "client-token"))).toBe("no_credit");
+    });
+
+    it("a client may hold several packs at once", async () => {
+      await given({ notify: false });
+      expect((await give({ notify: false })).status).toBe(200);
+      expect(world.tables.client_subscriptions!.filter((row) => row.kind === "credits")).toHaveLength(2);
+    });
+
+    it("the team gives complimentary credits only; clients can't give any", async () => {
+      expect((await give({ notify: false }, "team-token")).status).toBe(200);
+      expect(await errorCode(await give({ payment: { kind: "outside", amountPaise: 100_000 } }, "team-token"))).toBe("owner_only");
+      expect((await give({}, "client-token")).status).toBe(403);
+      expect(world.tables.client_subscriptions!).toHaveLength(1);
+    });
+
+    it("needs known consultations and sensible dates", async () => {
+      expect(await errorCode(await give({ lines: [{ id: "l1", services: ["no-such-thing"], credits: 1 }] }))).toBe("bad_lines");
+      expect(await errorCode(await give({ lines: [] }))).toBe("bad_request");
+      expect(await errorCode(await give({ lines: [{ id: "l1", services: ["career-consultation"], credits: 0 }] }))).toBe("bad_request");
+      expect(await errorCode(await give({ lastDate: "2026-10-31" }))).toBe("bad_dates");
+      expect(await errorCode(await give({ startDate: "2026-11-05", lastDate: "2026-11-04" }))).toBe("bad_dates");
+      expect(await errorCode(await give({ lastDate: "2030-01-01" }))).toBe("bad_dates");
+      expect(await errorCode(await give({ lastDate: undefined } as unknown as Partial<GiveCreditsRequest>))).toBe("bad_request");
+      expect(world.tables.client_subscriptions!).toHaveLength(0);
+      expect(world.emails).toHaveLength(0);
+    });
+
+    it("its expiry emails speak of sessions and credits, with no renewing", async () => {
+      const sweep = async () => (await (await post("/cron/sweep", {}, undefined, { "x-cron-secret": "cron-secret" })).json()) as SweepResponse;
+      const id = await given({ notify: false });
+      const row = world.tables.client_subscriptions!.find((item) => item.id === id)!;
+      row.notices_sent = [];
+      row.starts_at = new Date(clock - 60 * 86_400_000).toISOString();
+      row.ends_at = new Date(clock + 5 * 86_400_000).toISOString();
+      expect((await sweep()).planNotices).toBe(1);
+      const ending = world.emails.at(-1)!;
+      expect(ending.subject).toContain("Your sessions can be used until");
+      expect(ending.html).toContain("message Siddhesh");
+      expect(ending.html).not.toContain("renew");
+      row.ends_at = new Date(clock - 86_400_000).toISOString();
+      expect((await sweep()).planNotices).toBe(1);
+      expect(world.emails.at(-1)?.subject).toBe("Your credits have ended");
+    });
+  });
+
+  describe("a payment link for credits", () => {
+    const linkGift = (overrides: Partial<GiveCreditsRequest> = {}): GiveCreditsRequest => ({
+      email: "Asha@Example.com",
+      name: "Asha Patil",
+      label: "Diwali sessions",
+      lines: [{ id: "l1", services: ["career-consultation"], credits: 2 }],
+      startDate: "2026-11-02",
+      lastDate: "2027-01-31",
+      payment: { kind: "link", amountPaise: 499_900, payBy: new Date(clock + 48 * HOUR).toISOString() },
+      note: "As we discussed",
+      notify: true,
+      ...overrides,
+    });
+    const sendLink = (overrides: Partial<GiveCreditsRequest> = {}, token = "owner-token") => post("/admin/credits", linkGift(overrides), token);
+    const linked = async (overrides: Partial<GiveCreditsRequest> = {}) => ((await (await sendLink(overrides)).json()) as GiveCreditsResponse).link!;
+    const linkPage = async (id: string, check = false) => (await (await app.request(`/api/plans/link/${id}${check ? "?check=1" : ""}`)).json()) as CreditLinkResponse;
+    const checkout = (id: string) => app.request(`/api/plans/link/${id}/checkout`);
+    const orderOf = (id: string) => world.tables.plan_orders!.find((row) => row.id === id)!;
+    const payLink = async (id: string, paymentId = "pay_CRED0001") => {
+      const opened = (await (await checkout(id)).json()) as CreditLinkCheckoutResponse;
+      const orderId = (opened.checkout as { orderId: string }).orderId;
+      const signature = await hmacHex("razorpay-secret", `${orderId}|${paymentId}`);
+      return (await (await post("/plans/verify", { orderId: id, result: { razorpay_order_id: orderId, razorpay_payment_id: paymentId, razorpay_signature: signature } })).json()) as PlanOrderStatusResponse;
+    };
+    const webhook = async (body: object) => {
+      const event = JSON.stringify(body);
+      await post("/webhooks/razorpay", event, undefined, { "X-Razorpay-Signature": await hmacHex("webhook-secret", event) });
+    };
+    const packsOf = (email: string) => world.tables.client_subscriptions!.filter((row) => row.email === email);
+
+    it("sends a link: nothing is theirs until paid, and the email says what to pay, by when, with a Pay button", async () => {
+      const link = await linked();
+      expect(link.url).toBe(`https://vidhilikhit.example/en/plans/pay/?id=${link.id}`);
+      expect(packsOf("asha@example.com")).toEqual([]);
+      expect(orderOf(link.id)).toMatchObject({
+        kind: "credits",
+        plan_id: null,
+        email: "asha@example.com",
+        contact_name: "Asha Patil",
+        amount_paise: 499_900,
+        status: "created",
+        made_by: "user-owner",
+        note: "As we discussed",
+        starts_at: "2026-11-01T18:30:00.000Z",
+        ends_at: "2027-01-31T18:30:00.000Z",
+        pay_by: new Date(clock + 48 * HOUR).toISOString(),
+      });
+      expect(world.tables.clients).toEqual([expect.objectContaining({ email: "asha@example.com", name: "Asha Patil" })]);
+      const email = world.emails.at(-1)!;
+      expect(email).toMatchObject({ to: "asha@example.com", subject: "Sessions with Siddhesh, yours once you pay", key: `credits-link-${link.id}` });
+      expect(email.html).toContain(link.url);
+      expect(email.text).toContain("Name: Diwali sessions");
+      expect(email.text).toContain("To pay: ₹4,999");
+      expect(email.text).toContain("Pay by: Wednesday, 4 November 2026");
+      expect(email.html).toContain("2 × Career Consultation");
+      expect(await linkPage(link.id)).toMatchObject({
+        state: "waiting",
+        label: "Diwali sessions",
+        contactName: "Asha Patil",
+        amountPaise: 499_900,
+        lines: [{ credits: 2, services: ["career-consultation"] }],
+      });
+      // The default name isn't a label.
+      expect((await linkPage((await linked({ label: undefined, email: "ravi@example.com" })).id)).label).toBeNull();
+    });
+
+    it("paying makes them the client's credit pack, once, and Siddhesh hears it was paid", async () => {
+      const link = await linked();
+      expect(await payLink(link.id)).toMatchObject({ state: "paid", plan: "Diwali sessions" });
+      const [pack] = packsOf("asha@example.com");
+      expect(pack).toMatchObject({ kind: "credits", plan_id: null, source: "assigned", paid_by: "online", amount_paise: 499_900, assigned_by: "user-owner", note: "As we discussed", status: "active" });
+      expect(orderOf(link.id)).toMatchObject({ status: "paid", subscription_id: pack!.id, provider_payment_id: "pay_CRED0001" });
+      expect(world.tables.subscription_events!.filter((event) => event.subscription_id === pack!.id)).toEqual([expect.objectContaining({ kind: "granted", by_user: "user-owner" })]);
+      const client = world.emails.find((email) => email.key === `credits-${pack!.id}`)!;
+      expect(client.to).toBe("asha@example.com");
+      expect(client.text).toContain("Payment: ₹4,999, paid");
+      const owner = world.emails.find((email) => email.to === "owner@example.com")!;
+      expect(owner.subject).toBe("Paid: Asha Patil, Diwali sessions");
+      expect(owner.html).toContain(`/dashboard/subscription/?id=${pack!.id}`);
+      // The webhook arrives too: nothing twice.
+      const sent = world.emails.length;
+      await webhook({ event: "payment.captured", payload: { payment: { entity: { id: "pay_CRED0001", order_id: orderOf(link.id).provider_order_id, method: "upi" } } } });
+      expect(packsOf("asha@example.com")).toHaveLength(1);
+      expect(world.emails).toHaveLength(sent);
+      expect((await linkPage(link.id)).state).toBe("paid");
+      expect(await errorCode(await checkout(link.id))).toBe("not_payable");
+    });
+
+    it("the webhook alone gives them; back on the page, it asks the gateway when nothing has said so", async () => {
+      const first = await linked();
+      await webhook({ event: "payment.authorized", payload: { payment: { entity: { id: "pay_CRED0002", order_id: orderOf(first.id).provider_order_id, method: "card" } } } });
+      expect(packsOf("asha@example.com")).toHaveLength(1);
+      expect((await linkPage(first.id)).state).toBe("paid");
+
+      const second = await linked({ email: "ravi@example.com", name: "Ravi" });
+      world.settings.orderPayments[orderOf(second.id).provider_order_id as string] = [{ id: "pay_CRED0003", status: "captured", method: "upi", created_at: 1 }];
+      expect((await linkPage(second.id)).state).toBe("waiting"); // only asked when the page says it's back from paying
+      expect((await linkPage(second.id, true)).state).toBe("paid");
+      expect(packsOf("ravi@example.com")).toHaveLength(1);
+    });
+
+    it("a failed attempt can be tried again until the time to pay by; after it, the link has expired", async () => {
+      const link = await linked();
+      await webhook({ event: "payment.failed", payload: { payment: { entity: { id: "pay_CREDFAIL", order_id: orderOf(link.id).provider_order_id, error_description: "Card declined." } } } });
+      expect((await linkPage(link.id)).state).toBe("failed");
+      expect((await checkout(link.id)).status).toBe(200);
+      expect((await linkPage(link.id)).state).toBe("waiting");
+      clock += 49 * HOUR;
+      expect((await linkPage(link.id)).state).toBe("expired");
+      expect(await errorCode(await checkout(link.id))).toBe("not_payable");
+      expect(packsOf("asha@example.com")).toEqual([]);
+    });
+
+    it("Siddhesh can cancel a link not paid; a payment already on its way still gives the credits", async () => {
+      const link = await linked();
+      expect((await post(`/admin/credits/links/${link.id}/cancel`, {}, "team-token")).status).toBe(403);
+      const orderId = orderOf(link.id).provider_order_id as string;
+      expect((await post(`/admin/credits/links/${link.id}/cancel`, {}, "owner-token")).status).toBe(200);
+      expect((await linkPage(link.id)).state).toBe("cancelled");
+      expect(await errorCode(await checkout(link.id))).toBe("not_payable");
+      expect(await errorCode(await post(`/admin/credits/links/${link.id}/cancel`, {}, "owner-token"))).toBe("not_cancellable");
+      // The client was already paying when he cancelled: the money counts.
+      const signature = await hmacHex("razorpay-secret", `${orderId}|pay_CRED0004`);
+      expect(await (await post("/plans/verify", { orderId: link.id, result: { razorpay_order_id: orderId, razorpay_payment_id: "pay_CRED0004", razorpay_signature: signature } })).json()).toMatchObject({ state: "paid" });
+      expect(packsOf("asha@example.com")).toHaveLength(1);
+    });
+
+    it("only owners, with online booking, a gateway, an amount and a time to pay by 1 hour to 7 days away, before the last day", async () => {
+      expect(await errorCode(await sendLink({}, "team-token"))).toBe("owner_only");
+      expect((await sendLink({ payment: { kind: "link", amountPaise: 50, payBy: new Date(clock + 48 * HOUR).toISOString() } })).status).toBe(400);
+      expect(await errorCode(await sendLink({ payment: { kind: "link", amountPaise: 499_900, payBy: new Date(clock + HOUR / 2).toISOString() } }))).toBe("bad_deadline");
+      expect(await errorCode(await sendLink({ payment: { kind: "link", amountPaise: 499_900, payBy: new Date(clock + 8 * 24 * HOUR).toISOString() } }))).toBe("bad_deadline");
+      expect(await errorCode(await sendLink({ lastDate: "2026-11-02" }))).toBe("bad_deadline");
+      world.settings.razorpayDown = true;
+      expect(await errorCode(await sendLink())).toBe("payment_unavailable");
+      world.settings.razorpayDown = false;
+      expect(world.tables.plan_orders).toEqual([]);
+      world.tables.site_content!.push({ key: "booking", draft: {}, published: { mode: "whatsapp" } });
+      expect(await errorCode(await sendLink())).toBe("online_off");
+      // Complimentary credits are still given the same way.
+      expect((await sendLink({ payment: { kind: "free" } })).status).toBe(200);
+    });
+
+    it("a link's page shows only links", async () => {
+      expect((await app.request("/api/plans/link/not-an-id")).status).toBe(404);
+      expect((await app.request("/api/plans/link/00000000-0000-4000-8000-000000000999")).status).toBe(404);
+      const bought = (await (await buyPlan()).json()) as PlanOrderResponse;
+      expect((await app.request(`/api/plans/link/${bought.orderId}`)).status).toBe(404);
+      expect((await app.request(`/api/plans/link/${bought.orderId}/checkout`)).status).toBe(404);
+    });
   });
 
   it("Siddhesh books a session with a client's credit from the dashboard", async () => {

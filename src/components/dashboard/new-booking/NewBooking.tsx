@@ -14,6 +14,7 @@ import { isFeatureOn } from "@/config/features.config";
 import { useDebounced } from "@/hooks/use-debounced";
 import { looksLikeEmail } from "@/lib/account/auth";
 import { ApiError, api } from "@/lib/api/client";
+import { loadClientRecord } from "@/lib/dashboard/client-data";
 import { loadClientsPage } from "@/lib/dashboard/clients-data";
 import { loadLatestBooking } from "@/lib/dashboard/dashboard-data";
 import { loadClientSubscriptions } from "@/lib/dashboard/subscriptions-data";
@@ -154,7 +155,7 @@ export function NewBooking({ services, formLabels, comboLabels }: { services: Bo
   // The picked client's active plans (for the Plan credit option); loaded when a past client is picked.
   const [plans, setPlans] = useState<ClientSubscription[]>([]);
 
-  /** A past client: their details now, and what they last shared once their latest booking comes. */
+  /** A past client: their details now, and what they last shared (else what the team saved about them) once it comes. */
   const pick = (client: ClientSummary) => {
     setPicked(client.email);
     setQuery("");
@@ -173,20 +174,22 @@ export function NewBooking({ services, formLabels, comboLabels }: { services: Bo
       address: "",
       showDetails: false,
     });
-    loadLatestBooking(client.email).then(
-      (latest) =>
-        latest &&
+    Promise.all([loadLatestBooking(client.email), loadClientRecord(client.email).catch(() => null)]).then(
+      ([latest, record]) => {
+        const birth = latest?.birth ?? record?.birth ?? null;
+        if (!latest && !birth) return;
         setDraft((current) =>
           current.email !== client.email
             ? current
             : {
                 ...current,
-                birth: latest.birth ? { ...latest.birth } : emptyBirth(),
-                partner: latest.partner ? { ...latest.partner } : emptyBirth(),
-                address: latest.address,
-                showDetails: Boolean(latest.birth || latest.address),
+                birth: birth ? { ...birth } : emptyBirth(),
+                partner: latest?.partner ? { ...latest.partner } : emptyBirth(),
+                address: latest?.address ?? "",
+                showDetails: Boolean(birth || latest?.address),
               },
-        ),
+        );
+      },
       () => undefined,
     );
   };

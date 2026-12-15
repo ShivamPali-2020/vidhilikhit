@@ -109,7 +109,8 @@ export function SubscriptionDetail({ serviceNames }: { serviceNames: Record<stri
         <div className="relative flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <PlanBadge name={subscription.plan.name.en} faded={state === "ended" || state === "cancelled"} />
+              <PlanBadge name={subscription.plan.name.en} credits={subscription.kind === "credits"} faded={state === "ended" || state === "cancelled"} />
+              {subscription.kind === "credits" ? <span className="rounded-full bg-brand-indigo px-2.5 py-0.5 text-xs font-semibold text-brand-gold">{content.credits.mark}</span> : null}
               <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold", STATE_CLASS[state])}>
                 {state === "active" || state === "ending"
                   ? days === 1

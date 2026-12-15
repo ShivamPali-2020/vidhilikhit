@@ -1,4 +1,4 @@
-import type { ClientSummary, DashboardBooking } from "@/types";
+import type { ClientRecord, ClientSummary, DashboardBooking } from "@/types";
 import { sessionHeld } from "../clients/loyalty";
 
 /**
@@ -49,4 +49,33 @@ export const clientsFrom = (bookings: readonly DashboardBooking[], now: number):
   });
   const activity = (client: ClientSummary) => client.upcoming ?? client.lastSession ?? client.firstBooked;
   return clients.sort((a, b) => activity(b).localeCompare(activity(a)));
+};
+
+/**
+ * A client with no bookings yet, from what the team saved (`clients`) or,
+ * failing that, their earliest plan: no sessions, nothing paid (null for
+ * team members, who see no money), "since" when they were added or given
+ * the plan. Null when there's neither.
+ */
+export const summaryWithoutBookings = (
+  email: string,
+  record: ClientRecord | null,
+  plan: { contactName: string; locale: string; createdAt: string } | null,
+  seesMoney: boolean,
+): ClientSummary | null => {
+  const source = record ?? (plan ? { name: plan.contactName, phone: "", locale: plan.locale, createdAt: plan.createdAt } : null);
+  if (!source) return null;
+  return {
+    email,
+    name: source.name.trim() || email.split("@")[0]!,
+    phone: source.phone,
+    locale: source.locale,
+    bookings: 0,
+    sessions: 0,
+    upcoming: null,
+    lastSession: null,
+    firstBooked: source.createdAt,
+    paidPaise: seesMoney ? 0 : null,
+    services: [],
+  };
 };

@@ -1,10 +1,10 @@
 "use client";
 
-import { CalendarClock, ChevronDown, ChevronRight, Loader2, MailPlus, RotateCw, Search } from "lucide-react";
+import { CalendarClock, ChevronDown, ChevronRight, Loader2, MailPlus, RotateCw, Search, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Button } from "@/components/common/Button";
+import { Button, buttonClasses } from "@/components/common/Button";
 import { selectClass } from "@/components/common/form/styles";
 import { useDebounced } from "@/hooks/use-debounced";
 import { loadClientsPage, type ClientAnswerFilter, type ClientSort } from "@/lib/dashboard/clients-data";
@@ -98,7 +98,7 @@ export function ClientsPage() {
   const shown = load?.status === "ready" ? load : null;
   const clients = shown?.clients ?? [];
   // The running plan each shown client has (owners), for the badge on the list.
-  const [runningPlans, setRunningPlans] = useState<Map<string, { name: { en: string } }>>(new Map());
+  const [runningPlans, setRunningPlans] = useState<Map<string, { name: { en: string }; credits: boolean }>>(new Map());
   const shownEmails = clients.map((client) => client.email).join(",");
   useEffect(() => {
     if (!isOwner || shownEmails === "") return;
@@ -187,12 +187,20 @@ export function ClientsPage() {
         title={c.title}
         text={isOwner ? c.text : c.textTeam}
         actions={
-          isOwner && clients.length > 0 && !choosing ? (
-            <Button variant="secondary" onClick={() => setChoosing(true)}>
-              <MailPlus className="size-4" aria-hidden />
-              {m.choose}
-            </Button>
-          ) : undefined
+          choosing ? undefined : (
+            <>
+              <Link href="/dashboard/client/new/" className={buttonClasses({})}>
+                <UserPlus className="size-4" aria-hidden />
+                {c.addButton}
+              </Link>
+              {isOwner && clients.length > 0 ? (
+                <Button variant="secondary" onClick={() => setChoosing(true)}>
+                  <MailPlus className="size-4" aria-hidden />
+                  {m.choose}
+                </Button>
+              ) : null}
+            </>
+          )
         }
       />
 
@@ -374,7 +382,7 @@ export function ClientsPage() {
                             <Link href={clientHref(client)} onClick={(event) => event.stopPropagation()} className="truncate font-semibold text-fg hover:text-accent-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
                               {client.name}
                             </Link>
-                            {runningPlans.get(client.email) ? <PlanBadge name={runningPlans.get(client.email)!.name.en} compact /> : null}
+                            {runningPlans.get(client.email) ? <PlanBadge name={runningPlans.get(client.email)!.name.en} credits={runningPlans.get(client.email)!.credits} compact /> : null}
                             {isSubscribed(client) ? <span className="shrink-0 rounded-full bg-emerald-600/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 dark:text-emerald-200">{m.subscribed}</span> : null}
                             <ClientTypeBadges loyal={client.loyal} tags={tagsOf(client)} labels={c.types} />
                           </span>
@@ -417,7 +425,7 @@ export function ClientsPage() {
                   <span className="min-w-0 flex-1">
                     <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                       <span className="truncate font-semibold text-fg">{client.name}</span>
-                      {runningPlans.get(client.email) ? <PlanBadge name={runningPlans.get(client.email)!.name.en} compact /> : null}
+                      {runningPlans.get(client.email) ? <PlanBadge name={runningPlans.get(client.email)!.name.en} credits={runningPlans.get(client.email)!.credits} compact /> : null}
                       {isSubscribed(client) ? <span className="shrink-0 rounded-full bg-emerald-600/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 dark:text-emerald-200">{m.subscribed}</span> : null}
                       <ClientTypeBadges loyal={client.loyal} tags={tagsOf(client)} labels={c.types} />
                     </span>
