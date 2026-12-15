@@ -311,9 +311,10 @@ export type BookingEmailCopy = {
     title: string;
     intro: string;
     money: string;
-    /** What's still open: a link to pay by a time, a time still free to book again, or a plan still there. */
+    /** What's still open: a link to pay by a time, a time still free to book again (or, when it's gone, other times), or a plan still there. */
     openLink: string;
     openTime: string;
+    openAnother: string;
     openPlan: string;
     help: string;
     button: string;
@@ -699,6 +700,7 @@ export const BOOKING_COPY = {
       money: "If money left your account for a try that failed, your bank sends it back by itself, usually within a few working days.",
       openLink: "It's still waiting for you: you can pay until {deadline}.",
       openTime: "The time you chose, {when}, is still free. You can book it again whenever you're ready.",
+      openAnother: "The time you chose, {when}, isn't open any more, but other times are. Choose one that suits you whenever you're ready.",
       openPlan: "It's still here for you whenever you're ready.",
       help: "If it keeps failing, try another UPI app or a card, or message Siddhesh on WhatsApp and he'll help you.",
       button: "Try again",
@@ -1093,6 +1095,7 @@ export const BOOKING_COPY = {
       money: "अगर किसी असफल कोशिश में आपके खाते से पैसे कटे हैं, तो आपका बैंक उन्हें अपने आप लौटा देता है, आमतौर पर कुछ कार्य-दिवसों में।",
       openLink: "यह अब भी आपके लिए है: आप {deadline} तक भुगतान कर सकते हैं।",
       openTime: "आपका चुना हुआ समय, {when}, अब भी खाली है। जब चाहें इसे फिर से बुक कर सकते हैं।",
+      openAnother: "आपका चुना हुआ समय, {when}, अब उपलब्ध नहीं है, पर दूसरे समय खुले हैं। जब चाहें अपनी सुविधा का समय चुन लें।",
       openPlan: "यह अब भी आपके लिए उपलब्ध है, जब भी आप तैयार हों।",
       help: "अगर बार-बार दिक़्क़त आए, तो कोई दूसरा UPI ऐप या कार्ड आज़माएँ, या सिद्धेश को WhatsApp करें, वे आपकी मदद करेंगे।",
       button: "फिर से कोशिश करें",
@@ -1487,6 +1490,7 @@ export const BOOKING_COPY = {
       money: "एखाद्या अयशस्वी प्रयत्नात तुमच्या खात्यातून पैसे गेले असतील, तर तुमची बँक ते आपोआप परत करते, साधारणपणे काही कामकाजाच्या दिवसांत.",
       openLink: "हे अजूनही तुमच्यासाठी आहे: तुम्ही {deadline} पर्यंत पेमेंट करू शकता.",
       openTime: "तुम्ही निवडलेली वेळ, {when}, अजूनही उपलब्ध आहे. तुम्हाला हवे तेव्हा ती पुन्हा बुक करू शकता.",
+      openAnother: "तुम्ही निवडलेली वेळ, {when}, आता उपलब्ध नाही, पण इतर वेळा खुल्या आहेत. तुम्हाला सोयीची वेळ हवी तेव्हा निवडा.",
       openPlan: "तुम्ही तयार असाल तेव्हा हे अजूनही तुमच्यासाठी उपलब्ध आहे.",
       help: "पुन्हा पुन्हा अडचण आल्यास दुसरे UPI ॲप किंवा कार्ड वापरून पाहा, किंवा सिद्धेश यांना WhatsApp करा, ते तुम्हाला मदत करतील.",
       button: "पुन्हा प्रयत्न करा",

@@ -184,6 +184,7 @@
     "whatsappMessage": "Namaste Siddhesh, I would like to book the {service} consultation ({duration}, {price}). Please let me know the available times.",
     "whatsappOffer": "Namaste Siddhesh, I would like to book the {service} consultation ({duration}) with the {offer}: {price} instead of {was}. Please let me know the available times.",
     "general": "Namaste Siddhesh, I would like to ask about a consultation.",
+    "whatsappRef": "Ref {ref}",
     "whatsappChecklist": "Details to send: {fields}.",
     "planCredit": {
       "trigger": "Have a plan? Book free",

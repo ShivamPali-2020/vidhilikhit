@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { CreditAvailabilityResponse, CreditBookingRequest, FreeRequestResponse } from "../../../../src/types/api.ts";
 import type { BookingService } from "../booking-service.ts";
-import { detailsSchema, PHONE } from "../bookings.ts";
+import { detailsSchema, journeyBody, PHONE } from "../bookings.ts";
 import type { BackendEnv } from "../env.ts";
 import { bearerToken, failure, type Fetch } from "../http.ts";
 import { visitorFrom } from "../supabase.ts";
@@ -16,6 +16,7 @@ const bookBody = z.object({
   contact: z.object({ name: z.string().trim().min(1).max(80), phone: z.string().regex(PHONE) }),
   details: detailsSchema,
   marketing: z.boolean().optional(),
+  ...journeyBody,
 }) satisfies z.ZodType<CreditBookingRequest>;
 
 /** The same booking, plus the email to book under (the public, no-login path). */

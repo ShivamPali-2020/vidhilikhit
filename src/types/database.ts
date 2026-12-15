@@ -848,6 +848,10 @@ export type Database = {
       insights_website: { Args: InsightsArgs; Returns: Json };
       insights_payments: { Args: InsightsArgs; Returns: Json };
       insights_payment_problems: { Args: { p_from: string; p_to: string; p_outcome: string; p_limit: number; p_offset: number }; Returns: Json };
+      // Insights tracking (20261220090000_insights_tracking.sql): the money ledger's rows (owners), a WhatsApp chat noted, a WhatsApp ref looked up.
+      insights_ledger: { Args: { p_from: string; p_to: string; p_kind?: string; p_limit?: number; p_offset?: number }; Returns: Json };
+      note_payment_whatsapp: { Args: { p_booking: string | null; p_order: string | null }; Returns: string };
+      website_ref: { Args: { p_ref: string }; Returns: Json };
       dashboard_subscriptions: {
         Args: { p_tab?: string; p_query?: string | null; p_limit?: number; p_offset?: number };
         Returns: (Pick<ClientSubscriptionRow, "id" | "email" | "contact_name" | "kind" | "starts_at" | "ends_at" | "status" | "source" | "paid_by" | "created_at"> & { plan_name: string; total: number })[];

@@ -1,28 +1,31 @@
 "use client";
 
-import { ChevronDown, MessageCircle, RotateCw } from "lucide-react";
+import { ChevronDown, Loader2, Mail, MessageCircle, RotateCw } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/common/Button";
-import { loadPaymentProblems } from "@/lib/dashboard/insights-data";
+import { ApiError, api } from "@/lib/api/client";
+import { loadPaymentProblems, noteWhatsAppReminder } from "@/lib/dashboard/insights-data";
 import { bucketsOf } from "@/lib/insights/periods";
 import { fillSeries, percentOf, whatsappLink } from "@/lib/insights/view";
 import { fillTemplate, formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
-import type { PaymentOutcome, PaymentProblemRow, PaymentsInsights } from "@/types";
+import type { PaymentOutcome, PaymentProblemRow, PaymentReminder, PaymentsInsights } from "@/types";
 import { useDashboard } from "../DashboardShell";
 import { IST } from "../parts";
 import { ChoiceChips } from "../ui/controls";
 import { LoadMore } from "../ui/LoadMore";
+import { useToast } from "../ui/Toaster";
 import { BarList, Card, count, SeriesChart, Stat, StatGrid } from "./charts";
 import type { TabProps } from "./tabs";
 
 const PAGE = 20;
-const FILTERS = ["all", "lost", "open", "recovered"] as const;
+const FILTERS = ["all", "lost", "open", "recovered", "other"] as const;
 type Filter = (typeof FILTERS)[number];
 
 const OUTCOME_CLASS: Record<PaymentOutcome, string> = {
   recovered: "bg-emerald-600/15 text-emerald-800 dark:text-emerald-200",
+  other: "bg-sky-600/15 text-sky-800 dark:text-sky-200",
   open: "bg-amber-500/15 text-amber-800 dark:text-amber-200",
   lost: "bg-rose-600/15 text-rose-800 dark:text-rose-200",
 };
@@ -32,8 +35,10 @@ type List = { key: string; status: "loading" | "ready" | "error"; rows: PaymentP
 /**
  * Payment problems: failed tries, windows closed without paying and windows
  * that didn't open; what went wrong in plain words; whether they paid in the
- * end; and who had trouble, each with every try (when, how, the gateway's
- * code and words), a WhatsApp message and their booking.
+ * end (or booked something else); and who had trouble, each with every try
+ * (when, how, the gateway's code and words), Send reminder (the email again),
+ * a WhatsApp message (noted when opened), every reminder with who and when,
+ * and their booking.
  */
 export function PaymentsTab({ data, range, serviceNames }: TabProps<PaymentsInsights>) {
   const { content } = useDashboard();
@@ -83,7 +88,7 @@ export function PaymentsTab({ data, range, serviceNames }: TabProps<PaymentsInsi
       </Card>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card title={p.outcomesTitle} how={p.outcomesHow}>
-          <BarList items={(["recovered", "open", "lost"] as const).map((outcome) => ({ key: outcome, label: p.outcomes[outcome], value: data.outcomes[outcome] }))} />
+          <BarList items={(["recovered", "other", "open", "lost"] as const).map((outcome) => ({ key: outcome, label: p.outcomes[outcome], value: data.outcomes[outcome] ?? 0 }))} />
         </Card>
         <Card title={p.categoriesTitle} how={p.categoriesHow}>
           <BarList items={data.categories.map((item) => ({ key: item.key, label: p.categories[item.key] ?? item.key, value: item.count }))} />
@@ -138,11 +143,38 @@ export function PaymentsTab({ data, range, serviceNames }: TabProps<PaymentsInsi
   );
 }
 
-/** One person who had trouble paying: who, for what, how it ended, and every try underneath. */
+/** One person who had trouble paying: who, for what, how it ended, the reminders sent, and every try underneath. */
 function ProblemRow({ row, serviceNames }: { row: PaymentProblemRow; serviceNames: Record<string, string> }) {
-  const { content } = useDashboard();
+  const { content, token, firstName } = useDashboard();
+  const toast = useToast();
   const p = content.insights.payments;
   const [open, setOpen] = useState(false);
+  const [reminders, setReminders] = useState<PaymentReminder[]>(row.reminders ?? []);
+  const [sending, setSending] = useState(false);
+  const target = { bookingId: row.bookingId, orderId: row.orderId };
+  const canRemind = row.outcome === "open" || row.outcome === "lost";
+
+  const remind = async () => {
+    setSending(true);
+    try {
+      const { at } = await api.remindPayment(row.bookingId ? { bookingId: row.bookingId } : { orderId: row.orderId ?? "" }, token);
+      setReminders((list) => [...list, { kind: "email", at, by: firstName || null }]);
+      toast({ text: fillTemplate(p.remindDone, { name: row.name || row.email }) });
+    } catch (error) {
+      const code = error instanceof ApiError ? error.code : "";
+      toast({ text: code === "nothing_to_pay" ? p.remindErrors.nothing_to_pay : p.remindErrors.generic, tone: "error" });
+    } finally {
+      setSending(false);
+    }
+  };
+
+  // Opening the chat is noted (who and when); the chat opens either way.
+  const chatted = () => {
+    noteWhatsAppReminder(target).then(
+      (at) => setReminders((list) => [...list, { kind: "whatsapp", at, by: firstName || null }]),
+      () => undefined,
+    );
+  };
   const what = row.what === "booking" ? (row.service ? (serviceNames[row.service] ?? row.service) : p.what.booking) : row.what === "plan" ? (row.plan ?? p.what.plan) : (row.plan ?? p.what.credits);
   const name = row.name || row.email;
   const chat = whatsappLink(row.phone, fillTemplate(p.whatsappText, { name: row.name || "", what }));
@@ -175,7 +207,16 @@ function ProblemRow({ row, serviceNames }: { row: PaymentProblemRow; serviceName
       </button>
       {open ? (
         <div className="space-y-3 border-t border-border/70 px-4 py-3">
-          {row.followedUp ? <p className="text-xs text-muted">{fillTemplate(p.followedUp, { when: formatDateTime(row.followedUp, "en", IST) })}</p> : null}
+          {row.followedUp || reminders.length > 0 ? (
+            <ul className="space-y-0.5 text-xs text-muted">
+              {row.followedUp ? <li>{fillTemplate(p.followedUp, { when: formatDateTime(row.followedUp, "en", IST) })}</li> : null}
+              {reminders.map((reminder) => (
+                <li key={`${reminder.kind}-${reminder.at}`}>
+                  {fillTemplate(reminder.kind === "email" ? p.reminded : p.chatted, { by: reminder.by || p.someone, when: formatDateTime(reminder.at, "en", IST) })}
+                </li>
+              ))}
+            </ul>
+          ) : null}
           <ol className="space-y-2">
             {row.tries.map((attempt, index) => (
               <li key={`${attempt.at}-${index}`} className="rounded-xl bg-subtle px-3 py-2 text-sm">
@@ -202,9 +243,21 @@ function ProblemRow({ row, serviceNames }: { row: PaymentProblemRow; serviceName
             ))}
           </ol>
           <div className="flex flex-wrap gap-2">
+            {canRemind ? (
+              <button
+                type="button"
+                onClick={() => void remind()}
+                disabled={sending}
+                className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-surface px-3.5 text-sm font-medium text-fg hover:border-accent-ink/50 disabled:opacity-60"
+              >
+                {sending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Mail className="size-4 text-accent-ink" aria-hidden />}
+                {sending ? p.reminding : p.remind}
+              </button>
+            ) : null}
             {chat ? (
               <a
                 href={chat}
+                onClick={chatted}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-surface px-3.5 text-sm font-medium text-fg hover:border-brand-whatsapp"

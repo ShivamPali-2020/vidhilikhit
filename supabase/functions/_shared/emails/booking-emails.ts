@@ -1055,7 +1055,8 @@ export type PaymentTrouble = {
   name: string;
   email: string;
   what: string;
-  open: "link" | "time" | "plan";
+  /** A payment link still open, the same time still free, that time gone but others open, or a plan still there. */
+  open: "link" | "time" | "another" | "plan";
   when: string | null;
   deadline: string | null;
   tries: number;
@@ -1075,7 +1076,7 @@ export const paymentTroubleEmail = (trouble: PaymentTrouble, siteUrl: string): R
     when: trouble.when ? formatWhen(trouble.when, locale) : "",
     deadline: trouble.deadline ? formatWhen(trouble.deadline, locale) : "",
   };
-  const open = trouble.open === "link" ? c.openLink : trouble.open === "time" ? c.openTime : c.openPlan;
+  const open = { link: c.openLink, time: c.openTime, another: c.openAnother, plan: c.openPlan }[trouble.open];
   const whatsapp = trouble.whatsapp ? `https://wa.me/${trouble.whatsapp}?text=${encodeURIComponent(fill(c.whatsappText, v))}` : null;
   return render(
     {

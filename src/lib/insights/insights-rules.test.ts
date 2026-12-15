@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { paymentCategory } from "./payment-problems";
-import { cleanSource, deviceOf, isBot, pageSteps, STEP, trafficSource, visitLang, visitPath } from "./visits";
+import { cleanSource, deviceOf, isBot, trafficSource, visitLang, visitPath } from "./visits";
 
 describe("paymentCategory", () => {
   it("names what each gateway says in plain words", () => {
@@ -30,14 +30,6 @@ describe("the visitor counter's rules", () => {
     expect(visitPath("/en/<script>/")).toBeNull();
     expect(visitPath(`/en/${"a".repeat(120)}/`)).toBeNull();
     expect(visitLang("/mr/kundli/")).toBe("mr");
-  });
-
-  it("knows which pages are funnel steps", () => {
-    expect(pageSteps("/en/services/")).toBe(STEP.consult);
-    expect(pageSteps("/en/book/career-consultation/")).toBe(STEP.consult | STEP.form);
-    expect(pageSteps("/en/book/status/")).toBe(0);
-    expect(pageSteps("/hi/kundli/")).toBe(STEP.tool);
-    expect(pageSteps("/en/about/")).toBe(0);
   });
 
   it("works out where a visitor came from", () => {

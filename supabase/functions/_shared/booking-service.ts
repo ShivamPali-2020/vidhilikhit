@@ -103,6 +103,7 @@ import { createOffers } from "./offers/offers.ts";
 import { createPush } from "./push/push.ts";
 import { createPaymentProblems } from "./insights/payment-problems.ts";
 import { cleanSource } from "../../../src/lib/insights/visits.ts";
+import { findRef } from "../../../src/lib/insights/journey.ts";
 import { SWEEP_HEARTBEAT } from "./health.ts";
 import { createDb, DbError, OVERLAP, UNIQUE } from "./supabase.ts";
 
@@ -578,6 +579,23 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
     if (!admin) return null;
     const [team] = await db.select<{ name: string }>(`admin_emails?select=name&email=eq.${q(admin.email.toLowerCase())}`);
     return team?.name?.trim() || admin.email;
+  };
+
+  /** The website visit a booking or plan order was made in (Insights → Tracking): both IDs, or none. */
+  const visitColumns = (input: { visitor?: string; visit?: string }) =>
+    input.visitor && input.visit ? { visitor_id: input.visitor.toLowerCase(), visit_id: input.visit.toLowerCase() } : {};
+
+  /** The visit behind a WhatsApp ref the team pasted ("Ref VL-7K2Q"): its IDs, or null when no visit had it. Never throws. */
+  const visitByRef = async (text: string | undefined): Promise<{ visitor_id: string; visit_id: string } | null> => {
+    const ref = text ? findRef(text) : null;
+    if (!ref) return null;
+    try {
+      const found = await db.rpc<{ visit?: string; visitor?: string } | null>("visit_by_ref", { p_ref: ref });
+      return found?.visit && found.visitor ? { visitor_id: found.visitor, visit_id: found.visit } : null;
+    } catch (error) {
+      console.error("website ref not looked up", error);
+      return null;
+    }
   };
 
   /**
@@ -1174,12 +1192,12 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
         `bookings?select=id&contact_email=eq.${q(booking.contact_email)}&created_at=gt.${q(booking.created_at)}&status=in.(awaiting_approval,confirmed,completed,no_show)&limit=1`,
       );
       if (later.length > 0) return null;
-      // Their time must still be free to book again.
+      // Their time still free to book again, or (taken or passed) other times.
       const service = await serviceOf(booking.service_slug);
       if (!service) return null;
       const rules = await loadRules();
-      if (!isOpenSlot({ rules, durationMinutes: service.durationMinutes, now: now(), ...(await busyTimes(rules)) }, booking.starts_at)) return null;
-      return { ...person, ...base, open: "time", deadline: null, payUrl: `${env.siteUrl}/${locale}/book/${booking.service_slug}/` };
+      const free = isOpenSlot({ rules, durationMinutes: service.durationMinutes, now: now(), ...(await busyTimes(rules)) }, booking.starts_at);
+      return { ...person, ...base, open: free ? "time" : "another", deadline: null, payUrl: `${env.siteUrl}/${locale}/book/${booking.service_slug}/` };
     }
     if (!row.plan_order_id) return null;
     const [order] = await db.select<PlanOrderRow>(`plan_orders?select=*&id=eq.${q(row.plan_order_id)}`);
@@ -1242,6 +1260,33 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       }
     }
     return sent;
+  };
+
+  /**
+   * "Send reminder" on Insights → Payment problems (owners and the team): the
+   * same "Having trouble paying?" email, now, while it can still be paid;
+   * kept with when and who (`payment_reminders`). Refused with
+   * `nothing_to_pay` once they've paid or booked since.
+   */
+  const remindPayment = async (target: { bookingId?: string; orderId?: string }, adminId: string): Promise<string> => {
+    const [last] = await db.rpc<{ email: string; tries: number; last_category: PaymentTrouble["category"]; last_reason: string | null }[]>("payment_trouble_of", {
+      p_booking: target.bookingId ?? null,
+      p_order: target.orderId ?? null,
+    });
+    if (!last) throw new BookingProblem(404, "not_found", "No payment problem for this.");
+    const found = await troubleOf({ booking_id: target.bookingId ?? null, plan_order_id: target.orderId ?? null, ...last });
+    if (!found) throw new BookingProblem(409, "nothing_to_pay", "They've paid or booked since, or it can't be paid any more.");
+    const trouble: PaymentTrouble = { ...found, whatsapp: (await content.whatsapp().catch(() => "")) || null };
+    const id = target.bookingId ?? target.orderId ?? "";
+    await send(trouble.email, paymentTroubleEmail(trouble, env.siteUrl), `pay-reminder-${id}-${now()}`);
+    const saved = await db.insert<{ at: string }>("payment_reminders", {
+      booking_id: target.bookingId ?? null,
+      plan_order_id: target.orderId ?? null,
+      kind: "email",
+      by_user: adminId,
+      by_name: await adminName(adminId),
+    });
+    return saved.at;
   };
 
   /** The sweep's subscription expiry emails: ending soon, an unused-credits nudge, or ended; each goes once. */
@@ -1460,6 +1505,8 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
         subscription_id: credit.subscription.id,
         subscription_line: credit.lineId,
         plan_label: plan || null,
+        source: cleanSource(input.source),
+        ...visitColumns(input),
       });
     } catch (error) {
       if (creditRefused(error)) throw new BookingProblem(409, "no_credit", "used_up");
@@ -2074,6 +2121,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
           offer_details: applied?.details ?? null,
           amount_paise: amountPaise,
           source: cleanSource(input.source),
+          ...visitColumns(input),
         });
       } catch (error) {
         // The offer ran out (or ended) a moment ago: the client sees the new price first.
@@ -2561,6 +2609,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
         provider_order_id: orderId,
         status: "created",
         marketing: Boolean(input.marketing),
+        ...visitColumns(input),
       });
       return { ok: true, orderId: order.id, checkout: await gateway.checkout(orderId, page), amountPaise, currency: "INR" };
     },
@@ -2613,6 +2662,8 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
      * order that's still unpaid. Anything else is ignored. `attempt` is the
      * browser's own id for that try, so a report sent twice counts once.
      */
+    remindPayment,
+
     reportPaymentProblem: async (input: PaymentProblemRequest): Promise<void> => {
       const reason = input.reason?.trim().slice(0, 200) || null;
       const attempt = `web-${input.attempt}`;
@@ -2855,6 +2906,9 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       // Paid with a credit of the client's plan: the one ending soonest that covers it at that time.
       const credit = input.payment.kind === "subscription" ? await creditFor(email, service.slug, iso(start)) : null;
       const [account] = await db.select<{ id: string }>(`profiles?select=id&email=eq.${q(email)}`);
+      // From the client's WhatsApp message: their website visits (Insights → Tracking).
+      const fromWebsite = input.websiteRef?.trim() ? await visitByRef(input.websiteRef) : null;
+      const websiteRef = input.websiteRef?.trim() ? (fromWebsite ? ("linked" as const) : ("not_found" as const)) : undefined;
 
       let booking: BookingRow;
       try {
@@ -2877,6 +2931,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
           made_by: adminId,
           paid_by: link ? "online" : input.payment.kind,
           ...(direct ?? {}),
+          ...(fromWebsite ?? {}),
           ...(credit
             ? {
                 subscription_id: credit.subscription.id,
@@ -2917,7 +2972,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
           throw new BookingProblem(502, "payment_unavailable", "The payment link couldn't be made. Please try again.");
         }
         if (input.notify) await send(booking.contact_email, paymentLinkEmail(await context(booking)), `paylink-${booking.id}`);
-        return { booking: toPublic(booking, await shownPaymentOf(booking.id)) };
+        return { booking: toPublic(booking, await shownPaymentOf(booking.id)), ...(websiteRef ? { websiteRef } : {}) };
       }
 
       const { calendar, patch } = await calendarFor(booking, start, end);
@@ -2927,7 +2982,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
         await send(confirmed.contact_email, bookingConfirmedEmail(await context(confirmed)), `confirmed-${confirmed.id}`);
         await notifyClient(confirmed, "confirmed");
       }
-      return { booking: toPublic(confirmed, null), calendar };
+      return { booking: toPublic(confirmed, null), calendar, ...(websiteRef ? { websiteRef } : {}) };
     },
 
     /** The payment window for paying a payment link (the status page's Pay button). */

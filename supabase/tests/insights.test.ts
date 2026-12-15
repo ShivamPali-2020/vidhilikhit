@@ -3,9 +3,10 @@ import { createTestDatabase, type TestDatabase } from "./harness";
 
 /**
  * `20261218090000_insights.sql`: payment problems (each try once, follow-ups
- * claimed once), the website's visitor counter (hashes counted once a day,
- * steps once per visitor, tidied into daily and monthly rows), and the
- * dashboard's Insights functions (owners and the team; money for owners only).
+ * claimed once, monthly totals after 13 months) and the dashboard's Insights
+ * functions (owners and the team; money for owners only). The website's
+ * visits and the money ledger (`20261220090000_insights_tracking.sql`) have
+ * their own tests (insights-tracking.test.ts).
  */
 describe("insights", () => {
   let t: TestDatabase;
@@ -13,7 +14,6 @@ describe("insights", () => {
   let helper: string;
   let client: string;
 
-  const HASH = (n: number) => n.toString(16).padStart(64, "0");
   const period = ["now() - interval '30 days'", "now() + interval '30 days'", "now() - interval '90 days'", "now() - interval '30 days'"].join(", ");
 
   /** A booking in a given state, made `ago` (an SQL interval) ago, starting `in` from now. */
@@ -98,57 +98,12 @@ describe("insights", () => {
     expect(rows[0]?.outcome).toBe("emailed");
   });
 
-  it("counts a visitor once a day and each step once, with their source, device and language", async () => {
+  it("tidies: payment problems older than 13 months become monthly totals", async () => {
     await t.asOwner();
-    const { rows: salts } = await t.db.query<{ day: string; salt: string }>("select * from public.visitor_salt()");
-    const { rows: again } = await t.db.query<{ salt: string }>("select * from public.visitor_salt()");
-    expect(again[0]?.salt).toBe(salts[0]?.salt);
-    expect(salts[0]?.salt).toMatch(/^[0-9a-f]{64}$/);
-
-    const visit = (visitor: string, view: boolean, steps: number, path: string, source = "google") =>
-      t.db.query("select public.record_visit(public.ist_today(), $1, $2, $3::smallint, $4, $5, 'mobile', 'en')", [visitor, view, steps, path, source]);
-    await visit(HASH(1), true, 0, "/en/");
-    await visit(HASH(1), true, 1, "/en/consultations/");
-    await visit(HASH(1), true, 1, "/en/consultations/career/");
-    await visit(HASH(1), false, 2, "/en/book/");
-    await visit(HASH(1), false, 2, "/en/book/");
-    await visit(HASH(2), true, 0, "/hi/", "instagram");
-    await t.db.query("select public.record_visit(public.ist_today() - 1, $1, true, 0::smallint, '/en/', 'google', 'mobile', 'en')", [HASH(3)]); // not today: ignored
-
-    const { rows } = await t.db.query<{ visitors: number; views: number; consult: number; form: number; pages: Record<string, number>; sources: Record<string, number> }>(
-      "select visitors, views, consult, form, pages, sources from public.site_days where day = public.ist_today()",
-    );
-    expect(rows[0]).toMatchObject({ visitors: 2, views: 4, consult: 1, form: 1 });
-    expect(rows[0]?.pages["/en/consultations/"]).toBe(1);
-    expect(rows[0]?.sources).toEqual({ google: 1, instagram: 1 });
-    await expect(visit("not-a-hash", true, 0, "/en/")).rejects.toThrow(/visitor_check/);
-
-    await t.asUser(owner);
-    await expect(t.db.query("select * from public.site_visitors")).rejects.toThrow(/permission denied/);
-    await expect(t.db.query("select public.visitor_salt()")).rejects.toThrow(/permission denied/);
-  });
-
-  it("tidies: old hashes and secrets go, finished days keep their top 10, old days and problems become months", async () => {
-    await t.asOwner();
-    await t.db.query("insert into public.site_visitors (day, visitor) values (public.ist_today() - 1, $1)", [HASH(9)]);
-    await t.db.query("insert into public.visitor_salts (day, salt) values (public.ist_today() - 1, 'old')");
-    const pages = Object.fromEntries(Array.from({ length: 14 }, (_, n) => [`/en/p${n}/`, n + 1]));
-    await t.db.query("insert into public.site_days (day, visitors, views, pages) values (public.ist_today() - 2, 5, 10, $1)", [JSON.stringify(pages)]);
-    await t.db.query("insert into public.site_days (day, visitors, views) values ((date_trunc('month', public.ist_today()::timestamp) - interval '14 months')::date, 3, 4), ((date_trunc('month', public.ist_today()::timestamp) - interval '14 months')::date + 1, 2, 2)");
     const old = await booking("gone@example.com", "expired");
     await t.db.query("insert into public.payment_failures (kind, booking_id, email, provider, attempt, category, at) values ('error', $1, 'gone@example.com', 'cashfree', 'cf_1', 'balance', now() - interval '15 months')", [old]);
 
     await t.db.query("select public.tidy_insights()");
-    const left = await t.db.query<{ n: number }>("select count(*)::int as n from public.site_visitors where day < public.ist_today()");
-    expect(left.rows[0]?.n).toBe(0);
-    const salts = await t.db.query<{ n: number }>("select count(*)::int as n from public.visitor_salts where day < public.ist_today()");
-    expect(salts.rows[0]?.n).toBe(0);
-    const { rows: days } = await t.db.query<{ pages: Record<string, number>; closed: boolean }>("select pages, closed from public.site_days where day = public.ist_today() - 2");
-    expect(days[0]?.closed).toBe(true);
-    expect(Object.keys(days[0]!.pages)).toHaveLength(11);
-    expect(days[0]?.pages.other).toBe(1 + 2 + 3 + 4);
-    const { rows: months } = await t.db.query<{ visitors: number; views: number }>("select visitors, views from public.site_months");
-    expect(months).toEqual([{ visitors: 5, views: 6 }]);
     const { rows: failed } = await t.db.query<{ failures: number }>("select failures from public.payment_failure_months where provider = 'cashfree'");
     expect(failed[0]?.failures).toBe(1);
     const gone = await t.db.query<{ n: number }>("select count(*)::int as n from public.payment_failures where attempt = 'cf_1'");
@@ -163,11 +118,16 @@ describe("insights", () => {
     await booking("team@example.com", "confirmed", { ago: "1 day", madeBy: owner, paidBy: "outside", amount: 200000 });
     await t.asOwner();
     await t.db.query("insert into public.payments (booking_id, provider, provider_order_id, amount_paise, status, captured_at) values ($1, 'razorpay', 'order_m2', 150000, 'captured', now() - interval '2 days')", [second]);
+    await t.db.query(
+      `insert into public.site_days (day, visitors, views, steps, pages) values
+         (public.ist_today(), 2, 4, '{"looked": 1, "book": 1, "tool": 0}', '{"/en/": 2, "/en/services/": 2}'),
+         (public.ist_today() - 2, 5, 10, '{"looked": 3, "book": 1, "tool": 1}', '{"/en/": 10}')`,
+    );
 
     const overview = await call<{ now: { bookings: number; newClients: number; money: number | null }; funnel: { visitors: number; sent: number; again: number } }>(owner, "insights_overview");
     expect(overview.now.newClients).toBeGreaterThanOrEqual(2); // kiran and the team's client; meera isn't new
     expect(overview.now.money).toBe(150000 + 200000);
-    expect(overview.funnel.visitors).toBe(2 + 5); // today's two, and the tidied day's five
+    expect(overview.funnel).toMatchObject({ visitors: 2 + 5, consult: 1 + 3, form: 1 + 1 }); // visitors added up day by day
     expect(overview.funnel.again).toBeGreaterThanOrEqual(1);
     const forTeam = await call<{ now: { money: number | null } }>(helper, "insights_overview");
     expect(forTeam.now.money).toBeNull();
@@ -204,8 +164,9 @@ describe("insights", () => {
     const plans = await call<{ offers: unknown; marketing: unknown; reviews: { shown: number } }>(helper, "insights_plans");
     expect(plans.offers).toBeNull();
     expect(plans.marketing).toBeNull();
-    const website = await call<{ now: { visitors: number }; pages: Record<string, number> }>(helper, "insights_website");
-    expect(website.now.visitors).toBe(2 + 5);
+    const website = await call<{ now: { visitors: number; views: number; tool: number }; pages: Record<string, number> }>(helper, "insights_website");
+    expect(website.now).toMatchObject({ visitors: 2 + 5, views: 4 + 10, tool: 1 });
+    expect(website.pages["/en/"]).toBe(12);
   });
 
   it("refuses clients, visitors and silly periods", async () => {

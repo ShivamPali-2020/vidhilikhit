@@ -129,6 +129,9 @@ export type CreateOrderRequest = {
   expectPaise?: number;
   /** Where the client came from this visit (`trafficSource`, src/lib/insights/visits.ts), for Insights. */
   source?: string;
+  /** The website visit it was made in (Insights → Tracking: anonymous visitor and visit IDs, `journeyFields()`). */
+  visitor?: string;
+  visit?: string;
 };
 
 /** Body of `POST /api/bookings/quote`: a consultation's price for this client, with their code. */
@@ -185,6 +188,9 @@ export type PlanOrderRequest = {
   marketing?: boolean;
   /** The price the client was shown (the plan's price after any sale); refused with `price_changed` when it moved. */
   expectPaise?: number;
+  /** The website visit it was bought in (Insights → Tracking). */
+  visitor?: string;
+  visit?: string;
 };
 
 /** Response of `POST /api/plans/order`: the gateway order to pay for the plan. */
@@ -512,6 +518,8 @@ export type CreateOwnerBookingRequest = {
   note?: string;
   /** Email the client: the confirmation, or the payment link. */
   notify: boolean;
+  /** The WhatsApp ref from the client's message ("VL-7K2Q"): links the booking to their website visits (Insights → Tracking). */
+  websiteRef?: string;
 };
 
 /** Response of `POST /api/admin/bookings`. */
@@ -520,6 +528,8 @@ export type CreateOwnerBookingResponse = {
   booking: PublicBooking;
   /** Paid or free: whether the Google Calendar event (with Meet) was made. A payment link waits for the payment. */
   calendar?: "added" | "not_connected" | "failed";
+  /** With a website ref: linked to their visits, or no visit had it (the booking is made either way). */
+  websiteRef?: "linked" | "not_found";
 };
 
 /** Response of `GET /api/admin/bookings/:id/times`: times the booking can move to. */
@@ -882,3 +892,9 @@ export type PaymentProblemRequest = {
   attempt: string;
   reason?: string;
 };
+
+/** Body of `POST /api/admin/payments/remind` (owners and the team): emails "Having trouble paying?" again, for a booking or a plan order. */
+export type PaymentReminderRequest = { bookingId: string; orderId?: never } | { orderId: string; bookingId?: never };
+
+/** Response of `POST /api/admin/payments/remind`: when it was sent. */
+export type PaymentReminderResponse = { ok: true; at: string };

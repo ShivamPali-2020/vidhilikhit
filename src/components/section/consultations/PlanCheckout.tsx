@@ -15,6 +15,7 @@ import { openCheckout } from "@/lib/payments/checkout";
 import { completePhone, emptyPhone, phoneDraft } from "@/lib/phone/phone";
 import { cn } from "@/lib/utils/cn";
 import type { Locale, PhoneDraft, UiDictionary } from "@/types";
+import { journeyFields, track } from "@/lib/insights/tracker";
 
 type CheckoutLabels = UiDictionary["plans"]["checkout"];
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -100,7 +101,10 @@ export function PlanCheckout({
     setError(null);
     setStage("working");
     try {
-      const order = await api.planOrder({ planId: plan.id, locale, contact: { name: name.trim(), email: email.trim().toLowerCase(), phone: savedPhone } });
+      const { visitor, visit } = journeyFields();
+      const order = await api.planOrder({ planId: plan.id, locale, contact: { name: name.trim(), email: email.trim().toLowerCase(), phone: savedPhone }, ...(visitor && visit ? { visitor, visit } : {}) });
+      // Insights: a plan's payment window opened.
+      track("plan", plan.id);
       const outcome = await openCheckout({
         session: order.checkout,
         amountPaise: order.amountPaise,
@@ -119,6 +123,7 @@ export function PlanCheckout({
       if (outcome.kind === "paid") await api.verifyPlanPayment({ orderId: order.orderId, result: outcome.result }).catch(() => undefined);
       const state = await poll(order.orderId);
       if (state === "paid") {
+        track("paid", "plan");
         setStage("done");
       } else {
         setStage("form");

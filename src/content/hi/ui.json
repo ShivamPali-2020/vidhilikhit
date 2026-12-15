@@ -184,6 +184,7 @@
     "whatsappMessage": "नमस्ते सिद्धेश जी, मुझे {service} ({duration}, {price}) बुक करना है। कृपया उपलब्ध समय बताएँ।",
     "whatsappOffer": "नमस्ते सिद्धेश जी, मुझे {offer} के साथ {service} ({duration}) बुक करना है: {was} की जगह {price}। कृपया उपलब्ध समय बताएँ।",
     "general": "नमस्ते सिद्धेश जी, मुझे परामर्श के बारे में जानकारी चाहिए।",
+    "whatsappRef": "Ref {ref}",
     "whatsappChecklist": "भेजने के लिए विवरण: {fields}।",
     "planCredit": {
       "trigger": "प्लान है? निःशुल्क बुक करें",

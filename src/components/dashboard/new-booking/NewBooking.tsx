@@ -17,9 +17,11 @@ import { ApiError, api } from "@/lib/api/client";
 import { loadClientRecord } from "@/lib/dashboard/client-data";
 import { loadClientsPage } from "@/lib/dashboard/clients-data";
 import { loadLatestBooking } from "@/lib/dashboard/dashboard-data";
+import { lookUpWebsiteRef } from "@/lib/dashboard/insights-data";
 import { loadClientSubscriptions } from "@/lib/dashboard/subscriptions-data";
 import { istTime } from "@/lib/dashboard/hours";
-import { fillTemplate, formatInr, formatWeekdayDateTime } from "@/lib/format";
+import { fillTemplate, formatDateTime, formatInr, formatWeekdayDateTime } from "@/lib/format";
+import { findRef } from "@/lib/insights/journey";
 import { completePhone, emptyPhone, phoneDraft } from "@/lib/phone/phone";
 import { pickCredit } from "@/lib/subscriptions/credits";
 import { cn } from "@/lib/utils/cn";
@@ -35,6 +37,7 @@ import type {
   OwnerBookingPayment,
   PhoneDraft,
   UiDictionary,
+  WebsiteRefVisit,
 } from "@/types";
 import { useDashboard } from "../DashboardShell";
 import { DirectPaymentFields, type DirectPaymentDraft } from "../DirectPaymentFields";
@@ -106,6 +109,9 @@ const birthJson = (birth: BirthDetails): BirthJson => ({
   place: { name: birth.place.name, latitude: birth.place.latitude, longitude: birth.place.longitude, timeZone: birth.place.timeZone },
 });
 
+/** The website ref in what's typed: "VL-7K2Q" (any case) or just its 4 characters; null when there's none. */
+const refOf = (typed: string): string | null => findRef(/^[0-9a-z]{4}$/i.test(typed.trim()) ? `VL-${typed.trim()}` : typed);
+
 /** A moment's date in IST, `YYYY-MM-DD` (the earliest a typed-in time can be on). */
 const istDate = (instant: number) => new Date(instant + 330 * MINUTE).toISOString().slice(0, 10);
 
@@ -123,7 +129,7 @@ export function NewBooking({ services, formLabels, comboLabels }: { services: Bo
   const t = content.newBooking;
   const router = useRouter();
   const toast = useToast();
-  const ids = { search: useId(), name: useId(), email: useId(), phone: useId(), service: useId(), date: useId(), time: useId(), address: useId(), question: useId(), amount: useId(), hours: useId(), note: useId(), notify: useId() };
+  const ids = { search: useId(), name: useId(), email: useId(), phone: useId(), service: useId(), date: useId(), time: useId(), address: useId(), question: useId(), amount: useId(), hours: useId(), note: useId(), notify: useId(), ref: useId() };
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   // A combo's answers (its own form; all optional here: the client can add the rest later).
   const [answers, setAnswers] = useState<ComboDraft>({});
@@ -240,6 +246,41 @@ export function NewBooking({ services, formLabels, comboLabels }: { services: Bo
   }, [search]);
   const results = found && found.search === search && query.trim().length >= 2 ? found.clients : null;
 
+  // The website ref from the end of the client's WhatsApp message ("Ref VL-7K2Q"): links this booking
+  // to their visits. Pasting their message anywhere on the page fills it in; it's looked up as typing pauses.
+  const [websiteRef, setWebsiteRef] = useState("");
+  const refTyped = useDebounced(websiteRef.trim());
+  const [refLook, setRefLook] = useState<{ ref: string; visit: WebsiteRefVisit | null; failed?: boolean } | null>(null);
+  useEffect(() => {
+    const ref = refOf(refTyped);
+    if (!ref) return;
+    let active = true;
+    lookUpWebsiteRef(ref).then(
+      (visit) => active && setRefLook({ ref, visit }),
+      () => active && setRefLook({ ref, visit: null, failed: true }),
+    );
+    return () => {
+      active = false;
+    };
+  }, [refTyped]);
+  const fillRef = (text: string) => {
+    const ref = websiteRef.trim() ? null : findRef(text);
+    if (ref) setWebsiteRef(ref);
+  };
+  const refLine = (() => {
+    const typed = websiteRef.trim();
+    const ref = refOf(typed);
+    if (!typed) return { text: t.client.refHint, bad: false };
+    if (!ref) return { text: refTyped === typed ? t.client.refBad : t.client.refHint, bad: refTyped === typed };
+    if (refLook?.ref !== ref) return { text: t.client.refChecking, bad: false };
+    if (refLook.failed) return { text: t.client.refHint, bad: false };
+    const visit = refLook.visit;
+    if (!visit) return { text: t.client.refNotFound, bad: true };
+    const source = visit.source === "direct" ? content.insights.direct : visit.source ? visit.source.charAt(0).toUpperCase() + visit.source.slice(1) : content.insights.unknown;
+    const visits = visit.visits === 1 ? t.client.refVisit : fillTemplate(t.client.refVisits, { count: visit.visits });
+    return { text: fillTemplate(t.client.refFound, { visits, source, when: formatDateTime(visit.at, "en", IST) }), bad: false };
+  })();
+
   // Open times for the chosen consultation (as the owner: from now on, further ahead).
   useEffect(() => {
     if (!draft.service) return;
@@ -337,10 +378,12 @@ export function NewBooking({ services, formLabels, comboLabels }: { services: Bo
           payment,
           note: draft.note.trim() || undefined,
           notify: draft.notify,
+          websiteRef: (refOf(websiteRef) ?? websiteRef.trim()) || undefined,
         },
         token,
       );
-      toast({ text: draft.kind === "link" ? t.done.link : result.calendar === "added" ? t.done.confirmed : t.done.confirmedNoMeet });
+      const done = draft.kind === "link" ? t.done.link : result.calendar === "added" ? t.done.confirmed : t.done.confirmedNoMeet;
+      toast({ text: result.websiteRef === "not_found" ? `${done} ${t.done.refNotFound}` : done });
       router.push(`/dashboard/booking/?id=${result.booking.id}`);
     } catch (error) {
       const code = error instanceof ApiError ? error.code : "";
@@ -353,7 +396,7 @@ export function NewBooking({ services, formLabels, comboLabels }: { services: Bo
   const errorLine = (show: boolean, text: string) => (show ? <p className="mt-1.5 text-xs text-red-700 dark:text-red-300">{text}</p> : null);
 
   return (
-    <form onSubmit={submit} noValidate className="space-y-6">
+    <form onSubmit={submit} onPaste={(event) => fillRef(event.clipboardData.getData("text"))} noValidate className="space-y-6">
       <PageHeader back={{ href: "/dashboard/bookings/", label: t.back }} title={t.title} text={t.text} />
 
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_21rem]">
@@ -435,6 +478,15 @@ export function NewBooking({ services, formLabels, comboLabels }: { services: Bo
             choices={LOCALES.map((locale) => ({ value: locale, label: content.booking.languages[locale] }))}
             onChange={(locale) => set({ locale })}
           />
+          <div>
+            <label htmlFor={ids.ref} className={labelClass}>
+              {t.client.ref}
+            </label>
+            <input id={ids.ref} value={websiteRef} onChange={(event) => setWebsiteRef(event.target.value)} maxLength={40} autoComplete="off" spellCheck={false} placeholder="VL-7K2Q" className={cn(fieldClass, "max-w-xs uppercase placeholder:normal-case")} />
+            <p aria-live="polite" className={cn(hintClass, refLine.bad && "text-amber-800 dark:text-amber-300")}>
+              {refLine.text}
+            </p>
+          </div>
         </div>
       </Panel>
 

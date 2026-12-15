@@ -9,8 +9,8 @@ import { createWorld, SUPABASE } from "./test-fakes.ts";
  * Insights' backend side (docs/dashboard/SKILL.md → Insights): every failed
  * try to pay is noted once with the gateway's code and a plain category; the
  * browser reports a closed window; the sweep follows up once, an hour later,
- * while it can still be paid; and the website's visitor counter keeps a hash,
- * never the address.
+ * while it can still be paid; and the website's journey steps (`/e`) are
+ * kept with the visit, never an address.
  */
 
 const env = readEnv(
@@ -157,6 +157,42 @@ describe("following up a payment that didn't go through", () => {
     expect(world.tables.payment_followups).toEqual([expect.objectContaining({ booking_id: first.bookingId, outcome: "skipped" })]);
   });
 
+  it("offers other times when the one they chose isn't open any more", async () => {
+    const created = await ordered();
+    await webhook(failedEvent(created.checkout.orderId, "pay_TESTFAIL1"));
+    // 21 hours on, 10:00 tomorrow is within the booking notice: that time can't be booked again.
+    clock += 21 * HOUR;
+    expect((await sweep()).paymentFollowups).toBe(1);
+    const client = world.emails.find((email) => email.to === "asha@example.com")!;
+    expect(client.text).toContain("isn't open any more, but other times are");
+    expect(client.html).toContain("https://vidhilikhit.example/en/book/career-consultation/");
+  });
+
+  it("sends a reminder from the dashboard (owners and the team), kept with who and when; none once they've paid", async () => {
+    world.tables.profiles!.push({ id: "user-team", email: "helper@example.com" });
+    world.tables.admin_emails!.push({ email: "helper@example.com", name: "Helper", is_owner: false, notify: null });
+    const created = await ordered();
+    await webhook(failedEvent(created.checkout.orderId, "pay_TESTFAIL1"));
+    clock += 10 * 60_000;
+
+    const sent = await post("/admin/payments/remind", { bookingId: created.bookingId }, "team-token");
+    expect(sent.status).toBe(200);
+    expect(await sent.json()).toEqual({ ok: true, at: new Date(clock).toISOString() });
+    expect(world.emails.filter((email) => email.to === "asha@example.com").map((email) => email.subject)).toEqual(["Your payment didn't go through"]);
+    expect(world.tables.payment_reminders).toEqual([expect.objectContaining({ booking_id: created.bookingId, plan_order_id: null, kind: "email", by_user: "user-team", by_name: "Helper" })]);
+
+    expect((await post("/admin/payments/remind", { bookingId: created.bookingId }, "client-token")).status).toBe(403);
+    expect((await post("/admin/payments/remind", { bookingId: created.bookingId, orderId: created.bookingId }, "owner-token")).status).toBe(400);
+    expect((await post("/admin/payments/remind", { bookingId: "00000000-0000-4000-8000-000000000000" }, "owner-token")).status).toBe(404);
+
+    // Paid since: nothing to remind them of.
+    const signature = await hmacHex("razorpay-secret", `${created.checkout.orderId}|pay_TESTGOOD1`);
+    await post("/bookings/verify", { bookingId: created.bookingId, result: { razorpay_order_id: created.checkout.orderId, razorpay_payment_id: "pay_TESTGOOD1", razorpay_signature: signature } });
+    const late = await post("/admin/payments/remind", { bookingId: created.bookingId }, "owner-token");
+    expect(late.status).toBe(409);
+    expect(((await late.json()) as { error: { code: string } }).error.code).toBe("nothing_to_pay");
+  });
+
   it("points a payment link for credits back to its page while it can still be paid", async () => {
     const gift: GiveCreditsRequest = {
       email: "meera@example.com",
@@ -180,35 +216,109 @@ describe("following up a payment that didn't go through", () => {
   });
 });
 
-describe("the visitor counter", () => {
-  const visit = (body: object, headers: Record<string, string> = {}) =>
-    app.request("/api/visit", { method: "POST", headers: { "Content-Type": "text/plain", "User-Agent": IPHONE, "X-Forwarded-For": "203.0.113.7, 10.0.0.1", ...headers }, body: JSON.stringify(body) });
+describe("the journey's steps (/e)", () => {
+  const VISITOR = "7a3c9e10-1b2c-4d5e-8f90-123456789abc";
+  const VISIT = "0f1e2d3c-4b5a-4968-8776-5a4b3c2d1e0f";
+  const beacon = (body: object, headers: Record<string, string> = {}) =>
+    app.request("/api/e", { method: "POST", headers: { "Content-Type": "text/plain", "User-Agent": IPHONE, ...headers }, body: JSON.stringify(body) });
   const visits = () => world.tables.site_visits!;
 
-  it("counts a hash of the address and browser with today's secret, never the address", async () => {
-    expect((await visit({ path: "/en/book/career-consultation/?utm_source=x", source: "Instagram" })).status).toBe(204);
+  it("keeps the visit and its steps with the ref, device, language and the Worker's city, never an address", async () => {
+    const geo = encodeURIComponent(JSON.stringify({ city: "Pune", region: "Maharashtra", country: "in" }));
+    const sent = await beacon(
+      {
+        v: VISITOR,
+        s: VISIT,
+        n: 1,
+        a: 90_000,
+        src: "Instagram",
+        cmp: "Diwali 2026",
+        land: "/hi/services/",
+        e: [
+          [0, "view", "/hi/services/"],
+          [40_000, "view", "/hi/book/career-consultation/"],
+          [80_000, "time", "career-consultation"],
+        ],
+      },
+      { "X-VL-Geo": geo, "X-Forwarded-For": "203.0.113.7" },
+    );
+    expect(sent.status).toBe(204);
     expect(visits()).toEqual([
-      expect.objectContaining({ p_day: "2026-11-02", p_view: true, p_steps: 3, p_path: "/en/book/career-consultation/", p_source: "instagram", p_device: "mobile", p_lang: "en" }),
+      expect.objectContaining({
+        p_visit: VISIT,
+        p_visitor: VISITOR,
+        p_ref: "VL-F8Y9",
+        p_started: new Date(clock - 90_000).toISOString(),
+        p_new: true,
+        p_source: "instagram",
+        p_campaign: "diwali-2026",
+        p_landing: "/hi/services/",
+        p_lang: "hi",
+        p_device: "mobile",
+        p_city: "Pune",
+        p_country: "IN",
+        p_views: 2,
+        p_steps: 1 | 4 | 8,
+        p_events: [
+          [0, "view", "/hi/services/"],
+          [40, "view", "/hi/book/career-consultation/"],
+          [80, "time", "career-consultation"],
+        ],
+      }),
     ]);
-    const hash = String(visits()[0]!.p_visitor);
-    expect(hash).toMatch(/^[0-9a-f]{64}$/);
     expect(JSON.stringify(visits())).not.toContain("203.0.113.7");
-
-    await visit({ path: "/hi/", source: "direct" });
-    expect(visits()[1]!.p_visitor).toBe(hash); // same person, same day
-    await visit({ path: "/hi/" }, { "X-Forwarded-For": "198.51.100.1" });
-    expect(visits()[2]!.p_visitor).not.toBe(hash);
   });
 
-  it("skips robots, other paths and nonsense, and always answers 204", async () => {
-    expect((await visit({ path: "/en/" }, { "User-Agent": "Googlebot/2.1" })).status).toBe(204);
-    expect((await visit({ path: "/dashboard/" })).status).toBe(204);
-    expect((await app.request("/api/visit", { method: "POST", headers: { "User-Agent": IPHONE, "X-Forwarded-For": "203.0.113.7" }, body: "not json" })).status).toBe(204);
+  it("skips robots, other pages and nonsense, and always answers 204", async () => {
+    const body = { v: VISITOR, s: VISIT, a: 10, src: "direct", land: "/en/", e: [[0, "view", "/en/"]] };
+    expect((await beacon(body, { "User-Agent": "Googlebot/2.1" })).status).toBe(204);
+    expect((await beacon({ ...body, land: "/dashboard/" })).status).toBe(204);
+    expect((await beacon({ ...body, e: [] })).status).toBe(204);
+    expect((await app.request("/api/e", { method: "POST", headers: { "User-Agent": IPHONE }, body: "not json" })).status).toBe(204);
     expect(visits()).toHaveLength(0);
   });
 });
 
 describe("where a booking came from", () => {
+  it("keeps the website visit a booking was made in", async () => {
+    const visitor = "7a3c9e10-1b2c-4d5e-8f90-123456789abc";
+    const visit = "0f1e2d3c-4b5a-4968-8776-5a4b3c2d1e0f";
+    const created = await ordered({ source: "instagram", visitor, visit });
+    expect(world.tables.bookings!.find((row) => row.id === created.bookingId)).toMatchObject({ source: "instagram", visitor_id: visitor, visit_id: visit });
+    // One without the other is ignored.
+    const half = await ordered({ startsAt: "2026-11-03T05:30:00.000Z", contact: { name: "Ravi", email: "ravi@example.com", phone: "+919800000000" }, visitor });
+    expect(world.tables.bookings!.find((row) => row.id === half.bookingId)?.visitor_id).toBeUndefined();
+    expect((await post("/bookings/order", order({ startsAt: "2026-11-03T06:30:00.000Z", visitor: "nope", visit }))).status).toBe(400);
+  });
+
+  it("links a booking the team makes to the website visits behind the WhatsApp ref they pasted", async () => {
+    world.tables.site_visits!.push({ p_visit: "visit-1", p_visitor: "visitor-1", p_ref: "VL-F8Y9", p_source: "instagram" });
+    const made = (overrides: object) =>
+      post(
+        "/admin/bookings",
+        {
+          service: "career-consultation",
+          startsAt: TUESDAY_10,
+          locale: "en",
+          contact: { name: "Meera", email: "meera@example.com", phone: "" },
+          details: {},
+          payment: { kind: "free" },
+          notify: false,
+          ...overrides,
+        },
+        "owner-token",
+      );
+    const linked = (await (await made({ websiteRef: "Hello Siddhesh…\n\nRef vl-f8y9" })).json()) as { websiteRef?: string; booking: { id: string } };
+    expect(linked.websiteRef).toBe("linked");
+    expect(world.tables.bookings!.find((row) => row.id === linked.booking.id)).toMatchObject({ visitor_id: "visitor-1", visit_id: "visit-1" });
+
+    const unknown = (await (await made({ websiteRef: "VL-ZZZZ", startsAt: "2026-11-03T06:30:00.000Z" })).json()) as { websiteRef?: string; booking: { id: string } };
+    expect(unknown.websiteRef).toBe("not_found");
+    expect(world.tables.bookings!.find((row) => row.id === unknown.booking.id)?.visitor_id).toBeUndefined();
+    const none = (await (await made({ startsAt: "2026-11-03T08:30:00.000Z" })).json()) as { websiteRef?: string };
+    expect(none.websiteRef).toBeUndefined();
+  });
+
   it("keeps the source word the website sends, cleaned", async () => {
     const created = await ordered({ source: "Instagram Story!" });
     expect(world.tables.bookings!.find((row) => row.id === created.bookingId)?.source).toBe("instagram-story");

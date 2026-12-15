@@ -45,6 +45,13 @@ export const detailsSchema = z.object({
 /** A WhatsApp number in international form. */
 export const PHONE = /^\+[1-9]\d{6,14}$/;
 
+/** The website visit a booking or plan order was made in (Insights → Tracking): where it came from, the anonymous visitor and visit IDs. */
+export const journeyBody = {
+  source: z.string().max(60).optional(),
+  visitor: z.string().regex(UUID).optional(),
+  visit: z.string().regex(UUID).optional(),
+};
+
 const orderBody = z.object({
   service: z.string().min(1).max(80),
   startsAt: z.iso.datetime(),
@@ -58,7 +65,7 @@ const orderBody = z.object({
   marketing: z.boolean().optional(),
   code: z.string().trim().max(40).optional(),
   expectPaise: z.number().int().min(0).max(100_000_000).optional(),
-  source: z.string().max(60).optional(),
+  ...journeyBody,
 }) satisfies z.ZodType<CreateOrderRequest>;
 
 const quoteBody = z.object({

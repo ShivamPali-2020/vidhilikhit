@@ -1,6 +1,6 @@
 import { getSupabase } from "@/lib/supabase/client";
 import type { InsightsRange } from "@/lib/insights/periods";
-import type { InsightsData, InsightsTab, PaymentOutcome, PaymentProblemsPage } from "@/types";
+import type { InsightsData, InsightsTab, PaymentOutcome, PaymentProblemsPage, WebsiteRefVisit } from "@/types";
 
 /**
  * Insights' reads (docs/dashboard/SKILL.md → Insights): one database call per
@@ -27,4 +27,20 @@ export const loadPaymentProblems = async (range: InsightsRange, outcome: Payment
   const { data, error } = await supabase.rpc("insights_payment_problems", { p_from: range.from, p_to: range.to, p_outcome: outcome, p_limit: limit, p_offset: offset });
   if (error) throw error;
   return data as unknown as PaymentProblemsPage;
+};
+
+/** A WhatsApp chat opened from Payment problems, noted with who opened it; returns when. */
+export const noteWhatsAppReminder = async (target: { bookingId: string | null; orderId: string | null }): Promise<string> => {
+  const supabase = await getSupabase();
+  const { data, error } = await supabase.rpc("note_payment_whatsapp", { p_booking: target.bookingId, p_order: target.orderId });
+  if (error) throw error;
+  return data as unknown as string;
+};
+
+/** The website visit behind a WhatsApp ref (New booking), or null when none had it in the last 90 days. */
+export const lookUpWebsiteRef = async (ref: string): Promise<WebsiteRefVisit | null> => {
+  const supabase = await getSupabase();
+  const { data, error } = await supabase.rpc("website_ref", { p_ref: ref });
+  if (error) throw error;
+  return (data as unknown as WebsiteRefVisit | null) ?? null;
 };

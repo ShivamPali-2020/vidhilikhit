@@ -8,6 +8,7 @@ import { whatsappHref } from "@/lib/booking";
 import { fillTemplate } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
 import type { ContactContent } from "@/types";
+import { track, withWebsiteRef } from "@/lib/insights/tracker";
 
 type WhatsAppComposerProps = {
   form: ContactContent["form"];
@@ -28,7 +29,9 @@ export function WhatsAppComposer({ form, email }: WhatsAppComposerProps) {
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    window.open(whatsappHref(text), "_blank", "noopener,noreferrer");
+    // With the visitor's WhatsApp ref, so a booking made in the chat links to their visits (Insights).
+    track("whatsapp", "composer");
+    window.open(withWebsiteRef(whatsappHref(text)), "_blank", "noopener,noreferrer");
   };
 
   return (

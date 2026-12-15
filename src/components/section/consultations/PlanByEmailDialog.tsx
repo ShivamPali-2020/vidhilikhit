@@ -18,6 +18,7 @@ import { localizedHref } from "@/lib/i18n/paths";
 import { completePhone, emptyPhone, phoneDraft } from "@/lib/phone/phone";
 import { cn } from "@/lib/utils/cn";
 import type { AvailabilityDay, BirthDetails, BirthJson, BookingAsks, BookingDetailsInput, ComboFormItem, Locale, PhoneDraft, UiDictionary } from "@/types";
+import { journeyFields, track } from "@/lib/insights/tracker";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -164,7 +165,8 @@ export function PlanByEmailDialog({
     setBusy(true);
     setError(null);
     try {
-      const result = await api.bookWithCreditByEmail({ service: service.slug, startsAt: slot, locale, contact: { name: name.trim(), phone: phoneValue! }, details: details(), email: email.trim() });
+      const result = await api.bookWithCreditByEmail({ service: service.slug, startsAt: slot, locale, contact: { name: name.trim(), phone: phoneValue! }, details: details(), email: email.trim(), ...journeyFields() });
+      track("booked", service.slug);
       setStage({ step: "booked", id: result.bookingId });
     } catch (err) {
       setError(err instanceof ApiError && err.code === "no_credit" ? labels.usedUp : labels.error);

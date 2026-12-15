@@ -30,7 +30,7 @@
             "Payment confirmations. Card and UPI details are handled by the payment provider; we never see or store them.",
             "If you create an account: your email address, the name, gender, phone and birth details you add to it, and kundlis you save.",
             "Basic technical data, such as browser type, recorded by our hosting provider to keep the site secure.",
-            "A count of visits, without cookies: to know how many people visit each day, our server turns your internet address and browser into a scrambled code using a secret that changes every day, and deletes it when the day ends. Your internet address itself is never stored. We keep only daily totals (pages viewed, the site that sent you, phone or computer, language) for 13 months, then monthly totals. Browsers that ask not to be tracked aren't counted."
+            "How visits are counted, without cookies: your browser keeps a random code that isn't linked to your name, phone or email, so we can tell new visitors from returning ones; it's forgotten if you don't visit for 13 months. With it we record the pages you open and the steps you take towards a booking (for example choosing a time or tapping WhatsApp), the site that sent you, phone or computer, language, and your city as told by your network. Your internet address is never stored. If you message us on WhatsApp from the site, the message ends with a short reference such as “Ref VL-7K2Q” that ties it to those visits; if you book, your visits are linked to the booking and kept with it. The details of each visit are deleted after 90 days, and daily totals after 5 years. Browsers that ask not to be tracked aren't counted."
           ]
         },
         {
@@ -62,7 +62,7 @@
         {
           "heading": "Cookies and local storage",
           "paragraphs": [
-            "This website does not use advertising or tracking cookies. It stores a few small things in your browser so the site remembers them: your chosen language and colour theme, tool preferences such as the chart style and your rashi, and the birth details you enter in the free Kundli, Kundli Milan and Manglik tools, so you can come back and edit them. These stay on your device and are never sent to us, except the name of the site that sent you here (for example Google or Instagram), which goes with a booking you make; “Clear details” in those tools removes the birth details. When you sign in, a secure session is also stored so that you stay signed in; signing out removes it."
+            "This website does not use advertising or tracking cookies. It stores a few small things in your browser so the site remembers them: your chosen language and colour theme, tool preferences such as the chart style and your rashi, and the birth details you enter in the free Kundli, Kundli Milan and Manglik tools, so you can come back and edit them. These stay on your device and are never sent to us; “Clear details” in those tools removes the birth details. The random visit code described above is kept here too; clearing this site's data in your browser removes it. When you sign in, a secure session is also stored so that you stay signed in; signing out removes it."
           ]
         },
         {

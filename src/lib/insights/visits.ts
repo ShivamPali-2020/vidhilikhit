@@ -1,18 +1,13 @@
 /**
- * The website's visitor counter (docs/dashboard/SKILL.md → Insights →
- * Website), shared by the browser (which sends each page view with where the
- * visitor came from) and the backend (which checks it, counts it and never
- * keeps the visitor's address). Relative imports only: the backend bundles
- * this file.
+ * Where a website visit came from, its page, device and language
+ * (docs/dashboard/SKILL.md → Insights → Tracking), shared by the browser,
+ * the Cloudflare Worker at `/e` and the backend. The journey's steps are in
+ * `journey.ts`. Relative imports only: the backend and the Worker bundle this file.
  */
-
-/** Steps of the funnel a page shows (bits, as `site_visitors.steps` keeps them). */
-export const STEP = { consult: 1, form: 2, tool: 4 } as const;
 
 const LANGS = ["en", "hi", "mr"] as const;
 const PATH = /^\/(en|hi|mr)(\/[a-z0-9-]{1,60}){0,4}\/$/;
 const SOURCE = /^[a-z0-9][a-z0-9._-]{0,39}$/;
-const TOOLS = /^\/(en|hi|mr)\/(kundli|kundli-matching|manglik-dosha|panchang|horoscope)\//;
 
 /** A page's path as counted: our own pages only (language first), no query or hash, ending in "/"; null otherwise. */
 export const visitPath = (raw: string): string | null => {
@@ -23,15 +18,6 @@ export const visitPath = (raw: string): string | null => {
 
 /** The page's language (from its path). */
 export const visitLang = (path: string): (typeof LANGS)[number] => LANGS.find((lang) => path.startsWith(`/${lang}/`)) ?? "en";
-
-/** The funnel steps a page shows: consultations, a booking form (also counts as consultations), a free tool. */
-export const pageSteps = (path: string): number => {
-  const rest = path.replace(/^\/(en|hi|mr)/, "");
-  if (rest.startsWith("/book/") && !rest.startsWith("/book/status/")) return STEP.consult | STEP.form;
-  if (rest.startsWith("/services/") || rest.startsWith("/plans/")) return STEP.consult;
-  if (TOOLS.test(path)) return STEP.tool;
-  return 0;
-};
 
 /** A source word as stored: lowercase letters, digits, dot, dash and underscore; null when nothing's left. */
 export const cleanSource = (raw: string | null | undefined): string | null => {
@@ -61,7 +47,7 @@ const KNOWN: readonly [RegExp, string][] = [
 ];
 
 /**
- * Where a visitor came from, worked out once per visit in the browser:
+ * Where a visitor came from, worked out at the start of each visit in the browser:
  * `utm_source` when the link carried one (e.g. `?utm_source=insta`), else the
  * site that sent them (named when well known), else `direct`. Our own site
  * sending them gives null (not a new arrival).

@@ -96,6 +96,7 @@ export const createWorld = (now: () => number) => {
     payment_failures: [],
     payment_followups: [],
     site_visits: [],
+    payment_reminders: [],
     job_heartbeats: [],
   };
   const emails: {
@@ -378,10 +379,18 @@ export const createWorld = (now: () => number) => {
       return json(null);
     }
     if (name === "tidy_insights") return json(0);
-    if (name === "visitor_salt") return json([{ day: new Date(now() + 330 * 60_000).toISOString().slice(0, 10), salt: "test-salt" }]);
-    if (name === "record_visit") {
+    if (name === "payment_trouble_of") {
+      const tries = tables.payment_failures!.filter((row) => (row.booking_id ?? null) === (args.p_booking ?? null) && (row.plan_order_id ?? null) === (args.p_order ?? null));
+      const last = tries.at(-1);
+      return json(last ? [{ email: last.email, tries: tries.length, last_category: last.category, last_reason: last.reason ?? null }] : []);
+    }
+    if (name === "record_visit_events") {
       tables.site_visits!.push({ ...args });
-      return json(null);
+      return json(true);
+    }
+    if (name === "visit_by_ref") {
+      const visit = [...tables.site_visits!].reverse().find((row) => row.p_ref === String(args.p_ref ?? "").trim().toUpperCase());
+      return json(visit ? { visit: visit.p_visit, visitor: visit.p_visitor, ref: visit.p_ref, source: visit.p_source } : null);
     }
     if (name === "expire_stale_holds") {
       let count = 0;
@@ -584,6 +593,7 @@ export const createWorld = (now: () => number) => {
           id: nextId(),
           created_at: new Date(now()).toISOString(),
           refunded_paise: 0,
+          ...(table === "payment_reminders" ? { at: new Date(now()).toISOString() } : {}),
           ...(table === "email_campaign_sends" ? { status: "queued" } : {}),
           ...(table === "email_subscribers" ? { token: crypto.randomUUID() } : {}),
           ...item,

@@ -107,13 +107,17 @@ export type PaymentsInsights = {
   categories: { key: PaymentCategory; count: number }[];
   gateways: { key: string; errors: number; dropped: number; notOpened: number }[];
   methods: Keyed[];
-  outcomes: { recovered: number; open: number; lost: number };
+  outcomes: { recovered: number; other: number; open: number; lost: number };
   tries: { one: number; two: number; more: number };
   /** Problems older than 13 months, kept only as monthly totals. */
   older: number;
 };
 
-export type PaymentOutcome = "recovered" | "open" | "lost";
+/** Paid in the end (or booked the same consultation again), booked something else, can still pay, or never paid. */
+export type PaymentOutcome = "recovered" | "other" | "open" | "lost";
+
+/** A reminder the team sent someone who couldn't pay: an email, or a WhatsApp chat opened. */
+export type PaymentReminder = { kind: "email" | "whatsapp"; at: string; by: string | null };
 
 /** One failed try, as the gateway (or the browser) told it. */
 export type PaymentTry = {
@@ -142,7 +146,9 @@ export type PaymentProblemRow = {
   paise: number | null;
   outcome: PaymentOutcome;
   lastAt: string;
+  /** When the automatic "Having trouble paying?" email went. */
   followedUp: string | null;
+  reminders: PaymentReminder[];
   tries: PaymentTry[];
 };
 
@@ -156,4 +162,23 @@ export type InsightsData = {
   website: WebsiteInsights;
   plans: PlansInsights;
   payments: PaymentsInsights;
+};
+
+/** The latest website visit with a WhatsApp ref (`website_ref()`), for New booking. */
+export type WebsiteRefVisit = {
+  visit: string;
+  visitor: string;
+  ref: string;
+  /** When that visit was last active. */
+  at: string;
+  source: string;
+  campaign: string | null;
+  landing: string;
+  device: "mobile" | "tablet" | "desktop";
+  city: string | null;
+  /** It tapped WhatsApp. */
+  whatsapp: boolean;
+  /** All this visitor's visits (last 90 days), and the first. */
+  visits: number;
+  firstAt: string;
 };

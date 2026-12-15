@@ -34,6 +34,7 @@ import type {
   EmailDeliveryResponse,
   PaymentGatewaysResponse,
   PaymentsHealthResponse,
+  PaymentReminderResponse,
   TeamDetailsRequest,
   TestCampaignResponse,
   UpdateClientRequest,
@@ -138,7 +139,12 @@ const ownerBookingBody = z.object({
   ]),
   note: z.string().max(400).optional(),
   notify: z.boolean(),
+  websiteRef: z.string().max(40).optional(),
 }) satisfies z.ZodType<CreateOwnerBookingRequest>;
+
+const remindBody = z
+  .object({ bookingId: z.string().regex(UUID).optional(), orderId: z.string().regex(UUID).optional() })
+  .refine((body) => Boolean(body.bookingId) !== Boolean(body.orderId));
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const assignBody = z.object({
@@ -200,6 +206,7 @@ const allowedReturn = (env: BackendEnv, returnTo: string): string | null => {
  * - `POST /admin/bookings/:id/refunds`, `POST /admin/subscriptions/:id/refunds` (owners only; `RefundByHandRequest`): a refund sent by hand, recorded
  * - `PATCH`/`DELETE /admin/refunds/:id` (owners only; `RefundByHandEdit`): a refund sent by hand corrected or removed
  * - `POST /admin/refunds/:id/not-owed` (owners only; `NotOwedRequest`): a refund still to send by hand that isn't owed after all
+ * - `POST /admin/payments/remind` (`PaymentReminderRequest`): "Having trouble paying?" emailed again from Insights → Payment problems (`nothing_to_pay` once paid or booked since)
  * - `POST /admin/clients` (owners only; `UpdateClientRequest`): a client's contact details on all their bookings and their record
  * - `POST /admin/clients/new` (`AddClientRequest`): a client added by hand (`already_client` when the email is one), welcomed by email when asked
  * - `POST /admin/bookings/:id/meet` (optionally `{ url }`): a meeting link for a confirmed session without one
@@ -367,6 +374,14 @@ export const ownerRoutes = (env: BackendEnv, fetcher: Fetch, service: BookingSer
     if (!UUID.test(id)) return c.json(failure("not_found", "No such refund."), 404);
     await service.removeRefundByHand(id, c.get("userId"));
     return c.json({ ok: true });
+  });
+
+  // A reminder to someone who couldn't pay (owners and the team: no amounts in it).
+  app.post("/payments/remind", async (c) => {
+    const body = remindBody.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json(failure("bad_request", "Say which booking or order."), 400);
+    const at = await service.remindPayment(body.data, c.get("userId"));
+    return c.json({ ok: true, at } satisfies PaymentReminderResponse);
   });
 
   // A refund still to send by hand that isn't owed after all (the client took another time or a credit instead).

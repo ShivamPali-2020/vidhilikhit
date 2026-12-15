@@ -18,6 +18,7 @@ import { fillTemplate } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
 import type { AccountContent, AvailabilityDay, BirthDetails, BirthJson, BookingDetailsInput, ClientSubscription, Locale, PhoneDraft, PlanBookableService, UiDictionary } from "@/types";
 import type { BookingLabels } from "./AccountView";
+import { journeyFields, track } from "@/lib/insights/tracker";
 
 type Load = { status: "loading" } | { status: "error" } | { status: "none" } | { status: "ready"; days: AvailabilityDay[] };
 
@@ -168,7 +169,11 @@ export function PlanBookingFlow({
     setBusy(true);
     setError(null);
     try {
-      const result = await api.bookWithCredit({ service: service.slug, startsAt: slot, locale, contact: { name: contact.name || plan.contactName || service.name, phone: phoneValue! }, details: details() }, token);
+      const result = await api.bookWithCredit(
+        { service: service.slug, startsAt: slot, locale, contact: { name: contact.name || plan.contactName || service.name, phone: phoneValue! }, details: details(), ...journeyFields() },
+        token,
+      );
+      track("booked", service.slug);
       setDone(result.bookingId);
       onBooked();
     } catch (err) {

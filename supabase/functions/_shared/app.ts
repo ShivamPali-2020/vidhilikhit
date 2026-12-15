@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { ApiErrorBody, CreditLinkCheckoutResponse, PaymentProblemRequest, CreditLinkResponse, HealthResponse, LiveOffersResponse, PlanOrderRequest, PlanOrderResponse, PlanOrderStatusResponse, PlanVerifyRequest, PublicPlansResponse } from "../../../src/types/api.ts";
 import { accountRoutes } from "./account.ts";
 import { BookingProblem, createBookingService } from "./booking-service.ts";
-import { bookingRoutes, PHONE } from "./bookings.ts";
+import { bookingRoutes, journeyBody, PHONE } from "./bookings.ts";
 import type { BackendEnv } from "./env.ts";
 import { deepHealth } from "./health.ts";
 import { failure, UUID, type Fetch } from "./http.ts";
@@ -15,7 +15,7 @@ import { googleCallbackRoutes, ownerRoutes } from "./owner.ts";
 import { publishRoutes } from "./publish.ts";
 import { pushRoutes } from "./push/routes.ts";
 import { subscriptionRoutes } from "./subscriptions/routes.ts";
-import { visitRoutes } from "./insights/visits.ts";
+import { eventRoutes } from "./insights/events.ts";
 import { BROWSER_ATTEMPT } from "../../../src/lib/insights/payment-problems.ts";
 import { createDb } from "./supabase.ts";
 
@@ -36,6 +36,8 @@ const planOrderBody = z.object({
   }),
   marketing: z.boolean().optional(),
   expectPaise: z.number().int().min(0).max(100_000_000).optional(),
+  visitor: journeyBody.visitor,
+  visit: journeyBody.visit,
 }) satisfies z.ZodType<PlanOrderRequest>;
 
 const paymentProblemBody = z
@@ -158,8 +160,8 @@ export const createApp = (env: BackendEnv, fetcher: Fetch = fetch, now: () => nu
     return c.json({ ok: true as const });
   });
 
-  // The website's visitor counter: counts a hash, never the address (always 204).
-  app.route("/visit", visitRoutes(createDb(env, fetcher), now));
+  // The website's journey steps, through its Cloudflare Worker at `/e`: never the address (always 204).
+  app.route("/e", eventRoutes(createDb(env, fetcher), now));
 
   app.route("/account", accountRoutes(env, fetcher));
   app.route("/bookings", bookingRoutes(env, fetcher, bookings));

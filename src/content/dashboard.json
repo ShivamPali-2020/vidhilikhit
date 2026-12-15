@@ -783,7 +783,15 @@
       "email": "Email",
       "emailHint": "Their confirmation, or the payment link, goes here.",
       "phone": "WhatsApp number (optional)",
-      "language": "Their language"
+      "language": "Their language",
+      "ref": "Website ref (optional)",
+      "refHint": "From the end of the client's WhatsApp message, like VL-7K2Q: it links this booking to their visits on the website. Paste their message anywhere on this page and it's filled in.",
+      "refChecking": "Looking it up…",
+      "refFound": "{visits} on the website · came from {source} · last seen {when}",
+      "refVisit": "1 visit",
+      "refVisits": "{count} visits",
+      "refNotFound": "No visit had this ref in the last 90 days. Check it, or leave it empty.",
+      "refBad": "A ref looks like VL-7K2Q."
     },
     "service": {
       "title": "Consultation",
@@ -863,7 +871,8 @@
     "done": {
       "confirmed": "Booked and confirmed. The client is emailed the Meet link.",
       "confirmedNoMeet": "Booked and confirmed. Google Calendar isn't connected: a Meet link is added by itself once it is, or add one on the booking.",
-      "link": "Booked. Send the client the payment link below."
+      "link": "Booked. Send the client the payment link below.",
+      "refNotFound": "The website ref didn't match a visit, so it isn't linked."
     },
     "errors": {
       "time_taken": "Another session is already confirmed at this time. Choose another.",
@@ -3391,9 +3400,10 @@
         "unknown": "Not known"
       },
       "outcomesTitle": "Did they pay in the end?",
-      "outcomesHow": "Everyone with a problem in this period. Paid later: that booking or plan was paid, or they booked again. Can still pay: their time is still held or their link hasn't run out. Never paid: the rest.",
+      "outcomesHow": "Everyone with a problem in this period. Paid later: they paid for it in the end, or booked the same consultation (or bought the same plan) afterwards. Booked something else: they booked or bought something different instead. Can still pay: their time is still held or their link hasn't run out. Never paid: the rest.",
       "outcomes": {
         "recovered": "Paid later",
+        "other": "Booked something else",
         "open": "Can still pay",
         "lost": "Never paid"
       },
@@ -3405,13 +3415,14 @@
         "more": "Third or later"
       },
       "listTitle": "Who had trouble paying",
-      "listHow": "Newest first, each try with when, how and what the gateway said. An hour after the last try, one still unpaid gets one \"Having trouble paying?\" email with a way to try again, while it can still be paid, and you get one too.",
+      "listHow": "Newest first, each try with when, how and what the gateway said. An hour after the last try, one still unpaid gets one \"Having trouble paying?\" email with a way to try again (another time, if theirs has gone), and you get one too. Send reminder emails them that again now, and WhatsApp opens a chat: each is noted here with who and when, and after a reminder the automatic email isn't sent.",
       "filter": "Show",
       "filters": {
         "all": "Everyone",
         "lost": "Never paid",
         "open": "Can still pay",
-        "recovered": "Paid later"
+        "recovered": "Paid later",
+        "other": "Booked something else"
       },
       "what": {
         "booking": "Booking",
@@ -3420,7 +3431,17 @@
       },
       "triesCount": "{count} tries",
       "oneTry": "1 try",
-      "followedUp": "Emailed to try again · {when}",
+      "followedUp": "Emailed automatically · {when}",
+      "reminded": "Reminder emailed by {by} · {when}",
+      "chatted": "WhatsApp opened by {by} · {when}",
+      "someone": "the team",
+      "remind": "Send reminder",
+      "reminding": "Sending…",
+      "remindDone": "Reminder emailed to {name}.",
+      "remindErrors": {
+        "nothing_to_pay": "They've paid or booked since, so there's nothing to remind them of.",
+        "generic": "The reminder didn't go. Please try again."
+      },
       "openBooking": "Open booking",
       "openClient": "Open client",
       "whatsapp": "WhatsApp",

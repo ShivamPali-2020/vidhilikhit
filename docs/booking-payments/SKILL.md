@@ -302,10 +302,14 @@ Every way a payment can go wrong is kept for the dashboard's Insights → Paymen
 
 **Follow-up, once, an hour later.** The sweep's `sendPaymentFollowups()` claims (`claim_payment_followups()`, between 1 hour and 2 days after the last try; one per booking or order, ever) anyone still unpaid and, only while it can still be paid (`troubleOf`):
 - a payment link (booking or credits) before its deadline → its page;
-- a website booking whose time is still open and who hasn't booked since → the consultation's booking page;
+- a website booking who hasn't booked since → the consultation's booking page ("your time is still open", or, when it's gone, "choose another time": `PaymentTrouble.open` `time` / `another`);
 - a plan checkout with no plan bought since → the plans section;
 
-emails the client **Having trouble paying?** (`paymentTroubleEmail`, their language: what it was for, the way to try again, WhatsApp), emails the owners (`ownerPaymentTroubleEmail`: tries, the last problem, a button to Insights → Payment problems) and pushes the staff (`staffTroubleCopy`). Otherwise it's marked `skipped`.
+emails the client **Having trouble paying?** (`paymentTroubleEmail`, their language: what it was for, the way to try again, WhatsApp), emails the owners (`ownerPaymentTroubleEmail`: tries, the last problem, a button to Insights → Payment problems) and pushes the staff (`staffTroubleCopy`). Otherwise it's marked `skipped`. Anyone the team already emailed a reminder since their last try is skipped.
+
+**Reminders by hand.** Insights → Payment problems → **Send reminder** (`POST /api/admin/payments/remind`, `remindPayment`: the same client email, only while it can still be paid, else `409 nothing_to_pay`) and the WhatsApp button (`note_payment_whatsapp()`) are recorded in `payment_reminders` and listed with who and when.
+
+**Where they came from.** Website bookings, credit bookings and plan checkouts send the visitor and visit IDs (`journeyFields()` in `src/lib/insights/tracker.ts`; `journeyBody` in the backend) and are stored as `visitor_id` / `visit_id`, so their website journey is kept with them (docs/dashboard/SKILL.md → Insights → Tracking). A team-made booking gets them from the Website ref (`websiteRef` → `visitByRef`; the response says `linked` or `not_found`).
 
 ## How clients book (WhatsApp or online)
 
