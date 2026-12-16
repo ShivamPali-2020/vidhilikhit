@@ -4,15 +4,15 @@ import { LoaderCircle, Mail, MessageCircle, RotateCw, UserRound } from "lucide-r
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/common/Button";
-import { loadOriginRows, loadRows, loadVisitRows } from "@/lib/dashboard/insights-data";
+import { loadClientRows, loadOriginRows, loadRows, loadVisitRows } from "@/lib/dashboard/insights-data";
 import { furthestStep, sourceName, STRONG_STEPS } from "@/lib/insights/client-visits";
 import { listFoot } from "@/lib/insights/paging";
-import type { InsightsRange } from "@/lib/insights/periods";
+import { istDay, type InsightsRange } from "@/lib/insights/periods";
 import { rowsCsv, type CsvWords } from "@/lib/insights/rows-csv";
 import { whatsappLink } from "@/lib/insights/view";
-import { fillTemplate, formatDateTime, formatPaise } from "@/lib/format";
+import { fillTemplate, formatDate, formatDateTime, formatPaise } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
-import type { BookingRowItem, BookingStatus, InterestedRowItem, MoneyRowItem, OriginFilter, PersonRowItem, RowsList, RowsPage, VisitFilter, VisitRowItem } from "@/types";
+import type { BookingRowItem, BookingStatus, ClientList, ClientRowItem, InterestedRowItem, MoneyRowItem, OriginFilter, PersonRowItem, RowsList, RowsPage, VisitFilter, VisitRowItem } from "@/types";
 import { useDashboard } from "../../DashboardShell";
 import { dotted, IST, StatusPill } from "../../parts";
 import { DrillSheet } from "../kit/DrillSheet";
@@ -25,21 +25,33 @@ import { useLoadOnView } from "../kit/useLoadOnView";
  * and Website's visits and bookings by where they came from (`origin`), each
  * with their own `title`.
  */
-export type Drill = { list: RowsList; range: Pick<InsightsRange, "from" | "to">; filter?: VisitFilter; origin?: OriginFilter; title?: string };
+export type Drill = {
+  list: DrillList;
+  range: Pick<InsightsRange, "from" | "to">;
+  filter?: VisitFilter;
+  origin?: OriginFilter;
+  /** The Clients tab's lists (`list: "clients"`): a stage, a badge or a month's new clients. */
+  clients?: { list: ClientList; month?: string };
+  title?: string;
+};
+/** Every list a number opens: `insights_rows`' lists, and clients. */
+export type DrillList = RowsList | "clients";
 
 const PAGE = 50;
 /** The most rows a download asks for (the database's own limit). */
 const FILE_ROWS = 2_000;
 
-type Row = BookingRowItem | MoneyRowItem | VisitRowItem | PersonRowItem | InterestedRowItem;
+type Row = BookingRowItem | MoneyRowItem | VisitRowItem | PersonRowItem | InterestedRowItem | ClientRowItem;
 
-/** One page of a drill's rows: Website's from `insights_origin_rows`, narrowed visits from `insights_visit_rows`, everything else from `insights_rows`. */
+/** One page of a drill's rows: clients from `insights_client_rows`, Website's from `insights_origin_rows`, narrowed visits from `insights_visit_rows`, everything else from `insights_rows`. */
 const pageOf = (drill: Drill, limit: number, offset = 0): Promise<RowsPage<Row>> =>
-  drill.origin
+  drill.list === "clients"
+    ? loadClientRows(drill.range, drill.clients ?? { list: "new" }, limit, offset)
+    : drill.origin
     ? loadOriginRows(drill.range, drill.origin, limit, offset)
     : drill.list === "visits" && drill.filter
       ? loadVisitRows(drill.range, drill.filter, limit, offset)
-      : loadRows<Row>(drill.list, drill.range, limit, offset);
+      : loadRows<Row>(drill.list as RowsList, drill.range, limit, offset);
 type State = { status: "loading" } | { status: "error" } | { status: "ready"; page: RowsPage<Row>; more: "idle" | "busy" | "failed" };
 
 const when = (instant: string) => formatDateTime(instant, "en", IST);
@@ -200,8 +212,62 @@ export function InterestedLine({ row, serviceNames }: { row: InterestedRowItem; 
   );
 }
 
-function LineFor({ list, row, serviceNames }: { list: RowsList; row: Row; serviceNames: Record<string, string> }) {
+/** A client: last seen, sessions, booked ahead or when they came back (a month's list), money (owners), with WhatsApp and email ready. */
+function ClientLine({ row, list }: { row: ClientRowItem; list: ClientList }) {
+  const { w } = useWords();
+  const words = w.clients.list;
+  const lists = w.command.lists;
+  const day = (instant: string) => formatDate(istDay(Date.parse(instant)), "en");
+  const firstName = (row.name || "").split(" ")[0] ?? "";
+  const chat = whatsappLink(row.phone, fillTemplate(list === "drifting" || list === "lapsed" ? words.missYou : words.message, { name: firstName }));
+  const mail = `mailto:${row.email}?subject=${encodeURIComponent(words.subject)}`;
+  const cohort = list === "cohort";
+  return (
+    <Line className="gap-2">
+      <div className="flex items-center justify-between gap-3">
+        <Link href={clientHref(row.email)} className={nameLink}>
+          {row.name || row.email}
+        </Link>
+        {row.paise === null ? null : (
+          <span className="shrink-0 text-right">
+            <span className="block font-semibold tabular-nums text-fg">{formatPaise(row.paise, "en")}</span>
+            <span className="block text-[11px] text-muted">{words.paid}</span>
+          </span>
+        )}
+      </div>
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
+        <span>{dotted(
+          cohort && row.firstAt ? fillTemplate(words.firstAt, { when: day(row.firstAt) }) : row.lastSeen ? fillTemplate(words.lastSeen, { when: day(row.lastSeen) }) : null,
+          row.sessions === 1 ? words.sessionsOne : fillTemplate(words.sessions, { count: row.sessions }),
+        )}</span>
+        {cohort ? (
+          <span className={cn("rounded-full px-2 py-0.5 text-xs font-medium", row.backAt ? "bg-emerald-600/10 text-emerald-800 dark:text-emerald-300" : "bg-subtle text-muted")}>
+            {row.backAt ? fillTemplate(words.back, { when: day(row.backAt) }) : words.notBack}
+          </span>
+        ) : row.aheadAt ? (
+          <span className="rounded-full bg-accent/15 px-2 py-0.5 text-xs font-medium text-accent-ink">{fillTemplate(words.ahead, { when: day(row.aheadAt) })}</span>
+        ) : null}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {chat ? (
+          <a href={chat} target="_blank" rel="noopener noreferrer" className={pill}>
+            <MessageCircle className="size-4 text-emerald-700 dark:text-emerald-300" aria-hidden />
+            {lists.whatsapp}
+          </a>
+        ) : null}
+        <a href={mail} className={pill}>
+          <Mail className="size-4 text-accent-ink" aria-hidden />
+          {lists.email}
+        </a>
+      </div>
+    </Line>
+  );
+}
+
+function LineFor({ list, row, serviceNames, clients }: { list: DrillList; row: Row; serviceNames: Record<string, string>; clients?: ClientList }) {
   switch (list) {
+    case "clients":
+      return <ClientLine row={row as ClientRowItem} list={clients ?? "new"} />;
     case "money":
       return <MoneyLine row={row as MoneyRowItem} serviceNames={serviceNames} />;
     case "visits":
@@ -268,6 +334,7 @@ export function DrillPanel({ drill, serviceNames, onClose }: { drill: Drill; ser
     device: (device) => visits.devices[device as VisitRowItem["device"]] ?? device,
     reached: (steps) => stepOf(steps)?.label ?? "",
     when,
+    day: (instant) => formatDate(istDay(Date.parse(instant)), "en"),
   };
   const download = async () => rowsCsv(list, (await pageOf(drill, FILE_ROWS)).rows, isOwner, words);
 
@@ -283,10 +350,12 @@ export function DrillPanel({ drill, serviceNames, onClose }: { drill: Drill; ser
         ? fillTemplate(lists.broughtNote, { count: page.total.toLocaleString("en-IN"), money: formatPaise(page.paise, "en") })
       : list === "visits" && page.visitors !== undefined
         ? fillTemplate(lists.visitsNote, { visitors: page.visitors.toLocaleString("en-IN"), visits: page.total.toLocaleString("en-IN") })
-        : fillTemplate(lists.total, { count: page.total.toLocaleString("en-IN") });
+        : list === "clients" && page.subscribed !== undefined
+          ? fillTemplate(w.clients.list.note, { count: page.total.toLocaleString("en-IN"), subscribed: page.subscribed.toLocaleString("en-IN") })
+          : fillTemplate(lists.total, { count: page.total.toLocaleString("en-IN") });
 
   return (
-    <DrillSheet title={drill.title ?? lists.titles[list]} text={text} download={page && page.total > 0 ? download : null} onClose={onClose}>
+    <DrillSheet title={drill.title ?? (list === "clients" ? w.clients.title : lists.titles[list])} text={text} download={page && page.total > 0 ? download : null} onClose={onClose}>
       {state.status === "loading" ? (
         <div role="status" aria-label={lists.loading} className="space-y-4">
           {[0, 1, 2, 3, 4].map((at) => (
@@ -310,7 +379,7 @@ export function DrillPanel({ drill, serviceNames, onClose }: { drill: Drill; ser
         <div className="space-y-4">
           <ul className="divide-y divide-border/70">
             {state.page.rows.map((row, at) => (
-              <LineFor key={"id" in row && row.id ? `${row.id}-${at}` : at} list={list} row={row} serviceNames={serviceNames} />
+              <LineFor key={"id" in row && row.id ? `${row.id}-${at}` : "email" in row ? row.email : at} list={list} row={row} serviceNames={serviceNames} clients={drill.clients?.list} />
             ))}
           </ul>
           {foot === "auto" || foot === "busy" || foot === "failed" ? (

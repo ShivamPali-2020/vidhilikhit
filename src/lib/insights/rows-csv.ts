@@ -1,4 +1,4 @@
-import type { BookingRowItem, InterestedRowItem, MoneyRowItem, PersonRowItem, RowsList, VisitRowItem } from "@/types";
+import type { BookingRowItem, ClientRowItem, InterestedRowItem, MoneyRowItem, PersonRowItem, RowsList, VisitRowItem } from "@/types";
 import type { CsvCell } from "./csv";
 
 /**
@@ -9,7 +9,7 @@ import type { CsvCell } from "./csv";
  */
 
 export type CsvWords = {
-  columns: Record<"date" | "session" | "name" | "email" | "phone" | "consultation" | "status" | "how" | "source" | "amount" | "kind" | "way" | "gateway" | "offer" | "landing" | "device" | "city" | "views" | "visits" | "reached" | "signedIn", string>;
+  columns: Record<"date" | "session" | "name" | "email" | "phone" | "consultation" | "status" | "how" | "source" | "amount" | "kind" | "way" | "gateway" | "offer" | "landing" | "device" | "city" | "views" | "visits" | "reached" | "signedIn" | "firstBooked" | "lastSeen" | "sessions" | "ahead" | "cameBack" | "subscribed", string>;
   /** A consultation's name from its slug. */
   service: (slug: string | null) => string;
   /** A booking status, how it was booked, a ledger line's kind, a device, how far a visit got: in words. */
@@ -18,13 +18,14 @@ export type CsvWords = {
   kind: (kind: string) => string;
   device: (device: string) => string;
   reached: (steps: number) => string;
-  /** An instant as an India date and time. */
+  /** An instant as an India date and time, and as an India date. */
   when: (instant: string) => string;
+  day: (instant: string) => string;
 };
 
 const rupees = (paise: number | null | undefined): CsvCell => (paise === null || paise === undefined ? null : paise / 100);
 
-export const rowsCsv = (list: RowsList, rows: readonly unknown[], owner: boolean, words: CsvWords): { head: string[]; rows: CsvCell[][] } => {
+export const rowsCsv = (list: RowsList | "clients", rows: readonly unknown[], owner: boolean, words: CsvWords): { head: string[]; rows: CsvCell[][] } => {
   const c = words.columns;
   switch (list) {
     case "money": {
@@ -46,6 +47,18 @@ export const rowsCsv = (list: RowsList, rows: readonly unknown[], owner: boolean
       return {
         head: [c.name, c.email, c.phone, c.visits, c.date, c.reached],
         rows: items.map((row) => [row.name, row.email, row.phone, row.visits, words.when(row.lastAt), words.reached(row.steps)]),
+      };
+    }
+    case "clients": {
+      const items = rows as ClientRowItem[];
+      const date = (instant: string | null) => (instant ? words.day(instant) : null);
+      const head = [c.name, c.email, c.phone, c.firstBooked, c.lastSeen, c.sessions, c.ahead, c.cameBack, c.subscribed];
+      return {
+        head: owner ? [...head, c.amount] : head,
+        rows: items.map((row) => {
+          const cells: CsvCell[] = [row.name, row.email, row.phone, date(row.firstAt), date(row.lastSeen), row.sessions, date(row.aheadAt), date(row.backAt), row.subscribed ? "✓" : ""];
+          return owner ? [...cells, rupees(row.paise)] : cells;
+        }),
       };
     }
     case "interested": {

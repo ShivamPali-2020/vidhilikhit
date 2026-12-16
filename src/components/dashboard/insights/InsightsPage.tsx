@@ -17,14 +17,15 @@ import { PeriodBar } from "./command/PeriodBar";
 import { PulseBand, PulseSkeleton } from "./command/PulseBand";
 import { JourneyTab } from "./journey/JourneyTab";
 import { PaymentsTab } from "./payments/PaymentsTab";
-import { ClientsTab, PlansTab } from "./tabs";
+import { ClientsTab } from "./clients/ClientsTab";
+import { PlansTab } from "./tabs";
 import { ConsultationsTab } from "./consultations/ConsultationsTab";
 import { RevenueTab } from "./revenue/RevenueTab";
 import { WebsiteTab } from "./website/WebsiteTab";
 
 const TABS: readonly InsightsTab[] = ["journey", "website", "revenue", "consultations", "payments", "clients", "plans"];
-/** Tabs that load themselves (their own filters, drill-downs and placeholders); Clients and Plans & offers load here until Step 3. */
-const OWN_LOAD = ["journey", "website", "revenue", "consultations", "payments"] as const satisfies readonly InsightsTab[];
+/** Tabs that load themselves (their own filters, drill-downs and placeholders); Plans & offers loads here until it's redone. */
+const OWN_LOAD = ["journey", "website", "revenue", "consultations", "payments", "clients"] as const satisfies readonly InsightsTab[];
 const loadsItself = (tab: InsightsTab): tab is (typeof OWN_LOAD)[number] => (OWN_LOAD as readonly InsightsTab[]).includes(tab);
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -232,6 +233,7 @@ export function InsightsPage({ serviceNames }: { serviceNames: Record<string, st
     if (tab === "revenue") return <RevenueTab range={range} serviceNames={serviceNames} cache={cache} attempt={attempt} money={money} onDrill={setDrill} />;
     if (tab === "consultations") return <ConsultationsTab range={range} serviceNames={serviceNames} cache={cache} attempt={attempt} money={money} onDrill={setDrill} />;
     if (tab === "payments") return <PaymentsTab range={range} serviceNames={serviceNames} cache={cache} attempt={attempt} />;
+    if (tab === "clients") return <ClientsTab range={range} cache={cache} attempt={attempt} money={money} onDrill={setDrill} />;
     if (current === null || current.status === "loading") {
       return (
         <p role="status" className="py-20 text-center text-muted">
@@ -250,9 +252,7 @@ export function InsightsPage({ serviceNames }: { serviceNames: Record<string, st
         </div>
       );
     }
-    const props = { range, serviceNames, money };
-    const data = current.data;
-    return tab === "clients" ? <ClientsTab {...props} data={data as InsightsData["clients"]} /> : <PlansTab {...props} data={data as InsightsData["plans"]} />;
+    return <PlansTab range={range} serviceNames={serviceNames} money={money} data={current.data as InsightsData["plans"]} />;
   };
 
   return (

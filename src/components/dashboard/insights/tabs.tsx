@@ -1,82 +1,24 @@
 "use client";
 
 import Link from "next/link";
-import { bucketsOf, type InsightsRange } from "@/lib/insights/periods";
-import { fillSeries, percentOf, rankCounts } from "@/lib/insights/view";
+import type { InsightsRange } from "@/lib/insights/periods";
 import { fillTemplate } from "@/lib/format";
-import type { ClientsInsights, CountMap, PlansInsights } from "@/types";
+import type { PlansInsights } from "@/types";
 import { useDashboard } from "../DashboardShell";
-import { BarList, Card, count, Facts, SeriesChart, Stat, StatGrid, type BarItem } from "./charts";
+import { Card, count, Facts, Stat, StatGrid } from "./charts";
 
 /**
- * Insights' Clients and Plans & offers tabs (docs/dashboard/SKILL.md →
- * Insights), each from one database call, unchanged until Step 3. Money is in
- * paise; the team's money numbers come back null and aren't shown.
+ * Insights' Plans & offers tab (docs/dashboard/SKILL.md → Insights), from one
+ * database call, until it's redone in Step 3. Money is in paise; the team's
+ * money numbers come back null and aren't shown.
  */
 
 export type TabProps<T> = { data: T; range: InsightsRange; serviceNames: Record<string, string>; money: (paise: number) => string };
 
 const useWords = () => useDashboard().content.insights;
 
-/** A `{ key: count }` map as bars, named by `name`. */
-const barsOf = (map: CountMap | null | undefined, name: (key: string) => string, limit = 8): BarItem[] =>
-  rankCounts(map, limit).map((item) => ({ key: item.key, label: name(item.key), value: item.count }));
-
 function Grid({ children }: { children: React.ReactNode }) {
   return <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">{children}</div>;
-}
-
-export function ClientsTab({ data, range, money }: TabProps<ClientsInsights>) {
-  const w = useWords();
-  const c = w.clients;
-  return (
-    <div className="space-y-4">
-      <StatGrid>
-        <Stat label={c.new} value={data.newNow} before={data.newBefore} how={c.newHow} />
-        <Stat label={c.returning} value={data.returning} how={c.returningHow} />
-        <Stat label={c.active} value={data.active} how={c.activeHow} />
-        <Stat
-          label={c.repeat}
-          value={percentOf(data.repeatClients, data.everClients)}
-          display={fillTemplate(c.repeatValue, { percent: percentOf(data.repeatClients, data.everClients) })}
-          sub={fillTemplate(c.repeatText, { repeat: count(data.repeatClients), ever: count(data.everClients) })}
-          how={c.repeatHow}
-        />
-        <Stat label={c.days} value={data.daysToReturn ?? 0} display={data.daysToReturn === null ? "–" : fillTemplate(c.daysValue, { days: data.daysToReturn })} how={c.daysHow} />
-        <Stat label={c.signups} value={data.signups} how={c.signupsHow} />
-        <Stat label={c.added} value={data.added} how={c.addedHow} />
-        <Stat label={c.loyal} value={data.loyal} how={c.loyalHow} />
-      </StatGrid>
-      <Card title={c.seriesTitle} how={c.seriesHow}>
-        <SeriesChart title={c.seriesTitle} labels={[c.seriesNew, c.seriesReturning]} rows={fillSeries(data.series, bucketsOf(range), ["new", "returning"])} unit={range.unit} />
-      </Card>
-      <Grid>
-        <Card title={c.topTitle} how={c.topHow}>
-          {data.top.length === 0 ? (
-            <p className="text-sm text-muted">{w.nothing}</p>
-          ) : (
-            <ol className="divide-y divide-border/70">
-              {data.top.map((client) => (
-                <li key={client.email} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 py-2.5 text-sm">
-                  <Link href={`/dashboard/client/?email=${encodeURIComponent(client.email)}`} className="min-w-0 truncate font-medium text-fg underline-offset-4 hover:text-accent-ink hover:underline">
-                    {client.name || client.email}
-                  </Link>
-                  <span className="flex gap-3 tabular-nums text-muted">
-                    <span>{fillTemplate(c.topBookings, { count: client.bookings })}</span>
-                    <span>{fillTemplate(c.topSessions, { count: client.sessions })}</span>
-                    {client.paise !== null ? <span className="font-semibold text-fg">{money(client.paise)}</span> : null}
-                  </span>
-                </li>
-              ))}
-            </ol>
-          )}
-        </Card>
-        <Card title={c.langsTitle} how={c.langsHow}>
-          <BarList items={barsOf(data.langs, (key) => w.langs[key as keyof typeof w.langs] ?? key)} />
-        </Card>
-      </Grid>
-    </div>
-  );
 }
 
 export function PlansTab({ data, money }: TabProps<PlansInsights>) {

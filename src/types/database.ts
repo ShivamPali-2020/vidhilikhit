@@ -863,6 +863,11 @@ export type Database = {
       insights_attention: { Args: Record<string, never>; Returns: Json };
       insights_rows: { Args: { p_list: string; p_from: string; p_to: string; p_limit?: number; p_offset?: number }; Returns: Json };
       set_money_goal: { Args: { p_paise: number | null }; Returns: number | null };
+      // Insights' Clients (20261230090000_insights_clients.sql): the clients behind a stage, a badge or a month.
+      insights_client_rows: {
+        Args: { p_list: string; p_from: string; p_to: string; p_month?: string | null; p_limit?: number; p_offset?: number };
+        Returns: Json;
+      };
       // Insights' Journey (20261226090000_insights_journey.sql): the path, the Flow, and the visits behind them.
       insights_journey: {
         Args: { p_from: string; p_to: string; p_prev_from: string; p_prev_to: string; p_source?: string | null; p_device?: string | null };

@@ -124,8 +124,8 @@ describe("insights", () => {
          (public.ist_today() - 2, 5, 10, '{"looked": 3, "book": 1, "tool": 1}', '{"/en/": 10}')`,
     );
 
-    const clients = await call<{ returning: number; top: { email: string; paise: number | null }[] }>(helper, "insights_clients");
-    expect(clients.returning).toBeGreaterThanOrEqual(1);
+    const clients = await call<{ stages: { now: { returning: number } }; top: { email: string; paise: number | null }[] }>(helper, "insights_clients");
+    expect(clients.stages.now.returning).toBeGreaterThanOrEqual(1);
     expect(clients.top.every((row) => row.paise === null)).toBe(true);
     const clientsOwner = await call<{ top: { email: string; paise: number | null }[] }>(owner, "insights_clients");
     expect(clientsOwner.top.find((row) => row.email === "meera@example.com")?.paise).toBe(150000);
