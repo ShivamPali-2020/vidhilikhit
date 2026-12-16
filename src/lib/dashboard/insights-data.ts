@@ -18,6 +18,7 @@ import type {
   SourcesInsights,
   VisitFilter,
   VisitRowItem,
+  WebsiteExtras,
   WebsiteRefVisit,
 } from "@/types";
 
@@ -172,4 +173,12 @@ export const loadClientRows = async (
   });
   if (error) throw error;
   return data as unknown as RowsPage<ClientRowItem>;
+};
+
+/** The Website tab's reviews and saved kundlis for a period. */
+export const loadWebsiteExtras = async (range: Pick<InsightsRange, "from" | "to">): Promise<WebsiteExtras> => {
+  const supabase = await getSupabase();
+  const { data, error } = await supabase.rpc("insights_website_extras", { p_from: range.from, p_to: range.to });
+  if (error) throw error;
+  return data as unknown as WebsiteExtras;
 };

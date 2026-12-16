@@ -3,11 +3,10 @@
 import { RotateCw } from "lucide-react";
 import { useEffect, useEffectEvent, useState, type RefObject } from "react";
 import { Button } from "@/components/common/Button";
-import type { InsightsData, InsightsTab } from "@/types";
 import { useDashboard } from "../../DashboardShell";
 
 /** The page's kept answers, by tab, period and filters (cleared by ⟳). */
-export type TabCache = RefObject<Map<string, InsightsData[InsightsTab]>>;
+export type TabCache = RefObject<Map<string, unknown>>;
 
 type Load<T> = { key: string; status: "error" | "ready"; data: T | null };
 
@@ -17,7 +16,7 @@ type Load<T> = { key: string; status: "error" | "ready"; data: T | null };
  * next answer loads, the last one stays on screen (`loading`, shown dimmed);
  * `failed` with `again()` to ask once more.
  */
-export function useTabData<T extends InsightsData[InsightsTab]>(key: string, load: () => Promise<T>, cache: TabCache, attempt: number) {
+export function useTabData<T>(key: string, load: () => Promise<T>, cache: TabCache, attempt: number) {
   const [retry, setRetry] = useState(0);
   const [state, setState] = useState<Load<T>>({ key: "", status: "ready", data: null });
   const ask = useEffectEvent(load);

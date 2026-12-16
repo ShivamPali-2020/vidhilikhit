@@ -16,7 +16,7 @@ export type Keyed = { key: string; count: number };
 export type ClientStage = "new" | "returning" | "drifting" | "lapsed";
 export type ClientStages = Record<ClientStage, number>;
 /** The clients a number on the Clients tab opens (`insights_client_rows`): a stage, a badge, or a month's new clients. */
-export type ClientList = ClientStage | "loyal" | "onPlan" | "cohort";
+export type ClientList = ClientStage | "loyal" | "onPlan" | "cohort" | "ending";
 
 export type ClientsInsights = {
   /** Each stage at the period's end, and at its start (new = first booked in the period before). */
@@ -53,22 +53,37 @@ export type ClientRowItem = {
   aheadAt: string | null;
   sessions: number;
   subscribed: boolean;
+  /** The plan or pack ending soon (the `ending` list only). */
+  planName: string | null;
+  planEndsAt: string | null;
   paise: number | null;
 };
 
+/** One offer's bookings in a period (`offer_results()`); discount and money null for the team. */
+export type OfferResult = { id: string; name: string; code: string | null; uses: number; free: number; newClients: number; discount: number | null; paise: number | null };
+export type OfferTotals = Omit<OfferResult, "id" | "name" | "code">;
+
+/** Insights → Offers & plans (`insights_plans`). */
 export type PlansInsights = {
-  active: { plans: number; packs: number };
-  endingSoon: number;
-  started: { plans: number; packs: number; bought: number; paid: number; free: number };
-  credits: { given: number; used: number; unused: number };
-  links: { sent: number; paid: number; cancelled: number; expired: number; waiting: number };
-  checkouts: { started: number; paid: number };
-  paise: number | null;
-  offers: { id: string; name: string; uses: number; discount: number; paise: number }[] | null;
-  marketing: { subscribers: number; joined: number; left: number; campaigns: number; emails: number } | null;
-  reviews: { received: number; shown: number };
-  kundlis: number;
+  offers: OfferResult[];
+  totals: { now: OfferTotals; before: OfferTotals };
+  /** Visitors a day who typed a code on a booking page, and whether it worked. */
+  codes: { tried: number; worked: number; failed: number };
+  plans: {
+    active: { plans: number; packs: number };
+    endingSoon: number;
+    started: { plans: number; packs: number; bought: number; free: number };
+    /** Plans and packs that ended in the period, and how many of those clients started another by 30 days after. */
+    renewals: { ended: number; renewed: number };
+    credits: { given: number; used: number; unused: number };
+    links: { sent: number; paid: number; expired: number; waiting: number };
+    checkouts: { started: number; paid: number };
+    paise: number | null;
+  };
 };
+
+/** The Website tab's reviews and saved kundlis (`insights_website_extras`). */
+export type WebsiteExtras = { reviews: { received: number; shown: number }; kundlis: number };
 
 export type PaymentCounts = { errors: number; dropped: number; notOpened: number; paid: number };
 

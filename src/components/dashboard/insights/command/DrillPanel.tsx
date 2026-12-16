@@ -219,7 +219,9 @@ function ClientLine({ row, list }: { row: ClientRowItem; list: ClientList }) {
   const lists = w.command.lists;
   const day = (instant: string) => formatDate(istDay(Date.parse(instant)), "en");
   const firstName = (row.name || "").split(" ")[0] ?? "";
-  const chat = whatsappLink(row.phone, fillTemplate(list === "drifting" || list === "lapsed" ? words.missYou : words.message, { name: firstName }));
+  const plan = list === "ending" && row.planEndsAt ? { plan: row.planName || "", when: day(row.planEndsAt) } : null;
+  const message = plan ? fillTemplate(words.planMessage, { name: firstName, ...plan }) : fillTemplate(list === "drifting" || list === "lapsed" ? words.missYou : words.message, { name: firstName });
+  const chat = whatsappLink(row.phone, message);
   const mail = `mailto:${row.email}?subject=${encodeURIComponent(words.subject)}`;
   const cohort = list === "cohort";
   return (
@@ -240,7 +242,9 @@ function ClientLine({ row, list }: { row: ClientRowItem; list: ClientList }) {
           cohort && row.firstAt ? fillTemplate(words.firstAt, { when: day(row.firstAt) }) : row.lastSeen ? fillTemplate(words.lastSeen, { when: day(row.lastSeen) }) : null,
           row.sessions === 1 ? words.sessionsOne : fillTemplate(words.sessions, { count: row.sessions }),
         )}</span>
-        {cohort ? (
+        {plan ? (
+          <span className="rounded-full bg-accent/15 px-2 py-0.5 text-xs font-medium text-accent-ink">{fillTemplate(words.planEnds, plan)}</span>
+        ) : cohort ? (
           <span className={cn("rounded-full px-2 py-0.5 text-xs font-medium", row.backAt ? "bg-emerald-600/10 text-emerald-800 dark:text-emerald-300" : "bg-subtle text-muted")}>
             {row.backAt ? fillTemplate(words.back, { when: day(row.backAt) }) : words.notBack}
           </span>

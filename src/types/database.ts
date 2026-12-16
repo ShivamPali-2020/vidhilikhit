@@ -863,6 +863,8 @@ export type Database = {
       insights_attention: { Args: Record<string, never>; Returns: Json };
       insights_rows: { Args: { p_list: string; p_from: string; p_to: string; p_limit?: number; p_offset?: number }; Returns: Json };
       set_money_goal: { Args: { p_paise: number | null }; Returns: number | null };
+      // Insights' Website tab extras (20261231090000_insights_offers_plans.sql): reviews and saved kundlis.
+      insights_website_extras: { Args: { p_from: string; p_to: string }; Returns: Json };
       // Insights' Clients (20261230090000_insights_clients.sql): the clients behind a stage, a badge or a month.
       insights_client_rows: {
         Args: { p_list: string; p_from: string; p_to: string; p_month?: string | null; p_limit?: number; p_offset?: number };

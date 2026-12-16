@@ -61,7 +61,7 @@ describe("Download CSV for each list", () => {
   it("writes clients with their dates, sessions and marketing emails, with rupees for owners only", () => {
     const client: ClientRowItem = {
       email: "meera@example.com", name: "Meera", phone: "+919800000001", firstAt: "2026-05-02T10:00:00Z", backAt: null, lastSeen: "2026-11-20T10:00:00Z",
-      aheadAt: "2026-12-30T05:30:00Z", sessions: 3, subscribed: true, paise: 450000,
+      aheadAt: "2026-12-30T05:30:00Z", sessions: 3, subscribed: true, planName: null, planEndsAt: null, paise: 450000,
     };
     const owner = rowsCsv("clients", [client], true, words);
     expect(owner.head).toEqual(["Name", "Email", "Phone", "First booked", "Last seen", "Sessions", "Booked for", "Came back", "Gets marketing emails", "Amount (₹)"]);

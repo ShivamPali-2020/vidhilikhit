@@ -1,6 +1,6 @@
 # Insights Step 3: Clients, Offers & plans, then switch on
 
-Status: planned 2026-12-17, decisions agreed, being built. Parts 1–2 (Clients) built 2026-12-17: migration `20261230090000_insights_clients.sql`, not yet pushed to test. When it's built, its rules move into
+Status: planned 2026-12-17, decisions agreed, being built. Parts 1–2 (Clients) built 2026-12-17: migration `20261230090000_insights_clients.sql`, pushed to test 2026-12-17. Parts 3–4 (Offers & plans) built 2026-12-17: migration `20261231090000_insights_offers_plans.sql` (replaces `insights_plans()` rather than adding a new name), not yet pushed to test. When it's built, its rules move into
 [SKILL.md](SKILL.md) → Insights and this file is removed (as Step 2's was).
 
 Step 2 (the "Command centre": Pulse, Needs attention, Journey, Website, Revenue,
@@ -117,9 +117,9 @@ The clients are handed over through `sessionStorage`, because a list can be too 
    first-booking sources, team left out) and `insights_client_rows()` (the clients behind a
    stage, a badge or a month). Plus DB tests. *Built.*
 2. **Clients tab:** in the new style, in `insights/clients/`. *Built.*
-3. **Offers & plans data:** a new migration with `insights_offers_plans()`, plus the Website
-   tab's reviews and kundlis. Old `insights_plans()` is dropped. Plus DB tests.
-4. **Offers & plans tab:** in `insights/offers/`; the Website tab panel.
+3. **Offers & plans data:** a new migration replacing `insights_plans()`, plus the Website
+   tab's reviews and kundlis (`insights_website_extras()`) and the `ending` list. Plus DB tests. *Built.*
+4. **Offers & plans tab:** in `insights/offers/`; the Website tab panel. *Built* (`insights/tabs.tsx` removed with it).
 5. **Group actions:** pre-filling New offer and New campaign.
 6. **Switch on:** the pay alerts' links and the highlighted row.
 7. **Clean up:** remove `insights/tabs.tsx` and the hand-drawn pieces in `charts.tsx` that

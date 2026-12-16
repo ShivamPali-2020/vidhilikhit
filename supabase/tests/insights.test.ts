@@ -144,9 +144,9 @@ describe("insights", () => {
     expect(asha?.paise).toBeNull();
     expect(rows[0]!.out.total).toBeGreaterThanOrEqual(2);
 
-    const plans = await call<{ offers: unknown; marketing: unknown; reviews: { shown: number } }>(helper, "insights_plans");
-    expect(plans.offers).toBeNull();
-    expect(plans.marketing).toBeNull();
+    const plans = await call<{ totals: { now: { discount: number | null; paise: number | null } }; plans: { paise: number | null } }>(helper, "insights_plans");
+    expect(plans.totals.now).toMatchObject({ discount: null, paise: null });
+    expect(plans.plans.paise).toBeNull();
   });
 
   it("has dropped the old Overview, Bookings, Money and Website tabs' functions", async () => {
