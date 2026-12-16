@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownRight, ArrowUpRight, FlaskConical, Minus, Sparkles } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, FlaskConical, Info, Minus, Sparkles } from "lucide-react";
 import { useReducedMotion } from "motion/react";
 import { Logo } from "@/components/common/logo/Logo";
 import { pulseMetrics, pulseSummary, type Metric } from "@/lib/insights/pulse";
@@ -9,27 +9,30 @@ import { fillTemplate, formatDayMonth } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
 import type { AttentionItem, PulseInsights, RowsList } from "@/types";
 import { useDashboard } from "../../DashboardShell";
-import { How } from "../charts";
+import { InfoTip } from "../kit/InfoTip";
 import { Sparkline } from "../kit/parts";
 import { PaceBar } from "./PaceBar";
 import { useCountUp } from "./useCountUp";
 
 const count = (value: number) => Math.round(value).toLocaleString("en-IN");
 
-/** The change since before, on the indigo band: green-ish when it went the good way. */
+/**
+ * The change since before, on the indigo band: green-ish when it went the
+ * good way. Always one row of the same height (empty when there's nothing to
+ * compare), so every number on the band lines up.
+ */
 function Change({ metric, format }: { metric: Metric; format: (value: number) => string }) {
   const { content } = useDashboard();
   const w = content.insights;
-  if (metric.before === null) return null;
-  const trend = trendOf(metric.now, metric.before);
-  if (trend.tone === "none") return null;
+  const trend = metric.before === null ? null : trendOf(metric.now, metric.before);
+  if (metric.before === null || !trend || trend.tone === "none") return <span aria-hidden className="block h-6" />;
   const Icon = trend.tone === "up" ? ArrowUpRight : trend.tone === "down" ? ArrowDownRight : Minus;
   const words = trend.tone === "up" ? fillTemplate(w.up, { percent: trend.percent }) : trend.tone === "down" ? fillTemplate(w.down, { percent: trend.percent }) : trend.tone === "same" ? w.same : w.fresh;
   return (
-    <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+    <span className="flex h-6 min-w-0 items-center gap-x-2 overflow-hidden whitespace-nowrap text-xs">
       <span
         className={cn(
-          "inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 font-semibold tabular-nums",
+          "inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-0.5 font-semibold tabular-nums",
           trend.tone === "up" && "bg-emerald-400/15 text-emerald-200",
           trend.tone === "down" && "bg-rose-400/15 text-rose-200",
           (trend.tone === "same" || trend.tone === "fresh") && "bg-white/10 text-brand-lavender",
@@ -38,7 +41,7 @@ function Change({ metric, format }: { metric: Metric; format: (value: number) =>
         {trend.tone === "fresh" ? null : <Icon className="size-3" aria-hidden />}
         {words}
       </span>
-      <span className="tabular-nums text-brand-lavender/80">{fillTemplate(w.command.before, { value: format(metric.before) })}</span>
+      {trend.tone === "fresh" ? null : <span className="truncate tabular-nums text-brand-lavender/80">{fillTemplate(w.command.before, { value: format(metric.before) })}</span>}
     </span>
   );
 }
@@ -54,7 +57,12 @@ function MetricTile({ metric, hero, onOpen, money, bestDay }: { metric: Metric; 
   return (
     <div className={cn("relative flex min-w-0 flex-col gap-2 rounded-3xl bg-white/[0.04] p-4 ring-1 ring-white/10 lg:rounded-none lg:bg-transparent lg:px-5 lg:py-1 lg:ring-0", hero ? "col-span-2 lg:flex-[1.5] lg:pl-0" : "lg:flex-1")}>
       <div className="flex items-center justify-between gap-2">
-        <p className="truncate text-sm font-medium text-brand-lavender">{label}</p>
+        <p className="flex min-w-0 items-center gap-1 text-sm font-medium text-brand-lavender">
+          <span className="truncate">{label}</span>
+          <InfoTip text={w.how[metric.key]} label={fillTemplate(w.howOf, { what: label })} className="-m-1 shrink-0 p-1 text-brand-lavender/60 hover:text-brand-ivory focus-visible:ring-brand-gold">
+            <Info className="size-3.5" aria-hidden />
+          </InfoTip>
+        </p>
         {metric.best ? (
           <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand-gold/15 px-2 py-0.5 text-[11px] font-semibold text-brand-gold motion-safe:animate-[halo_1.6s_ease-out_2]">
             <Sparkles className="size-3" aria-hidden />
@@ -75,7 +83,6 @@ function MetricTile({ metric, hero, onOpen, money, bestDay }: { metric: Metric; 
       </button>
       <Change metric={metric} format={format} />
       {metric.series.length > 1 ? <Sparkline values={metric.series} ring="ring-brand-indigo" className={cn("text-brand-gold", hero ? "h-10" : "h-7 opacity-80")} /> : null}
-      <How text={w.how[metric.key]} className="text-brand-lavender/80 [&_p]:bg-white/10 [&_p]:text-brand-ivory [&_summary:hover]:text-brand-ivory" />
     </div>
   );
 }

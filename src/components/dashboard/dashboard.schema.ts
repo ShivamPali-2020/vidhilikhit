@@ -2641,6 +2641,8 @@ export const dashboardSchema = z.object({
       bestMonth: text,
       busiestDay: text,
       open: text,
+      /** The ⓘ beside a Pulse number: "{what}" is its name. */
+      howOf: text,
       before: text,
       pace: z.object({
         title: text,
@@ -2719,6 +2721,8 @@ export const dashboardSchema = z.object({
         visitsNote: text,
         moneyNote: text,
         broughtNote: text,
+        /** Under a list that loaded more than one page, once it's all there: "{count}". */
+        end: text,
         total: text,
         more: text,
         loading: text,

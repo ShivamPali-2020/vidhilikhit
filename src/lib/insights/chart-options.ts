@@ -1,5 +1,5 @@
 import type { BarSeriesOption, HeatmapSeriesOption, LineSeriesOption, SankeySeriesOption } from "echarts/charts";
-import type { CalendarComponentOption, GridComponentOption, MarkLineComponentOption, TooltipComponentOption } from "echarts/components";
+import type { CalendarComponentOption, GridComponentOption, MarkLineComponentOption, TooltipComponentOption, VisualMapComponentOption } from "echarts/components";
 import type { ComposeOption } from "echarts/core";
 import { withAlpha, type ChartTheme } from "./chart-theme";
 
@@ -14,7 +14,7 @@ import { withAlpha, type ChartTheme } from "./chart-theme";
 
 /** Everything an Insights chart's option may hold (the chart types and parts loaded by `kit/echarts-setup.ts`). */
 export type ChartOption = ComposeOption<
-  BarSeriesOption | LineSeriesOption | SankeySeriesOption | HeatmapSeriesOption | GridComponentOption | TooltipComponentOption | MarkLineComponentOption | CalendarComponentOption
+  BarSeriesOption | LineSeriesOption | SankeySeriesOption | HeatmapSeriesOption | GridComponentOption | TooltipComponentOption | MarkLineComponentOption | CalendarComponentOption | VisualMapComponentOption
 >;
 
 /** Text for the tooltip's HTML: names come from links' tags and clients, so they're never trusted. */

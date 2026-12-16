@@ -8,6 +8,7 @@ import { fillTemplate } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
 import { useDashboard } from "../DashboardShell";
 import { Panel } from "../ui/controls";
+import { InfoTip } from "./kit/InfoTip";
 
 /**
  * Insights' charts, drawn by hand (SVG and Tailwind, no chart library, so the
@@ -26,17 +27,17 @@ const TONES = [
   { fill: "fill-rose-500", dot: "bg-rose-500" },
 ] as const;
 
-/** "ⓘ How this is counted", opening the rule underneath. */
-export function How({ text, className }: { text: string; className?: string }) {
+/** "ⓘ How this is counted": the rule in a floating bubble (`InfoTip`), so opening it moves nothing. */
+export function How({ text, className, onBand = false }: { text: string; className?: string; onBand?: boolean }) {
   const { content } = useDashboard();
+  const words = content.insights.howCounted;
   return (
-    <details className={cn("group text-xs text-muted", className)}>
-      <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded-full py-1 font-medium hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent [&::-webkit-details-marker]:hidden">
+    <div className={cn("text-xs", onBand ? "text-brand-lavender/80" : "text-muted", className)}>
+      <InfoTip text={text} label={words} className={cn("py-1 font-medium", onBand ? "hover:text-brand-ivory focus-visible:ring-brand-gold" : "hover:text-fg")}>
         <Info className="size-3.5" aria-hidden />
-        {content.insights.howCounted}
-      </summary>
-      <p className="mt-1.5 max-w-prose rounded-2xl bg-subtle px-3 py-2 leading-relaxed text-fg/85">{text}</p>
-    </details>
+        {words}
+      </InfoTip>
+    </div>
   );
 }
 
@@ -72,7 +73,7 @@ export function TrendChip({ now, before, upIsGood, money }: { now: number; befor
         {trend.tone === "fresh" ? null : <Icon className="size-3" aria-hidden />}
         {text}
       </span>
-      <span className="tabular-nums text-muted">{fillTemplate(w.before, { value: money ? money(before) : count(before) })}</span>
+      {trend.tone === "fresh" ? null : <span className="tabular-nums text-muted">{fillTemplate(w.before, { value: money ? money(before) : count(before) })}</span>}
     </span>
   );
 }

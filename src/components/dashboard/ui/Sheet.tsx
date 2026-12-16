@@ -9,7 +9,8 @@ import { cn } from "@/lib/utils/cn";
  * dialog: Esc and the backdrop close it), open while mounted. `head` sits
  * before the title (a mark, progress dots); `wide` for forms with tiles;
  * `side` docks it to the right edge on computers, full height, for a list
- * opened beside the page (Insights' numbers).
+ * opened beside the page (Insights' numbers), on the cards' surface with the
+ * Pulse band's faint gold glow so it reads as part of the page.
  */
 export function Sheet({
   title,
@@ -49,10 +50,10 @@ export function Sheet({
     >
       <div
         className={cn(
-          "max-h-[90dvh] overflow-y-auto overflow-x-hidden rounded-t-[1.75rem] border-t border-border bg-bg px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-30px_80px_-40px_rgb(var(--c-primary)/0.6)] motion-safe:animate-sheet-up sm:p-6",
+          "max-h-[90dvh] overflow-y-auto overflow-x-hidden rounded-t-[1.75rem] border-t border-border px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-30px_80px_-40px_rgb(var(--c-primary)/0.6)] motion-safe:animate-sheet-up sm:p-6",
           side
-            ? "sm:h-full sm:max-h-none sm:rounded-none sm:rounded-l-[1.75rem] sm:border-l sm:border-t-0 sm:motion-safe:animate-sheet-left"
-            : "sm:rounded-[1.75rem] sm:border sm:motion-safe:animate-rise",
+            ? "bg-surface bg-[radial-gradient(70%_30%_at_100%_0%,rgb(246_172_11/0.10),transparent_70%)] bg-no-repeat sm:h-full sm:max-h-none sm:rounded-none sm:rounded-l-[1.75rem] sm:border-l sm:border-t-0 sm:motion-safe:animate-sheet-left"
+            : "bg-bg sm:rounded-[1.75rem] sm:border sm:motion-safe:animate-rise",
         )}
       >
         <span aria-hidden className="mx-auto block h-1.5 w-10 rounded-full bg-border sm:hidden" />

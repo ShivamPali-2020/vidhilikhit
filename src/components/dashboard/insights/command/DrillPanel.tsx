@@ -1,11 +1,12 @@
 "use client";
 
-import { Mail, MessageCircle, RotateCw, UserRound } from "lucide-react";
+import { LoaderCircle, Mail, MessageCircle, RotateCw, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/common/Button";
 import { loadOriginRows, loadRows, loadVisitRows } from "@/lib/dashboard/insights-data";
 import { furthestStep, sourceName, STRONG_STEPS } from "@/lib/insights/client-visits";
+import { listFoot } from "@/lib/insights/paging";
 import type { InsightsRange } from "@/lib/insights/periods";
 import { rowsCsv, type CsvWords } from "@/lib/insights/rows-csv";
 import { whatsappLink } from "@/lib/insights/view";
@@ -16,6 +17,7 @@ import { useDashboard } from "../../DashboardShell";
 import { dotted, IST, StatusPill } from "../../parts";
 import { DrillSheet } from "../kit/DrillSheet";
 import { Shimmer } from "../kit/parts";
+import { useLoadOnView } from "../kit/useLoadOnView";
 
 /**
  * A list a number opens, for a stretch of days (India dates). Visits can be
@@ -107,7 +109,13 @@ function MoneyLine({ row, serviceNames }: { row: MoneyRowItem; serviceNames: Rec
         <span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", refund ? "bg-rose-600/10 text-rose-800 dark:text-rose-300" : "bg-subtle text-muted")}>{lists.kinds[row.kind]}</span>
         <span>{dotted(row.service ? (serviceNames[row.service] ?? row.service) : row.plan, when(row.at))}</span>
       </div>
-      <p className="text-xs text-muted">{dotted(row.gateway, row.method, row.offer)}</p>
+      <p className="text-xs text-muted">
+        {dotted(
+          row.gateway ? (w.revenue.gateways[row.gateway] ?? row.gateway) : null,
+          row.method ? (w.revenue.methods[row.method.toLowerCase()] ?? row.method) : null,
+          row.offer,
+        )}
+      </p>
     </Line>
   );
 }
@@ -240,7 +248,7 @@ export function DrillPanel({ drill, serviceNames, onClose }: { drill: Drill; ser
   };
 
   const showMore = async () => {
-    if (state.status !== "ready") return;
+    if (state.status !== "ready" || state.more === "busy" || state.page.rows.length >= state.page.total) return;
     const { page } = state;
     setState({ ...state, more: "busy" });
     try {
@@ -264,6 +272,9 @@ export function DrillPanel({ drill, serviceNames, onClose }: { drill: Drill; ser
   const download = async () => rowsCsv(list, (await pageOf(drill, FILE_ROWS)).rows, isOwner, words);
 
   const page = state.status === "ready" ? state.page : null;
+  const foot = state.status === "ready" ? listFoot(state.page.rows.length, state.page.total, state.more, PAGE) : "none";
+  // Infinite scrolling: the next page loads as the list's foot comes near.
+  const footRef = useLoadOnView(foot === "auto", page?.rows.length ?? 0, () => void showMore());
   const text = !page
     ? undefined
     : list === "money" && page.paise !== undefined
@@ -302,17 +313,36 @@ export function DrillPanel({ drill, serviceNames, onClose }: { drill: Drill; ser
               <LineFor key={"id" in row && row.id ? `${row.id}-${at}` : at} list={list} row={row} serviceNames={serviceNames} />
             ))}
           </ul>
-          {state.page.rows.length < state.page.total ? (
-            <div className="flex flex-col items-center gap-2">
-              <Button variant="secondary" className="h-9 px-4" disabled={state.more === "busy"} onClick={() => void showMore()}>
-                {state.more === "busy" ? lists.loading : lists.more}
-              </Button>
-              {state.more === "failed" ? (
+          {foot === "auto" || foot === "busy" || foot === "failed" ? (
+            <div ref={footRef} className="flex flex-col items-center gap-2 pb-2 text-center">
+              <p className="text-xs tabular-nums text-muted">
+                {fillTemplate(content.common.showing, { shown: state.page.rows.length.toLocaleString("en-IN"), total: state.page.total.toLocaleString("en-IN") })}
+              </p>
+              {foot === "busy" ? (
+                <p role="status" className="inline-flex h-9 items-center gap-2 text-sm text-muted">
+                  <LoaderCircle className="size-4 motion-safe:animate-spin" aria-hidden />
+                  {lists.loading}
+                </p>
+              ) : (
+                <Button variant="secondary" className="h-9 px-4" onClick={() => void showMore()}>
+                  {foot === "failed" ? (
+                    <>
+                      <RotateCw className="size-4" aria-hidden />
+                      {w.retry}
+                    </>
+                  ) : (
+                    lists.more
+                  )}
+                </Button>
+              )}
+              {foot === "failed" ? (
                 <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">
                   {lists.error}
                 </p>
               ) : null}
             </div>
+          ) : foot === "end" ? (
+            <p className="pb-2 text-center text-xs tabular-nums text-muted">{fillTemplate(lists.end, { count: state.page.total.toLocaleString("en-IN") })}</p>
           ) : null}
         </div>
       )}

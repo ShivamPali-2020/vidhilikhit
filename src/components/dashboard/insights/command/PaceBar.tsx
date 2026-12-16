@@ -155,7 +155,7 @@ export function PaceBar({ pace, money, onOpen, onGoal }: { pace: Pace; money: (p
           ) : null}
         </form>
       ) : null}
-      <How text={w.how} className="mt-3 text-brand-lavender/80 [&_p]:bg-white/10 [&_p]:text-brand-ivory [&_summary:hover]:text-brand-ivory" />
+      <How text={w.how} onBand className="mt-3" />
     </div>
   );
 }

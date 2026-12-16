@@ -78,6 +78,10 @@ export const yearOption = (theme: ChartTheme, year: ConsultationsInsights["year"
         return tooltipHtml(theme, words.title(day), rows);
       },
     },
+    // ECharts requires a heat series to have a visual map (development builds
+    // throw without one). The days are shaded by their own colour above, so
+    // this one is hidden and changes nothing.
+    visualMap: { type: "continuous", show: false, seriesIndex: 0, min: 0, max: Math.max(max, 1), inRange: { opacity: 1 } },
     calendar: {
       range: [range.from, range.to],
       orient: "horizontal",

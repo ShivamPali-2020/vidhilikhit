@@ -3258,6 +3258,7 @@
       "bestMonth": "Best month ever",
       "busiestDay": "Busiest day ever: {day}",
       "open": "Open the list behind {what}",
+      "howOf": "How {what} is counted",
       "before": "Before: {value}",
       "pace": {
         "title": "On pace for",
@@ -3362,6 +3363,7 @@
         "visitsNote": "{visitors} visitors made {visits} visits.",
         "moneyNote": "{count} lines, {money} in all.",
         "broughtNote": "{count} bookings, {money} brought in.",
+        "end": "That's all {count}.",
         "total": "{count} in all",
         "more": "Show more",
         "loading": "Loading the list…",

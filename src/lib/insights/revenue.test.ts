@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ConsultationRow, RevenueDay } from "@/types";
-import { chartTheme } from "./chart-theme";
+import { chartTheme, heatColor } from "./chart-theme";
 import { busiestSlot, consultationsTakeaway, consultationViews, yearOption } from "./consultations";
 import { bucketOfDay, bucketParts, dailyOption, netOf, raceStatus, revenueTakeaway, runningNet, waterfallSteps } from "./revenue";
 
@@ -120,5 +120,18 @@ describe("consultations", () => {
     const tooltip = (option.tooltip as { formatter: (raw: unknown) => string }).formatter({ value: ["2026-12-01", 300000] });
     expect(tooltip).toContain("2 bookings");
     expect(tooltip).toContain("₹3000");
+  });
+
+  it("draws in ECharts without complaint, each day keeping its own shade", async () => {
+    // ECharts throws "Heatmap must use with visualMap" outside production builds when the hidden visual map is missing.
+    const { init } = await import("@/components/dashboard/insights/kit/echarts-setup");
+    const theme = chartTheme("light");
+    const words = { title: (date: string) => date, bookings: (n: number) => `${n} bookings`, money: rupees, days: ["S", "M", "T", "W", "T", "F", "S"], months: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] };
+    const option = yearOption(theme, [{ day: "2026-12-01", bookings: 4, paise: 300000 }], { from: "2025-12-17", to: "2026-12-16" }, "bookings", words);
+    const chart = init(null, undefined, { renderer: "svg", ssr: true, width: 800, height: 160 });
+    expect(() => chart.setOption(option)).not.toThrow();
+    const svg = chart.renderToSVGString().toLowerCase();
+    chart.dispose();
+    expect(svg).toContain(heatColor(theme, 4, 4).toLowerCase());
   });
 });
