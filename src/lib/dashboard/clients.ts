@@ -52,10 +52,10 @@ export const clientsFrom = (bookings: readonly DashboardBooking[], now: number):
 };
 
 /**
- * A client with no bookings yet, from what the team saved (`clients`) or,
- * failing that, their earliest plan: no sessions, nothing paid (null for
- * team members, who see no money), "since" when they were added or given
- * the plan. Null when there's neither.
+ * A client with no bookings yet, from their profile (`record`) or, failing
+ * that, their earliest plan: no sessions, nothing paid (null for team
+ * members, who see no money), "since" when they were added (or made their
+ * account) or given the plan. Null when there's neither.
  */
 export const summaryWithoutBookings = (
   email: string,

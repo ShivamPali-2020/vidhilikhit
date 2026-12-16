@@ -118,6 +118,58 @@ export const createDb = (env: BackendEnv, fetcher: Fetch) => {
 
 export type Db = ReturnType<typeof createDb>;
 
+/** A refused Supabase Auth admin request; `code` is Auth's (e.g. `email_exists`). */
+export class AuthAdminError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = "AuthAdminError";
+  }
+}
+
+/** A sign-in account as Supabase Auth's admin API gives it (the parts the backend reads). */
+export type AuthAccount = { id: string; email: string; last_sign_in_at: string | null };
+
+/**
+ * Supabase Auth's admin API, with the secret key: the backend makes, moves and
+ * removes sign-in accounts for clients the team adds (docs/supabase/SKILL.md →
+ * Profiles and the team's clients). Nobody is emailed by any of these.
+ */
+export const createAuthAdmin = (env: BackendEnv, fetcher: Fetch) => {
+  const key = env.supabaseSecretKey;
+  const auth: Record<string, string> = key.startsWith("sb_secret_") ? { apikey: key } : { apikey: key, Authorization: `Bearer ${key}` };
+
+  const call = async <T>(path: string, method: string, body?: unknown): Promise<T> => {
+    const response = await fetcher(`${env.supabaseUrl}/auth/v1/admin/${path}`, {
+      method,
+      headers: { ...auth, "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const text = await response.text();
+    const parsed: unknown = text ? JSON.parse(text) : null;
+    if (!response.ok) {
+      const error = (parsed ?? {}) as { error_code?: string; code?: string | number; msg?: string; message?: string };
+      throw new AuthAdminError(response.status, error.error_code ?? String(error.code ?? ""), error.msg ?? error.message ?? text);
+    }
+    return parsed as T;
+  };
+
+  return {
+    /** A new account with its email already proven (no email sent, no password): its profile is made by the database (`handle_new_user`). */
+    createUser: (input: { email: string; name: string; locale: string }) =>
+      call<AuthAccount>("users", "POST", { email: input.email, email_confirm: true, user_metadata: { full_name: input.name, name: input.name, locale: input.locale } }),
+    getUser: (id: string) => call<AuthAccount>(`users/${encodeURIComponent(id)}`, "GET"),
+    /** Moves an account to another email, proven at once (no email sent). */
+    updateEmail: (id: string, email: string) => call<AuthAccount>(`users/${encodeURIComponent(id)}`, "PUT", { email, email_confirm: true }),
+    deleteUser: (id: string) => call<unknown>(`users/${encodeURIComponent(id)}`, "DELETE"),
+  };
+};
+
+export type AuthAdmin = ReturnType<typeof createAuthAdmin>;
+
 /** Who sent a request, from their access token (checked by Supabase Auth); null when it isn't valid. */
 export const visitorFrom = async (env: BackendEnv, fetcher: Fetch, token: string): Promise<{ id: string; email: string } | null> => {
   const response = await fetcher(`${env.supabaseUrl}/auth/v1/user`, {

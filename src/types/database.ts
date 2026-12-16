@@ -51,6 +51,10 @@ type ProfileRow = {
   gender: Gender | null;
   /** When the welcome email went out (`claim_welcome()`); null until then. */
   welcomed_at: string | null;
+  /** A client the team added (the backend made their account, or they had one): who, as the team knows them, and when; null otherwise. */
+  added_by: string | null;
+  added_by_name: string | null;
+  added_at: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -478,20 +482,6 @@ type SubscriptionLineRow = { subscription_id: string; line_id: string; services:
 
 import type { BadgeColor, BadgeKind } from "../lib/clients/badges";
 
-/** A client the team saved (`clients`): the team reads them; only the backend writes. */
-export type ClientRecordRow = {
-  email: string;
-  name: string;
-  phone: string;
-  locale: string;
-  gender: "male" | "female" | null;
-  birth_details: Json | null;
-  added_by: string | null;
-  added_by_name: string | null;
-  filled_profile_at: string | null;
-  created_at: string;
-  updated_at: string;
-};
 
 export type Database = {
   public: {
@@ -633,12 +623,6 @@ export type Database = {
         Row: SubscriptionPlanRow;
         Insert: Partial<SubscriptionPlanWritable> & Pick<SubscriptionPlanWritable, "name" | "price_paise" | "validity_count" | "validity_unit" | "lines">;
         Update: Partial<SubscriptionPlanWritable>;
-        Relationships: [];
-      };
-      clients: {
-        Row: ClientRecordRow;
-        Insert: never;
-        Update: never;
         Relationships: [];
       };
       client_subscriptions: {
@@ -886,6 +870,8 @@ export type Database = {
       link_visit: { Args: { p_visit: string }; Returns: boolean };
       /** Owners and the team: a client's latest visits made while signed in (`ClientVisit[]`). */
       client_visits: { Args: { p_email: string }; Returns: Json };
+      /** "used": signed in at least once; "ready": made by the team, never signed in; null: no account. */
+      client_account: { Args: { p_email: string }; Returns: "used" | "ready" | null };
       dashboard_subscriptions: {
         Args: { p_tab?: string; p_query?: string | null; p_limit?: number; p_offset?: number };
         Returns: (Pick<ClientSubscriptionRow, "id" | "email" | "contact_name" | "kind" | "starts_at" | "ends_at" | "status" | "source" | "paid_by" | "created_at"> & { plan_name: string; total: number })[];

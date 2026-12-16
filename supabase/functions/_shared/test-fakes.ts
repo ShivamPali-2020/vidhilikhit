@@ -297,6 +297,58 @@ export const createWorld = (now: () => number) => {
     return json([row], 201);
   };
 
+  /**
+   * Sign-in accounts the backend made or changed through Supabase Auth's admin
+   * API. A new one gets its profile as the database's `handle_new_user` makes
+   * it. A profile a test added directly counts as an account its client has
+   * signed in to.
+   */
+  const authAccounts: { id: string; email: string; last_sign_in_at: string | null }[] = [];
+  const authAdminCall = (method: string, rest: string, rawBody: string | undefined): Response => {
+    const body = rawBody ? (JSON.parse(rawBody) as Record<string, unknown>) : {};
+    const id = decodeURIComponent(rest.replace(/^\//, ""));
+    const emailTaken = (email: string) => tables.profiles!.some((row) => row.email === email);
+    const exists = () => json({ code: 422, error_code: "email_exists", msg: "A user with this email address has already been registered" }, 422);
+    if (method === "POST" && !id) {
+      const email = String(body.email).toLowerCase();
+      if (emailTaken(email)) return exists();
+      const meta = (body.user_metadata ?? {}) as Record<string, unknown>;
+      const account = { id: nextId(), email, last_sign_in_at: null };
+      authAccounts.push(account);
+      tables.profiles!.push({
+        id: account.id,
+        email,
+        full_name: String(meta.full_name ?? meta.name ?? ""),
+        phone: "",
+        locale: ["en", "hi", "mr"].includes(String(meta.locale)) ? meta.locale : "en",
+        gender: null,
+        birth_details: null,
+        added_by: null,
+        added_by_name: null,
+        added_at: null,
+        created_at: new Date(now()).toISOString(),
+      });
+      return json(account);
+    }
+    const profile = tables.profiles!.find((row) => row.id === id);
+    const account = authAccounts.find((row) => row.id === id) ?? (profile ? { id, email: String(profile.email), last_sign_in_at: "2026-01-01T00:00:00.000Z" } : undefined);
+    if (!account) return json({ code: 404, error_code: "user_not_found", msg: "User not found" }, 404);
+    if (method === "GET") return json(account);
+    if (method === "PUT") {
+      const email = String(body.email).toLowerCase();
+      if (email !== account.email && emailTaken(email)) return exists();
+      account.email = email;
+      if (profile) profile.email = email;
+      return json(account);
+    }
+    if (method === "DELETE") {
+      authAccounts.splice(authAccounts.indexOf(account), 1);
+      tables.profiles = tables.profiles!.filter((row) => row.id !== id);
+      return json({});
+    }
+    throw new Error(`unexpected auth admin ${method} ${rest}`);
+  };
+
   /** Storage's object routes: download, list a folder, delete (the secret key only, as the backend calls them). */
   const storageCall = (method: string, rest: string, rawBody: string | undefined) => {
     if (method === "GET") {
@@ -628,6 +680,7 @@ export const createWorld = (now: () => number) => {
 
     if (url.origin === SUPABASE) {
       const token = headers.get("Authorization")?.replace(/^Bearer /, "") ?? "";
+      if (url.pathname.startsWith("/auth/v1/admin/users")) return authAdminCall(method, url.pathname.slice("/auth/v1/admin/users".length), rawBody);
       if (url.pathname === "/auth/v1/user") {
         const user = users[token];
         return user ? json({ id: user.id, email: user.email }) : json({}, 401);
@@ -824,5 +877,5 @@ export const createWorld = (now: () => number) => {
     throw new Error(`unexpected fetch ${method} ${url}`);
   };
 
-  return { tables, emails, razorpay, cashfree, phonepe, phonepeOrders, google, deployHooks, pushes, users, settings, storage, fetcher: fetcher as typeof fetch };
+  return { tables, emails, razorpay, cashfree, phonepe, phonepeOrders, google, deployHooks, pushes, users, settings, storage, authAccounts, fetcher: fetcher as typeof fetch };
 };

@@ -23,7 +23,8 @@ supabase/functions/
   _shared/jobs.ts   POST /webhooks/<gateway> (/webhooks/cashfree, /webhooks/razorpay, /webhooks/phonepe) and POST /cron/sweep
   _shared/health.ts  GET /health/deep for UptimeRobot: the database answers and the sweep's heartbeat is fresh
   _shared/booking-service.ts  what a booking goes through (shared by the routes above)
-  _shared/supabase.ts  REST access with the secret key; who a token belongs to; is_admin(), my_role() (roleOf)
+  _shared/supabase.ts  REST access with the secret key; Supabase Auth's admin API (createAuthAdmin: make, move, remove sign-in accounts); who a token belongs to; is_admin(), my_role() (roleOf)
+  _shared/client-accounts.ts  clients live in their profile: an account made for a client the team adds or books for (no email sent), an owner's corrections, the retired clients table moved over by the sweep (docs/supabase/SKILL.md → Profiles and the team's clients)
   _shared/payments/  the payment gateway as a plug-in: provider.ts (the contract), razorpay.ts (orders with manual capture, capture, refunds, Checkout's signature, the webhook), phonepe.ts (orders charged at once in PhonePe's iframe, its OAuth token kept while warm, refunds, its webhook checked with SHA-256 of user name:password), cashfree.ts (orders charged at once, refunds, its webhook), index.ts (which gateway: PAYMENT_PROVIDER, Cashfree by default) - docs/booking-payments/SKILL.md → Payment providers
   _shared/push/     the app's notifications: push.ts (who gets what), webpush.ts (encryption + VAPID, Web Crypto only), push-copy.ts (words), routes.ts (/push/subscribe, /push/unsubscribe) - docs/app/SKILL.md
   _shared/marketing/ email marketing: marketing.ts (subscribing from a booking, who a campaign goes to: everyone subscribed or the Loyal clients who said yes, or chosen clients or a tag's, asked or not but never anyone who unsubscribed, worked out when it sends; scheduling, batches within the daily limit, unsubscribe), marketing-email.ts (the email, from the notes editor's text), marketing-copy.ts (words around it, en/hi/mr), routes.ts (/marketing/unsubscribe, /marketing/resubscribe) - docs/dashboard/SKILL.md → Campaigns
@@ -32,7 +33,7 @@ supabase/functions/
   _shared/http.ts   Fetch type, error body, bearer token, UUID check
   _shared/emails/   emails as code: brand.ts (theme colours, escaping), welcome-*.ts, booking-copy.ts + booking-emails.ts (en/hi/mr); links to the website in emails to clients carry utm_source=email and which email it is (docs/dashboard/insights-tracking.md)
   _shared/env.ts    readEnv(source, runtime): typed settings from raw env vars
-  _shared/*.test.ts Vitest tests - run the app in Node; test-fakes.ts stands in for Supabase, Razorpay, Cashfree, PhonePe, Google, Resend and the deploy hook
+  _shared/*.test.ts Vitest tests - run the app in Node; test-fakes.ts stands in for Supabase (with Auth's admin API), Razorpay, Cashfree, PhonePe, Google, Resend and the deploy hook
 supabase/config.toml  [functions.api] verify_jwt = false (routes check auth themselves)
 ```
 

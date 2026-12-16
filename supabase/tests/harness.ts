@@ -27,7 +27,9 @@ const SUPABASE_STUB = `
     email text,
     email_confirmed_at timestamptz,
     last_sign_in_at timestamptz,
-    raw_user_meta_data jsonb default '{}'::jsonb
+    raw_user_meta_data jsonb default '{}'::jsonb,
+    -- Supabase allows a phone number on one account only.
+    phone text unique
   );
   create function auth.uid() returns uuid language sql stable as $$
     select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid

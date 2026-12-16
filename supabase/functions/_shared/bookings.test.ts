@@ -64,6 +64,8 @@ const HOUR = 3_600_000;
 const TUESDAY_10 = "2026-11-03T04:30:00.000Z";
 
 let world: ReturnType<typeof createWorld>;
+/** Clients the team added: their profiles, noted as added (accounts the team made, or the client's own). */
+const addedProfiles = () => world.tables.profiles!.filter((row) => row.added_at);
 let app: ReturnType<typeof createApp>;
 
 beforeEach(() => {
@@ -1104,27 +1106,59 @@ describe("an owner updates a client's details", () => {
     expect(bookingRow(world.tables.bookings![0]!.id as string).contact_name).toBe("Asha Patil");
   });
 
-  it("edits a client added by hand who hasn't booked, and moves their record, plans and notes to a corrected email", async () => {
-    world.tables.clients!.push({ email: "asha@example.com", name: "Asha", phone: "", locale: "en" });
+  /** An account the team made for a client added by hand, nobody signed in to it yet. */
+  const madeByTeam = (email: string, id = "acct-asha") => {
+    world.authAccounts.push({ id, email, last_sign_in_at: null });
+    world.tables.profiles!.push({ id, email, full_name: "Asha", phone: "", locale: "en", added_by: "user-owner", added_at: "2026-10-01T00:00:00.000Z", created_at: "2026-10-01T00:00:00.000Z" });
+  };
+
+  it("corrects the client's profile too: their one record, which they see on their account page", async () => {
+    const id = await bookAndPay();
+    world.tables.profiles!.push({ id: "user-asha", email: "asha@example.com", full_name: "Asha", phone: "", locale: "en" });
+    await update({});
+    expect(world.tables.profiles!.find((row) => row.id === "user-asha")).toMatchObject({ full_name: "Asha P. Patil", phone: "+919811111111", locale: "mr" });
+    expect(bookingRow(id)).toMatchObject({ contact_name: "Asha P. Patil" });
+  });
+
+  it("edits a client added by hand who hasn't booked, and moves their unused account, plans and notes to a corrected email", async () => {
+    madeByTeam("asha@example.com");
     world.tables.client_subscriptions!.push({ id: "s1", email: "asha@example.com", contact_name: "Asha", status: "active" });
     world.tables.team_notes!.push({ id: "n1", client_email: "asha@example.com", body: "Met at the temple" });
     const response = await update({ newEmail: "asha.patil@example.com" });
     expect(await response.json()).toEqual({ ok: true, email: "asha.patil@example.com", bookings: 0 });
-    expect(world.tables.clients).toEqual([expect.objectContaining({ email: "asha.patil@example.com", name: "Asha P. Patil", phone: "+919811111111", locale: "mr" })]);
+    // The same account, now signing in with the corrected email.
+    expect(world.authAccounts).toEqual([expect.objectContaining({ id: "acct-asha", email: "asha.patil@example.com" })]);
+    expect(world.tables.profiles).toEqual([
+      expect.objectContaining({ id: "acct-asha", email: "asha.patil@example.com", full_name: "Asha P. Patil", phone: "+919811111111", locale: "mr" }),
+    ]);
     expect(world.tables.client_subscriptions![0]).toMatchObject({ email: "asha.patil@example.com" });
     expect(world.tables.team_notes![0]).toMatchObject({ client_email: "asha.patil@example.com" });
   });
 
-  it("a corrected email that's already a saved client keeps that record", async () => {
-    world.tables.clients!.push({ email: "asha@example.com", name: "Asha", phone: "", locale: "en" }, { email: "asha.patil@example.com", name: "Asha Patil", phone: "", locale: "hi" });
+  it("a corrected email with its own account keeps that one, and the unused one goes", async () => {
+    madeByTeam("asha@example.com");
+    world.tables.profiles!.push({ id: "user-asha2", email: "asha.patil@example.com", full_name: "Asha Patil", phone: "", locale: "hi" });
     await update({ newEmail: "asha.patil@example.com" });
-    expect(world.tables.clients).toEqual([expect.objectContaining({ email: "asha.patil@example.com", name: "Asha Patil", locale: "hi" })]);
+    expect(world.authAccounts).toEqual([]);
+    expect(world.tables.profiles).toEqual([expect.objectContaining({ id: "user-asha2", email: "asha.patil@example.com", full_name: "Asha P. Patil", locale: "mr" })]);
   });
 
-  it("a client who only has a plan gets a record with the corrected details", async () => {
+  it("never changes the email a client signs in with: their bookings move, their account stays", async () => {
+    const id = await bookAndPay();
+    world.tables.profiles!.push({ id: "user-asha", email: "asha@example.com", full_name: "Asha", phone: "", locale: "en" });
+    bookingRow(id).user_id = "user-asha";
+    await update({ newEmail: "asha.new@example.com" });
+    expect(world.tables.profiles).toEqual([expect.objectContaining({ id: "user-asha", email: "asha@example.com", full_name: "Asha" })]);
+    expect(bookingRow(id)).toMatchObject({ contact_email: "asha.new@example.com", user_id: null });
+  });
+
+  it("a client who only has a plan gets an account with the corrected details", async () => {
     world.tables.client_subscriptions!.push({ id: "s1", email: "asha@example.com", contact_name: "Asha", status: "active" });
     expect((await update({})).status).toBe(200);
-    expect(world.tables.clients).toEqual([expect.objectContaining({ email: "asha@example.com", name: "Asha P. Patil", phone: "+919811111111", locale: "mr", added_by: "user-owner" })]);
+    expect(addedProfiles()).toEqual([
+      expect.objectContaining({ email: "asha@example.com", full_name: "Asha P. Patil", phone: "+919811111111", locale: "mr", added_by: "user-owner" }),
+    ]);
+    expect(world.authAccounts).toEqual([expect.objectContaining({ email: "asha@example.com", last_sign_in_at: null })]);
   });
 });
 
@@ -1148,9 +1182,13 @@ describe("adding a client", () => {
     const response = await add({}, "team-token");
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ ok: true, email: "meera@example.com" });
-    expect(world.tables.clients).toEqual([
-      expect.objectContaining({ email: "meera@example.com", name: "Meera Joshi", phone: "+919800000001", locale: "mr", gender: "female", birth_details: birth, added_by: "user-team", added_by_name: "Priya" }),
+    // Their account, made now: nobody emailed, nobody signed in yet; noted added as it was made.
+    expect(world.authAccounts).toEqual([expect.objectContaining({ email: "meera@example.com", last_sign_in_at: null })]);
+    const profile = addedProfiles()[0]!;
+    expect(addedProfiles()).toEqual([
+      expect.objectContaining({ email: "meera@example.com", full_name: "Meera Joshi", phone: "+919800000001", locale: "mr", gender: "female", birth_details: birth, added_by: "user-team", added_by_name: "Priya" }),
     ]);
+    expect(profile.added_at).toBe(profile.created_at);
     expect(world.tables.team_notes).toEqual([expect.objectContaining({ client_email: "meera@example.com", body: "Referred by Asha", updated_by: "user-team" })]);
     // Not asked to email them: nothing sent.
     expect(world.emails).toHaveLength(0);
@@ -1168,13 +1206,13 @@ describe("adding a client", () => {
   it("an email that's already a client (saved, booked or with a plan) isn't added again", async () => {
     await add();
     expect(await errorCode(await add({ name: "Someone else" }))).toBe("already_client");
-    expect(world.tables.clients).toHaveLength(1);
+    expect(addedProfiles()).toHaveLength(1);
 
     await bookAndPay();
     expect(await errorCode(await add({ email: "asha@example.com" }))).toBe("already_client");
     world.tables.client_subscriptions!.push({ id: "s1", email: "neha@example.com", contact_name: "Neha", status: "active" });
     expect(await errorCode(await add({ email: "neha@example.com" }))).toBe("already_client");
-    expect(world.tables.clients).toHaveLength(1);
+    expect(addedProfiles()).toHaveLength(1);
   });
 
   it("someone whose only booking is an unpaid attempt on the website can still be added", async () => {
@@ -1189,7 +1227,16 @@ describe("adding a client", () => {
     expect(await errorCode(await add({ name: " " }))).toBe("bad_request");
     expect(await errorCode(await add({ email: "meera" }))).toBe("bad_request");
     expect(await errorCode(await add({ phone: "98000" }))).toBe("bad_request");
-    expect(world.tables.clients).toHaveLength(0);
+    expect(world.authAccounts).toHaveLength(0);
+  });
+
+  it("someone with their own account keeps it: only its empty fields are filled, and it's noted they were added", async () => {
+    world.tables.profiles!.push({ id: "user-meera", email: "meera@example.com", full_name: "Meera J", phone: "", locale: "en", gender: null, birth_details: null, added_at: null, created_at: "2026-10-01T00:00:00.000Z" });
+    expect((await add()).status).toBe(200);
+    expect(world.authAccounts).toHaveLength(0);
+    expect(world.tables.profiles).toEqual([
+      expect.objectContaining({ id: "user-meera", full_name: "Meera J", phone: "+919800000001", locale: "en", gender: "female", birth_details: birth, added_by: "user-owner" }),
+    ]);
   });
 });
 
@@ -1428,6 +1475,40 @@ describe("the sweep", () => {
     expect(bookingRow(waiting).status).toBe("declined");
     expect(world.emails.at(-1)).toMatchObject({ to: "asha@example.com", key: `declined-${waiting}` });
   });
+
+  it("gives clients saved before profiles held them their accounts, keeping who added them and when", async () => {
+    const saved = (email: string, fields: object = {}) => ({
+      email,
+      name: "Meera Joshi",
+      phone: "+919800000001",
+      locale: "mr",
+      gender: "female",
+      birth_details: birth,
+      added_by: null,
+      added_by_name: "Priya",
+      created_at: "2026-10-05T10:00:00.000Z",
+      ...fields,
+    });
+    world.tables.clients!.push(saved("meera@example.com"), saved("ravi@example.com", { name: "Ravi", phone: "", gender: null, birth_details: null, added_by: "user-owner", added_by_name: null }));
+    const body = (await (await post("/cron/sweep", {}, undefined, { "x-cron-secret": "cron-secret" })).json()) as SweepResponse;
+    expect(body.clientsMoved).toBe(2);
+    expect(world.tables.clients).toEqual([]);
+    expect(world.authAccounts.map((account) => account.email)).toEqual(["meera@example.com", "ravi@example.com"]);
+    expect(world.tables.profiles!.find((row) => row.email === "meera@example.com")).toMatchObject({
+      full_name: "Meera Joshi",
+      phone: "+919800000001",
+      locale: "mr",
+      gender: "female",
+      birth_details: birth,
+      added_by: null,
+      added_by_name: "Priya",
+      added_at: "2026-10-05T10:00:00.000Z",
+    });
+    expect(world.tables.profiles!.find((row) => row.email === "ravi@example.com")).toMatchObject({ added_by: "user-owner", added_by_name: null });
+    // Nobody emailed; the next sweep has nothing to move.
+    expect(world.emails).toHaveLength(0);
+    expect(((await (await post("/cron/sweep", {}, undefined, { "x-cron-secret": "cron-secret" })).json()) as SweepResponse).clientsMoved).toBe(0);
+  });
 });
 
 describe("without a payment gateway's keys (booking on WhatsApp)", () => {
@@ -1600,13 +1681,22 @@ describe("bookings the owner makes", () => {
     return post("/bookings/verify", { bookingId: id, result: { razorpay_order_id: orderId, razorpay_payment_id: paymentId, razorpay_signature: signature } });
   };
 
-  it("saves a new client typed in, with their birth details, and leaves one already saved as it is", async () => {
+  it("gives a new client typed in an account with their birth details, and leaves one already there as it is", async () => {
     expect((await make({ details: { birth }, payment: linkTo(3) })).status).toBe(200);
-    expect(world.tables.clients).toEqual([
-      expect.objectContaining({ email: "asha@example.com", name: "Asha Patil", phone: "+919876543210", locale: "en", birth_details: birth, added_by: "user-owner" }),
+    expect(addedProfiles()).toEqual([
+      expect.objectContaining({ email: "asha@example.com", full_name: "Asha Patil", phone: "+919876543210", locale: "en", birth_details: birth, added_by: "user-owner" }),
     ]);
+    expect(world.authAccounts).toHaveLength(1);
     await make({ startsAt: "2026-11-03T08:30:00.000Z", contact: { name: "Asha P.", email: "asha@example.com", phone: "+919876543210" } });
-    expect(world.tables.clients).toEqual([expect.objectContaining({ name: "Asha Patil" })]);
+    expect(world.tables.profiles).toEqual([expect.objectContaining({ full_name: "Asha Patil" })]);
+    expect(world.authAccounts).toHaveLength(1);
+  });
+
+  it("a client with their own account isn't noted as added when the team books for them", async () => {
+    world.tables.profiles!.push({ id: "user-asha", email: "asha@example.com", full_name: "Asha Patil", phone: "", locale: "en", added_at: null, created_at: "2026-10-01T00:00:00.000Z" });
+    expect((await make({ payment: linkTo(3) })).status).toBe(200);
+    expect(world.authAccounts).toHaveLength(0);
+    expect(world.tables.profiles).toEqual([expect.objectContaining({ id: "user-asha", phone: "+919876543210", added_at: null })]);
   });
 
   it("paid to Siddhesh: confirmed at once, in the calendar with Meet, the client emailed, in their account", async () => {
@@ -2342,9 +2432,9 @@ describe("plans and credits", () => {
     expect(email.html).toContain("1 May 2027");
   });
 
-  it("giving a plan to a new email saves them as a client", async () => {
+  it("giving a plan to a new email gives them an account, noted as added", async () => {
     await subscribed({ notify: false });
-    expect(world.tables.clients).toEqual([expect.objectContaining({ email: "asha@example.com", name: "Asha Patil", added_by: "user-owner" })]);
+    expect(addedProfiles()).toEqual([expect.objectContaining({ email: "asha@example.com", full_name: "Asha Patil", added_by: "user-owner" })]);
   });
 
   it("won't give the same plan twice while it's running, but a renewal starting later is fine", async () => {
@@ -2612,7 +2702,7 @@ describe("plans and credits", () => {
         validity: { count: 91, unit: "days" },
       });
       expect(world.tables.subscription_events!.find((event) => event.subscription_id === id)).toMatchObject({ kind: "granted", note: "For your family" });
-      expect(world.tables.clients).toEqual([expect.objectContaining({ email: "asha@example.com", name: "Asha Patil" })]);
+      expect(addedProfiles()).toEqual([expect.objectContaining({ email: "asha@example.com", full_name: "Asha Patil" })]);
       const email = world.emails.at(-1)!;
       expect(email).toMatchObject({ to: "asha@example.com", subject: "Siddhesh has added sessions for you", key: `credits-${id}` });
       expect(email.html).toContain("2 × Career Consultation");
@@ -2738,7 +2828,7 @@ describe("plans and credits", () => {
         ends_at: "2027-01-31T18:30:00.000Z",
         pay_by: new Date(clock + 48 * HOUR).toISOString(),
       });
-      expect(world.tables.clients).toEqual([expect.objectContaining({ email: "asha@example.com", name: "Asha Patil" })]);
+      expect(addedProfiles()).toEqual([expect.objectContaining({ email: "asha@example.com", full_name: "Asha Patil" })]);
       const email = world.emails.at(-1)!;
       expect(email).toMatchObject({ to: "asha@example.com", subject: "Sessions with Siddhesh, yours once you pay", key: `credits-link-${link.id}` });
       expect(email.html).toContain(link.url);

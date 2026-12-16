@@ -928,7 +928,10 @@ export const dashboardSchema = z.object({
       /** "{name}", "{date}": who added them by hand, and when. */
       addedBy: text,
       stats: z.object({ sessions: text, bookings: text, paid: text }),
+      /** They signed in to their account at least once. */
       account: text,
+      /** The team made their account (adding them, a booking or a plan); nobody signed in to it yet. */
+      accountReady: text,
       guest: text,
       /** Neither an account nor a booking yet. */
       noAccount: text,

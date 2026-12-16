@@ -712,6 +712,8 @@ export type SweepResponse = {
   planNotices: number;
   /** "Having trouble paying?" follow-ups sent (Insights → Payment problems). */
   paymentFollowups: number;
+  /** Clients saved before profiles held them, given their account (until the retired `clients` table is dropped). */
+  clientsMoved: number;
 };
 
 /** Body of `POST /api/admin/campaigns/:id/send` (owners): when to send it; now when left out. */
