@@ -127,6 +127,7 @@ describe("insights tracking", () => {
       await t.db.query("insert into public.site_days (day, visitors) values ((public.ist_today() - interval '6 years')::date, 9), (public.ist_today() - 3, 4)");
 
       await t.db.query("select public.tidy_insights()");
+      // The India date of the visits (5 minutes ago): yesterday just after midnight, not today.
       const { rows } = await t.db.query<{
         visitors: number;
         new_visitors: number;
@@ -138,7 +139,7 @@ describe("insights tracking", () => {
         pages: Record<string, number>;
         cities: Record<string, number>;
         closed: boolean;
-      }>("select * from public.site_days where day = public.ist_today()");
+      }>("select * from public.site_days where day = ((now() - interval '5 minutes') at time zone 'Asia/Kolkata')::date");
       expect(rows[0]).toMatchObject({ visitors: 2, new_visitors: 1, visits: 3, views: 5, closed: false });
       expect(rows[0]?.steps).toMatchObject({ consultation: 1, book: 1, time: 1, tool: 1, paid: 0, looked: 1 });
       expect(rows[0]?.sources).toEqual({ instagram: 1, direct: 1, google: 1 });

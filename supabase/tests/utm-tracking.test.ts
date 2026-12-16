@@ -61,7 +61,10 @@ describe("utm tracking", () => {
     await visit(crypto.randomUUID(), { source: "email", campaign: "navratri", medium: "email" });
     await visit(crypto.randomUUID());
     await t.db.query("select public.tidy_insights()");
-    const { rows } = await t.db.query<{ campaigns: Record<string, number>; mediums: Record<string, number> }>("select campaigns, mediums from public.site_days where day = public.ist_today()");
+    // The India date of the visits (5 minutes ago): yesterday just after midnight, not today.
+    const { rows } = await t.db.query<{ campaigns: Record<string, number>; mediums: Record<string, number> }>(
+      "select campaigns, mediums from public.site_days where day = ((now() - interval '5 minutes') at time zone 'Asia/Kolkata')::date",
+    );
     expect(rows[0]?.campaigns).toEqual({ "diwali-2026": 2, navratri: 1 });
     expect(rows[0]?.mediums).toEqual({ social: 2, email: 1, none: 1 });
   });
