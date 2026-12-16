@@ -1,6 +1,6 @@
 # Signed-in visits and Live now (plan)
 
-Status: **planned, nothing built** (2026-12-16). Once each part is built, its logic moves into [insights-tracking.md](insights-tracking.md); when both are, this page is removed.
+Status: **part A built** (2026-12-16, not deployed); **part B planned**. Once each part is built, its logic moves into [insights-tracking.md](insights-tracking.md); when both are, this page is removed.
 
 Order of work:
 1. The production release: Step 1 + Step 1.1 + Marketing.
@@ -12,35 +12,9 @@ Two parts:
 - **A. Signed-in visits** (agreed, Step 1.2): when a client is signed in, their visits are linked to their account, so the dashboard can say who looked at what.
 - **B. Live now** (agreed, after Step 2): Siddhesh sees who is on the website right now, what page they're on and how they got there.
 
-## A. Signed-in visits (agreed, Step 1.2)
+## A. Signed-in visits (built, Step 1.2)
 
-### What it gives
-
-Today a visit is anonymous until the person books; the booking then carries their journey ([insights-tracking.md](insights-tracking.md) → Bookings and their journey). What's missing is the signed-in client who looks around and doesn't book.
-
-- **A client's page** in the dashboard gets **Recent visits**: "Looked at Career consultation twice this week, opened the booking page, didn't book."
-- **Live now** (part B, after Step 2) shows the client's name instead of "A visitor from Pune".
-- **Step 2** gets an **Interested but didn't book** list: known clients to follow up on WhatsApp.
-- One person counts once, even on a phone and a laptop.
-
-### Rules
-
-1. **The visit stores the account's ID, never the email.** The dashboard looks the name and email up from the client's profile. The email stays in one place, so a changed email or a deleted account leaves no old copy in the analytics (India's DPDP Act: keep the least, erase cleanly).
-2. **Only visits while signed in.** A visit counts as theirs if they were signed in during it (one sitting, at most 30 minutes idle). The browser's visitor ID isn't tied to them: family members often share a phone, and their browsing mustn't show under this client's name. Earlier anonymous visits stay anonymous, and so do visits after signing out.
-3. **The server decides who it is**, from the signed-in session. An account ID sent by the browser is never trusted, so nobody can put visits under a client's name.
-4. **Kept like every visit:** the visit's detail for 90 days. The daily summary (`site_days`, 5 years) never holds who.
-5. **A deleted account** removes the link from its visits (they become anonymous).
-6. **Staff are still never tracked.**
-7. **Who sees it:** owners and the team (the team already sees clients; there's no money in it).
-
-### Privacy policy
-
-One line in en, hi and mr: "When you're signed in, your visits are linked to your account, so we can help you better. They're kept for 90 days."
-
-### Limits
-
-- Few visitors sign in: booking works without an account, and production books over WhatsApp. It mostly covers existing clients checking their bookings, plans or saved kundlis, which is the group where knowing who it is helps most.
-- It's the first analytics that names someone before they book, so it stays at the account ID and 90 days.
+Built 2026-12-16, not deployed. How it works is in [insights-tracking.md](insights-tracking.md) → Signed-in visits; the client page's panel in [SKILL.md](SKILL.md) → pages (`/dashboard/client/`). Still for Step 2: the **Interested but didn't book** list, and counting one person once across their devices.
 
 ## B. Live now (agreed, after Step 2)
 
@@ -90,13 +64,6 @@ Nothing new is stored beyond `seen_at`: it's the same anonymous visit (named onl
 3. ~~Where Live now shows~~ → **inside Insights and as a card on the dashboard's Home**; no page of its own (agreed).
 
 ## Testing
-
-**Part A (signed-in visits):**
-- **Database tests (PGlite):**
-  - the account is taken from the session, not the beacon
-  - a deleted account unlinks its visits
-  - the team can read a client's recent visits
-- **On test:** sign in as a client (not staff) in a private window and browse. The client's page lists the visit.
 
 **Part B (Live now):**
 - **Unit tests:**

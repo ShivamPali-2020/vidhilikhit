@@ -15,6 +15,7 @@ import { amountLabel, ContactLinks, dotted, IST, StatusPill } from "../parts";
 import { BackLink, Panel } from "../ui/controls";
 import { ClientMarketing } from "./ClientMarketing";
 import { ClientTypes } from "./ClientTypes";
+import { ClientVisits } from "./ClientVisits";
 import { ClientPlans } from "../plans/ClientPlans";
 import { EditClient } from "./EditClient";
 
@@ -29,8 +30,9 @@ const birthLine = (birth: BirthDetails) => [birth.name, formatLongDate(birth.dat
 
 /**
  * One client (`/dashboard/client/?email=…`): how to reach them, their totals
- * (owners), birth details, every booking (each opens), the team's private
- * notes, and the reviews they sent. Someone the team added (or gave a plan)
+ * (owners), birth details, every booking (each opens), their website visits
+ * made while signed in (`ClientVisits`), the team's private notes, and the
+ * reviews they sent. Someone the team added (or gave a plan)
  * who hasn't booked shows from what was saved, with who added them. Owners edit their contact details
  * (`EditClient`), saved on every booking of theirs, their type (Loyal and
  * tags, `ClientTypes`; the team sees it) and their marketing emails
@@ -198,6 +200,7 @@ export function ClientDetail({ serviceNames }: { serviceNames: Record<string, st
               ))}
             </ul>
           </Panel>
+          <ClientVisits key={`visits-${summary.email}`} email={summary.email} serviceNames={serviceNames} />
           {birth ? (
             <Panel title={c.birth}>
               <p className="text-sm text-fg">{birthLine(birth)}</p>

@@ -163,6 +163,18 @@ From Cloudflare, worked out from the network at that moment; the IP address is n
 - **A day after** the booking (so paying in the next hours is included), the sweep copies its journey into `journeys` (`journey_of()`): visits before the booking, the first visit's date and the days from it to the booking, where the first visit came from (source, medium, campaign, content, link, landing), the visit it was made in (with the same and its events), every step reached, every source seen before booking, and `links`: every saved link they came through before booking, the latest last (the Marketing page gives the booking to the last one).
 - The journey is **kept with the booking** after the visits themselves are deleted. Only bookings from the last 89 days are copied (their visits must still exist).
 
+## Signed-in visits
+
+A visit made while a **client is signed in** is linked to their account, so their page in the dashboard shows what they looked at (**Website visits**). Migration `20261223090000_signed_in_visits.sql`.
+
+- **What's stored:** one row in `visit_people` per linked visit: the visit's ID and the account's ID, **never the email**. The dashboard looks the name and email up from the profile, so a changed email or a deleted account leaves no copy in the analytics.
+- **How it's linked:** after a page view (or signing in on the page), the tracker calls `link_visit(visit)` through supabase-js, once a visit (`linkAccount()` in `tracker.ts`). supabase-js loads **only for signed-in visitors** (the session in `localStorage`, `sessionAccount()` in `src/lib/account/me.ts`); nobody else downloads it. The database takes the account from the session (`auth.uid()`), never from what the browser says, so nobody can put visits under someone else.
+- **Rules in the database:** staff are never linked (nor tracked); the first account to link a visit keeps it; an account links at most 30 visits a day; the link can arrive before the visit's first beacon (its own table, joined when read).
+- **One person per visit:** signing out, or in as someone else, starts a **new visit** at once (`u` on the stored visit). A family sharing a phone never has one person's browsing under another's name. Visits before signing in stay anonymous, except the one they sign in during (the same sitting).
+- **Shown:** a client's page → **Website visits** (`ClientVisits`, `client_visits(email)`: owners and the team, the 20 newest): when and how long, where it came from (the saved link's name, else the source), the pages in order, how far it got (`furthestStep()` in `src/lib/insights/client-visits.ts`), and the booking it led to.
+- **Kept** 90 days (`tidy_insights()`), like the visits; a deleted account takes its links with it and its visits stay, anonymous. The privacy policy says so (en/hi/mr).
+- Few visitors sign in (booking works without an account, and production books over WhatsApp), so it mostly covers existing clients.
+
 ## The daily summary (`site_days`)
 
 The sweep (every 5 minutes, `tidy_insights()`) adds each day up from its visits (`roll_site_day()`): today every time, an earlier day again only when its visits changed since. A day is **closed** once the day after it is over too, and isn't changed again.
@@ -190,10 +202,11 @@ Adding days up over a period counts a person who came on three days three times 
 | Each visit (`site_visits`) | 90 days |
 | Daily summaries (`site_days`) | 5 years |
 | A booking's journey (`journeys`) | With the booking |
+| A visit's link to a signed-in account (`visit_people`) | 90 days, or until the account is deleted |
 
 ## Checking it yourself
 
-In the Supabase SQL Editor (test project first).
+In the Supabase SQL Editor (test project first). **Ready-made report:** [insights-queries.sql](insights-queries.sql), commented queries to paste and run one at a time: bookings and clients (works on production today), visitors today and now, day by day, sources, campaigns, saved links, pages, consultations, the journey's steps, devices and cities, times, a Website code's visits, bookings' first source, money, payment problems, signed-in clients. `supabase/tests/insights-queries.test.ts` runs every one on the migrated database.
 
 The latest visits, steps by name, in India time:
 ```sql
@@ -250,9 +263,14 @@ To test by hand: a **private window**, not signed in, Do Not Track off. Develope
 | `src/lib/i18n/redirect-script.ts` | The home address's jump, keeping the link's words and the site that sent them |
 | `src/lib/marketing/links.ts` | Adding tags to a link (`taggedLink()`), an email campaign's tags (`emailTags()`) |
 | `src/lib/offers/link-code.ts` | The offer code a link brought, kept for the visit |
+| `src/lib/account/me.ts` | `sessionAccount()`: the signed-in account this browser holds (which visit is whose) |
+| `src/lib/insights/client-visits.ts` | Reading a client's signed-in visits: pages in order, the furthest step, where it came from, source names |
+| `src/components/dashboard/clients/ClientVisits.tsx` | The client page's Website visits |
 | `src/worker/index.ts` | The Cloudflare Worker at `/e` |
 | `supabase/functions/_shared/insights/events.ts` | `POST /api/e` |
 | `supabase/migrations/20261220090000_insights_tracking.sql` | `site_visits`, `site_days`, `journeys`, `record_visit_events()`, `roll_site_day()`, `journey_of()`, `copy_journeys()`, `visit_by_ref()`, `website_ref()`, `tidy_insights()` |
 | `supabase/migrations/20261221090000_utm_tracking.sql` | `site_visits.medium` / `content` / `link`, `site_days.campaigns` / `mediums`, and the new `record_visit_events()`, `roll_site_day()`, `journey_of()` |
+| `supabase/migrations/20261223090000_signed_in_visits.sql` | `visit_people`, `link_visit()`, `client_visits()`, and `tidy_insights()` deleting old links |
 | `supabase/functions/_shared/marketing/marketing-email.ts` | Campaign emails tag their links to the website |
-| Tests | `src/lib/insights/journey.test.ts`, `src/lib/insights/insights-rules.test.ts`, `src/lib/insights/tracker.test.ts`, `src/lib/i18n/redirect-script.test.ts`, `src/lib/marketing/links.test.ts`, `src/worker/index.test.ts`, `supabase/tests/insights-tracking.test.ts`, `supabase/tests/utm-tracking.test.ts`, `supabase/functions/_shared/insights.test.ts`, `supabase/functions/_shared/marketing/marketing.test.ts` |
+| `docs/dashboard/insights-queries.sql` | The SQL Editor report |
+| Tests | `src/lib/insights/journey.test.ts`, `src/lib/insights/insights-rules.test.ts`, `src/lib/insights/tracker.test.ts`, `src/lib/i18n/redirect-script.test.ts`, `src/lib/marketing/links.test.ts`, `src/worker/index.test.ts`, `src/lib/insights/client-visits.test.ts`, `supabase/tests/insights-tracking.test.ts`, `supabase/tests/utm-tracking.test.ts`, `supabase/tests/signed-in-visits.test.ts`, `supabase/tests/insights-queries.test.ts`, `supabase/functions/_shared/insights.test.ts`, `supabase/functions/_shared/marketing/marketing.test.ts` |

@@ -882,6 +882,10 @@ export type Database = {
       // Marketing links (20261222090000_marketing_links.sql): the page's cards and one link's story (src/types/marketing.ts); null days: ever.
       marketing_overview: { Args: { p_days: number | null }; Returns: Json };
       marketing_link_story: { Args: { p_link: string; p_days: number | null }; Returns: Json };
+      /** The website: links the signed-in client's visit to their account (false for staff, or when it isn't linked). */
+      link_visit: { Args: { p_visit: string }; Returns: boolean };
+      /** Owners and the team: a client's latest visits made while signed in (`ClientVisit[]`). */
+      client_visits: { Args: { p_email: string }; Returns: Json };
       dashboard_subscriptions: {
         Args: { p_tab?: string; p_query?: string | null; p_limit?: number; p_offset?: number };
         Returns: (Pick<ClientSubscriptionRow, "id" | "email" | "contact_name" | "kind" | "starts_at" | "ends_at" | "status" | "source" | "paid_by" | "created_at"> & { plan_name: string; total: number })[];

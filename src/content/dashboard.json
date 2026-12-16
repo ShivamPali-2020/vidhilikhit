@@ -933,6 +933,44 @@
       "bookings": "Bookings",
       "reviews": "Their reviews",
       "noReviews": "No reviews from them yet.",
+      "visits": {
+        "title": "Website visits",
+        "note": "Visits they made while signed in to the website, from the last 90 days.",
+        "loading": "Loading their visits…",
+        "error": "Their visits couldn't be loaded.",
+        "empty": "No visits while signed in, in the last 90 days.",
+        "minutes": "{count} min",
+        "underMinute": "under a minute",
+        "from": "From {source}",
+        "direct": "Came straight to the site",
+        "more": "+{count} more",
+        "showMore": "Show {count} more",
+        "booked": "Booked {reference}",
+        "pageNames": {
+          "home": "Home",
+          "services": "Consultations"
+        },
+        "devices": {
+          "mobile": "Phone",
+          "tablet": "Tablet",
+          "desktop": "Computer"
+        },
+        "steps": {
+          "booked": "Sent a booking",
+          "paid": "Paid",
+          "pay": "Opened the payment",
+          "contact": "Filled in contact details",
+          "details": "Filled in their details",
+          "time": "Chose a time",
+          "book": "Opened a booking page",
+          "whatsapp": "Tapped WhatsApp",
+          "call": "Tapped Call",
+          "plan": "Opened a plan's payment",
+          "consultation": "Looked at a consultation",
+          "consultations": "Looked at consultations",
+          "tool": "Used a free tool"
+        }
+      },
       "edit": {
         "button": "Edit details",
         "title": "Client details",

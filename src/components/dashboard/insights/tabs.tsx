@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { sourceName } from "@/lib/insights/client-visits";
 import { bucketsOf, type InsightsRange } from "@/lib/insights/periods";
 import { fillSeries, percentOf, rankCounts } from "@/lib/insights/view";
 import { fillTemplate, formatLongDate } from "@/lib/format";
@@ -19,15 +20,10 @@ export type TabProps<T> = { data: T; range: InsightsRange; serviceNames: Record<
 
 const useWords = () => useDashboard().content.insights;
 
-/** A traffic source's name: Direct, Other, Not known, or the site ("google" → "Google", "x" → "X"). */
+/** A traffic source's name (`sourceName`): Direct, Other, Not known, or the site ("google" → "Google"). */
 const useSourceLabel = () => {
   const w = useWords();
-  return (key: string): string => {
-    if (key === "direct") return w.direct;
-    if (key === "other") return w.other;
-    if (key === "unknown" || key === "") return w.unknown;
-    return key.length <= 2 ? key.toUpperCase() : key.charAt(0).toUpperCase() + key.slice(1);
-  };
+  return (key: string): string => sourceName(key, w);
 };
 
 /** A `{ key: count }` map as bars, named by `name`. */

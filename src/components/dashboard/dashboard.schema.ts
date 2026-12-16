@@ -937,6 +937,43 @@ export const dashboardSchema = z.object({
       bookings: text,
       reviews: text,
       noReviews: text,
+      /** Their visits made while signed in (`ClientVisits`); "{count}", "{source}", "{reference}" where shown. */
+      visits: z.object({
+        title: text,
+        note: text,
+        loading: text,
+        error: text,
+        empty: text,
+        minutes: text,
+        underMinute: text,
+        from: text,
+        /** No link or site sent them. */
+        direct: text,
+        /** More pages than shown. */
+        more: text,
+        /** More visits than shown. */
+        showMore: text,
+        booked: text,
+        /** The pages in a visit's trail (tools and consultations have their own names). */
+        pageNames: z.object({ home: text, services: text }),
+        devices: z.object({ mobile: text, tablet: text, desktop: text }),
+        /** How far a visit got (`FURTHEST_FIRST` in src/lib/insights/client-visits.ts). */
+        steps: z.object({
+          booked: text,
+          paid: text,
+          pay: text,
+          contact: text,
+          details: text,
+          time: text,
+          book: text,
+          whatsapp: text,
+          call: text,
+          plan: text,
+          consultation: text,
+          consultations: text,
+          tool: text,
+        }),
+      }),
       /** Owners: the client's contact details on all their bookings; "{count}" in `applies`. */
       edit: z.object({
         button: text,

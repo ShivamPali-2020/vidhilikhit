@@ -164,6 +164,31 @@ export type InsightsData = {
   payments: PaymentsInsights;
 };
 
+/** A visit a client made while signed in (`client_visits()`), for their page in the dashboard. */
+export type ClientVisit = {
+  id: string;
+  startedAt: string;
+  /** When it was last active. */
+  lastAt: string;
+  source: string;
+  medium: string | null;
+  campaign: string | null;
+  content: string | null;
+  /** The saved Marketing link it came through, and that link's name. */
+  link: string | null;
+  linkName: string | null;
+  landing: string;
+  device: "mobile" | "tablet" | "desktop";
+  city: string | null;
+  views: number;
+  /** Steps reached (`JOURNEY_STEPS` bits). */
+  steps: number;
+  /** `[seconds since the start, "view" or a step, detail]`: the first 80. */
+  events: [number, string, string?][];
+  /** The booking made in this visit. */
+  booking: { id: string; reference: string } | null;
+};
+
 /** The latest website visit with a WhatsApp ref (`website_ref()`), for New booking. */
 export type WebsiteRefVisit = {
   visit: string;

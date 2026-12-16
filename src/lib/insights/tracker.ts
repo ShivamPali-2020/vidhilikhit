@@ -1,7 +1,8 @@
 import { getPublicEnv } from "@/config/env";
-import { meSnapshot, parseMe } from "@/lib/account/me";
+import { meSnapshot, parseMe, sessionAccount, subscribeMe } from "@/lib/account/me";
 import { fillTemplate } from "@/lib/format";
 import { keepLinkedCode, savedCode } from "@/lib/offers/link-code";
+import { getSupabase } from "@/lib/supabase/client";
 import { BOOKING_CHAT, cleanCampaign, cleanLinkId, refOf, VISIT_IDLE_MS, VISITOR_KEPT_MS, type JourneyBeacon, type JourneyEvent, type SaidStep } from "./journey";
 import { arrival, cleanedAddress, cleanSource, cleanWord, JUMP_REFERRER_KEY, visitPath, type Arrival } from "./visits";
 
@@ -20,6 +21,11 @@ import { arrival, cleanedAddress, cleanSource, cleanWord, JUMP_REFERRER_KEY, vis
  * (`utm_*`, ad click IDs) and the referrer (`arrival` in `visits.ts`); the
  * tags are then taken out of the address bar. A link with different tags
  * starts a new visit at once (docs/dashboard/insights-tracking.md).
+ *
+ * A visit made while a client is signed in is linked to their account once
+ * (`link_visit()`, which takes the account from the session; supabase-js is
+ * loaded only for them). Signing out, or in as someone else, starts a new
+ * visit, so a shared phone never mixes two people.
  */
 
 const KEY = "vl-journey";
@@ -42,9 +48,13 @@ type Visit = {
   cnt: string | null;
   lnk: string | null;
   land: string;
+  /** The signed-in account the visit is linked to (`link_visit()` answered), else null. */
+  u: string | null;
 };
 
 let queue: JourneyEvent[] = [];
+/** A `link_visit()` call under way. */
+let linking = false;
 let queued: Visit | null = null;
 let timer: number | undefined;
 let started = false;
@@ -90,6 +100,7 @@ const read = (): Visit | null => {
       cnt: cleanWord(value.cnt),
       lnk: cleanLinkId(value.lnk),
       land: value.land,
+      u: typeof value.u === "string" && UUID.test(value.u) ? value.u : null,
     };
   } catch {
     return null;
@@ -152,7 +163,9 @@ const current = (): Visit | null => {
     const came = takeLanding();
     const idle = !visit || now - visit.at > VISIT_IDLE_MS || now < visit.at - VISIT_IDLE_MS;
     const switched = Boolean(visit && came?.tagged && (came.source !== visit.src || came.campaign !== visit.cmp || came.link !== visit.lnk));
-    if (!visit || idle || switched) {
+    // Signed out, or in as someone else: the linked visit stays theirs, and a new one starts.
+    const someoneElse = Boolean(visit?.u && visit.u !== sessionAccount());
+    if (!visit || idle || switched || someoneElse) {
       flush();
       visit = {
         v: visit?.v ?? newId(),
@@ -167,6 +180,7 @@ const current = (): Visit | null => {
         cnt: came?.content ?? null,
         lnk: came?.link ?? null,
         land: visitPath(window.location.pathname) ?? `/${document.documentElement.lang || "en"}/`,
+        u: null,
       };
     }
     visit.at = now;
@@ -232,6 +246,31 @@ export const trackView = (pathname: string): void => {
   if (!path) return;
   flush();
   note("view", path);
+  void linkAccount();
+};
+
+/**
+ * Links the visit to the signed-in client's account, once a visit
+ * (`link_visit()`: the database takes the account from the session and
+ * never links staff). Nothing for visitors who aren't signed in, so only
+ * signed-in clients load supabase-js. Asked again on the next page if the
+ * call failed. Resolves when done; never throws.
+ */
+export const linkAccount = async (): Promise<void> => {
+  if (linking || typeof window === "undefined" || skipped()) return;
+  const visit = read();
+  const account = sessionAccount();
+  if (!visit || !account || visit.u === account || Date.now() - visit.at > VISIT_IDLE_MS) return;
+  linking = true;
+  try {
+    const { error } = await (await getSupabase()).rpc("link_visit", { p_visit: visit.s });
+    const now = read();
+    if (!error && now?.s === visit.s) window.localStorage.setItem(KEY, JSON.stringify({ ...now, u: account }));
+  } catch {
+    // Counting never gets in the way.
+  } finally {
+    linking = false;
+  }
 };
 
 /** What a booking or plan order made now sends with it: the visit and where it came from (nothing when not counted). */
@@ -309,4 +348,6 @@ export const startJourney = (words: { ref: string; source: string; code: string 
     if (document.visibilityState === "hidden") flush();
   });
   window.addEventListener("pagehide", flush);
+  // Signing in on this page (a booking page, saving a kundli) links the visit at once.
+  subscribeMe(() => void linkAccount());
 };

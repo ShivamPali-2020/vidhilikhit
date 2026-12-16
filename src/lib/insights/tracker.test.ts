@@ -57,15 +57,39 @@ describe("the last line of a WhatsApp message from the site", () => {
   });
 });
 
-type Page = { search?: string; referrer?: string; pathname?: string; stored?: Record<string, unknown> | null; session?: Record<string, string>; navigatorFields?: Record<string, unknown> };
+type Page = {
+  search?: string;
+  referrer?: string;
+  pathname?: string;
+  stored?: Record<string, unknown> | null;
+  session?: Record<string, string>;
+  navigatorFields?: Record<string, unknown>;
+  /** Signed in on this browser as this account (supabase-js's stored session), and as staff. */
+  account?: string;
+  staff?: boolean;
+  /** What `link_visit()` answers. */
+  linkError?: boolean;
+};
+
+/** The session supabase-js keeps for the project at `https://testref.supabase.co`. */
+const SESSION_KEY = "sb-testref-auth-token";
 
 /**
  * A fresh tracker (its own module state, as on a new page load) in a fuller
- * browser: storage, the address bar (`replaced`), and the beacons it sends.
+ * browser: storage, the address bar (`replaced`), the beacons it sends, and
+ * the `link_visit()` calls made through supabase-js (`rpc`, `loaded`).
  */
-const loadPage = async ({ search = "", referrer = "", pathname = "/en/", stored = null, session = {}, navigatorFields = {} }: Page) => {
+const loadPage = async ({ search = "", referrer = "", pathname = "/en/", stored = null, session = {}, navigatorFields = {}, account, staff = false, linkError = false }: Page) => {
   vi.resetModules();
+  const rpc = vi.fn(async () => (linkError ? { data: null, error: { message: "offline" } } : { data: true, error: null }));
+  const loaded = vi.fn(async () => ({ rpc }));
+  vi.doMock("@/config/env", () => ({ getPublicEnv: () => ({ supabaseUrl: "https://testref.supabase.co", apiUrl: "https://testref.supabase.co/functions/v1/api" }) }));
+  vi.doMock("@/lib/supabase/client", () => ({ getSupabase: loaded }));
   const store = new Map<string, string>(stored ? [["vl-journey", JSON.stringify(stored)]] : []);
+  if (account) {
+    store.set(SESSION_KEY, JSON.stringify({ access_token: "token", user: { id: account } }));
+    store.set("vl-me", JSON.stringify({ firstName: "Asha", initial: "A", gender: null, moonSign: null, staff }));
+  }
   const tab = new Map<string, string>(Object.entries(session));
   const replaced: string[] = [];
   const beacons: Blob[] = [];
@@ -83,7 +107,9 @@ const loadPage = async ({ search = "", referrer = "", pathname = "/en/", stored 
   const tracker = await import("./tracker");
   const visit = () => JSON.parse(store.get("vl-journey") ?? "null") as Record<string, unknown> | null;
   const sent = async () => Promise.all(beacons.map(async (blob) => JSON.parse(await blob.text()) as Record<string, unknown>));
-  return { tracker, visit, sent, replaced, tab };
+  /** Signs out (supabase-js removes its session), or in as another account. */
+  const signIn = (id: string | null) => (id ? store.set(SESSION_KEY, JSON.stringify({ access_token: "token", user: { id } })) : store.delete(SESSION_KEY));
+  return { tracker, visit, sent, replaced, tab, rpc, loaded, signIn };
 };
 
 const ongoing = (fields: Record<string, unknown> = {}) => ({ v: VISITOR, s: VISIT, start: Date.now() - 5 * 60_000, at: Date.now() - 60_000, isNew: false, src: "google", med: "search", cmp: null, cnt: null, lnk: null, land: "/en/", ...fields });
@@ -146,5 +172,74 @@ describe("where a visit came from, in the browser", () => {
     expect(page.tab.get("vl-offer-code")).toBe("DIWALI");
     expect(textOf(page.tracker.withWebsiteRef(`${CHAT}?text=Book`, true))).toBe("Book\n\nOffer code: DIWALI\nWebsite code: VL-F8Y9");
     expect(textOf(page.tracker.withWebsiteRef(`${CHAT}?text=Hello`))).toBe("Hello\n\nSource: website");
+  });
+});
+
+const ASHA = "11111111-2222-4333-8444-555555555555";
+const RAVI = "66666666-7777-4888-9999-aaaaaaaaaaaa";
+
+describe("a visit made while signed in", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.doUnmock("@/config/env");
+    vi.doUnmock("@/lib/supabase/client");
+  });
+
+  it("is linked to the account once, through link_visit()", async () => {
+    const page = await loadPage({ account: ASHA, stored: ongoing() });
+    page.tracker.trackView("/en/");
+    await vi.waitFor(() => expect(page.visit()?.u).toBe(ASHA));
+    expect(page.rpc).toHaveBeenCalledExactlyOnceWith("link_visit", { p_visit: VISIT });
+
+    page.tracker.trackView("/en/services/");
+    await page.tracker.linkAccount();
+    expect(page.rpc).toHaveBeenCalledOnce();
+    expect(page.visit()?.s).toBe(VISIT);
+  });
+
+  it("starts a new visit when they sign out, or someone else signs in", async () => {
+    const out = await loadPage({ stored: ongoing({ u: ASHA }) });
+    out.tracker.trackView("/en/");
+    expect(out.visit()).toMatchObject({ v: VISITOR, u: null, isNew: false });
+    expect(out.visit()?.s).not.toBe(VISIT);
+    expect(out.loaded).not.toHaveBeenCalled();
+
+    const other = await loadPage({ account: RAVI, stored: ongoing({ u: ASHA }) });
+    other.tracker.trackView("/en/");
+    const next = other.visit()?.s;
+    expect(next).not.toBe(VISIT);
+    await vi.waitFor(() => expect(other.visit()?.u).toBe(RAVI));
+    expect(other.rpc).toHaveBeenCalledExactlyOnceWith("link_visit", { p_visit: next });
+  });
+
+  it("links the visit when they sign in on the page", async () => {
+    const page = await loadPage({ stored: ongoing() });
+    page.tracker.trackView("/en/");
+    expect(page.loaded).not.toHaveBeenCalled();
+    page.signIn(ASHA);
+    await page.tracker.linkAccount();
+    expect(page.visit()).toMatchObject({ s: VISIT, u: ASHA });
+  });
+
+  it("loads nothing for visitors who aren't signed in, or for staff", async () => {
+    const visitor = await loadPage({});
+    visitor.tracker.trackView("/en/");
+    await visitor.tracker.linkAccount();
+    expect(visitor.loaded).not.toHaveBeenCalled();
+
+    const staff = await loadPage({ account: ASHA, staff: true });
+    staff.tracker.trackView("/en/");
+    await staff.tracker.linkAccount();
+    expect(staff.visit()).toBeNull();
+    expect(staff.loaded).not.toHaveBeenCalled();
+  });
+
+  it("tries again on the next page when linking failed", async () => {
+    const page = await loadPage({ account: ASHA, stored: ongoing(), linkError: true });
+    page.tracker.trackView("/en/");
+    await vi.waitFor(() => expect(page.rpc).toHaveBeenCalledOnce());
+    await page.tracker.linkAccount();
+    expect(page.rpc).toHaveBeenCalledTimes(2);
+    expect(page.visit()?.u).toBeNull();
   });
 });
