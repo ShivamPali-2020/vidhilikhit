@@ -25,6 +25,10 @@ Source of truth: `src/config/theme.config.ts`. `tailwind.config.ts` turns each t
 
 Every text pair has been checked to WCAG AA (≥ 4.5:1). Re-check if you change a value.
 
+**Chart colours** (Insights; `themeConfig.chart`, light and dark): `chart-1`…`chart-8` are the series colours in a **fixed order**: violet, gold, magenta, green, blue, orange, aqua, red. Each is stepped for its theme's `surface`. Give series their slot by what they are, never by rank, and never cycle past eight (fold the rest into "Other"). `chart-phase-1`…`4` are the journey's phases (looking → booking → paying → paid), one hue from faint to strong (violet in light, gold in dark). `chart-heat` is the strong end of heat shading, which fades from `surface` (`heatColor()`). They're CSS variables (`--c-chart-1`) and Tailwind colours (`bg-chart-1`) for HTML legends. ECharts gets the same hexes from `chartTheme(mode)` (`src/lib/insights/chart-theme.ts`).
+
+The order and the phases were checked with the data-viz palette validator (lightness band, chroma, colour-blind and normal-vision separation between neighbours, contrast) on 2026-12-16. In light, gold, magenta, orange and aqua sit under 3:1 on white, and in dark slots 7↔8 sit in the colour-blind floor band. So **every chart has a legend or direct labels and a "Show as table" view**. Text never takes a series colour. Labels inside a coloured block are white, near-black (`brand-indigo`) on gold. Re-run the validator if you change a value; `src/config/theme.config.test.ts` keeps the phases' order and contrast.
+
 Use: `bg-surface`, `text-muted`, `border-border/60`, `text-accent-ink`, `bg-[radial-gradient(…rgb(var(--c-accent)/0.2)…)]`. Never hard-code hex values in components.
 
 ## Themes

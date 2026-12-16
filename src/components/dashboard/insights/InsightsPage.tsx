@@ -1,15 +1,20 @@
 "use client";
 
 import { ChartColumn, RotateCw } from "lucide-react";
+import { useReducedMotion } from "motion/react";
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/common/Button";
-import { loadInsights } from "@/lib/dashboard/insights-data";
+import { loadAttention, loadInsights, loadPulse, saveMoneyGoal } from "@/lib/dashboard/insights-data";
 import { istDay, PERIODS, periodRange, type PeriodKey } from "@/lib/insights/periods";
 import { formatPaise } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
-import type { InsightsData, InsightsTab } from "@/types";
+import type { AttentionItem, InsightsData, InsightsTab, PulseInsights, RowsList } from "@/types";
 import { useDashboard } from "../DashboardShell";
-import { ChoiceChips, PageHeader } from "../ui/controls";
+import { PageHeader } from "../ui/controls";
+import { Attention, type AttentionAction } from "./command/Attention";
+import { DrillPanel, type Drill } from "./command/DrillPanel";
+import { PeriodBar } from "./command/PeriodBar";
+import { PulseBand, PulseSkeleton } from "./command/PulseBand";
 import { PaymentsTab } from "./PaymentsTab";
 import { BookingsTab, ClientsTab, MoneyTab, OverviewTab, PlansTab, WebsiteTab } from "./tabs";
 
@@ -17,15 +22,22 @@ const TABS: readonly InsightsTab[] = ["overview", "bookings", "money", "clients"
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 type Load = { key: string; status: "loading" } | { key: string; status: "error" } | { key: string; status: "ready"; data: InsightsData[InsightsTab] };
+type PulseLoad = { key: string; status: "loading" } | { key: string; status: "error" } | { key: string; status: "ready"; data: PulseInsights };
+type AttentionLoad = { status: "loading" } | { status: "error" } | { status: "ready"; items: AttentionItem[] };
+
+const DAY = 86_400_000;
 
 const money = (paise: number) => formatPaise(paise, "en");
 
 /**
  * Insights (`/dashboard/insights/`; docs/dashboard/SKILL.md → Insights): how
  * the practice is doing over a period (this month by default), compared with
- * the same stretch before. One tab at a time, each one database call that
- * returns the totals (never the rows); a tab already seen for a period isn't
- * asked for again. The tab and period stay in the address (`?tab=`,
+ * the same stretch before. On top, the command centre: the period bar (stuck
+ * while scrolling), Pulse (the headline numbers, On pace for and the period
+ * in plain words) and Needs attention; every number opens its list in a side
+ * sheet. Then one tab at a time, each one database call that returns the
+ * totals (never the rows); a tab or Pulse already seen for a period isn't
+ * asked for again until ⟳. The tab and period stay in the address (`?tab=`,
  * `?period=`, `?from=&to=`), so the owners' "trouble paying" email opens
  * Payment problems. The team sees everything but money.
  */
@@ -40,9 +52,18 @@ export function InsightsPage({ serviceNames }: { serviceNames: Record<string, st
   const [attempt, setAttempt] = useState(0);
   const cache = useRef(new Map<string, InsightsData[InsightsTab]>());
   const [load, setLoad] = useState<Load>({ key: "", status: "loading" });
+  const pulses = useRef(new Map<string, PulseInsights>());
+  const [pulse, setPulse] = useState<PulseLoad>({ key: "", status: "loading" });
+  const [pulseAttempt, setPulseAttempt] = useState(0);
+  const [attention, setAttention] = useState<AttentionLoad>({ status: "loading" });
+  const [attentionAttempt, setAttentionAttempt] = useState(0);
+  const [drill, setDrill] = useState<Drill | null>(null);
+  const tabsRef = useRef<HTMLDivElement>(null);
+  const still = useReducedMotion();
 
   const range = useMemo(() => periodRange(period, now, custom), [period, now, custom]);
   const key = `${tab}|${range.from}|${range.to}`;
+  const pulseKey = `${range.from}|${range.to}`;
 
   const readAddress = useEffectEvent(() => {
     const params = new URLSearchParams(window.location.search);
@@ -95,6 +116,73 @@ export function InsightsPage({ serviceNames }: { serviceNames: Record<string, st
     };
   }, [key, tab, range, attempt]);
 
+  useEffect(() => {
+    const kept = pulses.current.get(pulseKey);
+    if (kept) {
+      setPulse({ key: pulseKey, status: "ready", data: kept });
+      return;
+    }
+    let active = true;
+    setPulse({ key: pulseKey, status: "loading" });
+    loadPulse(range).then(
+      (data) => {
+        pulses.current.set(pulseKey, data);
+        if (active) setPulse({ key: pulseKey, status: "ready", data });
+      },
+      () => active && setPulse({ key: pulseKey, status: "error" }),
+    );
+    return () => {
+      active = false;
+    };
+  }, [pulseKey, range, pulseAttempt]);
+
+  useEffect(() => {
+    let active = true;
+    loadAttention().then(
+      (data) => active && setAttention({ status: "ready", items: data.items }),
+      () => active && setAttention({ status: "error" }),
+    );
+    return () => {
+      active = false;
+    };
+  }, [attentionAttempt]);
+
+  /** ⟳: forget what was kept and ask for the numbers again. */
+  const refresh = () => {
+    cache.current.clear();
+    pulses.current.clear();
+    setAttention({ status: "loading" });
+    setAttempt((value) => value + 1);
+    setPulseAttempt((value) => value + 1);
+    setAttentionAttempt((value) => value + 1);
+  };
+
+  /** Saves this month's goal, shows it at once, then asks for On pace for again quietly. */
+  const saveGoal = async (paise: number | null) => {
+    const goal = await saveMoneyGoal(paise);
+    const at = pulseKey;
+    setPulse((current) => (current.status === "ready" && current.key === at && current.data.pace ? { ...current, data: { ...current.data, pace: { ...current.data.pace, goal } } } : current));
+    pulses.current.delete(at);
+    loadPulse(range).then(
+      (data) => {
+        pulses.current.set(at, data);
+        setPulse((current) => (current.key === at ? { key: at, status: "ready", data } : current));
+      },
+      () => undefined,
+    );
+  };
+
+  const openList = (list: RowsList) => setDrill({ list, range: { from: range.from, to: range.to } });
+
+  const act = (action: AttentionAction) => {
+    if (action.kind === "list") {
+      setDrill({ list: action.list, range: { from: istDay(now - (action.days - 1) * DAY), to: istDay(now) } });
+    } else if (action.kind === "tab") {
+      chooseTab(action.tab);
+      tabsRef.current?.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" });
+    }
+  };
+
   const chooseTab = (next: InsightsTab) => {
     setTab(next);
     remember({ tab: next });
@@ -111,6 +199,25 @@ export function InsightsPage({ serviceNames }: { serviceNames: Record<string, st
   };
 
   const current = load.key === key ? load : null;
+  const currentPulse = pulse.key === pulseKey ? pulse : null;
+  const busy = currentPulse?.status === "loading" || attention.status === "loading" || current?.status === "loading";
+
+  const pulseView = (): ReactNode => {
+    if (currentPulse === null || currentPulse.status === "loading") return <PulseSkeleton />;
+    if (currentPulse.status === "error") {
+      return (
+        <div role="alert" className="rounded-[2rem] bg-brand-indigo p-6 text-center text-brand-ivory">
+          <p>{w.error}</p>
+          <Button variant="secondary" className="mt-4" onClick={() => setPulseAttempt((value) => value + 1)}>
+            <RotateCw className="size-4" aria-hidden />
+            {w.retry}
+          </Button>
+        </div>
+      );
+    }
+    return <PulseBand pulse={currentPulse.data} attention={attention.status === "ready" ? attention.items : []} money={money} onOpen={openList} onGoal={saveGoal} />;
+  };
+
   const view = (): ReactNode => {
     if (current === null || current.status === "loading") {
       return (
@@ -162,28 +269,13 @@ export function InsightsPage({ serviceNames }: { serviceNames: Record<string, st
         text={w.text}
       />
 
-      <div className="space-y-3 rounded-3xl border border-border/85 bg-surface p-4 sm:p-5">
-        <ChoiceChips label={w.period} value={period} onChange={choosePeriod} choices={PERIODS.map((value) => ({ value, label: w.periods[value] }))} />
-        {period === "custom" ? (
-          <div className="flex flex-wrap items-end gap-3">
-            {(["from", "to"] as const).map((which) => (
-              <label key={which} className="flex flex-col gap-1 text-xs font-medium text-muted">
-                {w[which]}
-                <input
-                  type="date"
-                  value={custom[which]}
-                  max={istDay(now)}
-                  onChange={(event) => chooseDate(which, event.target.value)}
-                  className="h-10 rounded-xl border border-border bg-bg px-3 text-sm text-fg focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent/40"
-                />
-              </label>
-            ))}
-          </div>
-        ) : null}
-        <p className="text-xs text-muted">{w.compare[period]}</p>
-      </div>
+      <PeriodBar period={period} custom={custom} today={istDay(now)} busy={busy} onPeriod={choosePeriod} onDate={chooseDate} onRefresh={refresh} />
 
-      <div role="tablist" aria-label={w.tabsLabel} className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1">
+      {pulseView()}
+
+      <Attention items={attention.status === "ready" ? attention.items : []} loading={attention.status === "loading"} failed={attention.status === "error"} onAct={act} />
+
+      <div ref={tabsRef} role="tablist" aria-label={w.tabsLabel} className="-mx-1 flex scroll-mt-36 gap-1 overflow-x-auto px-1 pb-1 lg:scroll-mt-24">
         {tabs.map((item) => (
           <button
             key={item}
@@ -209,6 +301,8 @@ export function InsightsPage({ serviceNames }: { serviceNames: Record<string, st
         <summary className="cursor-pointer font-medium text-fg">{w.about}</summary>
         <p className="mt-2 max-w-prose leading-relaxed">{w.aboutText}</p>
       </details>
+
+      {drill ? <DrillPanel key={`${drill.list}|${drill.range.from}|${drill.range.to}`} drill={drill} serviceNames={serviceNames} onClose={() => setDrill(null)} /> : null}
     </div>
   );
 }

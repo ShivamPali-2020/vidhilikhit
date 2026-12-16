@@ -1,6 +1,6 @@
 import { getSupabase } from "@/lib/supabase/client";
 import type { InsightsRange } from "@/lib/insights/periods";
-import type { InsightsData, InsightsTab, PaymentOutcome, PaymentProblemsPage, WebsiteRefVisit } from "@/types";
+import type { AttentionInsights, InsightsData, InsightsTab, PaymentOutcome, PaymentProblemsPage, PulseInsights, RowsList, RowsPage, WebsiteRefVisit } from "@/types";
 
 /**
  * Insights' reads (docs/dashboard/SKILL.md → Insights): one database call per
@@ -43,4 +43,36 @@ export const lookUpWebsiteRef = async (ref: string): Promise<WebsiteRefVisit | n
   const { data, error } = await supabase.rpc("website_ref", { p_ref: ref });
   if (error) throw error;
   return (data as unknown as WebsiteRefVisit | null) ?? null;
+};
+
+/** Pulse for a period: the headline numbers and the period before, trend lines, the team's tests, On pace for (owners, this month), best-ever badges. */
+export const loadPulse = async (range: InsightsRange): Promise<PulseInsights> => {
+  const supabase = await getSupabase();
+  const { data, error } = await supabase.rpc("insights_pulse", { p_from: range.from, p_to: range.to, p_prev_from: range.prevFrom, p_prev_to: range.prevTo, p_unit: range.unit });
+  if (error) throw error;
+  return data as unknown as PulseInsights;
+};
+
+/** What needs a look now (any period): to-dos and warnings. */
+export const loadAttention = async (): Promise<AttentionInsights> => {
+  const supabase = await getSupabase();
+  const { data, error } = await supabase.rpc("insights_attention");
+  if (error) throw error;
+  return data as unknown as AttentionInsights;
+};
+
+/** The rows behind a number, newest first (`limit` up to 2,000 for Download CSV). Money only for owners. */
+export const loadRows = async <T>(list: RowsList, range: Pick<InsightsRange, "from" | "to">, limit = 50, offset = 0): Promise<RowsPage<T>> => {
+  const supabase = await getSupabase();
+  const { data, error } = await supabase.rpc("insights_rows", { p_list: list, p_from: range.from, p_to: range.to, p_limit: limit, p_offset: offset });
+  if (error) throw error;
+  return data as unknown as RowsPage<T>;
+};
+
+/** Sets (or with null, clears) the monthly money goal from this month on (owners). */
+export const saveMoneyGoal = async (paise: number | null): Promise<number | null> => {
+  const supabase = await getSupabase();
+  const { data, error } = await supabase.rpc("set_money_goal", { p_paise: paise });
+  if (error) throw error;
+  return data ?? null;
 };

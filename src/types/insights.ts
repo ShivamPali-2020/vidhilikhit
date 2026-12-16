@@ -207,3 +207,122 @@ export type WebsiteRefVisit = {
   visits: number;
   firstAt: string;
 };
+
+// ---------------------------------------------------------------------------
+// Step 2: the Command centre (`20261225090000_insights_command_centre.sql`)
+// ---------------------------------------------------------------------------
+
+/** A period's headline numbers. `signedIn` is null for periods older than the 90 days visits are kept; `money` for the team. */
+export type PulseParts = {
+  visitors: number;
+  signedIn: number | null;
+  bookings: number;
+  fromVisits: number;
+  sessions: number;
+  money: number | null;
+};
+
+/** On pace for (owners, this month): money in so far, payment links waiting, the usual for the days left (null before 8 weeks of money), the goal. */
+export type Pace = { received: number; waiting: number; expected: number | null; daysLeft: number; goal: number | null; total: number };
+
+export type PulseInsights = {
+  owner: boolean;
+  /** Visitors from the visits themselves (each once); false: from the daily totals. */
+  exact: boolean;
+  now: PulseParts;
+  before: PulseParts;
+  series: { bucket: string; visitors: number; bookings: number; sessions: number; money: number | null }[];
+  /** The team's own test bookings and plans in the period (left out of every number). */
+  tests: number;
+  pace: Pace | null;
+  best: { bookings: boolean; money: boolean | null; visitorsDay: { day: string; visitors: number } | null };
+  /** The first day the website's visits were counted. */
+  since: string | null;
+};
+
+export type AttentionKey = "requests" | "refunds" | "interested" | "failures" | "visitors" | "source";
+
+/** Something that needs a look: a to-do (until handled) or a warning (with "Got it"). `value` grows when it gets worse. */
+export type AttentionItem = {
+  key: AttentionKey;
+  kind: "todo" | "warning";
+  value: number;
+  /** The usual week (failures, visitors) or the bookings it brought in 8 weeks (source). */
+  usual?: number;
+  /** The oldest request's wait. */
+  hours?: number;
+  source?: string;
+};
+
+export type AttentionInsights = { owner: boolean; items: AttentionItem[] };
+
+/** The lists every number opens (`insights_rows`). */
+export type RowsList = "bookings" | "fromVisits" | "sessions" | "tests" | "money" | "visits" | "signedIn" | "requests" | "links" | "interested";
+
+export type BookingRowItem = {
+  id: string;
+  reference: string;
+  createdAt: string;
+  startsAt: string;
+  name: string;
+  email: string;
+  service: string;
+  status: string;
+  how: "website" | "team" | "free" | "credit";
+  source: string | null;
+  confirmBy: string | null;
+  expiresAt: string | null;
+  paise: number | null;
+};
+
+export type MoneyRowItem = {
+  kind: "booking" | "plan" | "credits" | "refund";
+  way: string;
+  day: string;
+  at: string;
+  paise: number;
+  bookingId: string | null;
+  subscriptionId: string | null;
+  service: string | null;
+  plan: string | null;
+  gateway: string | null;
+  method: string | null;
+  offer: string | null;
+  email: string;
+  name: string;
+  reason: string | null;
+};
+
+export type VisitRowItem = {
+  id: string;
+  startedAt: string;
+  lastAt: string;
+  newVisitor: boolean;
+  source: string;
+  medium: string | null;
+  campaign: string | null;
+  landing: string;
+  device: "mobile" | "tablet" | "desktop";
+  lang: "en" | "hi" | "mr";
+  city: string | null;
+  views: number;
+  steps: number;
+  person: { id: string; name: string; email: string } | null;
+};
+
+export type PersonRowItem = { id: string; name: string; email: string; phone: string; visits: number; lastAt: string; steps: number };
+
+export type InterestedRowItem = {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  locale: "en" | "hi" | "mr";
+  visit: string;
+  startedAt: string;
+  lastAt: string;
+  steps: number;
+  service: string | null;
+};
+
+export type RowsPage<T> = { total: number; paise?: number; visitors?: number; rows: T[] };

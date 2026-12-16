@@ -39,6 +39,15 @@ export type ColorTokens = {
   "accent-ink": Hex;
 };
 
+/**
+ * Chart colours (Insights). `1`–`8` name the series in this fixed order, never
+ * cycled and never by rank. `phase-1`–`phase-4` are the journey's phases
+ * (looking → booking → paying → paid), one hue from faint to strong.
+ * `heat` is the strong end of the busy-hours and year-at-a-glance shading,
+ * which fades into `surface`.
+ */
+export type ChartTokens = Record<"1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "phase-1" | "phase-2" | "phase-3" | "phase-4" | "heat", Hex>;
+
 export const themeConfig = {
   /** Fixed brand colours that do not change with the theme (logo, illustrations). */
   brand: {
@@ -96,4 +105,49 @@ export const themeConfig = {
       "accent-ink": "#F6AC0B",
     },
   } satisfies Record<"light" | "dark", ColorTokens>,
+  /**
+   * Chart colours, light and dark: the same eight hues in the same order,
+   * each stepped for its theme's `surface`. Checked with the data-viz
+   * palette validator (2026-12-16):
+   * - The series pass the lightness band, chroma floor and the colour-blind
+   *   and normal-vision separation between neighbours in both themes.
+   * - In light, gold, magenta, orange and aqua sit under 3:1 on white, and in
+   *   dark 7↔8 sit in the colour-blind floor band. So every chart has a
+   *   legend or direct labels and a "Show as table" view.
+   * - The phases pass the ordinal checks (one hue, steps ≥ 0.06 apart in
+   *   lightness, the faint end ≥ 2:1 on `surface`).
+   * `theme.config.test.ts` keeps the order and the phases' contrast.
+   */
+  chart: {
+    light: {
+      "1": "#6a4ce2",
+      "2": "#f2a600",
+      "3": "#ee7fac",
+      "4": "#008a17",
+      "5": "#257de0",
+      "6": "#f47230",
+      "7": "#00b894",
+      "8": "#ec4647",
+      "phase-1": "#aea1d6",
+      "phase-2": "#8e7dc7",
+      "phase-3": "#6850b3",
+      "phase-4": "#3d1f9e",
+      heat: "#3d1f9e",
+    },
+    dark: {
+      "1": "#9887ef",
+      "2": "#d28e05",
+      "3": "#e24d8b",
+      "4": "#0aac23",
+      "5": "#338ced",
+      "6": "#e76624",
+      "7": "#00a888",
+      "8": "#eb6263",
+      "phase-1": "#7b5321",
+      "phase-2": "#9c6b1b",
+      "phase-3": "#c58814",
+      "phase-4": "#f6ac0b",
+      heat: "#f6ac0b",
+    },
+  } satisfies Record<"light" | "dark", ChartTokens>,
 } as const;

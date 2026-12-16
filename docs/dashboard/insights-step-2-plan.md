@@ -1,6 +1,6 @@
 # Insights Step 2: the Command centre (plan)
 
-Status: **planned 2026-12-16, nothing built.** All decisions below are agreed. Once built, the logic moves into [SKILL.md](SKILL.md) → Insights and [insights-tracking.md](insights-tracking.md), and this page is removed.
+Status: **planned 2026-12-16 (data and look), being built.** All decisions below are agreed. Once built, the logic moves into [SKILL.md](SKILL.md) → Insights and [insights-tracking.md](insights-tracking.md), and this page is removed.
 
 Step 2 replaces today's Insights tabs with the "Command centre" agreed on 2026-12-15 (the redesign, v2). The data it needs is already being collected (Step 1, 1.1 and 1.2 are in production).
 
@@ -15,6 +15,65 @@ Step 2 goes to production **together with** the client email tags and the lastin
 3. **When it's switched on** → Insights stays hidden in production until Steps 2 and 3 are both built (agreed 2026-12-16).
 4. **Interested but didn't book** → a signed-in client whose visit **reached a booking page** (`book`, or further: `time`, `details`, `contact`, `pay`, `failed`) in the period, and who **hasn't booked anything since** (no booking or plan order past paying, or waiting, made after that visit). Shows which consultation, how far they got and when, with WhatsApp and email buttons. They drop off the list once they book. Signed-in visits are kept 90 days, so the list covers at most 90 days.
 5. **One person, several devices** → **visitors stay one per browser** (as analytics usually counts), and a separate **Signed-in clients** number counts each client once however many devices they used (different accounts in `visit_people` for the period). No browsers are merged (shared family phones).
+
+### The look (agreed 2026-12-16)
+
+The brief: **very creative, user friendly, informative and responsive**. It builds on the Marketing page's style (cards, gentle motion, phone first).
+
+6. **Plain words** → a 2–3 line **summary** under the Pulse numbers ("A strong month so far: 12 bookings, 30% more than last month. Instagram brought 5 of them. 2 requests have waited over a day.") and one **takeaway** line under each main chart ("Most people stop at choosing a time (42%)."). The sentences come from fixed rules in `src/lib/insights/` (tested), never AI. Each one says only what the numbers on screen show, and nothing is said when there's too little data.
+7. **Journey funnel** → **Path** on every screen: vertical steps with bars, "N left here" between them, and the biggest drop marked. On computers a **Flow** switch adds a Sankey from sources into how far the visits got (looked around, booking page, WhatsApp, paid). Tapping a step opens its visits; the source and device chips re-shape both views.
+8. **Money goal** → an **optional monthly goal**, owners only. "Set a goal" sits on the On pace bar. One amount is kept for later months until it's changed. Past months say whether the goal was reached, and the bar turns gold when it is. The team never sees it (an owners-only table, `money_goals`).
+9. **Pulse on phones** → **hero + grid**: Money in (owners) or Bookings (team) runs full width with its trend line, and the rest sit in a 2-column grid. On computers, one row.
+10. **Needs attention** → **to-dos** (requests waiting over 24 hours, refunds owed, interested people) stay until they're handled. **Warnings** (payment failures above usual, visitors below usual, a source gone quiet) have **Got it**, which hides that warning for 7 days **in that browser** (`localStorage` → `vl-insights-seen`, no database). A warning comes back sooner if it gets worse.
+11. **Revenue's main chart** → **Race**: the running total for this period against the period before ("₹4,200 ahead of last month on this day"), with a switch to **Each day** (stacked bars for online, direct and plans; refunds hang below). Below it comes the **waterfall**: list price → our offers → gateways' own offers → refunds → net. Gateway fees aren't recorded, so they aren't shown. Then money by consultation, gateway, method and offer.
+12. **Extras (all four)**:
+    - **Year at a glance**, in Consultations: a calendar of the last 12 months, with each day shaded by bookings (money for owners). Tapping a day opens its bookings.
+    - **Ghost line**: the period before, dotted, on every chart over time.
+    - **Best-ever badges**: "Best month ever" on bookings or money, "Busiest day ever" on visitors. A short sparkle shows, except when the device asks for reduced motion.
+    - **Download CSV** on every list a number opens. The file is made in the browser, and the money columns are for owners only.
+
+### How it looks
+
+On a computer:
+
+```
+Insights                                        [This month ▾] vs the same days last month   ⟳
+┌─ indigo band, mandala faint behind ───────────────────────────────────────────────────────┐
+│ Money in        Bookings      Sessions held   Visitors        Signed-in     Visit→booking  │
+│ ₹42,300 ▲18%    24 ▲20%       19 ▲6%          1,240 ▼4%       86            1.9%           │
+│ ▁▂▃▅▆█ ✦Best    ▁▃▄▆█         ▂▃▃▅▆           ▅▆▅▄▃▄                                       │
+│ On pace for ₹58,000  ████████████▓▓▓▓░░░░│ goal ₹60,000 ✎    ₹2,000 short, 12 days left     │
+│ "A strong month so far: 24 bookings, 20% more than last month. Instagram brought 5."      │
+└───────────────────────────────────────────────────────────────────────────────────────────┘
+Needs attention
+┃ 2 requests waiting over a day   ┃ Payment failures 3× usual    ┃ 4 interested, didn't book
+┃ Oldest: 31 hours  [Open]        ┃ 9 this week vs ~3  [Got it]  ┃ Last 7 days  [See them]
+3 test bookings by the team, not counted ›
+[Journey] [Website] [Revenue] [Consultations] [Payments] [Clients] [Plans & offers]
+┌ main chart (interactive, ghost line) ───────────────┐ ┌ card ──────────┐
+│                                                     │ │                │
+└─────────────────────────────────────────────────────┘ └────────────────┘
+  Takeaway: Most people stop at choosing a time (42%).
+┌ card ──────────────┐ ┌ card ──────────────┐ ┌ card ──────────────┐
+```
+
+On a phone: the period is one "This month ▾" button (a sheet with the periods and custom dates), the Pulse is hero + grid, Needs attention swipes sideways, the tabs are a sticky pill bar that scrolls sideways, and every card is full width.
+
+### The feel
+
+- **Period bar** sticks under the header while scrolling.
+- **Pulse** is a fixed indigo band (`brand.indigo`) in both themes, with gold numbers (`brand.gold`), ivory labels and the logo's mandala faint behind it, turning slowly (`motion-safe`). Numbers count up once. The trend lines are small hand-drawn SVG, so the band paints before the chart library loads.
+- **Needs attention** cards have a rose edge (act now) or amber (keep an eye on it), an icon, what's off, compared with what, and one action. When nothing's off, a calm "All clear" card shows.
+- **Each tab is a chapter**: one main chart, its takeaway, then 2–3 cards.
+- **Every number opens its list** in the `Sheet` (from the right on computers, the bottom on phones), with Download CSV.
+- **Loading** shows placeholders shaped like the content (`motion-safe:animate-pulse`), not "Loading…". Each section retries on its own. Empty sections say what will show there.
+- **Charts** (ECharts, lazy, SVG renderer):
+  - Colours come from the theme's CSS variables and are re-read when the theme changes.
+  - They resize with their box.
+  - On phones, tooltips open on tap and legends sit under the chart.
+  - Each has an `aria-label` and a hidden table for screen readers.
+- **Tables** become cards under `sm`.
+- **Numbers** use tabular figures and Indian grouping. Money is short in charts (₹42.3k) and full in lists.
 
 ## The page, top to bottom
 
@@ -66,12 +125,12 @@ Today's **Overview**, **Bookings** and **Money** tabs go: their numbers move int
 ## Build order
 
 Each part with its tests (PGlite for the database, Vitest for the rest) and docs:
-1. ECharts set-up and the chart pieces (lazy, light/dark, phones).
-2. The migration: staff tests left out, the new functions, the team getting no money.
-3. Pulse and Needs attention.
-4. Journey and Interested but didn't book.
+1. ECharts set-up and the pieces: `Chart` (lazy, theme colours, resizing, Show as table, ghost line), the SVG trend line, loading placeholders, the part-to-whole bar, the drill-down sheet with Download CSV. **Done 2026-12-16** (`insights/kit/`, chart colours in `themeConfig.chart`). The summary and takeaway sentences come with each part, since they read that part's numbers.
+2. The migration: staff tests left out, the new functions, best-ever numbers, `money_goals`, the team getting no money. **Pulse, Needs attention, interested and the lists done 2026-12-16** (`20261225090000_insights_command_centre.sql`, 20 PGlite tests). Journey, sources and consultations functions join this file with their parts, unless it has been pushed by then (check `migration list --linked`; then a new file). "On pace for"'s middle part is **payment links the team sent that aren't paid yet**: the system has no confirmed-but-unpaid booking, since online bookings pay first and WhatsApp bookings are recorded as paid.
+3. Pulse (hero + grid, On pace with the goal, summary, badges) and Needs attention (Got it). **Done 2026-12-16** (`insights/command/`: the sticky period bar, Pulse, On pace for, Needs attention and every number's list with Download CSV, above the old tabs until part 7; rules in `src/lib/insights/pulse.ts` and `rows-csv.ts`, tested). Needs the migration on test to show anything.
+4. Journey (Path + Flow) and Interested but didn't book.
 5. Website (sources and campaigns).
-6. Revenue and Consultations.
+6. Revenue (Race / Each day, waterfall) and Consultations (Year at a glance, busy-hours heatmap).
 7. Payments restyled; old tabs removed; docs moved into SKILL.md and insights-tracking.md.
 
 Then: on test with you, then the production release (above).

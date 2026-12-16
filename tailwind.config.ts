@@ -1,6 +1,6 @@
 import type { Config } from "tailwindcss";
 import plugin from "tailwindcss/plugin";
-import { themeConfig, type ColorTokens } from "./src/config/theme.config";
+import { themeConfig, type ChartTokens, type ColorTokens } from "./src/config/theme.config";
 
 /** `#16003B` → `22 0 59`, the channel format Tailwind needs for opacity modifiers. */
 const toRgbChannels = (hex: string): string => {
@@ -9,10 +9,10 @@ const toRgbChannels = (hex: string): string => {
 };
 
 /** CSS variable declarations (`--c-bg: 255 251 242; …`) for one theme. */
-const toCssVariables = (tokens: ColorTokens): Record<string, string> =>
-  Object.fromEntries(
-    Object.entries(tokens).map(([name, hex]) => [`--c-${name}`, toRgbChannels(hex)]),
-  );
+const toCssVariables = (tokens: ColorTokens, chart: ChartTokens): Record<string, string> => ({
+  ...Object.fromEntries(Object.entries(tokens).map(([name, hex]) => [`--c-${name}`, toRgbChannels(hex)])),
+  ...Object.fromEntries(Object.entries(chart).map(([name, hex]) => [`--c-chart-${name}`, toRgbChannels(hex)])),
+});
 
 /** Tailwind colour entries that read the theme variables, e.g. `bg-surface/80`. */
 const semanticColors = Object.fromEntries(
@@ -22,14 +22,19 @@ const semanticColors = Object.fromEntries(
   ]),
 );
 
+/** Chart colours (Insights), e.g. `bg-chart-1`, `bg-chart-phase-4`; ECharts reads the same variables. */
+const chartColors = Object.fromEntries(
+  Object.keys(themeConfig.chart.light).map((name) => [name, `rgb(var(--c-chart-${name}) / <alpha-value>)`]),
+);
+
 /**
  * Writes the theme tokens as CSS variables: light on `:root`, dark on `.dark`
  * (the class `next-themes` toggles).
  */
 const themeVariables = plugin(({ addBase }) => {
   addBase({
-    ":root": toCssVariables(themeConfig.colors.light),
-    ".dark": toCssVariables(themeConfig.colors.dark),
+    ":root": toCssVariables(themeConfig.colors.light, themeConfig.chart.light),
+    ".dark": toCssVariables(themeConfig.colors.dark, themeConfig.chart.dark),
     // Poppins ships 400–600 only; never let the browser fake a heavier weight
     // for Devanagari headings (Jakarta's own weights are unaffected).
     ".font-display": { "font-synthesis-weight": "none" },
@@ -47,6 +52,7 @@ const config: Config = {
         ...semanticColors,
         brand: themeConfig.brand,
         graha: themeConfig.graha,
+        chart: chartColors,
       },
       fontFamily: {
         // Latin glyphs come from the first font; Devanagari falls through to the next.

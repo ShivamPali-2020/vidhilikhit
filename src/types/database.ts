@@ -862,6 +862,11 @@ export type Database = {
       // Insights tracking (20261220090000_insights_tracking.sql): the money ledger's rows (owners), a WhatsApp chat noted, a WhatsApp ref looked up.
       insights_ledger: { Args: { p_from: string; p_to: string; p_kind?: string; p_limit?: number; p_offset?: number }; Returns: Json };
       note_payment_whatsapp: { Args: { p_booking: string | null; p_order: string | null }; Returns: string };
+      // Insights' Command centre (20261225090000_insights_command_centre.sql): Pulse, Needs attention, the lists behind the numbers, the money goal (owners).
+      insights_pulse: { Args: InsightsArgs; Returns: Json };
+      insights_attention: { Args: Record<string, never>; Returns: Json };
+      insights_rows: { Args: { p_list: string; p_from: string; p_to: string; p_limit?: number; p_offset?: number }; Returns: Json };
+      set_money_goal: { Args: { p_paise: number | null }; Returns: number | null };
       website_ref: { Args: { p_ref: string }; Returns: Json };
       // Marketing links (20261222090000_marketing_links.sql): the page's cards and one link's story (src/types/marketing.ts); null days: ever.
       marketing_overview: { Args: { p_days: number | null }; Returns: Json };

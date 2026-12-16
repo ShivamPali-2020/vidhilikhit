@@ -144,6 +144,7 @@ Browser (tracker.ts) ──sendBeacon──► /e  (Cloudflare Worker, src/worke
 - **Robots** by their user agent (search crawlers, link previews, monitoring tools; `isBot()`), dropped by the Worker and again by the backend.
 - Traffic from **data centres** (AWS, Google Cloud, Azure, DigitalOcean…). Cloudflare WARP and iCloud Private Relay are real people and are kept.
 - The dashboard itself (tracking runs only in the website's layout), and browsers that block storage.
+- **The team's test bookings** (Insights' numbers, from Step 2): a booking, plan or payment whose client email is the team's (`is_team_email()`) is left out of bookings, sessions, money, the journey and the warnings, and counted apart ("3 test bookings by the team, not counted"). Bookings the team make for real clients count as usual.
 
 ## City
 
