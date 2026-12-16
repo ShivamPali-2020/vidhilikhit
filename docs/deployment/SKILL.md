@@ -90,6 +90,33 @@ Test has no pg_cron, so its sweep never runs and reports `not_started`, which co
 
 When it alerts: open the URL in a browser and read `checks`. `database: "down"` → Supabase status and the project's logs. `sweep: "late"` → Integrations → Cron → `booking-sweep` runs, and `select * from net._http_response order by created desc limit 5` in the SQL Editor. Website down → Cloudflare → `vidhilikhit-prod` → Deployments (roll back if a build broke it).
 
+### Reading production logs (Log Query)
+
+Supabase's free plan measures two log meters per organisation:
+- **Log Ingestion:** what the project writes, 1 GB a month.
+- **Log Query:** how much log data is read, 100 GB a month.
+
+Every read counts: Studio (Logs Explorer, Edge Function logs and invocations, Reports, the project home charts), the Management API, the CLI, and MCP or AI tools. Each read scans the data again, so opening the same logs ten times costs ten times as much.
+
+On 2026-12-16 production stood at 76.1 / 100 GB after 25 days, but only 0.08 GB ingested. Nothing in the code or the workflows reads logs: the backup only dumps the database, and a release only pushes migrations and deploys the function. So the reads came from people or tools. Writing fewer logs won't lower this meter.
+
+Supabase tracks the meter but doesn't enforce it yet. Once it does, every consequence it describes is about logs:
+- **Over once:** the next month allows 10 log queries a minute and keeps 1 hour of logs.
+- **Over again in the following month:** log access in Studio and the API is cut off for the month after.
+
+To keep it low:
+- **Debug on test.** It's in the developer's own organisation with its own allowance. Read production's logs only for a problem that happens only there.
+- **Close production Studio tabs** when done, especially Logs and Edge Functions. Don't leave them open in the background.
+- **In Logs Explorer, pick the shortest time range and filter in the query** (`where`). Filtering afterwards doesn't undo what was scanned. A 1-day range reads about 7 times less than a 7-day one.
+- **Never connect MCP or AI tools to the production account**, just as the CLI is never linked to it.
+- **Check without logs:** UptimeRobot for health, payment failures in the SQL report (`docs/dashboard/insights-queries.sql`, B19), and later Insights.
+
+If the meter climbs:
+- **Organisation → Usage → Log Query by day:** spikes on days someone used Studio point to open tabs; a steady climb every day points to something automatic.
+- **Account → Access Tokens:** revoke any you don't recognise. Keep the one the workflows use (`SUPABASE_ACCESS_TOKEN`).
+
+Details: [Manage Logs Query usage](https://supabase.com/docs/guides/platform/manage-your-usage/logs-query).
+
 ## Website (Cloudflare)
 
 - `wrangler.jsonc`: the site's files plus a tiny Worker (`main: src/worker/index.ts`) that runs first only for `/e` (`assets.run_worker_first: ["/e"]`; everything else is served as files without running it). It takes the website's visit beacons, drops robots and data centres, adds the city and forwards them to the backend's `/api/e` without the IP (`vars.EVENTS_URL`: the test project's function at the top level, production's under `env.production`). The top-level `name` **must** stay `vidhilikhit` (the test Worker), `env.production.name` `vidhilikhit-prod` (with `workers_dev` and preview URLs off, so production is only on vidhilikhit.in). `html_handling: auto-trailing-slash`, `not_found_handling: 404-page`.
