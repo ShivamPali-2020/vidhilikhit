@@ -237,7 +237,7 @@ Later, if wanted:
 
 ### 6. Show it (Step 2 dashboard)
 
-Planned in full in [insights-step-2-plan.md](insights-step-2-plan.md) (the Website tab).
+Built in Step 2: [SKILL.md](SKILL.md) → Insights → Website.
 
 - **Where visitors came from**: channel → source → campaign → content. Each row shows visitors, WhatsApp chats, bookings and money (money from bookings' journeys).
 - **Campaigns**: each campaign with its visitors, chats, bookings, money, and the first and last day it was seen.

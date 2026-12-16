@@ -195,7 +195,22 @@ The sweep (every 5 minutes, `tidy_insights()`) adds each day up from its visits 
 | `services` | Visits that looked at each consultation (its page or booking page) |
 | `devices`, `langs`, `cities` | Visits per device, language and city (cities top 20) |
 
-Adding days up over a period counts a person who came on three days three times ("visitor-days"). That's what the v1 Website tab shows today; numbers of different people over a period can only come from `site_visits` (the last 90 days).
+Adding days up over a period counts a person who came on three days three times ("visitor-days"). Numbers of different people over a period can only come from `site_visits` (the last 90 days), so Insights uses the daily totals only for periods that start earlier, and says so.
+
+## Where Insights' numbers come from
+
+Which store each part of the dashboard's Insights reads (docs/dashboard/SKILL.md → Insights has the screens; docs/supabase/SKILL.md the functions):
+
+| Numbers | From | Notes |
+|---|---|---|
+| Visitors, visits, the journey's steps, sources and campaigns, signed-in clients, interested but didn't book | `site_visits` and `visit_people` | Exact, per visit, for periods inside the last 90 days. A visitor is one browser; a signed-in client is one account, however many devices. |
+| The same, for a period starting more than 90 days ago | `site_days` | Shown as "daily totals": visitors are visitor-days, content (`utm_content`) isn't kept, the journey has no Flow and steps don't open. |
+| Where a booking came from | The visit it was made in, else its copied journey (`journeys`), else `bookings.source` | Kept with the booking for good, so bookings by source work for any period. Bookings with none (added by the team, WhatsApp without a website code) are counted apart, not from the website. |
+| Money (Pulse, On pace for, Revenue, money by source and consultation) | `money_ledger` | Cash basis: by the day money moved (online on the day charged, direct on the day booked, plans on the day bought, refunds on the day given). |
+| Bookings, sessions, consultations, how booked | `bookings` | A booking counts once it went through (waiting, confirmed, done or no-show); a session is held once done, or confirmed and over. |
+| Payment problems | `payment_failures` (13 months), then `payment_failure_months` | Each try once; the failure rate is failed tries over failed tries and payments that went through. |
+
+Everywhere, the team's own tests (an email on the team, `is_team_email()`) are left out and counted apart; bookings the team make for real clients count as usual. Each tab is one database call that adds up and returns a few KB, never the rows; the rows behind a number come a page at a time when it's tapped.
 
 ## How long it's kept
 

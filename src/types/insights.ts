@@ -6,53 +6,11 @@ import type { PaymentCategory, PaymentProblemKind } from "@/lib/insights/payment
  * members. `bucket` is an India date: a day, a week's Monday or a month's first.
  */
 
-export type InsightsTab = "journey" | "website" | "revenue" | "consultations" | "overview" | "bookings" | "money" | "clients" | "plans" | "payments";
+export type InsightsTab = "journey" | "website" | "revenue" | "consultations" | "payments" | "clients" | "plans";
 
 /** `{ key: count }`, as the database adds them up (with "other" for the rest). */
 export type CountMap = Record<string, number>;
 export type Keyed = { key: string; count: number };
-
-export type Headline = {
-  bookings: number;
-  sessions: number;
-  newClients: number;
-  visitors: number;
-  paymentProblems: number;
-  money: number | null;
-};
-
-export type OverviewInsights = {
-  now: Headline;
-  before: Headline;
-  funnel: { visitors: number; consult: number; form: number; started: number; sent: number; confirmed: number; held: number; again: number };
-  series: { bucket: string; bookings: number; sessions: number }[];
-};
-
-export type BookingsInsights = {
-  total: number;
-  before: number;
-  statuses: { waiting: number; upcoming: number; done: number; noShow: number; declined: number; lapsed: number; cancelled: number; refunded: number };
-  series: { bucket: string; made: number; confirmed: number; declined: number; cancelled: number }[];
-  services: { slug: string; combo: boolean; count: number; held: number }[];
-  ways: { website: number; free: number; credit: number; team: number };
-  langs: CountMap;
-  sources: Keyed[];
-  /** `day`: 1 Monday … 7 Sunday; `hour`: 0–23, India time. */
-  heat: { day: number; hour: number; count: number }[];
-  leadDays: number | null;
-  waitHours: number | null;
-  rescheduled: number;
-};
-
-export type MoneyParts = { online: number; direct: number; plans: number; refunds: number; paidSessions: number; discounts: number; gatewayDiscounts: number };
-
-export type MoneyInsights = {
-  now: MoneyParts;
-  before: MoneyParts;
-  series: { bucket: string; online: number; direct: number; plans: number; refunds: number }[];
-  services: { slug: string; paise: number; count: number }[];
-  refundReasons: { key: string; count: number; paise: number }[];
-};
 
 export type ClientsInsights = {
   newNow: number;
@@ -90,9 +48,13 @@ export type PaymentsInsights = {
   now: PaymentCounts;
   before: PaymentCounts;
   series: { bucket: string; errors: number; dropped: number; notOpened: number }[];
+  /** All problems per bucket in the period before (the ghost line). */
+  seriesBefore: { bucket: string; problems: number }[];
   categories: { key: PaymentCategory; count: number }[];
-  gateways: { key: string; errors: number; dropped: number; notOpened: number }[];
-  methods: Keyed[];
+  /** Each gateway's problems, and its payments that went through (its own failure rate). */
+  gateways: { key: string; errors: number; dropped: number; notOpened: number; paid: number }[];
+  /** Failed tries by method (`count`) and payments that went through with it (`paid`), lower-case. */
+  methods: (Keyed & { paid: number })[];
   outcomes: { recovered: number; other: number; open: number; lost: number };
   tries: { one: number; two: number; more: number };
   /** Problems older than 13 months, kept only as monthly totals. */
@@ -142,9 +104,6 @@ export type PaymentProblemsPage = { total: number; rows: PaymentProblemRow[] };
 
 export type InsightsData = {
   journey: JourneyInsights;
-  overview: OverviewInsights;
-  bookings: BookingsInsights;
-  money: MoneyInsights;
   clients: ClientsInsights;
   website: SourcesInsights;
   revenue: RevenueInsights;

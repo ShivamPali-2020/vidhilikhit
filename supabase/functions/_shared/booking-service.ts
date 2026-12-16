@@ -1254,7 +1254,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
   };
 
   /**
-   * "Send reminder" on Insights → Payment problems (owners and the team): the
+   * "Send reminder" on Insights → Payments (owners and the team): the
    * same "Having trouble paying?" email, now, while it can still be paid;
    * kept with when and who (`payment_reminders`). Refused with
    * `nothing_to_pay` once they've paid or booked since.

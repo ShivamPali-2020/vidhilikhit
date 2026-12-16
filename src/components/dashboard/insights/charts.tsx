@@ -12,8 +12,8 @@ import { Panel } from "../ui/controls";
 /**
  * Insights' charts, drawn by hand (SVG and Tailwind, no chart library, so the
  * dashboard stays light): number tiles with their change, bars over time,
- * ranked lists, the busy-hours grid and the funnel. Every number carries a
- * "How this is counted" note.
+ * ranked lists and the busy-hours grid. Every number carries a "How this is
+ * counted" note.
  */
 
 export const count = (value: number): string => value.toLocaleString("en-IN");
@@ -258,7 +258,7 @@ const LEVELS = ["bg-subtle", "bg-primary/20", "bg-primary/40", "bg-primary/70", 
 /** Sessions by weekday and starting hour: darker is busier. Scrolls sideways on phones. */
 export function Heatmap({ cells }: { cells: readonly { day: number; hour: number; count: number }[] }) {
   const { content } = useDashboard();
-  const days = content.insights.bookings.days;
+  const days = content.insights.kit.days;
   const grid = heatGrid(cells);
   if (grid.max === 0) return <p className="text-sm text-muted">{content.insights.nothing}</p>;
   return (
@@ -290,33 +290,5 @@ export function Heatmap({ cells }: { cells: readonly { day: number; hour: number
         </tbody>
       </table>
     </div>
-  );
-}
-
-/** Steps narrowing down: each bar against the first, with the share kept from the step before. */
-export function Funnel({ steps }: { steps: readonly { key: string; label: string; value: number }[] }) {
-  const { content } = useDashboard();
-  const first = Math.max(0, ...steps.map((step) => step.value));
-  return (
-    <ol className="space-y-2.5">
-      {steps.map((step, index) => {
-        const before = index > 0 ? steps[index - 1]!.value : null;
-        const share = before && before > 0 ? Math.round((step.value / before) * 100) : null;
-        return (
-          <li key={step.key}>
-            <div className="flex items-baseline justify-between gap-3 text-sm">
-              <span className="text-fg">{step.label}</span>
-              <span className="flex items-baseline gap-2">
-                {share !== null ? <span className="text-xs tabular-nums text-muted">{fillTemplate(content.insights.overview.stepOf, { percent: share })}</span> : null}
-                <span className="font-semibold tabular-nums text-fg">{count(step.value)}</span>
-              </span>
-            </div>
-            <div className="mt-1 h-3 overflow-hidden rounded-full bg-subtle">
-              <div className="h-full rounded-full bg-gradient-to-r from-primary to-primary/70" style={{ width: `${first > 0 ? Math.max((step.value / first) * 100, step.value > 0 ? 2 : 0) : 0}%` }} />
-            </div>
-          </li>
-        );
-      })}
-    </ol>
   );
 }

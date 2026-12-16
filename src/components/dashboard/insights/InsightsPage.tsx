@@ -16,15 +16,15 @@ import { DrillPanel, type Drill } from "./command/DrillPanel";
 import { PeriodBar } from "./command/PeriodBar";
 import { PulseBand, PulseSkeleton } from "./command/PulseBand";
 import { JourneyTab } from "./journey/JourneyTab";
-import { PaymentsTab } from "./PaymentsTab";
-import { BookingsTab, ClientsTab, MoneyTab, OverviewTab, PlansTab } from "./tabs";
+import { PaymentsTab } from "./payments/PaymentsTab";
+import { ClientsTab, PlansTab } from "./tabs";
 import { ConsultationsTab } from "./consultations/ConsultationsTab";
 import { RevenueTab } from "./revenue/RevenueTab";
 import { WebsiteTab } from "./website/WebsiteTab";
 
-const TABS: readonly InsightsTab[] = ["journey", "website", "revenue", "consultations", "overview", "bookings", "money", "clients", "plans", "payments"];
-/** Tabs that load themselves (their own filters, drill-downs and placeholders). */
-const OWN_LOAD = ["journey", "website", "revenue", "consultations"] as const satisfies readonly InsightsTab[];
+const TABS: readonly InsightsTab[] = ["journey", "website", "revenue", "consultations", "payments", "clients", "plans"];
+/** Tabs that load themselves (their own filters, drill-downs and placeholders); Clients and Plans & offers load here until Step 3. */
+const OWN_LOAD = ["journey", "website", "revenue", "consultations", "payments"] as const satisfies readonly InsightsTab[];
 const loadsItself = (tab: InsightsTab): tab is (typeof OWN_LOAD)[number] => (OWN_LOAD as readonly InsightsTab[]).includes(tab);
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -51,7 +51,7 @@ const money = (paise: number) => formatPaise(paise, "en");
 export function InsightsPage({ serviceNames }: { serviceNames: Record<string, string> }) {
   const { content, isOwner } = useDashboard();
   const w = content.insights;
-  const tabs = TABS.filter((tab) => isOwner || (tab !== "money" && tab !== "revenue"));
+  const tabs = TABS.filter((tab) => isOwner || tab !== "revenue");
   const [tab, setTab] = useState<InsightsTab>("journey");
   const [period, setPeriod] = useState<PeriodKey>("month");
   const [now] = useState(() => Date.now());
@@ -231,6 +231,7 @@ export function InsightsPage({ serviceNames }: { serviceNames: Record<string, st
     if (tab === "website") return <WebsiteTab range={range} cache={cache} attempt={attempt} money={money} onDrill={setDrill} />;
     if (tab === "revenue") return <RevenueTab range={range} serviceNames={serviceNames} cache={cache} attempt={attempt} money={money} onDrill={setDrill} />;
     if (tab === "consultations") return <ConsultationsTab range={range} serviceNames={serviceNames} cache={cache} attempt={attempt} money={money} onDrill={setDrill} />;
+    if (tab === "payments") return <PaymentsTab range={range} serviceNames={serviceNames} cache={cache} attempt={attempt} />;
     if (current === null || current.status === "loading") {
       return (
         <p role="status" className="py-20 text-center text-muted">
@@ -251,20 +252,7 @@ export function InsightsPage({ serviceNames }: { serviceNames: Record<string, st
     }
     const props = { range, serviceNames, money };
     const data = current.data;
-    switch (tab) {
-      case "overview":
-        return <OverviewTab {...props} data={data as InsightsData["overview"]} />;
-      case "bookings":
-        return <BookingsTab {...props} data={data as InsightsData["bookings"]} />;
-      case "money":
-        return <MoneyTab {...props} data={data as InsightsData["money"]} />;
-      case "clients":
-        return <ClientsTab {...props} data={data as InsightsData["clients"]} />;
-      case "plans":
-        return <PlansTab {...props} data={data as InsightsData["plans"]} />;
-      case "payments":
-        return <PaymentsTab {...props} data={data as InsightsData["payments"]} />;
-    }
+    return tab === "clients" ? <ClientsTab {...props} data={data as InsightsData["clients"]} /> : <PlansTab {...props} data={data as InsightsData["plans"]} />;
   };
 
   return (

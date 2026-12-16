@@ -850,13 +850,9 @@ export type Database = {
       cancel_subscription: { Args: { p_id: string; p_note: string }; Returns: undefined };
       subscription_direct_payments: { Args: { p_ids: string[] }; Returns: { id: string; paid_via: DirectPaymentMethod | null; paid_reference: string | null }[] };
       set_subscription_direct_payment: { Args: { p_id: string; p_method: DirectPaymentMethod | null; p_reference: string | null }; Returns: undefined };
-      // Insights (20261218090000_insights.sql): each answers one tab as JSON (src/types/insights.ts).
-      insights_overview: { Args: InsightsArgs; Returns: Json };
-      insights_bookings: { Args: InsightsArgs; Returns: Json };
-      insights_money: { Args: InsightsArgs; Returns: Json };
+      // Insights (20261218090000_insights.sql; Payments since 20261229090000_insights_payments.sql): each answers one tab as JSON (src/types/insights.ts).
       insights_clients: { Args: InsightsArgs; Returns: Json };
       insights_plans: { Args: InsightsArgs; Returns: Json };
-      insights_website: { Args: InsightsArgs; Returns: Json };
       insights_payments: { Args: InsightsArgs; Returns: Json };
       insights_payment_problems: { Args: { p_from: string; p_to: string; p_outcome: string; p_limit: number; p_offset: number }; Returns: Json };
       // Insights tracking (20261220090000_insights_tracking.sql): the money ledger's rows (owners), a WhatsApp chat noted, a WhatsApp ref looked up.

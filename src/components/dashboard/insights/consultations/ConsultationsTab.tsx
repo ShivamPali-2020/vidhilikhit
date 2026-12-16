@@ -155,7 +155,7 @@ export function ConsultationsTab({
   const most = Math.max(1, ...views.map((view) => Math.max(view.bookings, view.sessions)));
   const takeaway = consultationsTakeaway(views, name, money);
   const busiest = busiestSlot(data.heat);
-  const dayNames = words.bookings.days;
+  const dayNames = words.kit.days;
   const whole = { from: range.from, to: range.to };
 
   return (

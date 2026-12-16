@@ -710,7 +710,7 @@ export type SweepResponse = {
   campaignEmails: number;
   /** Subscription expiry emails sent (ending soon, unused-credits nudges, ended). */
   planNotices: number;
-  /** "Having trouble paying?" follow-ups sent (Insights → Payment problems). */
+  /** "Having trouble paying?" follow-ups sent (Insights → Payments). */
   paymentFollowups: number;
   /** Clients saved before profiles held them, given their account (until the retired `clients` table is dropped). */
   clientsMoved: number;
@@ -881,7 +881,7 @@ export type CreditLinkCheckoutResponse = {
 };
 
 /**
- * Body of `POST /api/payments/problem` (anyone; Insights → Payment problems):
+ * Body of `POST /api/payments/problem` (anyone; Insights → Payments):
  * the browser saw the payment window close without paying (`dropped`) or fail
  * to open (`not_opened`), for a booking (`bookingId`) or a plan order or
  * payment link for credits (`orderId`). `attempt`: the browser's own id for

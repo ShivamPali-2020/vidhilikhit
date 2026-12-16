@@ -84,7 +84,7 @@ function BookingLine({ row, list, serviceNames }: { row: BookingRowItem; list: R
         <StatusPill status={row.status as BookingStatus} labels={content.booking.statuses} />
         <span>{dotted(serviceNames[row.service] ?? row.service, when(row.startsAt))}</span>
       </div>
-      <p className="text-xs text-muted">{dotted(w.bookings.ways[row.how], row.source ? source(row.source) : null, row.reference)}</p>
+      <p className="text-xs text-muted">{dotted(w.consultations.ways[row.how], row.source ? source(row.source) : null, row.reference)}</p>
       {due ? <p className="text-xs font-medium text-accent-ink">{due}</p> : null}
     </Line>
   );
@@ -255,7 +255,7 @@ export function DrillPanel({ drill, serviceNames, onClose }: { drill: Drill; ser
     columns: lists.columns,
     service: (slug) => (slug ? (serviceNames[slug] ?? slug) : ""),
     status: (status) => content.booking.statuses[status as BookingStatus] ?? status,
-    how: (how) => w.bookings.ways[how as BookingRowItem["how"]] ?? how,
+    how: (how) => w.consultations.ways[how as BookingRowItem["how"]] ?? how,
     kind: (kind) => lists.kinds[kind as MoneyRowItem["kind"]] ?? kind,
     device: (device) => visits.devices[device as VisitRowItem["device"]] ?? device,
     reached: (steps) => stepOf(steps)?.label ?? "",

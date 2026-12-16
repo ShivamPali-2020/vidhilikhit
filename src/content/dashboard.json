@@ -3133,15 +3133,12 @@
     "tabsLabel": "Insights sections",
     "tabs": {
       "journey": "Journey",
-      "overview": "Overview",
-      "bookings": "Bookings",
-      "money": "Money",
       "clients": "Clients",
       "website": "Website",
       "revenue": "Revenue",
       "consultations": "Consultations",
       "plans": "Plans & offers",
-      "payments": "Payment problems"
+      "payments": "Payments"
     },
     "journey": {
       "steps": {
@@ -3228,7 +3225,16 @@
       "download": "Download CSV",
       "downloadFailed": "The file couldn't be made. Check your connection and try again.",
       "close": "Close",
-      "share": "{percent}% of the whole"
+      "share": "{percent}% of the whole",
+      "days": {
+        "1": "Mon",
+        "2": "Tue",
+        "3": "Wed",
+        "4": "Thu",
+        "5": "Fri",
+        "6": "Sat",
+        "7": "Sun"
+      }
     },
     "command": {
       "pulseLabel": "The period at a glance",
@@ -3428,133 +3434,9 @@
       "tablet": "Tablets",
       "desktop": "Computers"
     },
-    "overview": {
-      "tiles": {
-        "bookings": "Bookings",
-        "sessions": "Sessions held",
-        "newClients": "New clients",
-        "money": "Money in",
-        "visitors": "Website visitors",
-        "paymentProblems": "Payment problems"
-      },
-      "how": {
-        "bookings": "Bookings made in this period that went past paying: waiting for Siddhesh, confirmed, done, declined or cancelled. Times chosen but never paid for aren't counted. Bookings the team made are counted.",
-        "sessions": "Sessions whose time fell in this period and happened: marked done, or confirmed and over.",
-        "newClients": "People whose first booking that went through (waiting, confirmed, done or no-show) was made in this period, matched by email. It's the same rule as the \"New clients\" offer, so the numbers agree. Declined or expired requests don't make someone a client.",
-        "money": "Online payments charged in this period, plus sessions paid directly and plans or credits sold, less refunds given in it.",
-        "visitors": "Different people on the website each day, added up over the period, so someone who comes on three days counts three times. Siddhesh and the team, robots and the dashboard aren't counted.",
-        "paymentProblems": "Failed tries and payment windows that didn't open. Windows closed without paying are on the Payment problems tab."
-      },
-      "funnelTitle": "From visit to session",
-      "funnelText": "Website bookings made in this period, step by step. Bookings the team made aren't in it.",
-      "steps": {
-        "visitors": "Visited the website",
-        "consult": "Looked at consultations",
-        "form": "Opened a booking page",
-        "started": "Chose a time",
-        "sent": "Sent a request",
-        "confirmed": "Confirmed",
-        "held": "Session held"
-      },
-      "stepOf": "{percent}% of the step before",
-      "again": "{count} of the requests were from clients booking again.",
-      "funnelHow": "The first three steps come from the visitor counter (each person once a day). The rest are website bookings made in this period. Chose a time: picked a time and went to pay (or sent a free or credit request). Sent a request: paid, or free. Confirmed: Siddhesh confirmed it, even if it was cancelled later. Visitors are counted from the day the counter went live, so early periods show only the booking steps.",
-      "seriesTitle": "Bookings and sessions",
-      "seriesBookings": "Bookings",
-      "seriesSessions": "Sessions held",
-      "seriesHow": "Bookings by the day they were made; sessions by the day they happened."
-    },
-    "bookings": {
-      "total": "Bookings",
-      "statusTitle": "Where they stand now",
-      "statuses": {
-        "waiting": "Waiting for Siddhesh",
-        "upcoming": "Confirmed, still to come",
-        "done": "Done",
-        "noShow": "No-show",
-        "declined": "Declined",
-        "lapsed": "Expired (not answered in time)",
-        "cancelled": "Cancelled",
-        "refunded": "Cancelled and refunded"
-      },
-      "statusHow": "Bookings made in this period, by where each stands today. Expired: Siddhesh didn't confirm before the deadline, so it was declined by itself and refunded.",
-      "seriesTitle": "Bookings over time",
-      "seriesHow": "Bookings by the day they were made, split by where they stand now.",
-      "made": "Made",
-      "confirmed": "Confirmed",
-      "declined": "Declined",
-      "cancelled": "Cancelled",
-      "servicesTitle": "Consultations",
-      "servicesHow": "Bookings made in this period for each consultation, and how many of them have been held. Combos are marked.",
-      "held": "{count} held",
-      "combo": "Combo",
-      "waysTitle": "How they were booked",
-      "ways": {
-        "website": "Paid online on the website",
-        "free": "Free requests (100% off)",
-        "credit": "With a plan's credit",
-        "team": "Made by the team"
-      },
-      "waysHow": "Made by the team: New booking in the dashboard (paid directly, free or a payment link). With a plan's credit: from the website or the dashboard.",
-      "sourcesTitle": "Where website bookings came from",
-      "sourcesHow": "From the link the client came by on that visit: a campaign tag (?utm_source=…) when the link had one, else the site that sent them (Google, Instagram…), else Direct (typed in, a bookmark, or an app like WhatsApp that doesn't say). Bookings from before Insights show as Not known.",
-      "langsTitle": "Language",
-      "langsHow": "The language the client booked in. Their emails go in it.",
-      "heatTitle": "Busiest days and hours",
-      "heatHow": "Sessions held or confirmed whose time falls in this period, by weekday and starting hour, India time. Darker is busier. Use it when setting your weekly hours.",
-      "days": {
-        "1": "Mon",
-        "2": "Tue",
-        "3": "Wed",
-        "4": "Thu",
-        "5": "Fri",
-        "6": "Sat",
-        "7": "Sun"
-      },
-      "lead": "Booked ahead",
-      "leadValue": "{days} days",
-      "leadHow": "The middle value (median) of the days between making a booking and its session.",
-      "wait": "Time to confirm",
-      "waitValue": "{hours} h",
-      "waitHow": "The middle value (median) of the hours a request waited before Siddhesh confirmed it.",
-      "rescheduled": "Rescheduled",
-      "rescheduledHow": "Sessions moved to another time in this period."
-    },
-    "money": {
-      "net": "Money in, after refunds",
-      "netHow": "Paid online + paid directly + plans and credits, less refunds given in this period.",
-      "online": "Paid online",
-      "onlineHow": "Online payments for sessions, by the day the money was charged. With Razorpay that's when Siddhesh confirmed; with Cashfree and PhonePe it's when the client paid.",
-      "direct": "Paid directly",
-      "directHow": "Sessions marked paid directly (UPI, cash, bank transfer…) that went ahead, by the day they were booked.",
-      "plans": "Plans and credits",
-      "plansHow": "Plans and credit packs paid online or directly, by the day they were given. Complimentary ones are ₹0.",
-      "refunds": "Refunds",
-      "refundsHow": "Refunds given in this period, on their way or done, whenever their session was.",
-      "average": "Average per paid session",
-      "averageHow": "Paid online plus paid directly, divided by those sessions. Plans aren't in it.",
-      "discounts": "Taken off by your offers",
-      "discountsHow": "What your offers took off bookings that went through in this period.",
-      "gatewayDiscounts": "Taken off by the gateway",
-      "gatewayDiscountsHow": "Discounts a gateway or a bank gave on their own (not your offers).",
-      "seriesTitle": "Money over time",
-      "seriesHow": "Each kind of money by its day, as above. Refunds show below the line.",
-      "servicesTitle": "Money per consultation",
-      "servicesHow": "Online payments charged and direct payments in this period, for each consultation, before refunds.",
-      "refundsTitle": "Refunds by reason",
-      "reasons": {
-        "released": "Held payment released (not confirmed)",
-        "declined": "Declined or expired",
-        "client_cancelled": "Cancelled by the client",
-        "owner_cancelled": "Session cancelled by you",
-        "owner_refund": "Refunded by you",
-        "time_taken": "Time already taken",
-        "captured": "Charged, then returned"
-      },
-      "ownersOnly": "Money is for the owners."
-    },
     "clients": {
       "new": "New clients",
+      "newHow": "People whose first booking that went through (waiting, confirmed, done or no-show) was made in this period, matched by email. It's the same rule as the \"New clients\" offer, so the numbers agree. Declined or expired requests don't make someone a client.",
       "returning": "Returning clients",
       "returningHow": "Clients with a booking that went through in this period who had booked before.",
       "active": "Clients who booked",
@@ -3575,6 +3457,7 @@
       "topBookings": "{count} bookings",
       "topSessions": "{count} held",
       "langsTitle": "New clients' language",
+      "langsHow": "The language the client booked in. Their emails go in it.",
       "signups": "New accounts",
       "signupsHow": "People who signed up on the website in this period. They may not have booked yet.",
       "added": "Added by the team",
@@ -3866,6 +3749,28 @@
       "kundlis": "Kundlis saved"
     },
     "payments": {
+      "title": "Trouble paying",
+      "text": "Tries to pay that didn't go through, and whether those people paid in the end.",
+      "rateLine": "{percent}% of tries failed",
+      "rateNone": "No tries to pay in this period.",
+      "rateBefore": "{percent}% in the period before",
+      "rateCounts": "{failed} failed · {paid} went through",
+      "how": "Failed tries, windows closed without paying and windows that didn't open, by the day they happened. The team's own test payments aren't counted anywhere on this tab.",
+      "before": "Period before",
+      "ghost": "Dotted: all problems in the period before",
+      "when": "When",
+      "takeaway": {
+        "worst": "{name} failed most: {rate}% of its tries, against {overall}% overall.",
+        "reason": "Most problems were “{reason}”: {count} of {total}.",
+        "recovered": "{count} of the {total} people who had trouble paying paid in the end."
+      },
+      "showIn": "Show them in the list below",
+      "barFailed": "Failed",
+      "barPaid": "Went through",
+      "rowRate": "{percent}% failed",
+      "rowCounts": "{failed} failed · {paid} went through",
+      "rowDropped": "{count} closed",
+      "rowNotOpened": "{count} didn't open",
       "errors": "Failed tries",
       "errorsHow": "Each try the gateway said failed: a wrong PIN, a bank declining, a UPI request that ran out… Each try once, however many times it was reported.",
       "dropped": "Closed without paying",
@@ -3876,7 +3781,7 @@
       "rateValue": "{percent}%",
       "rateHow": "Failed tries ÷ (failed tries + payments that went through) in this period.",
       "seriesTitle": "Problems over time",
-      "seriesHow": "Each kind of problem by its day.",
+      "seriesHow": "Each kind of problem by the day it happened, against all problems in the period before (dotted).",
       "categoriesTitle": "What went wrong",
       "categoriesHow": "Every problem in plain words, from the gateway's own code and message (shown on each try below).",
       "categories": {
@@ -3892,9 +3797,9 @@
         "other": "Other"
       },
       "gatewaysTitle": "By gateway",
-      "gatewaysHow": "Problems with each gateway in this period.",
-      "methodsTitle": "Failed tries by how they paid",
-      "methodsHow": "The payment method of each failed try, when the gateway said.",
+      "gatewaysHow": "Each gateway's failed tries against its payments that went through: its own failure rate. Windows closed without paying and windows that didn't open are counted beside it.",
+      "methodsTitle": "By how they paid",
+      "methodsHow": "Failed tries against payments that went through, by payment method, when the gateway said which. Plans bought online don't record a method, so they aren't here.",
       "methods": {
         "upi": "UPI",
         "card": "Card",

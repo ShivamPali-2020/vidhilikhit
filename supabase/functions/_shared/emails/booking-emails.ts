@@ -1075,7 +1075,7 @@ export const ownerCreditsPaidEmail = (
 
 /**
  * A payment that didn't go through, as the follow-up emails need it
- * (docs/dashboard/SKILL.md → Insights → Payment problems). `what`: the
+ * (docs/dashboard/SKILL.md → Insights → Payments). `what`: the
  * consultation's, plan's or credits' name in the client's language; `open`
  * says what's still there: a link to pay by `deadline`, a time still free to
  * book again (`when`), or a plan.

@@ -37,7 +37,7 @@ const OPENERS: Record<PaymentProviderId, () => Promise<(options: CheckoutOptions
  * Opens the gateway's window for an order and waits until the client pays or
  * closes it. Throws if it can't load. With `report`, a window closed without
  * paying (and without the gateway's error, which the gateway reports itself)
- * or one that couldn't open is told to the backend (Insights → Payment problems).
+ * or one that couldn't open is told to the backend (Insights → Payments).
  */
 export const openCheckout = async (options: CheckoutOptions): Promise<CheckoutOutcome> => {
   const { report } = options;

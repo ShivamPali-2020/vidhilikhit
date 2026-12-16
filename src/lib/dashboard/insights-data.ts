@@ -22,7 +22,7 @@ import type {
 /**
  * Insights' reads (docs/dashboard/SKILL.md → Insights): one database call per
  * tab, which adds everything up and returns a few kilobytes, never the rows.
- * The functions check who's asking: the team gets no money, and Money refuses
+ * The functions check who's asking: the team gets no money, and Revenue refuses
  * them.
  */
 export const loadInsights = async <T extends Exclude<InsightsTab, "journey" | "website">>(tab: T, range: InsightsRange): Promise<InsightsData[T]> => {

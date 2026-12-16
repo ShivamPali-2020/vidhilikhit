@@ -152,12 +152,6 @@ describe("insights tracking", () => {
       expect(days).toHaveLength(2); // the 6-year-old day went
       expect(days[0]?.closed).toBe(true); // three days ago: nothing can change it any more
 
-      // The current Insights page reads the summaries.
-      await t.asUser(helper);
-      const { rows: site } = await t.db.query<{ out: { now: { visitors: number; consult: number; form: number; tool: number } } }>(
-        "select public.insights_website(now() - interval '7 days', now() + interval '1 day', now() - interval '14 days', now() - interval '7 days', 'day') as out",
-      );
-      expect(site[0]?.out.now).toMatchObject({ visitors: 2 + 4, consult: 1, form: 1, tool: 1 });
     });
   });
 
@@ -261,12 +255,12 @@ describe("insights tracking", () => {
       expect(page[0]?.out.rows.find((row) => row.kind === "booking" && row.offer === "Diwali")).toBeTruthy();
       const { rows: refundsOnly } = await t.db.query<{ out: { total: number } }>(`select public.insights_ledger(${period}, 'refund', 50, 0) as out`);
       expect(refundsOnly[0]?.out.total).toBe(2);
-      // The current Money tab adds the same rows up.
+      // Revenue adds the same rows up.
       const { rows: money } = await t.db.query<{ out: { now: { online: number; direct: number; plans: number; refunds: number } } }>(
-        `select public.insights_money(${period}, now() - interval '60 days', now() - interval '30 days', 'week') as out`,
+        `select public.insights_revenue(${period}, now() - interval '60 days', now() - interval '30 days', 'week') as out`,
       );
       expect(money[0]?.out.now).toMatchObject({ online: 199900, direct: 150000, plans: 500000, refunds: 150000 });
-      await expect(t.db.query(`select public.insights_money_total(${period})`)).rejects.toThrow(/permission denied/);
+      await expect(t.db.query(`select public.revenue_parts(${period})`)).rejects.toThrow(/permission denied/);
 
       await t.asUser(helper);
       await expect(t.db.query(`select public.insights_ledger(${period}, 'all', 50, 0)`)).rejects.toThrow(/owners only/);

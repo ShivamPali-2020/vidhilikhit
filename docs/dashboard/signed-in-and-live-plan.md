@@ -14,7 +14,7 @@ Two parts:
 
 ## A. Signed-in visits (built, Step 1.2)
 
-Built 2026-12-16, not deployed. How it works is in [insights-tracking.md](insights-tracking.md) → Signed-in visits; the client page's panel in [SKILL.md](SKILL.md) → pages (`/dashboard/client/`). Still for Step 2: the **Interested but didn't book** list, and counting one person once across their devices (both decided: [insights-step-2-plan.md](insights-step-2-plan.md)).
+Built 2026-12-16, not deployed. How it works is in [insights-tracking.md](insights-tracking.md) → Signed-in visits; the client page's panel in [SKILL.md](SKILL.md) → pages (`/dashboard/client/`). Step 2 added the **Interested but didn't book** list and Signed-in clients counted once across their devices ([SKILL.md](SKILL.md) → Insights → The rules).
 
 ## B. Live now (agreed, after Step 2)
 
