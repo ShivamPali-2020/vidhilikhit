@@ -103,9 +103,9 @@ function VisitorsChart({ data, range }: { data: SourcesInsights; range: Insights
   const shape = useMemo(() => {
     const buckets = bucketsOf(range);
     const labels = buckets.map((bucket) => bucketLabel(bucket, range.unit));
-    const now = seriesValues(data.series, buckets);
+    const now = seriesValues(data.series, buckets, "visitors");
     const earlier = bucketsOf({ from: range.prevFrom, to: range.prevTo, unit: range.unit });
-    const beforeAll = seriesValues(data.seriesBefore, earlier);
+    const beforeAll = seriesValues(data.seriesBefore, earlier, "visitors");
     const before = data.seriesBefore.length > 0 ? buckets.map((_, at) => (at < beforeAll.length ? beforeAll[at]! : null)) : null;
     return { labels, now, before };
   }, [data, range]);

@@ -1,5 +1,5 @@
 import type { CountMap, Origin, OriginLevel, OriginRow, SourcesInsights } from "@/types";
-import { categoryAxis, ghostLine, lineStyle, tooltipHtml, valueAxis, type ChartOption, type TooltipRow } from "./chart-options";
+import { trendOption, type ChartOption } from "./chart-options";
 import { compactCount, type ChartTheme } from "./chart-theme";
 import type { Sentence } from "./pulse";
 import { percentOf } from "./view";
@@ -163,40 +163,14 @@ export const mergePages = (pages: CountMap, limit = 8): { key: string; views: nu
   return other > 0 ? [...kept, { key: "other", views: other }] : kept;
 };
 
-/** Each bucket's visitors in order (0 where a bucket has none), for this period's buckets or the period before's. */
-export const seriesValues = (series: readonly { bucket: string; visitors: number }[], buckets: readonly string[]): number[] => {
-  const by = new Map(series.map((point) => [point.bucket, point.visitors]));
+/** Each bucket's `key` (visitors, bookings…) in order, 0 where a bucket has none, for this period's buckets or the period before's. */
+export const seriesValues = <K extends string>(series: readonly ({ bucket: string } & Record<K, number>)[], buckets: readonly string[], key: K): number[] => {
+  const by = new Map(series.map((point) => [point.bucket, point[key]]));
   return buckets.map((bucket) => by.get(bucket) ?? 0);
 };
 
 type VisitorsWords = { now: string; before: string; count: (value: number) => string };
 
-/**
- * Visitors over time: this period's line (the first series colour, a faint
- * wash under it) over the period before's dotted ghost, matched bucket by
- * bucket; one tooltip for both.
- */
-export const visitorsOption = (theme: ChartTheme, labels: readonly string[], now: readonly number[], before: readonly (number | null)[] | null, words: VisitorsWords): ChartOption => {
-  const color = theme.series[0]!;
-  return {
-    grid: { top: 18 },
-    tooltip: {
-      trigger: "axis",
-      axisPointer: { type: "line", lineStyle: { color: theme.border, width: 1 } },
-      formatter: (raw: unknown) => {
-        const points = raw as { dataIndex: number }[];
-        const at = points[0]?.dataIndex ?? 0;
-        const rows: TooltipRow[] = [{ color, label: words.now, value: words.count(now[at] ?? 0) }];
-        const ghost = before?.[at];
-        if (ghost !== undefined && ghost !== null) rows.push({ color: theme.muted, label: words.before, value: words.count(ghost), dashed: true });
-        return tooltipHtml(theme, labels[at] ?? "", rows);
-      },
-    },
-    xAxis: { ...categoryAxis(theme, labels), boundaryGap: false },
-    yAxis: { ...valueAxis(theme, compactCount), minInterval: 1 },
-    series: [
-      ...(before ? [ghostLine(theme, words.before, before)] : []),
-      { ...lineStyle(theme, color, { area: true }), name: words.now, data: [...now], z: 2, showSymbol: now.length === 1 },
-    ],
-  };
-};
+/** Visitors over time (`trendOption`, the first series colour) over the period before's ghost. */
+export const visitorsOption = (theme: ChartTheme, labels: readonly string[], now: readonly number[], before: readonly (number | null)[] | null, words: VisitorsWords): ChartOption =>
+  trendOption(theme, labels, now, before, { now: words.now, before: words.before, format: words.count }, { axis: compactCount });

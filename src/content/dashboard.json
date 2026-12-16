@@ -3138,6 +3138,8 @@
       "money": "Money",
       "clients": "Clients",
       "website": "Website",
+      "revenue": "Revenue",
+      "consultations": "Consultations",
       "plans": "Plans & offers",
       "payments": "Payment problems"
     },
@@ -3579,6 +3581,151 @@
       "addedHow": "Clients added on the Clients page, or typed in when booking or giving a plan for them.",
       "loyal": "Loyal clients now",
       "loyalHow": "Today: 10 sessions held, or marked Loyal by an owner."
+    },
+    "revenue": {
+      "title": "Money in",
+      "text": "By the day money came in, after refunds.",
+      "views": {
+        "label": "Show money as",
+        "race": "Race",
+        "daily": "Each day"
+      },
+      "now": "This period",
+      "before": "Period before",
+      "ghost": "Dotted: the period before",
+      "parts": {
+        "online": "Paid online",
+        "direct": "Paid directly",
+        "plans": "Plans and credits",
+        "refunds": "Refunds"
+      },
+      "takeaway": {
+        "ahead": "{money} ahead of the period before on this day.",
+        "behind": "{money} behind the period before on this day.",
+        "level": "Level with the period before on this day."
+      },
+      "how": {
+        "race": "The running total of money in (less refunds), day by day, against the period before on the same day. Money counts on the day it moved: online payments when charged, direct payments when booked, plans when bought, refunds when given.",
+        "daily": "Money in each day (or week, or month) by kind, with refunds below zero. The dotted line is the period before's net, matched day by day."
+      },
+      "seeAll": "See every line",
+      "waterfall": {
+        "title": "From full price to net",
+        "text": "What came off along the way.",
+        "full": "Full price",
+        "offers": "Our offers",
+        "gateways": "Gateways' own offers",
+        "refunds": "Refunds",
+        "net": "Net",
+        "how": "Full price is what was paid plus what offers took off. Gateways' own offers are discounts the payment gateway or a bank gave, not ours. Gateway fees aren't recorded, so they aren't shown."
+      },
+      "servicesTitle": "By consultation",
+      "servicesHow": "Money in for each consultation's bookings in the period, less their refunds. Plans and credits aren't here.",
+      "payments": "{count} payments",
+      "paymentsOne": "1 payment",
+      "refunded": "{money} refunded",
+      "gatewaysTitle": "Gateways",
+      "methodsTitle": "How they paid",
+      "methodsHow": "Online payments by the method the gateway reported; direct ones by how they were marked paid.",
+      "gateways": {
+        "phonepe": "PhonePe",
+        "cashfree": "Cashfree",
+        "razorpay": "Razorpay",
+        "other": "Other"
+      },
+      "methods": {
+        "upi": "UPI",
+        "card": "Card",
+        "netbanking": "Net banking",
+        "wallet": "Wallet",
+        "bank_transfer": "Bank transfer",
+        "cash": "Cash",
+        "emi": "EMI",
+        "paylater": "Pay later",
+        "other": "Other"
+      },
+      "offersTitle": "Offers",
+      "offersText": "Codes and sales on bookings that paid.",
+      "offerLine": "{count} uses · {discount} off",
+      "offerLineOne": "1 use · {discount} off",
+      "noOffers": "No offers were used in this period.",
+      "refundsTitle": "Refunds by reason",
+      "refundLine": "{count} refunds",
+      "refundLineOne": "1 refund",
+      "noRefunds": "No refunds in this period.",
+      "reasons": {
+        "released": "Held payment released (not confirmed)",
+        "declined": "Declined or expired",
+        "client_cancelled": "Cancelled by the client",
+        "owner_cancelled": "Session cancelled by you",
+        "owner_refund": "Refunded by you",
+        "time_taken": "Time already taken",
+        "captured": "Charged, then returned",
+        "other": "Other"
+      },
+      "empty": "No money came in this period yet.",
+      "table": {
+        "when": "When",
+        "net": "Net"
+      }
+    },
+    "consultations": {
+      "title": "Consultations",
+      "text": "Bookings made in the period, and what each really earns.",
+      "bookings": "{count} bookings",
+      "bookingsOne": "1 booking",
+      "free": "{count} free",
+      "credit": "{count} via plan",
+      "sessions": "{count} sessions held",
+      "sessionsOne": "1 session held",
+      "average": "{money} a booking",
+      "earned": "{money} earned",
+      "combo": "Combo",
+      "how": "Bookings made in the period that went through. Earned: what was paid (after offers) less refunds; a booking with a plan's credit counts at the plan's price per credit; free ones count as bookings but not in the average. Sessions held: by the session's date, whenever it was booked.",
+      "takeaway": {
+        "earnsMost": "{name} earns the most per booking: {money} on average.",
+        "mostBooked": "{name} was booked most: {count} of {total}."
+      },
+      "empty": "No bookings in this period yet.",
+      "waysTitle": "How they were booked",
+      "ways": {
+        "website": "On the website",
+        "whatsapp": "WhatsApp (with a website code)",
+        "team": "Added by the team",
+        "free": "Free requests",
+        "credit": "With a plan's credit"
+      },
+      "factsTitle": "Timing",
+      "ahead": "Booked ahead",
+      "aheadValue": "{days} days",
+      "toConfirm": "To confirm",
+      "toConfirmValue": "{hours} hours",
+      "rescheduled": "Rescheduled",
+      "factsHow": "Booked ahead: the middle number of days between booking and the session. To confirm: the middle number of hours a request waited for Siddhesh. Rescheduled: sessions moved in the period.",
+      "seriesTitle": "Bookings over time",
+      "seriesHow": "Bookings made each day, week or month that went through. The dotted line is the period before, matched day by day.",
+      "now": "Bookings",
+      "before": "Period before",
+      "ghost": "Dotted: the period before",
+      "yearTitle": "Year at a glance",
+      "yearText": "The last 12 months, whatever period is picked. Tap a day to see its bookings.",
+      "yearMetric": "Shade by",
+      "yearBookings": "Bookings",
+      "yearMoney": "Money in",
+      "yearHow": "Each day is shaded against the busiest one: bookings made that day, or money in that day (after refunds).",
+      "yearDayTitle": "Bookings on {date}",
+      "calendarDays": ["S", "M", "T", "W", "T", "F", "S"],
+      "months": ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+      "busyTitle": "Busiest days and hours",
+      "busyText": "Sessions held or coming up in the period, by their start time (India time).",
+      "busiest": "Busiest: {day} around {hour}.",
+      "seeHeld": "See sessions held",
+      "table": {
+        "consultation": "Consultation",
+        "bookings": "Bookings",
+        "day": "Day",
+        "value": "Value"
+      }
     },
     "website": {
       "boardTitle": "Where visits came from",

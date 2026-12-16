@@ -128,3 +128,40 @@ export const referenceLine = (theme: ChartTheme, label: string, value: number): 
   label: { position: "insideEndTop", color: theme.muted, fontSize: 11, formatter: label },
   data: [{ yAxis: value }],
 });
+
+export type TrendWords = { now: string; before: string; format: (value: number) => string };
+
+/**
+ * A number over time: this period's line (its colour, a faint wash under it)
+ * over the period before's dotted ghost, matched point by point, with one
+ * tooltip for both. `axis` shortens the value axis' labels (`compactCount`,
+ * `compactMoney`).
+ */
+export const trendOption = (
+  theme: ChartTheme,
+  labels: readonly string[],
+  now: readonly number[],
+  before: readonly (number | null)[] | null,
+  words: TrendWords,
+  { color = theme.series[0]!, axis }: { color?: string; axis: (value: number) => string },
+): ChartOption => ({
+  grid: { top: 18 },
+  tooltip: {
+    trigger: "axis",
+    axisPointer: { type: "line", lineStyle: { color: theme.border, width: 1 } },
+    formatter: (raw: unknown) => {
+      const points = raw as { dataIndex: number }[];
+      const at = points[0]?.dataIndex ?? 0;
+      const rows: TooltipRow[] = [{ color, label: words.now, value: words.format(now[at] ?? 0) }];
+      const ghost = before?.[at];
+      if (ghost !== undefined && ghost !== null) rows.push({ color: theme.muted, label: words.before, value: words.format(ghost), dashed: true });
+      return tooltipHtml(theme, labels[at] ?? "", rows);
+    },
+  },
+  xAxis: { ...categoryAxis(theme, labels), boundaryGap: false },
+  yAxis: { ...valueAxis(theme, axis), minInterval: 1 },
+  series: [
+    ...(before ? [ghostLine(theme, words.before, before)] : []),
+    { ...lineStyle(theme, color, { area: true }), name: words.now, data: [...now], z: 2, showSymbol: now.length === 1 },
+  ],
+});

@@ -51,7 +51,7 @@ export function Card({ title, text, how, children, className }: { title: string;
 }
 
 /** The change since before: green when it went the good way, rose when not. */
-function TrendChip({ now, before, upIsGood, money }: { now: number; before: number; upIsGood: boolean; money?: (paise: number) => string }) {
+export function TrendChip({ now, before, upIsGood, money }: { now: number; before: number; upIsGood: boolean; money?: (paise: number) => string }) {
   const { content } = useDashboard();
   const w = content.insights;
   const trend = trendOf(now, before);

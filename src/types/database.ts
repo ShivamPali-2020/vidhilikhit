@@ -876,6 +876,9 @@ export type Database = {
         Args: { p_from: string; p_to: string; p_step?: string | null; p_outcome?: string | null; p_source?: string | null; p_device?: string | null; p_limit?: number; p_offset?: number };
         Returns: Json;
       };
+      // Insights' Revenue (owners) and Consultations (20261228090000_insights_revenue_consultations.sql).
+      insights_revenue: { Args: InsightsArgs; Returns: Json };
+      insights_consultations: { Args: InsightsArgs; Returns: Json };
       // Insights' Website (20261227090000_insights_website.sql): where visits and bookings came from, and the visits or bookings behind a row.
       insights_sources: { Args: InsightsArgs; Returns: Json };
       insights_origin_rows: {

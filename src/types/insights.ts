@@ -6,7 +6,7 @@ import type { PaymentCategory, PaymentProblemKind } from "@/lib/insights/payment
  * members. `bucket` is an India date: a day, a week's Monday or a month's first.
  */
 
-export type InsightsTab = "journey" | "overview" | "bookings" | "money" | "clients" | "website" | "plans" | "payments";
+export type InsightsTab = "journey" | "website" | "revenue" | "consultations" | "overview" | "bookings" | "money" | "clients" | "plans" | "payments";
 
 /** `{ key: count }`, as the database adds them up (with "other" for the rest). */
 export type CountMap = Record<string, number>;
@@ -147,6 +147,8 @@ export type InsightsData = {
   money: MoneyInsights;
   clients: ClientsInsights;
   website: SourcesInsights;
+  revenue: RevenueInsights;
+  consultations: ConsultationsInsights;
   plans: PlansInsights;
   payments: PaymentsInsights;
 };
@@ -388,3 +390,62 @@ export type SourcesInsights = {
 
 /** The visits or bookings behind a Website row: null is any, '' is none. */
 export type OriginFilter = { list: "visits" | "bookings" } & { [K in OriginLevel]: string | null };
+
+/** A period's money in parts (paise; refunds positive). */
+export type RevenueParts = { online: number; direct: number; plans: number; refunds: number; net: number };
+/** One India day's money in parts (only days that had any). */
+export type RevenueDay = Omit<RevenueParts, "net"> & { day: string };
+export type MoneyBy = { key: string; paise: number; count: number };
+
+/** Insights → Revenue (`insights_revenue`, owners): the money ledger, by the day money moved. */
+export type RevenueInsights = {
+  now: RevenueParts;
+  before: RevenueParts;
+  days: RevenueDay[];
+  daysBefore: RevenueDay[];
+  /** Full price − our offers − gateways' own offers − refunds = net. */
+  waterfall: { full: number; offers: number; gateways: number; refunds: number; net: number };
+  /** By consultation: money in less refunds, payments, refunds. */
+  services: (MoneyBy & { refunds: number })[];
+  gateways: MoneyBy[];
+  methods: MoneyBy[];
+  offers: { key: string; count: number; discount: number; paise: number }[];
+  refundReasons: MoneyBy[];
+};
+
+/** How a booking was made (`booking_way()`). */
+export type BookingWay = "website" | "whatsapp" | "team" | "free" | "credit";
+
+/** One consultation in a period. Money (owners; null for the team): what its bookings really earn (credits at their plan's price), and its sessions held in the period. */
+export type ConsultationRow = {
+  slug: string;
+  combo: boolean;
+  bookings: number;
+  free: number;
+  credit: number;
+  paise: number | null;
+  creditPaise: number | null;
+  sessions: number;
+  sessionsPaise: number | null;
+};
+
+/** Insights → Consultations (`insights_consultations`). */
+export type ConsultationsInsights = {
+  owner: boolean;
+  total: number;
+  before: number;
+  /** Sessions held in the period. */
+  held: number;
+  services: ConsultationRow[];
+  ways: Record<BookingWay, number>;
+  series: { bucket: string; bookings: number }[];
+  seriesBefore: { bucket: string; bookings: number }[];
+  /** `day`: 1 Monday … 7 Sunday; `hour`: 0–23, India time; sessions held or coming. */
+  heat: { day: number; hour: number; count: number }[];
+  leadDays: number | null;
+  waitHours: number | null;
+  rescheduled: number;
+  /** The last 365 India days (whatever the period): bookings made and money in (owners). */
+  year: { day: string; bookings: number; paise: number | null }[];
+  yearFrom: string;
+};

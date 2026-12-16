@@ -132,7 +132,8 @@ describe("names, pages and the chart", () => {
   });
 
   it("puts each bucket's visitors in order, zero for empty ones", () => {
-    expect(seriesValues([{ bucket: "2026-12-02", visitors: 5 }], ["2026-12-01", "2026-12-02"])).toEqual([0, 5]);
+    expect(seriesValues([{ bucket: "2026-12-02", visitors: 5 }], ["2026-12-01", "2026-12-02"], "visitors")).toEqual([0, 5]);
+    expect(seriesValues([{ bucket: "2026-12-01", bookings: 2 }], ["2026-12-01"], "bookings")).toEqual([2]);
   });
 
   it("draws this period over the period before's ghost line", () => {
