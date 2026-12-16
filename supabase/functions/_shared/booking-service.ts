@@ -7,7 +7,6 @@ import type {
   PaymentProblemRequest,
   AssignSubscriptionRequest,
   AvailabilityDay,
-  BirthJson,
   GiveCreditsRequest,
   BookingCheckoutResponse,
   BookingDetailsInput,
@@ -105,7 +104,8 @@ import { createPaymentProblems } from "./insights/payment-problems.ts";
 import { cleanSource } from "../../../src/lib/insights/visits.ts";
 import { findRef } from "../../../src/lib/insights/journey.ts";
 import { SWEEP_HEARTBEAT } from "./health.ts";
-import { createDb, DbError, OVERLAP, UNIQUE } from "./supabase.ts";
+import { createClientAccounts, type ClientDetails } from "./client-accounts.ts";
+import { createAuthAdmin, createDb, DbError, OVERLAP } from "./supabase.ts";
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
@@ -598,30 +598,19 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
     }
   };
 
+  /** Clients' accounts and profiles, for those the team adds (`client-accounts.ts`). */
+  const accounts = createClientAccounts(db, createAuthAdmin(env, fetcher), adminName, now);
+
   /**
-   * Saves a client the team typed in while booking for them or giving them a
-   * plan (`clients`), so they're on the Clients list from then on; one already
-   * saved is left as it is. Never throws: the booking or plan is what matters.
+   * Keeps a client the team typed in while booking for them or giving them a
+   * plan: their account and profile (made now if they have none, noted as
+   * added by the team), so they're on the Clients list from then on; what's on
+   * a profile already stays. Never throws: the booking or plan is what matters.
    */
-  const saveClient = async (client: { email: string; name: string; phone?: string; locale?: string; birth?: BirthJson | null }, adminId: string) => {
-    const name = client.name.trim().slice(0, 80);
-    if (!name) return;
+  const saveClient = async (client: ClientDetails, adminId: string) => {
+    if (!client.name.trim()) return;
     try {
-      await db.insertMany(
-        "clients",
-        [
-          {
-            email: client.email,
-            name,
-            phone: client.phone ?? "",
-            locale: bookingLocale(client.locale),
-            birth_details: client.birth ?? null,
-            added_by: adminId,
-            added_by_name: await adminName(adminId),
-          },
-        ],
-        "email",
-      );
+      await accounts.ensure(client, adminId, { mark: "made" });
     } catch (error) {
       console.error("client not saved", error);
     }
@@ -1265,7 +1254,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
   };
 
   /**
-   * "Send reminder" on Insights → Payment problems (owners and the team): the
+   * "Send reminder" on Insights → Payments (owners and the team): the
    * same "Having trouble paying?" email, now, while it can still be paid;
    * kept with when and who (`payment_reminders`). Refused with
    * `nothing_to_pay` once they've paid or booked since.
@@ -2349,7 +2338,11 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       const [latest] = await db.select<{ contact_name: string; contact_phone: string; locale: string }>(
         `bookings?select=contact_name,contact_phone,locale&contact_email=eq.${q(email)}&order=created_at.desc&limit=1`,
       );
-      const [record] = await db.select<{ name: string; phone: string | null; locale: string }>(`clients?select=name,phone,locale&email=eq.${q(email)}`);
+      const [record] = (await db.select<{ full_name: string; phone: string; locale: string }>(`profiles?select=full_name,phone,locale&email=eq.${q(email)}`)).map((row) => ({
+        name: row.full_name,
+        phone: row.phone,
+        locale: row.locale,
+      }));
       const locale = input.locale ?? bookingLocale(latest?.locale ?? record?.locale);
       const label = input.label?.trim().slice(0, PLAN_LIMITS.name);
       const name: PlanWords = label ? { en: label } : { en: BOOKING_COPY.en.credits.defaultName, hi: BOOKING_COPY.hi.credits.defaultName, mr: BOOKING_COPY.mr.credits.defaultName };
@@ -3493,38 +3486,25 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
 
     /**
      * The team adds a client by hand (Add client): name and email, and what
-     * else they know (WhatsApp number, language, gender, birth details). An
-     * email that's already a client (saved, booked, or given a plan) is
-     * refused with `already_client`, so the dashboard opens them instead.
-     * The note becomes a team note on the client; `notify` emails them a
-     * welcome with a Sign in button.
+     * else they know (WhatsApp number, language, gender, birth details). They
+     * get their account and profile (made now, nobody emailed; someone who
+     * already made one keeps theirs, its empty fields filled). An email that's
+     * already a client (added, booked, or given a plan) is refused with
+     * `already_client`, so the dashboard opens them instead. The note becomes
+     * a team note on the client; `notify` emails them a welcome with a Sign in
+     * button.
      */
     addClient: async (input: AddClientRequest, adminId: string): Promise<{ email: string }> => {
       const email = input.email.trim().toLowerCase();
       const name = input.name.trim().slice(0, 80);
-      const [saved] = await db.select<{ email: string }>(`clients?select=email&email=eq.${q(email)}`);
+      const [saved] = await db.select<{ id: string }>(`profiles?select=id&email=eq.${q(email)}&added_at=not.is.null`);
       // Their own unpaid attempts on the website don't make someone a client; the team's payment links do.
       const booked = (await db.select<{ status: BookingStatus; made_by: string | null }>(`bookings?select=status,made_by&contact_email=eq.${q(email)}`)).some(
         (row) => !(row.status === "held" || row.status === "expired") || row.made_by !== null,
       );
       const [planned] = await db.select<{ id: string }>(`client_subscriptions?select=id&email=eq.${q(email)}&limit=1`);
       if (saved || booked || planned) throw new BookingProblem(409, "already_client", "This email is already a client.");
-      try {
-        await db.insert("clients", {
-          email,
-          name,
-          phone: input.phone,
-          locale: input.locale,
-          gender: input.gender ?? null,
-          birth_details: input.birth ?? null,
-          added_by: adminId,
-          added_by_name: await adminName(adminId),
-        });
-      } catch (error) {
-        // Added by someone else a moment ago.
-        if (error instanceof DbError && error.code === UNIQUE) throw new BookingProblem(409, "already_client", "This email is already a client.");
-        throw error;
-      }
+      await accounts.ensure({ email, name, phone: input.phone, locale: input.locale, gender: input.gender ?? null, birth: input.birth ?? null }, adminId, { mark: "always" });
       const note = input.note?.trim();
       if (note) await db.insert("team_notes", { client_email: email, body: note.slice(0, 4000), updated_by: adminId });
       if (input.notify) await send(email, clientAddedEmail({ name, email, locale: input.locale }, env.siteUrl), `client-added-${email}`);
@@ -3534,41 +3514,35 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
     /**
      * An owner corrects a client's contact details (name, WhatsApp number,
      * the language of their emails): on every booking of theirs and on their
-     * saved record (a client with neither bookings nor a record, only a plan,
-     * gets a record). A new email moves the bookings to it - into that
-     * email's account if it has one, else they wait for it to sign in - and
-     * the record, their plans, the team's notes, their marketing
-     * subscription, tags and Loyal with them. Each booking's history notes
-     * it; nobody is emailed.
+     * profile, their one record, which they see on their account page too (a
+     * client with neither bookings nor an account, only a plan, gets an
+     * account). A new email moves the bookings to it - into that email's
+     * account if it has one, else they wait for it to sign in - and their
+     * plans, the team's notes, their marketing subscription, tags and Loyal
+     * with them. An account nobody signed in to yet moves to the new email (or
+     * goes, if that email has its own); a client's own sign-in email is never
+     * changed. Each booking's history notes it; nobody is emailed.
      */
     updateClient: async (input: UpdateClientRequest, adminId: string): Promise<{ email: string; bookings: number }> => {
       const from = input.email.trim().toLowerCase();
       const to = (input.newEmail ?? from).trim().toLowerCase();
       const found = await db.select<{ id: string }>(`bookings?select=id&contact_email=eq.${q(from)}`);
-      const [record] = await db.select<{ email: string }>(`clients?select=email&email=eq.${q(from)}`);
+      const account = await accounts.profileOf(from);
       const plans = await db.select<{ id: string }>(`client_subscriptions?select=id&email=eq.${q(from)}`);
-      if (found.length === 0 && !record && plans.length === 0) throw new BookingProblem(404, "not_found", "No client with this email.");
+      if (found.length === 0 && !account && plans.length === 0) throw new BookingProblem(404, "not_found", "No client with this email.");
       const details = { name: input.name.trim(), phone: input.phone, locale: input.locale };
+      // Their account under the email they'll have from now on.
+      const record = to === from ? account : await accounts.moveTo(account, to);
 
       const patch: Record<string, string | null> = { contact_name: details.name, contact_phone: details.phone, locale: details.locale };
       if (to !== from) {
-        const [account] = await db.select<{ id: string }>(`profiles?select=id&email=eq.${q(to)}`);
         patch.contact_email = to;
-        patch.user_id = account?.id ?? null;
+        patch.user_id = record?.id ?? null;
       }
       const updated = found.length > 0 ? await db.update<BookingRow>(`bookings?contact_email=eq.${q(from)}`, patch) : [];
 
-      if (record) {
-        await db.update(`clients?email=eq.${q(from)}`, details);
-        if (to !== from) {
-          // The new email's own record (if it has one) is kept; this one goes.
-          const [taken] = await db.select<{ email: string }>(`clients?select=email&email=eq.${q(to)}`);
-          if (taken) await db.remove(`clients?email=eq.${q(from)}`);
-          else await db.update(`clients?email=eq.${q(from)}`, { email: to });
-        }
-      } else if (found.length === 0) {
-        await saveClient({ email: to, ...details }, adminId);
-      }
+      if (record) await accounts.correct(record.id, details);
+      else if (found.length === 0) await saveClient({ email: to, ...details }, adminId);
       if (to !== from) {
         await db.update(`client_subscriptions?email=eq.${q(from)}`, { email: to });
         await db.update(`team_notes?client_email=eq.${q(from)}`, { client_email: to });
@@ -3795,7 +3769,8 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
      * reads Google Calendar's changes (flags sessions moved or deleted there,
      * keeps the requests' grey events), gives sessions without a meeting link
      * a Google Meet (the client is emailed it), then emails reminders and review
-     * requests, and the next batch of any campaign going out.
+     * requests, and the next batch of any campaign going out. Clients saved
+     * before profiles held them get their accounts.
      */
     sweep: async (): Promise<SweepResponse> => {
       const expired = await db.rpc<number>("expire_stale_holds");
@@ -3818,11 +3793,16 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       const campaignEmails = await marketing.sendDue();
       const planNotices = await sendPlanNotices();
       const paymentFollowups = await sendPaymentFollowups();
+      // Clients saved before profiles held them get their accounts (until the retired table is dropped).
+      const clientsMoved = await accounts.moveSaved().catch((error: unknown) => {
+        console.error("saved clients not moved", error);
+        return 0;
+      });
       // Insights: yesterday's visitor hashes go, old days become months (docs/dashboard/SKILL.md → Insights).
       await db.rpc("tidy_insights").catch((error: unknown) => console.error("insights not tidied", error));
       // For outside monitoring (`GET /api/health/deep`): the sweep finished. Never stops the sweep's answer.
       await db.upsert("job_heartbeats", { name: SWEEP_HEARTBEAT, ran_at: iso(now()) }).catch((error: unknown) => console.error("sweep heartbeat not written", error));
-      return { ok: true, expired, declined, completed, calendarFlags, meetLinks, reminded, reviewsAsked, campaignEmails, planNotices, paymentFollowups };
+      return { ok: true, expired, declined, completed, calendarFlags, meetLinks, reminded, reviewsAsked, campaignEmails, planNotices, paymentFollowups, clientsMoved };
     },
   };
 };

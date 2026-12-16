@@ -12,6 +12,13 @@ import type { AccountProfile, BirthDetails, Gender, Me } from "@/types";
 const KEY = "vl-me";
 /** Fired on this tab when the note changes (`storage` only fires on other tabs). */
 const CHANGE = "vl-me-change";
+/**
+ * A second, lasting mark: this browser is one Siddhesh or his team use. Unlike
+ * the note it stays after signing out, so the website's visit tracking keeps
+ * skipping the browser (`src/lib/insights/tracker.ts`). A client signing in on
+ * it takes the mark away.
+ */
+const TEAM_KEY = "vl-team";
 
 /** Where supabase-js keeps the session: `sb-<project ref>-auth-token`. */
 const sessionKey = (): string => `sb-${new URL(getPublicEnv().supabaseUrl).hostname.split(".")[0]}-auth-token`;
@@ -87,6 +94,25 @@ const store = (value: string | null) => {
   window.dispatchEvent(new Event(CHANGE));
 };
 
+/** Sets or takes away the lasting team mark once the role is known. */
+const markTeamBrowser = (staff: boolean) => {
+  try {
+    if (staff) window.localStorage.setItem(TEAM_KEY, "1");
+    else window.localStorage.removeItem(TEAM_KEY);
+  } catch {
+    // Storage blocked: nothing is tracked from this browser anyway.
+  }
+};
+
+/** Whether Siddhesh or his team have used this browser, signed in or not now. */
+export const isTeamBrowser = (): boolean => {
+  try {
+    return window.localStorage.getItem(TEAM_KEY) === "1";
+  } catch {
+    return false;
+  }
+};
+
 /** The first word of a name ("Asha Patil" → "Asha"). */
 export const firstNameOf = (fullName: string): string => fullName.trim().split(/\s+/)[0] ?? "";
 
@@ -105,6 +131,7 @@ export const moonSignOf = async (birth: BirthDetails): Promise<number> => {
  * profile is saved). `staff` when their role is known; otherwise it stays as noted.
  */
 export const rememberProfile = async (profile: AccountProfile, staff?: boolean): Promise<void> => {
+  if (staff !== undefined) markTeamBrowser(staff);
   const firstName = firstNameOf(profile.fullName);
   let moonSign: number | null = null;
   if (profile.birthDetails) {
@@ -124,11 +151,39 @@ export const rememberProfile = async (profile: AccountProfile, staff?: boolean):
   store(JSON.stringify(me));
 };
 
-/** Notes whether the person is Siddhesh or his team (the dashboard and the account page check the role). */
-export const rememberStaff = (staff: boolean): void => {
-  const me = parseMe(meSnapshot());
-  if (me && me.staff !== staff) store(JSON.stringify({ ...me, staff }));
+/** The signed-in person's name and email as this browser's session holds them, else null. */
+const sessionPerson = (): { name: string; email: string } | null => {
+  try {
+    const user = (JSON.parse(window.localStorage.getItem(sessionKey()) ?? "null") as { user?: { email?: unknown; user_metadata?: Record<string, unknown> } } | null)?.user;
+    if (!user) return null;
+    const meta = user.user_metadata ?? {};
+    const name = typeof meta.full_name === "string" ? meta.full_name : typeof meta.name === "string" ? meta.name : "";
+    return { name, email: typeof user.email === "string" ? user.email : "" };
+  } catch {
+    return null;
+  }
 };
 
-/** Forgets the note (on signing out). */
+/**
+ * Notes whether the person is Siddhesh or his team (the dashboard and the
+ * account page check the role), and marks the browser for good (`vl-team`).
+ * Staff without a note yet (signed in on the dashboard, never on their account
+ * page) get one now, from the session. The website's visit tracking skips
+ * staff by either (`src/lib/insights/tracker.ts`).
+ */
+export const rememberStaff = (staff: boolean): void => {
+  markTeamBrowser(staff);
+  const me = parseMe(meSnapshot());
+  if (me) {
+    if (me.staff !== staff) store(JSON.stringify({ ...me, staff }));
+    return;
+  }
+  const person = staff ? sessionPerson() : null;
+  if (!person) return;
+  const firstName = firstNameOf(person.name);
+  const note: Me = { firstName, initial: (Array.from(firstName || person.email)[0] ?? "?").toUpperCase(), gender: null, moonSign: null, staff: true };
+  store(JSON.stringify(note));
+};
+
+/** Forgets the note (on signing out). The team mark stays. */
 export const forgetMe = (): void => store(null);

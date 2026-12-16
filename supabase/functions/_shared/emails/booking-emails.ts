@@ -3,7 +3,9 @@ import servicesHi from "../../../../src/content/hi/services.json" with { type: "
 import servicesMr from "../../../../src/content/mr/services.json" with { type: "json" };
 import { meetingPlatform, joinWords } from "../../../../src/lib/booking-rules/meet.ts";
 import { answerRows, questionsOf, snapshotOf } from "../../../../src/lib/combos/combo.ts";
+import { clientEmailTags, hostOf, taggedLink } from "../../../../src/lib/marketing/links.ts";
 import { parseNote } from "../../../../src/lib/notes/markdown.ts";
+import type { ClientEmailName } from "../../../../src/types/marketing.ts";
 import type { NoteBlock, NoteLine } from "../../../../src/types/notes.ts";
 import { BOOKING_COPY } from "./booking-copy.ts";
 import { EMAIL_BRAND, EMAIL_FONTS, escapeHtml, fill } from "./brand.ts";
@@ -164,7 +166,19 @@ const noteText = (blocks: NoteBlock[]): string[] => {
   });
 };
 
-const render = ({ locale, subject, preview, badge, title, paragraphs, list, note, afterNote = [], facts, button, link }: Layout, siteUrl: string): RenderedEmail => {
+/**
+ * `name`: which email to a client it is (`ClientEmailName`). Its links to the
+ * website get `utm_source=email`, `utm_medium=email` and the name as
+ * `utm_campaign`, so Insights shows which email brought them back. Emails to
+ * the team leave it out (their links go to the dashboard). Other sites' links
+ * (Meet, WhatsApp, a gateway) are never tagged.
+ */
+const render = ({ locale, subject, preview, badge, title, paragraphs, list, note, afterNote = [], facts, button: buttonAsGiven, link: linkAsGiven }: Layout, siteUrl: string, name?: ClientEmailName): RenderedEmail => {
+  const host = hostOf(siteUrl);
+  const tagged = <T extends { href: string }>(target: T | undefined): T | undefined =>
+    target && name ? { ...target, href: taggedLink(target.href, clientEmailTags(name), host) } : target;
+  const button = tagged(buttonAsGiven);
+  const link = tagged(linkAsGiven);
   const copy = BOOKING_COPY[locale];
   const latin = locale === "en";
   const factRows = facts
@@ -357,6 +371,7 @@ export const bookingReceivedEmail = (context: Context & { paid?: PaidHow }): Ren
       button: { label: c.button, href: statusPage(context, locale) },
     },
     context.siteUrl,
+    "booking-received",
   );
 };
 
@@ -391,6 +406,7 @@ export const bookingConfirmedEmail = (context: Context & { previous?: string }):
       link: meet ? { label: c.status, href: statusPage(context, locale) } : undefined,
     },
     context.siteUrl,
+    "booking-confirmed",
   );
 };
 
@@ -416,6 +432,7 @@ export const paymentLinkEmail = (context: Context): RenderedEmail => {
       button: { label: c.button, href: statusPage(context, locale) },
     },
     context.siteUrl,
+    "payment-link",
   );
 };
 
@@ -443,6 +460,7 @@ export const meetLinkEmail = (context: Context): RenderedEmail => {
       link: { label: c.status, href: statusPage(context, locale) },
     },
     context.siteUrl,
+    "meeting-link",
   );
 };
 
@@ -465,6 +483,7 @@ export const meetChangedEmail = (context: Context): RenderedEmail => {
       link: { label: c.status, href: statusPage(context, locale) },
     },
     context.siteUrl,
+    "meeting-link-changed",
   );
 };
 
@@ -485,6 +504,7 @@ export const refundIssuedEmail = (context: Context & { refundPaise: number; note
       button: { label: c.button, href: statusPage(context, locale) },
     },
     context.siteUrl,
+    "refund",
   );
 };
 
@@ -539,6 +559,7 @@ export const sessionNotesEmail = (context: Context & { note: string; files: stri
       button: { label: c.button, href: `${context.siteUrl}/${locale}/account/` },
     },
     context.siteUrl,
+    "session-notes",
   );
 };
 
@@ -566,6 +587,7 @@ export const sessionReminderEmail = (context: Context & { whatsapp: string }): R
       link: { label: c.whatsapp, href: whatsapp },
     },
     context.siteUrl,
+    "session-reminder",
   );
 };
 
@@ -591,6 +613,7 @@ export const reviewRequestEmail = (context: Context): RenderedEmail => {
       button: { label: c.button, href: `${context.siteUrl}/${locale}/review/?${query.toString()}` },
     },
     context.siteUrl,
+    "review-request",
   );
 };
 
@@ -613,6 +636,7 @@ export const bookingMovedEmail = (context: Context & { previous: string }): Rend
       link: meet ? { label: c.status, href: statusPage(context, locale) } : undefined,
     },
     context.siteUrl,
+    "booking-moved",
   );
 };
 
@@ -658,6 +682,7 @@ export const bookingDeclinedEmail = (context: Context & { note?: string; late?: 
       button: { label: c.button, href: `${context.siteUrl}/${locale}/book/${context.booking.service_slug}/` },
     },
     context.siteUrl,
+    "booking-declined",
   );
 };
 
@@ -689,6 +714,7 @@ export const bookingCancelledEmail = (context: Context & { terms: { kind: "relea
       button: { label: c.button, href: `${context.siteUrl}/${locale}/book/${context.booking.service_slug}/` },
     },
     context.siteUrl,
+    "booking-cancelled",
   );
 };
 
@@ -888,6 +914,7 @@ export const subscriptionEmail = (subscription: EmailSubscription, siteUrl: stri
       button: { label: c.button, href: `${siteUrl}/${locale}/account/#plans` },
     },
     siteUrl,
+    "plan-given",
   );
 };
 
@@ -912,6 +939,7 @@ export const clientAddedEmail = (client: { name: string; email: string; locale: 
       button: { label: c.button, href: `${siteUrl}/${locale}/account/` },
     },
     siteUrl,
+    "client-added",
   );
 };
 
@@ -961,6 +989,7 @@ export const creditsEmail = (subscription: EmailSubscription, siteUrl: string): 
       button: { label: c.button, href: `${siteUrl}/${locale}/account/#plans` },
     },
     siteUrl,
+    "credits-given",
   );
 };
 
@@ -1010,6 +1039,7 @@ export const creditsLinkEmail = (subscription: EmailSubscription & { pay_by: str
       button: { label: fill(c.linkButton, v), href: payUrl },
     },
     siteUrl,
+    "credits-payment-link",
   );
 };
 
@@ -1045,7 +1075,7 @@ export const ownerCreditsPaidEmail = (
 
 /**
  * A payment that didn't go through, as the follow-up emails need it
- * (docs/dashboard/SKILL.md → Insights → Payment problems). `what`: the
+ * (docs/dashboard/SKILL.md → Insights → Payments). `what`: the
  * consultation's, plan's or credits' name in the client's language; `open`
  * says what's still there: a link to pay by `deadline`, a time still free to
  * book again (`when`), or a plan.
@@ -1096,6 +1126,7 @@ export const paymentTroubleEmail = (trouble: PaymentTrouble, siteUrl: string): R
       link: whatsapp ? { label: c.whatsapp, href: whatsapp } : undefined,
     },
     siteUrl,
+    "payment-trouble",
   );
 };
 
@@ -1160,12 +1191,14 @@ const creditsNoticeEmail = (notice: EmailPlanNotice, siteUrl: string): RenderedE
         button: { label: c.endedButton, href: `${siteUrl}/${locale}/services/` },
       },
       siteUrl,
+      "credits-ended",
     );
   }
   if (notice.notice === "nudge") {
     return render(
       { locale, subject: c.nudgeSubject, preview: c.nudgePreview, badge: n.nudgeBadge, title: fill(n.nudgeTitle, v), paragraphs: [fill(c.nudgeIntro, v), n.nudgeHow], facts: [], button: account },
       siteUrl,
+      "credits-unused",
     );
   }
   return render(
@@ -1180,6 +1213,7 @@ const creditsNoticeEmail = (notice: EmailPlanNotice, siteUrl: string): RenderedE
       button: account,
     },
     siteUrl,
+    "credits-ending",
   );
 };
 
@@ -1200,12 +1234,14 @@ export const subscriptionNoticeEmail = (notice: EmailPlanNotice, siteUrl: string
     return render(
       { locale, subject: fill(c.endedSubject, v), preview: c.endedPreview, badge: c.endedBadge, title: fill(c.endedTitle, v), paragraphs: [fill(c.endedIntro, v), c.endedRenew], facts: [], button: { label: c.renewButton, href: plans } },
       siteUrl,
+      "plan-ended",
     );
   }
   if (notice.notice === "nudge") {
     return render(
       { locale, subject: fill(c.nudgeSubject, v), preview: c.nudgePreview, badge: c.nudgeBadge, title: fill(c.nudgeTitle, v), paragraphs: [fill(c.nudgeIntro, v), c.nudgeHow], facts: [], button: { label: c.button, href: account } },
       siteUrl,
+      "plan-unused",
     );
   }
   return render(
@@ -1221,6 +1257,7 @@ export const subscriptionNoticeEmail = (notice: EmailPlanNotice, siteUrl: string
       link: { label: c.renewButton, href: plans },
     },
     siteUrl,
+    "plan-ending",
   );
 };
 
@@ -1270,6 +1307,7 @@ export const refundSentEmail = (context: Context & { refund: SentRefund }): Rend
       button: { label: c.button, href: statusPage(context, locale) },
     },
     context.siteUrl,
+    "refund-sent",
   );
 };
 
@@ -1294,6 +1332,7 @@ export const planRefundSentEmail = (
       button: { label: c.planButton, href: `${siteUrl}/${locale}/account/#plans` },
     },
     siteUrl,
+    "plan-refund-sent",
   );
 };
 

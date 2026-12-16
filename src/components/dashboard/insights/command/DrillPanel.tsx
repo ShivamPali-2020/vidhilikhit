@@ -1,0 +1,351 @@
+"use client";
+
+import { LoaderCircle, Mail, MessageCircle, RotateCw, UserRound } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useState, type ReactNode } from "react";
+import { Button } from "@/components/common/Button";
+import { loadOriginRows, loadRows, loadVisitRows } from "@/lib/dashboard/insights-data";
+import { furthestStep, sourceName, STRONG_STEPS } from "@/lib/insights/client-visits";
+import { listFoot } from "@/lib/insights/paging";
+import type { InsightsRange } from "@/lib/insights/periods";
+import { rowsCsv, type CsvWords } from "@/lib/insights/rows-csv";
+import { whatsappLink } from "@/lib/insights/view";
+import { fillTemplate, formatDateTime, formatPaise } from "@/lib/format";
+import { cn } from "@/lib/utils/cn";
+import type { BookingRowItem, BookingStatus, InterestedRowItem, MoneyRowItem, OriginFilter, PersonRowItem, RowsList, RowsPage, VisitFilter, VisitRowItem } from "@/types";
+import { useDashboard } from "../../DashboardShell";
+import { dotted, IST, StatusPill } from "../../parts";
+import { DrillSheet } from "../kit/DrillSheet";
+import { Shimmer } from "../kit/parts";
+import { useLoadOnView } from "../kit/useLoadOnView";
+
+/**
+ * A list a number opens, for a stretch of days (India dates). Visits can be
+ * narrowed (`filter`: a step of the Journey, an outcome, a source, a device),
+ * and Website's visits and bookings by where they came from (`origin`), each
+ * with their own `title`.
+ */
+export type Drill = { list: RowsList; range: Pick<InsightsRange, "from" | "to">; filter?: VisitFilter; origin?: OriginFilter; title?: string };
+
+const PAGE = 50;
+/** The most rows a download asks for (the database's own limit). */
+const FILE_ROWS = 2_000;
+
+type Row = BookingRowItem | MoneyRowItem | VisitRowItem | PersonRowItem | InterestedRowItem;
+
+/** One page of a drill's rows: Website's from `insights_origin_rows`, narrowed visits from `insights_visit_rows`, everything else from `insights_rows`. */
+const pageOf = (drill: Drill, limit: number, offset = 0): Promise<RowsPage<Row>> =>
+  drill.origin
+    ? loadOriginRows(drill.range, drill.origin, limit, offset)
+    : drill.list === "visits" && drill.filter
+      ? loadVisitRows(drill.range, drill.filter, limit, offset)
+      : loadRows<Row>(drill.list, drill.range, limit, offset);
+type State = { status: "loading" } | { status: "error" } | { status: "ready"; page: RowsPage<Row>; more: "idle" | "busy" | "failed" };
+
+const when = (instant: string) => formatDateTime(instant, "en", IST);
+const nameLink = "min-w-0 truncate font-semibold text-fg underline-offset-4 hover:text-accent-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded";
+const clientHref = (email: string) => `/dashboard/client/?email=${encodeURIComponent(email)}`;
+const pill = "inline-flex h-9 items-center gap-1.5 rounded-full border border-border px-3.5 text-sm font-medium text-fg transition-colors hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";
+
+/** The words a row needs, from the dashboard's content (also used for the download). */
+function useWords() {
+  const { content } = useDashboard();
+  const w = content.insights;
+  const visits = content.clients.detail.visits;
+  const stepOf = (steps: number) => {
+    const step = furthestStep(steps);
+    return step ? { step, label: visits.steps[step] } : null;
+  };
+  return { content, w, visits, stepOf, source: (key: string) => sourceName(key, { direct: w.direct, other: w.other, unknown: w.unknown }) };
+}
+
+export function Line({ children, className }: { children: ReactNode; className?: string }) {
+  return <li className={cn("flex flex-col gap-1.5 py-3.5 first:pt-0 last:pb-0", className)}>{children}</li>;
+}
+
+function StepChip({ steps }: { steps: number }) {
+  const { stepOf } = useWords();
+  const step = stepOf(steps);
+  if (!step) return null;
+  return <span className={cn("rounded-full px-2 py-0.5 text-xs font-medium", STRONG_STEPS.includes(step.step) ? "bg-accent/15 text-accent-ink" : "bg-subtle text-muted")}>{step.label}</span>;
+}
+
+function BookingLine({ row, list, serviceNames }: { row: BookingRowItem; list: RowsList; serviceNames: Record<string, string> }) {
+  const { content, w, source } = useWords();
+  const lists = w.command.lists;
+  const due = list === "requests" && row.confirmBy ? fillTemplate(lists.confirmBy, { when: when(row.confirmBy) }) : list === "links" && row.expiresAt ? fillTemplate(lists.expires, { when: when(row.expiresAt) }) : null;
+  return (
+    <Line>
+      <div className="flex items-center justify-between gap-3">
+        <Link href={`/dashboard/booking/?id=${row.id}`} className={nameLink}>
+          {row.name || row.email}
+        </Link>
+        {row.paise === null ? null : <span className="shrink-0 font-semibold tabular-nums text-fg">{formatPaise(row.paise, "en")}</span>}
+      </div>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
+        <StatusPill status={row.status as BookingStatus} labels={content.booking.statuses} />
+        <span>{dotted(serviceNames[row.service] ?? row.service, when(row.startsAt))}</span>
+      </div>
+      <p className="text-xs text-muted">{dotted(w.consultations.ways[row.how], row.source ? source(row.source) : null, row.reference)}</p>
+      {due ? <p className="text-xs font-medium text-accent-ink">{due}</p> : null}
+    </Line>
+  );
+}
+
+function MoneyLine({ row, serviceNames }: { row: MoneyRowItem; serviceNames: Record<string, string> }) {
+  const { w } = useWords();
+  const lists = w.command.lists;
+  const refund = row.kind === "refund";
+  const href = row.bookingId ? `/dashboard/booking/?id=${row.bookingId}` : clientHref(row.email);
+  return (
+    <Line>
+      <div className="flex items-center justify-between gap-3">
+        <Link href={href} className={nameLink}>
+          {row.name || row.email}
+        </Link>
+        <span className={cn("shrink-0 font-semibold tabular-nums", refund ? "text-rose-700 dark:text-rose-300" : "text-fg")}>{formatPaise(row.paise, "en")}</span>
+      </div>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
+        <span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", refund ? "bg-rose-600/10 text-rose-800 dark:text-rose-300" : "bg-subtle text-muted")}>{lists.kinds[row.kind]}</span>
+        <span>{dotted(row.service ? (serviceNames[row.service] ?? row.service) : row.plan, when(row.at))}</span>
+      </div>
+      <p className="text-xs text-muted">
+        {dotted(
+          row.gateway ? (w.revenue.gateways[row.gateway] ?? row.gateway) : null,
+          row.method ? (w.revenue.methods[row.method.toLowerCase()] ?? row.method) : null,
+          row.offer,
+        )}
+      </p>
+    </Line>
+  );
+}
+
+function VisitLine({ row }: { row: VisitRowItem }) {
+  const { w, visits, source } = useWords();
+  const lists = w.command.lists;
+  return (
+    <Line>
+      <div className="flex items-center justify-between gap-3">
+        <p className="min-w-0 truncate font-semibold text-fg">{dotted(source(row.source), row.campaign)}</p>
+        <span className="shrink-0 text-xs text-muted">{when(row.startedAt)}</span>
+      </div>
+      <p className="truncate text-sm text-muted">{dotted(row.landing, visits.devices[row.device], row.city, row.views === 1 ? lists.pagesOne : fillTemplate(lists.pages, { count: row.views }))}</p>
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        {row.newVisitor ? <span className="rounded-full bg-subtle px-2 py-0.5 font-medium text-muted">{lists.newVisitor}</span> : null}
+        <StepChip steps={row.steps} />
+        {row.person ? (
+          <Link href={clientHref(row.person.email)} className="inline-flex items-center gap-1 font-medium text-accent-ink underline-offset-4 hover:underline">
+            <UserRound className="size-3.5" aria-hidden />
+            {fillTemplate(lists.signedInAs, { name: row.person.name || row.person.email })}
+          </Link>
+        ) : null}
+      </div>
+    </Line>
+  );
+}
+
+function PersonLine({ row }: { row: PersonRowItem }) {
+  const { w } = useWords();
+  const lists = w.command.lists;
+  return (
+    <Line>
+      <div className="flex items-center justify-between gap-3">
+        <Link href={clientHref(row.email)} className={nameLink}>
+          {row.name || row.email}
+        </Link>
+        <span className="shrink-0 text-xs font-medium tabular-nums text-muted">{fillTemplate(lists.visitsCount, { count: row.visits })}</span>
+      </div>
+      <p className="truncate text-sm text-muted">{dotted(row.email, row.phone)}</p>
+      <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+        <span>{fillTemplate(lists.lastSeen, { when: when(row.lastAt) })}</span>
+        <StepChip steps={row.steps} />
+      </div>
+    </Line>
+  );
+}
+
+/** An interested client: who, which consultation, how far they got, with WhatsApp and email ready (also on the Journey tab). */
+export function InterestedLine({ row, serviceNames }: { row: InterestedRowItem; serviceNames: Record<string, string> }) {
+  const { w } = useWords();
+  const lists = w.command.lists;
+  const consultation = row.service ? (serviceNames[row.service] ?? row.service) : lists.aConsultation;
+  const firstName = (row.name || "").split(" ")[0] ?? "";
+  const chat = whatsappLink(row.phone, fillTemplate(lists.message, { name: firstName, consultation }));
+  const mail = `mailto:${row.email}?subject=${encodeURIComponent(fillTemplate(lists.subject, { consultation }))}`;
+  return (
+    <Line className="gap-2">
+      <div className="flex items-center justify-between gap-3">
+        <Link href={clientHref(row.email)} className={nameLink}>
+          {row.name || row.email}
+        </Link>
+        <span className="shrink-0 text-xs text-muted">{when(row.startedAt)}</span>
+      </div>
+      <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
+        <span>{consultation}</span>
+        <StepChip steps={row.steps} />
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {chat ? (
+          <a href={chat} target="_blank" rel="noopener noreferrer" className={pill}>
+            <MessageCircle className="size-4 text-emerald-700 dark:text-emerald-300" aria-hidden />
+            {lists.whatsapp}
+          </a>
+        ) : null}
+        <a href={mail} className={pill}>
+          <Mail className="size-4 text-accent-ink" aria-hidden />
+          {lists.email}
+        </a>
+      </div>
+    </Line>
+  );
+}
+
+function LineFor({ list, row, serviceNames }: { list: RowsList; row: Row; serviceNames: Record<string, string> }) {
+  switch (list) {
+    case "money":
+      return <MoneyLine row={row as MoneyRowItem} serviceNames={serviceNames} />;
+    case "visits":
+      return <VisitLine row={row as VisitRowItem} />;
+    case "signedIn":
+      return <PersonLine row={row as PersonRowItem} />;
+    case "interested":
+      return <InterestedLine row={row as InterestedRowItem} serviceNames={serviceNames} />;
+    default:
+      return <BookingLine row={row as BookingRowItem} list={list} serviceNames={serviceNames} />;
+  }
+}
+
+/**
+ * The list behind a number, in the side sheet: 50 rows at a time with Show
+ * more, the total (and for money the sum, for visits the visitors) on top,
+ * and Download CSV for the whole list. Each row opens the booking or the
+ * client; the interested have WhatsApp and email buttons with a message
+ * ready. Mount it with a new `key` for each drill so a new list starts
+ * fresh.
+ */
+export function DrillPanel({ drill, serviceNames, onClose }: { drill: Drill; serviceNames: Record<string, string>; onClose: () => void }) {
+  const { content, isOwner } = useDashboard();
+  const { w, visits, stepOf } = useWords();
+  const lists = w.command.lists;
+  const { list } = drill;
+  const [state, setState] = useState<State>({ status: "loading" });
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    pageOf(drill, PAGE).then(
+      (page) => active && setState({ status: "ready", page, more: "idle" }),
+      () => active && setState({ status: "error" }),
+    );
+    return () => {
+      active = false;
+    };
+  }, [drill, attempt]);
+
+  const retry = () => {
+    setState({ status: "loading" });
+    setAttempt((value) => value + 1);
+  };
+
+  const showMore = async () => {
+    if (state.status !== "ready" || state.more === "busy" || state.page.rows.length >= state.page.total) return;
+    const { page } = state;
+    setState({ ...state, more: "busy" });
+    try {
+      const next = await pageOf(drill, PAGE, page.rows.length);
+      setState({ status: "ready", page: { ...next, rows: [...page.rows, ...next.rows] }, more: "idle" });
+    } catch {
+      setState({ status: "ready", page, more: "failed" });
+    }
+  };
+
+  const words: CsvWords = {
+    columns: lists.columns,
+    service: (slug) => (slug ? (serviceNames[slug] ?? slug) : ""),
+    status: (status) => content.booking.statuses[status as BookingStatus] ?? status,
+    how: (how) => w.consultations.ways[how as BookingRowItem["how"]] ?? how,
+    kind: (kind) => lists.kinds[kind as MoneyRowItem["kind"]] ?? kind,
+    device: (device) => visits.devices[device as VisitRowItem["device"]] ?? device,
+    reached: (steps) => stepOf(steps)?.label ?? "",
+    when,
+  };
+  const download = async () => rowsCsv(list, (await pageOf(drill, FILE_ROWS)).rows, isOwner, words);
+
+  const page = state.status === "ready" ? state.page : null;
+  const foot = state.status === "ready" ? listFoot(state.page.rows.length, state.page.total, state.more, PAGE) : "none";
+  // Infinite scrolling: the next page loads as the list's foot comes near.
+  const footRef = useLoadOnView(foot === "auto", page?.rows.length ?? 0, () => void showMore());
+  const text = !page
+    ? undefined
+    : list === "money" && page.paise !== undefined
+      ? fillTemplate(lists.moneyNote, { count: page.total.toLocaleString("en-IN"), money: formatPaise(page.paise, "en") })
+      : list === "bookings" && typeof page.paise === "number"
+        ? fillTemplate(lists.broughtNote, { count: page.total.toLocaleString("en-IN"), money: formatPaise(page.paise, "en") })
+      : list === "visits" && page.visitors !== undefined
+        ? fillTemplate(lists.visitsNote, { visitors: page.visitors.toLocaleString("en-IN"), visits: page.total.toLocaleString("en-IN") })
+        : fillTemplate(lists.total, { count: page.total.toLocaleString("en-IN") });
+
+  return (
+    <DrillSheet title={drill.title ?? lists.titles[list]} text={text} download={page && page.total > 0 ? download : null} onClose={onClose}>
+      {state.status === "loading" ? (
+        <div role="status" aria-label={lists.loading} className="space-y-4">
+          {[0, 1, 2, 3, 4].map((at) => (
+            <div key={at} className="space-y-2">
+              <Shimmer className="h-4 w-2/3" />
+              <Shimmer className="h-3 w-1/2" />
+            </div>
+          ))}
+        </div>
+      ) : state.status === "error" ? (
+        <div role="alert" className="rounded-2xl border border-border p-5 text-center">
+          <p className="text-fg">{lists.error}</p>
+          <Button variant="secondary" className="mt-3 h-9 px-4" onClick={retry}>
+            <RotateCw className="size-4" aria-hidden />
+            {w.retry}
+          </Button>
+        </div>
+      ) : state.page.rows.length === 0 ? (
+        <p className="rounded-2xl border border-dashed border-border p-6 text-center text-sm text-muted">{lists.empty}</p>
+      ) : (
+        <div className="space-y-4">
+          <ul className="divide-y divide-border/70">
+            {state.page.rows.map((row, at) => (
+              <LineFor key={"id" in row && row.id ? `${row.id}-${at}` : at} list={list} row={row} serviceNames={serviceNames} />
+            ))}
+          </ul>
+          {foot === "auto" || foot === "busy" || foot === "failed" ? (
+            <div ref={footRef} className="flex flex-col items-center gap-2 pb-2 text-center">
+              <p className="text-xs tabular-nums text-muted">
+                {fillTemplate(content.common.showing, { shown: state.page.rows.length.toLocaleString("en-IN"), total: state.page.total.toLocaleString("en-IN") })}
+              </p>
+              {foot === "busy" ? (
+                <p role="status" className="inline-flex h-9 items-center gap-2 text-sm text-muted">
+                  <LoaderCircle className="size-4 motion-safe:animate-spin" aria-hidden />
+                  {lists.loading}
+                </p>
+              ) : (
+                <Button variant="secondary" className="h-9 px-4" onClick={() => void showMore()}>
+                  {foot === "failed" ? (
+                    <>
+                      <RotateCw className="size-4" aria-hidden />
+                      {w.retry}
+                    </>
+                  ) : (
+                    lists.more
+                  )}
+                </Button>
+              )}
+              {foot === "failed" ? (
+                <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">
+                  {lists.error}
+                </p>
+              ) : null}
+            </div>
+          ) : foot === "end" ? (
+            <p className="pb-2 text-center text-xs tabular-nums text-muted">{fillTemplate(lists.end, { count: state.page.total.toLocaleString("en-IN") })}</p>
+          ) : null}
+        </div>
+      )}
+    </DrillSheet>
+  );
+}

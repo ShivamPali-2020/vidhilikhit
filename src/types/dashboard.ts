@@ -244,7 +244,14 @@ export type ClientSummary = {
   services: string[];
 };
 
-/** A client the team saved (`clients`): added by hand, or typed in while booking for them or giving them a plan. */
+/** Whether a client ever signed in to their account: "used", "ready" (the team made it, nobody signed in yet), or null (no account). */
+export type ClientAccountState = "used" | "ready" | null;
+
+/**
+ * A client's profile as the team sees it: their one record, with what they set
+ * themselves and what the team typed when adding (by hand, or while booking for
+ * them or giving them a plan) or correcting them.
+ */
 export type ClientRecord = {
   email: string;
   name: string;
@@ -252,8 +259,9 @@ export type ClientRecord = {
   locale: string;
   gender: "male" | "female" | null;
   birth: BirthDetails | null;
-  /** Who added them, as the team knows them (null when not known). */
+  /** Who added them, as the team knows them (null when not known, or they weren't added). */
   addedByName: string | null;
+  /** When the team added them, else when they made their account. */
   createdAt: string;
 };
 

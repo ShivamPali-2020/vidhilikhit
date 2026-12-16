@@ -295,7 +295,7 @@ Until a sending domain is verified, Resend delivers only to the Resend account's
 
 ## Payment problems (recorded, followed up)
 
-Every way a payment can go wrong is kept for the dashboard's Insights → Payment problems (docs/dashboard/SKILL.md → Insights), for bookings, plans and credit links alike (`payment_failures`, `20261218090000_insights.sql`; backend `_shared/insights/payment-problems.ts`):
+Every way a payment can go wrong is kept for the dashboard's Insights → Payments (docs/dashboard/SKILL.md → Insights), for bookings, plans and credit links alike (`payment_failures`, `20261218090000_insights.sql`; backend `_shared/insights/payment-problems.ts`):
 - **error**: a try the gateway failed, with its code, words, source and method. Razorpay: `error_reason` / `error_code` / `error_source`; Cashfree: `error_details` or `USER_DROPPED` / `CANCELLED`; PhonePe: `detailedErrorCode` / `errorCode` (each gateway's `PaymentAttempt.failureCode` / `failureSource`, and the failed webhook event's `code`, `source`, `method`). Noted from the webhook (`recordFailure`, `failPlanOrder`) and whenever attempts are read (`checkPayment`, `freshPage`, a credit link's `?check=1`), once per gateway try (`unique (provider, attempt)`). A try that fails after one already went through isn't counted.
 - **dropped**: the payment window closed without paying and without an error; **not_opened**: it couldn't open (the gateway refused the order, or its script didn't load). The browser reports both (`openCheckout`'s `report`, `reportPaymentProblem` in `src/lib/insights/beacon.ts` → `POST /api/payments/problem`), and the backend notes `not_opened` itself when making the gateway's order fails. Only while it's still unpaid.
 - Each is sorted into plain words (`paymentCategory()`: wrong PIN, balance, declined, cancelled, timed out, limit, gateway, closed, not opened, other).
@@ -307,7 +307,7 @@ Every way a payment can go wrong is kept for the dashboard's Insights → Paymen
 
 emails the client **Having trouble paying?** (`paymentTroubleEmail`, their language: what it was for, the way to try again, WhatsApp), emails the owners (`ownerPaymentTroubleEmail`: tries, the last problem, **Open in the dashboard** → the booking's page, or the client's page for a plan checkout) and pushes the staff (`staffTroubleCopy`). Otherwise it's marked `skipped`. Anyone the team already emailed a reminder since their last try is skipped.
 
-**Reminders by hand.** Insights → Payment problems → **Send reminder** (`POST /api/admin/payments/remind`, `remindPayment`: the same client email, only while it can still be paid, else `409 nothing_to_pay`) and the WhatsApp button (`note_payment_whatsapp()`) are recorded in `payment_reminders` and listed with who and when.
+**Reminders by hand.** Insights → Payments → **Send reminder** (`POST /api/admin/payments/remind`, `remindPayment`: the same client email, only while it can still be paid, else `409 nothing_to_pay`) and the WhatsApp button (`note_payment_whatsapp()`) are recorded in `payment_reminders` and listed with who and when.
 
 **Where they came from.** Website bookings, credit bookings and plan checkouts send the visitor and visit IDs (`journeyFields()` in `src/lib/insights/tracker.ts`; `journeyBody` in the backend) and are stored as `visitor_id` / `visit_id`, so their website journey is kept with them (docs/dashboard/SKILL.md → Insights → Tracking). A team-made booking gets them from the Website ref (`websiteRef` → `visitByRef`; the response says `linked` or `not_found`).
 

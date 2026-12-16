@@ -1,3 +1,4 @@
+import { clientEmailTags, hostOf, taggedLink } from "../../../../src/lib/marketing/links.ts";
 import { EMAIL_BRAND, EMAIL_FONTS, escapeHtml, fill } from "./brand.ts";
 import { WELCOME_COPY } from "./welcome-copy.ts";
 
@@ -23,7 +24,7 @@ const button = (href: string, label: string, colors: { bg: string; fg: string; b
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate">
   <tr>
     <td bgcolor="${colors.bg}" style="border-radius:999px;background:${colors.bg};${colors.border ? `border:1px solid ${colors.border};` : ""}">
-      <a href="${href}" target="_blank" style="display:inline-block;padding:13px 26px;font-family:${EMAIL_FONTS.body};font-size:15px;font-weight:600;line-height:20px;color:${colors.fg};text-decoration:none;border-radius:999px">${escapeHtml(label)}</a>
+      <a href="${escapeHtml(href)}" target="_blank" style="display:inline-block;padding:13px 26px;font-family:${EMAIL_FONTS.body};font-size:15px;font-weight:600;line-height:20px;color:${colors.fg};text-decoration:none;border-radius:999px">${escapeHtml(label)}</a>
     </td>
   </tr>
 </table>`;
@@ -40,7 +41,8 @@ export const welcomeEmail = ({ firstName, email, locale, siteUrl, whatsapp: numb
   // Letter-spacing pulls Devanagari letters apart, so spaced capitals are for English only.
   const latin = locale === "en";
   const name = firstName.trim();
-  const page = (path: string) => `${siteUrl}/${locale}${path}`;
+  // Our pages, tagged as this email (`utm_source=email`, `utm_campaign=welcome`) so Insights shows what it brought.
+  const page = (path: string) => taggedLink(`${siteUrl}/${locale}${path}`, clientEmailTags("welcome"), hostOf(siteUrl));
   const whatsapp = `https://wa.me/${number}?text=${encodeURIComponent(copy.whatsappText)}`;
   const subject = name ? fill(copy.subject, { name }) : copy.subjectNoName;
   const greeting = name ? fill(copy.greeting, { name: escapeHtml(name) }) : copy.greetingNoName;
@@ -58,7 +60,7 @@ export const welcomeEmail = ({ firstName, email, locale, siteUrl, whatsapp: numb
         <td valign="top" style="padding:20px 20px 20px 14px">
           <p style="margin:0;font-family:${EMAIL_FONTS.display};font-size:17px;font-weight:700;line-height:24px;color:${C.fg}">${escapeHtml(tool.title)}</p>
           <p style="margin:4px 0 0;font-family:${EMAIL_FONTS.body};font-size:14px;line-height:21px;color:${C.muted}">${escapeHtml(tool.text)}</p>
-          <p style="margin:10px 0 0"><a href="${page(tool.path)}" target="_blank" style="font-family:${EMAIL_FONTS.body};font-size:14px;font-weight:600;color:${C.accentInk};text-decoration:none">${escapeHtml(tool.cta)}&nbsp;&rarr;</a></p>
+          <p style="margin:10px 0 0"><a href="${escapeHtml(page(tool.path))}" target="_blank" style="font-family:${EMAIL_FONTS.body};font-size:14px;font-weight:600;color:${C.accentInk};text-decoration:none">${escapeHtml(tool.cta)}&nbsp;&rarr;</a></p>
         </td>
       </tr>
     </table>
@@ -191,7 +193,7 @@ export const welcomeEmail = ({ firstName, email, locale, siteUrl, whatsapp: numb
         <tr>
           <td style="padding:18px 24px 8px;text-align:center;font-family:${EMAIL_FONTS.body};font-size:12px;line-height:19px;color:${C.muted}">
             ${fill(escapeHtml(copy.why), { email: escapeHtml(email) })}
-            <br><a href="${page("/privacy/")}" target="_blank" style="color:${C.muted};text-decoration:underline">${escapeHtml(copy.privacy)}</a> &middot; <a href="${siteUrl}/${locale}/" target="_blank" style="color:${C.muted};text-decoration:underline">${escapeHtml(siteUrl.replace(/^https?:\/\//, ""))}</a>
+            <br><a href="${escapeHtml(page("/privacy/"))}" target="_blank" style="color:${C.muted};text-decoration:underline">${escapeHtml(copy.privacy)}</a> &middot; <a href="${escapeHtml(page("/"))}" target="_blank" style="color:${C.muted};text-decoration:underline">${escapeHtml(siteUrl.replace(/^https?:\/\//, ""))}</a>
           </td>
         </tr>
       </table>

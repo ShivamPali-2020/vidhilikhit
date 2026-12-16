@@ -18,7 +18,7 @@ const beacon = (path: string, body: object): void => {
   }
 };
 
-/** Tells the backend the payment window closed without paying, or never opened (Insights → Payment problems). */
+/** Tells the backend the payment window closed without paying, or never opened (Insights → Payments). */
 export const reportPaymentProblem = (problem: Omit<PaymentProblemRequest, "attempt"> & { attempt?: string }): void => {
   const attempt = problem.attempt ?? (crypto.randomUUID?.() || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`);
   beacon("/payments/problem", { ...problem, attempt, reason: problem.reason?.slice(0, 200) });

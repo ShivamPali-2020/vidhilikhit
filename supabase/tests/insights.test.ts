@@ -110,7 +110,7 @@ describe("insights", () => {
     expect(gone.rows[0]?.n).toBe(0);
   });
 
-  it("works out the overview, bookings, clients and payment problems for owners and the team", async () => {
+  it("works out clients, payment problems and plans for owners and the team", async () => {
     await booking("meera@example.com", "confirmed", { ago: "40 days" }); // her first: before the period
     const second = await booking("meera@example.com", "awaiting_approval", { ago: "2 days", source: "instagram" });
     await booking("kiran@example.com", "awaiting_approval", { ago: "3 days" });
@@ -123,19 +123,6 @@ describe("insights", () => {
          (public.ist_today(), 2, 4, '{"looked": 1, "book": 1, "tool": 0}', '{"/en/": 2, "/en/services/": 2}'),
          (public.ist_today() - 2, 5, 10, '{"looked": 3, "book": 1, "tool": 1}', '{"/en/": 10}')`,
     );
-
-    const overview = await call<{ now: { bookings: number; newClients: number; money: number | null }; funnel: { visitors: number; sent: number; again: number } }>(owner, "insights_overview");
-    expect(overview.now.newClients).toBeGreaterThanOrEqual(2); // kiran and the team's client; meera isn't new
-    expect(overview.now.money).toBe(150000 + 200000);
-    expect(overview.funnel).toMatchObject({ visitors: 2 + 5, consult: 1 + 3, form: 1 + 1 }); // visitors added up day by day
-    expect(overview.funnel.again).toBeGreaterThanOrEqual(1);
-    const forTeam = await call<{ now: { money: number | null } }>(helper, "insights_overview");
-    expect(forTeam.now.money).toBeNull();
-
-    const bookings = await call<{ ways: { team: number }; sources: { key: string; count: number }[]; statuses: { declined: number } }>(helper, "insights_bookings");
-    expect(bookings.ways.team).toBeGreaterThanOrEqual(1);
-    expect(bookings.statuses.declined).toBeGreaterThanOrEqual(1);
-    expect(bookings.sources.find((row) => row.key === "instagram")?.count).toBe(1);
 
     const clients = await call<{ returning: number; top: { email: string; paise: number | null }[] }>(helper, "insights_clients");
     expect(clients.returning).toBeGreaterThanOrEqual(1);
@@ -157,23 +144,25 @@ describe("insights", () => {
     expect(asha?.paise).toBeNull();
     expect(rows[0]!.out.total).toBeGreaterThanOrEqual(2);
 
-    await expect(call(helper, "insights_money")).rejects.toThrow(/owners only/);
-    const money = await call<{ now: { online: number; direct: number } }>(owner, "insights_money");
-    expect(money.now).toMatchObject({ online: 150000, direct: 200000 });
-
     const plans = await call<{ offers: unknown; marketing: unknown; reviews: { shown: number } }>(helper, "insights_plans");
     expect(plans.offers).toBeNull();
     expect(plans.marketing).toBeNull();
-    const website = await call<{ now: { visitors: number; views: number; tool: number }; pages: Record<string, number> }>(helper, "insights_website");
-    expect(website.now).toMatchObject({ visitors: 2 + 5, views: 4 + 10, tool: 1 });
-    expect(website.pages["/en/"]).toBe(12);
+  });
+
+  it("has dropped the old Overview, Bookings, Money and Website tabs' functions", async () => {
+    await t.asOwner();
+    const { rows } = await t.db.query<{ name: string }>(
+      `select p.proname as name from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+        where n.nspname = 'public' and p.proname in ('insights_overview', 'insights_bookings', 'insights_money', 'insights_website', 'insights_headline', 'insights_money_parts', 'insights_money_total')`,
+    );
+    expect(rows).toEqual([]);
   });
 
   it("refuses clients, visitors and silly periods", async () => {
-    await expect(call(client, "insights_overview")).rejects.toThrow(/not allowed/);
+    await expect(call(client, "insights_payments")).rejects.toThrow(/not allowed/);
     await t.asAnon();
-    await expect(t.db.query(`select public.insights_overview(${period}, 'week')`)).rejects.toThrow(/permission denied/);
+    await expect(t.db.query(`select public.insights_payments(${period}, 'week')`)).rejects.toThrow(/permission denied/);
     await t.asUser(owner);
-    await expect(t.db.query("select public.insights_overview(now(), now() - interval '1 day', now(), now(), 'day')")).rejects.toThrow(/bad period/);
+    await expect(t.db.query("select public.insights_payments(now(), now() - interval '1 day', now(), now(), 'day')")).rejects.toThrow(/bad period/);
   });
 });

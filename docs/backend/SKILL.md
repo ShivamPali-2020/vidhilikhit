@@ -23,16 +23,17 @@ supabase/functions/
   _shared/jobs.ts   POST /webhooks/<gateway> (/webhooks/cashfree, /webhooks/razorpay, /webhooks/phonepe) and POST /cron/sweep
   _shared/health.ts  GET /health/deep for UptimeRobot: the database answers and the sweep's heartbeat is fresh
   _shared/booking-service.ts  what a booking goes through (shared by the routes above)
-  _shared/supabase.ts  REST access with the secret key; who a token belongs to; is_admin(), my_role() (roleOf)
+  _shared/supabase.ts  REST access with the secret key; Supabase Auth's admin API (createAuthAdmin: make, move, remove sign-in accounts); who a token belongs to; is_admin(), my_role() (roleOf)
+  _shared/client-accounts.ts  clients live in their profile: an account made for a client the team adds or books for (no email sent), an owner's corrections, the retired clients table moved over by the sweep (docs/supabase/SKILL.md → Profiles and the team's clients)
   _shared/payments/  the payment gateway as a plug-in: provider.ts (the contract), razorpay.ts (orders with manual capture, capture, refunds, Checkout's signature, the webhook), phonepe.ts (orders charged at once in PhonePe's iframe, its OAuth token kept while warm, refunds, its webhook checked with SHA-256 of user name:password), cashfree.ts (orders charged at once, refunds, its webhook), index.ts (which gateway: PAYMENT_PROVIDER, Cashfree by default) - docs/booking-payments/SKILL.md → Payment providers
   _shared/push/     the app's notifications: push.ts (who gets what), webpush.ts (encryption + VAPID, Web Crypto only), push-copy.ts (words), routes.ts (/push/subscribe, /push/unsubscribe) - docs/app/SKILL.md
   _shared/marketing/ email marketing: marketing.ts (subscribing from a booking, who a campaign goes to: everyone subscribed or the Loyal clients who said yes, or chosen clients or a tag's, asked or not but never anyone who unsubscribed, worked out when it sends; scheduling, batches within the daily limit, unsubscribe), marketing-email.ts (the email, from the notes editor's text), marketing-copy.ts (words around it, en/hi/mr), routes.ts (/marketing/unsubscribe, /marketing/resubscribe) - docs/dashboard/SKILL.md → Campaigns
   _shared/google.ts  OAuth connect (state signed), busy times, events with Meet links
   _shared/crypto.ts  HMAC, constant-time compare, AES-GCM (Web Crypto only)
   _shared/http.ts   Fetch type, error body, bearer token, UUID check
-  _shared/emails/   emails as code: brand.ts (theme colours, escaping), welcome-*.ts, booking-copy.ts + booking-emails.ts (en/hi/mr)
+  _shared/emails/   emails as code: brand.ts (theme colours, escaping), welcome-*.ts, booking-copy.ts + booking-emails.ts (en/hi/mr); links to the website in emails to clients carry utm_source=email and which email it is (docs/dashboard/insights-tracking.md)
   _shared/env.ts    readEnv(source, runtime): typed settings from raw env vars
-  _shared/*.test.ts Vitest tests - run the app in Node; test-fakes.ts stands in for Supabase, Razorpay, Cashfree, PhonePe, Google, Resend and the deploy hook
+  _shared/*.test.ts Vitest tests - run the app in Node; test-fakes.ts stands in for Supabase (with Auth's admin API), Razorpay, Cashfree, PhonePe, Google, Resend and the deploy hook
 supabase/config.toml  [functions.api] verify_jwt = false (routes check auth themselves)
 ```
 
@@ -147,7 +148,7 @@ Never commit secrets; never put them in `NEXT_PUBLIC_*`.
 | `POST /api/bookings/quote` | public | A consultation's price for this client: the best offer and the code's status (`QuoteResponse`); `POST /bookings/order` takes `code` and `expectPaise` |
 | `GET /api/admin/payments/gateway` | owners only | The gateway new orders use (an owner's choice in `payment_settings`, else `PAYMENT_PROVIDER`), who chose it and when, and every gateway with `configured`, `canHold`, `live` (`PaymentGatewaysResponse`) |
 | `POST /api/admin/payments/gateway` | owners only | `{ provider }`: new orders use it from now on; `not_configured` (409) when its keys aren't set. Orders made before keep their gateway |
-| `POST /api/admin/payments/remind` | owners and the team | `PaymentReminderRequest` `{ bookingId }` or `{ orderId }`: emails the client "Having trouble paying?" again (Insights → Payment problems → Send reminder) while it can still be paid (`troubleOf`; else `409 nothing_to_pay`), recorded in `payment_reminders` with who sent it; `{ ok, at }` |
+| `POST /api/admin/payments/remind` | owners and the team | `PaymentReminderRequest` `{ bookingId }` or `{ orderId }`: emails the client "Having trouble paying?" again (Insights → Payments → Send reminder) while it can still be paid (`troubleOf`; else `409 nothing_to_pay`), recorded in `payment_reminders` with who sent it; `{ ok, at }` |
 | `GET /api/admin/campaigns/delivery?id=…` | owners only | What the email service did with an email it accepted (`emailDelivery`: Brevo's event log for that message, or Resend's last event), oldest first (`EmailDeliveryResponse`); 502 `unavailable` when the log can't be read |
 | `POST /api/marketing/unsubscribe` | anyone with the link's token | `{ token, campaign? }` (the unsubscribe page) or `?t=…&c=…` (a mail app's one-click button): no more marketing emails, counted on the campaign (`404 not_found` for an unknown token). `GET` with `?t=` only redirects to the website's unsubscribe page |
 | `POST /api/marketing/resubscribe` | anyone with the link's token | `{ token }`: "Subscribe again" |

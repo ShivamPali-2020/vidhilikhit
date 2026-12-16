@@ -212,7 +212,7 @@ export const api = {
   removeRefundByHand: (id: string, token: string) => request<{ ok: true }>(`/admin/refunds/${encodeURIComponent(id)}`, { method: "DELETE", headers: auth(token) }),
   /** Owners: a refund still to send by hand that isn't owed after all. */
   refundNotOwed: (id: string, body: NotOwedRequest, token: string) => post<{ ok: true }>(`/admin/refunds/${encodeURIComponent(id)}/not-owed`, body, token),
-  /** Owners and the team: "Having trouble paying?" emailed again (Insights → Payment problems); `nothing_to_pay` once paid or booked since. */
+  /** Owners and the team: "Having trouble paying?" emailed again (Insights → Payments); `nothing_to_pay` once paid or booked since. */
   remindPayment: (body: PaymentReminderRequest, token: string) => post<PaymentReminderResponse>("/admin/payments/remind", body, token),
   /** Owners: a client's contact details on all their bookings (a new email moves them). */
   updateClient: (body: UpdateClientRequest, token: string) => post<UpdateClientResponse>("/admin/clients", body, token),

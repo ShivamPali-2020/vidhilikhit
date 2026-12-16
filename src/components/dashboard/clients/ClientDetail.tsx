@@ -8,7 +8,7 @@ import { clientsFrom, summaryWithoutBookings } from "@/lib/dashboard/clients";
 import { loadClient } from "@/lib/dashboard/client-data";
 import { fillTemplate, formatLongDate, formatPaise, formatWeekdayDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
-import type { BirthDetails, ClientRecord, ClientSummary, DashboardBooking, DashboardReview } from "@/types";
+import type { BirthDetails, ClientAccountState, ClientRecord, ClientSummary, DashboardBooking, DashboardReview } from "@/types";
 import { useDashboard } from "../DashboardShell";
 import { TeamNotes } from "../notes/TeamNotes";
 import { amountLabel, ContactLinks, dotted, IST, StatusPill } from "../parts";
@@ -23,7 +23,7 @@ type Load =
   | { status: "waiting" }
   | { status: "missing" }
   | { status: "error" }
-  | { status: "ready"; summary: ClientSummary; bookings: DashboardBooking[]; birth: BirthDetails | null; account: boolean; reviews: DashboardReview[]; record: ClientRecord | null };
+  | { status: "ready"; summary: ClientSummary; bookings: DashboardBooking[]; birth: BirthDetails | null; account: ClientAccountState; reviews: DashboardReview[]; record: ClientRecord | null };
 
 /** "Asha Patil · 15 August 1994 · 06:45 · Pusad". */
 const birthLine = (birth: BirthDetails) => [birth.name, formatLongDate(birth.date, "en"), birth.time, birth.place.name].filter(Boolean).join(" · ");
@@ -61,7 +61,7 @@ export function ClientDetail({ serviceNames }: { serviceNames: Record<string, st
     let active = true;
     const now = Date.now();
     loadClient(email).then(
-      ({ bookings, profile, reviews, record, plan }) => {
+      ({ bookings, profile, account, reviews, record, plan }) => {
         if (!active) return;
         const summary = clientsFrom(bookings, now)[0] ?? summaryWithoutBookings(email, record, plan, isOwner);
         if (!summary) return setLoad({ status: "missing" });
@@ -70,7 +70,7 @@ export function ClientDetail({ serviceNames }: { serviceNames: Record<string, st
           summary,
           bookings,
           birth: profile?.birth ?? bookings.find((booking) => booking.birth)?.birth ?? record?.birth ?? null,
-          account: profile !== null || bookings.some((booking) => booking.hasAccount),
+          account: account ?? (bookings.some((booking) => booking.hasAccount) ? "used" : null),
           reviews,
           record,
         });
@@ -140,7 +140,7 @@ export function ClientDetail({ serviceNames }: { serviceNames: Record<string, st
             <p className="mt-1 flex flex-wrap items-center gap-2 text-xs">
               <span className="inline-flex items-center gap-1 rounded-full bg-subtle px-2 py-0.5 font-medium text-muted">
                 <UserRound className="size-3" aria-hidden />
-                {account ? c.account : bookings.length > 0 ? c.guest : c.noAccount}
+                {account === "used" ? c.account : account === "ready" ? c.accountReady : bookings.length > 0 ? c.guest : c.noAccount}
               </span>
               <span className="rounded-full bg-subtle px-2 py-0.5 font-medium text-muted">
                 {content.booking.languages[summary.locale as keyof typeof content.booking.languages] ?? summary.locale}

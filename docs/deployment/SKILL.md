@@ -34,7 +34,7 @@ Code: GitHub `ShivamPali-2020/vidhilikhit` (private). Everything is on free plan
 2. Open a pull request `master` → `production`. The **Production** checks run: `npm run check`, and "Migrations in this release", which lists the migrations the merge will apply and warns on any line that drops, deletes or renames. Read those warnings: a migration must keep working with the code that's live (add first, remove in a later release).
 3. Merge. The pipeline (about 10 minutes), each step only if the one before passed: an encrypted backup → the migrations → the `api` function → the website (it pushes the commit to `live`; Cloudflare builds it, about 3 minutes) → the health check (the API's `/health`; the site built from this commit, as production, against the production Supabase; `/en/`, `/hi/`, `/mr/`, `/en/services/`, `robots.txt`, `sitemap.xml`). Database first, always: the new code expects the new columns, and the old code works with them.
 4. GitHub emails the result (GitHub → Settings → Notifications → Actions: Email on, "Only notify for failed workflows" off, to hear about successes too). A failed step stops the rest; see Backups and rollback.
-5. Tag it: `git tag v1.0.0 production && git push origin v1.0.0`.
+5. Tag it from GitHub's copy of `production`, since the local branch is usually behind: `git fetch origin && git tag v1.1.0 origin/production && git push origin v1.1.0` (the next number up). No workflow runs on a tag. `v1.0.0` is 2026-12-16's release (Insights tracking, UTM, Marketing, manual refunds, signed-in visits; merge `df2638a`).
 
 **A hotfix during the freeze:** fix on `master`, check it on the test site, release as above.
 

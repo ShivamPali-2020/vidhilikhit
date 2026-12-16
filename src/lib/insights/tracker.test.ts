@@ -67,6 +67,8 @@ type Page = {
   /** Signed in on this browser as this account (supabase-js's stored session), and as staff. */
   account?: string;
   staff?: boolean;
+  /** Siddhesh or his team have used this browser before (the lasting `vl-team` mark), signed in or not. */
+  teamBrowser?: boolean;
   /** What `link_visit()` answers. */
   linkError?: boolean;
 };
@@ -79,7 +81,7 @@ const SESSION_KEY = "sb-testref-auth-token";
  * browser: storage, the address bar (`replaced`), the beacons it sends, and
  * the `link_visit()` calls made through supabase-js (`rpc`, `loaded`).
  */
-const loadPage = async ({ search = "", referrer = "", pathname = "/en/", stored = null, session = {}, navigatorFields = {}, account, staff = false, linkError = false }: Page) => {
+const loadPage = async ({ search = "", referrer = "", pathname = "/en/", stored = null, session = {}, navigatorFields = {}, account, staff = false, teamBrowser = false, linkError = false }: Page) => {
   vi.resetModules();
   const rpc = vi.fn(async () => (linkError ? { data: null, error: { message: "offline" } } : { data: true, error: null }));
   const loaded = vi.fn(async () => ({ rpc }));
@@ -90,6 +92,7 @@ const loadPage = async ({ search = "", referrer = "", pathname = "/en/", stored 
     store.set(SESSION_KEY, JSON.stringify({ access_token: "token", user: { id: account } }));
     store.set("vl-me", JSON.stringify({ firstName: "Asha", initial: "A", gender: null, moonSign: null, staff }));
   }
+  if (teamBrowser) store.set("vl-team", "1");
   const tab = new Map<string, string>(Object.entries(session));
   const replaced: string[] = [];
   const beacons: Blob[] = [];
@@ -157,6 +160,23 @@ describe("where a visit came from, in the browser", () => {
     page.tracker.trackView("/en/");
     expect(page.visit()).toMatchObject({ src: "direct", med: null });
     expect(page.visit()?.s).not.toBe(VISIT);
+  });
+
+  it("doesn't count a browser the team have used, after they sign out too", async () => {
+    const signedOut = await loadPage({ search: "?utm_source=ig", teamBrowser: true });
+    signedOut.tracker.trackView("/en/");
+    expect(signedOut.visit()).toBeNull();
+    expect(signedOut.replaced).toEqual(["/en/"]);
+    signedOut.tracker.flush();
+    expect(await signedOut.sent()).toEqual([]);
+
+    const staff = await loadPage({ account: VISITOR, staff: true });
+    staff.tracker.trackView("/en/");
+    expect(staff.visit()).toBeNull();
+
+    const client = await loadPage({ account: VISITOR });
+    client.tracker.trackView("/en/");
+    expect(client.visit()).not.toBeNull();
   });
 
   it("cleans the address bar for a browser that isn't counted too", async () => {

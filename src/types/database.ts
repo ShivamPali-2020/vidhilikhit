@@ -51,6 +51,10 @@ type ProfileRow = {
   gender: Gender | null;
   /** When the welcome email went out (`claim_welcome()`); null until then. */
   welcomed_at: string | null;
+  /** A client the team added (the backend made their account, or they had one): who, as the team knows them, and when; null otherwise. */
+  added_by: string | null;
+  added_by_name: string | null;
+  added_at: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -478,20 +482,6 @@ type SubscriptionLineRow = { subscription_id: string; line_id: string; services:
 
 import type { BadgeColor, BadgeKind } from "../lib/clients/badges";
 
-/** A client the team saved (`clients`): the team reads them; only the backend writes. */
-export type ClientRecordRow = {
-  email: string;
-  name: string;
-  phone: string;
-  locale: string;
-  gender: "male" | "female" | null;
-  birth_details: Json | null;
-  added_by: string | null;
-  added_by_name: string | null;
-  filled_profile_at: string | null;
-  created_at: string;
-  updated_at: string;
-};
 
 export type Database = {
   public: {
@@ -633,12 +623,6 @@ export type Database = {
         Row: SubscriptionPlanRow;
         Insert: Partial<SubscriptionPlanWritable> & Pick<SubscriptionPlanWritable, "name" | "price_paise" | "validity_count" | "validity_unit" | "lines">;
         Update: Partial<SubscriptionPlanWritable>;
-        Relationships: [];
-      };
-      clients: {
-        Row: ClientRecordRow;
-        Insert: never;
-        Update: never;
         Relationships: [];
       };
       client_subscriptions: {
@@ -866,18 +850,47 @@ export type Database = {
       cancel_subscription: { Args: { p_id: string; p_note: string }; Returns: undefined };
       subscription_direct_payments: { Args: { p_ids: string[] }; Returns: { id: string; paid_via: DirectPaymentMethod | null; paid_reference: string | null }[] };
       set_subscription_direct_payment: { Args: { p_id: string; p_method: DirectPaymentMethod | null; p_reference: string | null }; Returns: undefined };
-      // Insights (20261218090000_insights.sql): each answers one tab as JSON (src/types/insights.ts).
-      insights_overview: { Args: InsightsArgs; Returns: Json };
-      insights_bookings: { Args: InsightsArgs; Returns: Json };
-      insights_money: { Args: InsightsArgs; Returns: Json };
+      // Insights (20261218090000_insights.sql; Payments since 20261229090000_insights_payments.sql): each answers one tab as JSON (src/types/insights.ts).
       insights_clients: { Args: InsightsArgs; Returns: Json };
       insights_plans: { Args: InsightsArgs; Returns: Json };
-      insights_website: { Args: InsightsArgs; Returns: Json };
       insights_payments: { Args: InsightsArgs; Returns: Json };
       insights_payment_problems: { Args: { p_from: string; p_to: string; p_outcome: string; p_limit: number; p_offset: number }; Returns: Json };
       // Insights tracking (20261220090000_insights_tracking.sql): the money ledger's rows (owners), a WhatsApp chat noted, a WhatsApp ref looked up.
       insights_ledger: { Args: { p_from: string; p_to: string; p_kind?: string; p_limit?: number; p_offset?: number }; Returns: Json };
       note_payment_whatsapp: { Args: { p_booking: string | null; p_order: string | null }; Returns: string };
+      // Insights' Command centre (20261225090000_insights_command_centre.sql): Pulse, Needs attention, the lists behind the numbers, the money goal (owners).
+      insights_pulse: { Args: InsightsArgs; Returns: Json };
+      insights_attention: { Args: Record<string, never>; Returns: Json };
+      insights_rows: { Args: { p_list: string; p_from: string; p_to: string; p_limit?: number; p_offset?: number }; Returns: Json };
+      set_money_goal: { Args: { p_paise: number | null }; Returns: number | null };
+      // Insights' Journey (20261226090000_insights_journey.sql): the path, the Flow, and the visits behind them.
+      insights_journey: {
+        Args: { p_from: string; p_to: string; p_prev_from: string; p_prev_to: string; p_source?: string | null; p_device?: string | null };
+        Returns: Json;
+      };
+      insights_visit_rows: {
+        Args: { p_from: string; p_to: string; p_step?: string | null; p_outcome?: string | null; p_source?: string | null; p_device?: string | null; p_limit?: number; p_offset?: number };
+        Returns: Json;
+      };
+      // Insights' Revenue (owners) and Consultations (20261228090000_insights_revenue_consultations.sql).
+      insights_revenue: { Args: InsightsArgs; Returns: Json };
+      insights_consultations: { Args: InsightsArgs; Returns: Json };
+      // Insights' Website (20261227090000_insights_website.sql): where visits and bookings came from, and the visits or bookings behind a row.
+      insights_sources: { Args: InsightsArgs; Returns: Json };
+      insights_origin_rows: {
+        Args: {
+          p_list: string;
+          p_from: string;
+          p_to: string;
+          p_medium?: string | null;
+          p_source?: string | null;
+          p_campaign?: string | null;
+          p_content?: string | null;
+          p_limit?: number;
+          p_offset?: number;
+        };
+        Returns: Json;
+      };
       website_ref: { Args: { p_ref: string }; Returns: Json };
       // Marketing links (20261222090000_marketing_links.sql): the page's cards and one link's story (src/types/marketing.ts); null days: ever.
       marketing_overview: { Args: { p_days: number | null }; Returns: Json };
@@ -886,6 +899,8 @@ export type Database = {
       link_visit: { Args: { p_visit: string }; Returns: boolean };
       /** Owners and the team: a client's latest visits made while signed in (`ClientVisit[]`). */
       client_visits: { Args: { p_email: string }; Returns: Json };
+      /** "used": signed in at least once; "ready": made by the team, never signed in; null: no account. */
+      client_account: { Args: { p_email: string }; Returns: "used" | "ready" | null };
       dashboard_subscriptions: {
         Args: { p_tab?: string; p_query?: string | null; p_limit?: number; p_offset?: number };
         Returns: (Pick<ClientSubscriptionRow, "id" | "email" | "contact_name" | "kind" | "starts_at" | "ends_at" | "status" | "source" | "paid_by" | "created_at"> & { plan_name: string; total: number })[];

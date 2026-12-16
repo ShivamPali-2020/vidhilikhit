@@ -8,12 +8,13 @@ import { fillTemplate } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
 import { useDashboard } from "../DashboardShell";
 import { Panel } from "../ui/controls";
+import { InfoTip } from "./kit/InfoTip";
 
 /**
  * Insights' charts, drawn by hand (SVG and Tailwind, no chart library, so the
  * dashboard stays light): number tiles with their change, bars over time,
- * ranked lists, the busy-hours grid and the funnel. Every number carries a
- * "How this is counted" note.
+ * ranked lists and the busy-hours grid. Every number carries a "How this is
+ * counted" note.
  */
 
 export const count = (value: number): string => value.toLocaleString("en-IN");
@@ -26,17 +27,17 @@ const TONES = [
   { fill: "fill-rose-500", dot: "bg-rose-500" },
 ] as const;
 
-/** "ⓘ How this is counted", opening the rule underneath. */
-export function How({ text, className }: { text: string; className?: string }) {
+/** "ⓘ How this is counted": the rule in a floating bubble (`InfoTip`), so opening it moves nothing. */
+export function How({ text, className, onBand = false }: { text: string; className?: string; onBand?: boolean }) {
   const { content } = useDashboard();
+  const words = content.insights.howCounted;
   return (
-    <details className={cn("group text-xs text-muted", className)}>
-      <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded-full py-1 font-medium hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent [&::-webkit-details-marker]:hidden">
+    <div className={cn("text-xs", onBand ? "text-brand-lavender/80" : "text-muted", className)}>
+      <InfoTip text={text} label={words} className={cn("py-1 font-medium", onBand ? "hover:text-brand-ivory focus-visible:ring-brand-gold" : "hover:text-fg")}>
         <Info className="size-3.5" aria-hidden />
-        {content.insights.howCounted}
-      </summary>
-      <p className="mt-1.5 max-w-prose rounded-2xl bg-subtle px-3 py-2 leading-relaxed text-fg/85">{text}</p>
-    </details>
+        {words}
+      </InfoTip>
+    </div>
   );
 }
 
@@ -51,7 +52,7 @@ export function Card({ title, text, how, children, className }: { title: string;
 }
 
 /** The change since before: green when it went the good way, rose when not. */
-function TrendChip({ now, before, upIsGood, money }: { now: number; before: number; upIsGood: boolean; money?: (paise: number) => string }) {
+export function TrendChip({ now, before, upIsGood, money }: { now: number; before: number; upIsGood: boolean; money?: (paise: number) => string }) {
   const { content } = useDashboard();
   const w = content.insights;
   const trend = trendOf(now, before);
@@ -72,7 +73,7 @@ function TrendChip({ now, before, upIsGood, money }: { now: number; before: numb
         {trend.tone === "fresh" ? null : <Icon className="size-3" aria-hidden />}
         {text}
       </span>
-      <span className="tabular-nums text-muted">{fillTemplate(w.before, { value: money ? money(before) : count(before) })}</span>
+      {trend.tone === "fresh" ? null : <span className="tabular-nums text-muted">{fillTemplate(w.before, { value: money ? money(before) : count(before) })}</span>}
     </span>
   );
 }
@@ -258,7 +259,7 @@ const LEVELS = ["bg-subtle", "bg-primary/20", "bg-primary/40", "bg-primary/70", 
 /** Sessions by weekday and starting hour: darker is busier. Scrolls sideways on phones. */
 export function Heatmap({ cells }: { cells: readonly { day: number; hour: number; count: number }[] }) {
   const { content } = useDashboard();
-  const days = content.insights.bookings.days;
+  const days = content.insights.kit.days;
   const grid = heatGrid(cells);
   if (grid.max === 0) return <p className="text-sm text-muted">{content.insights.nothing}</p>;
   return (
@@ -290,33 +291,5 @@ export function Heatmap({ cells }: { cells: readonly { day: number; hour: number
         </tbody>
       </table>
     </div>
-  );
-}
-
-/** Steps narrowing down: each bar against the first, with the share kept from the step before. */
-export function Funnel({ steps }: { steps: readonly { key: string; label: string; value: number }[] }) {
-  const { content } = useDashboard();
-  const first = Math.max(0, ...steps.map((step) => step.value));
-  return (
-    <ol className="space-y-2.5">
-      {steps.map((step, index) => {
-        const before = index > 0 ? steps[index - 1]!.value : null;
-        const share = before && before > 0 ? Math.round((step.value / before) * 100) : null;
-        return (
-          <li key={step.key}>
-            <div className="flex items-baseline justify-between gap-3 text-sm">
-              <span className="text-fg">{step.label}</span>
-              <span className="flex items-baseline gap-2">
-                {share !== null ? <span className="text-xs tabular-nums text-muted">{fillTemplate(content.insights.overview.stepOf, { percent: share })}</span> : null}
-                <span className="font-semibold tabular-nums text-fg">{count(step.value)}</span>
-              </span>
-            </div>
-            <div className="mt-1 h-3 overflow-hidden rounded-full bg-subtle">
-              <div className="h-full rounded-full bg-gradient-to-r from-primary to-primary/70" style={{ width: `${first > 0 ? Math.max((step.value / first) * 100, step.value > 0 ? 2 : 0) : 0}%` }} />
-            </div>
-          </li>
-        );
-      })}
-    </ol>
   );
 }

@@ -1,0 +1,91 @@
+import { describe, expect, it } from "vitest";
+import type { PaymentsInsights } from "@/types";
+import { chartTheme } from "./chart-theme";
+import { failureRate, gatewayRows, methodRows, paymentsTakeaway, problemsOption } from "./payments";
+
+const names = { gateway: (key: string) => key.toUpperCase(), category: (key: string) => `“${key}”` };
+
+const insights = (over: Partial<PaymentsInsights> = {}): PaymentsInsights => ({
+  now: { errors: 0, dropped: 0, notOpened: 0, paid: 0 },
+  before: { errors: 0, dropped: 0, notOpened: 0, paid: 0 },
+  series: [],
+  seriesBefore: [],
+  categories: [],
+  gateways: [],
+  methods: [],
+  outcomes: { recovered: 0, other: 0, open: 0, lost: 0 },
+  tries: { one: 0, two: 0, more: 0 },
+  older: 0,
+  ...over,
+});
+
+describe("failure rates", () => {
+  it("is failed tries out of every try that ended, with one decimal", () => {
+    expect(failureRate(1, 23)).toBe(4.2);
+    expect(failureRate(3, 0)).toBe(100);
+    expect(failureRate(0, 10)).toBe(0);
+    expect(failureRate(0, 0)).toBeNull();
+  });
+
+  it("gives each gateway and method its own rate", () => {
+    expect(gatewayRows([{ key: "phonepe", errors: 2, dropped: 1, notOpened: 0, paid: 8 }])).toEqual([{ key: "phonepe", failed: 2, paid: 8, rate: 20, dropped: 1, notOpened: 0 }]);
+    expect(methodRows([{ key: "card", count: 0, paid: 3 }])).toEqual([{ key: "card", failed: 0, paid: 3, rate: 0, dropped: 0, notOpened: 0 }]);
+  });
+});
+
+describe("the takeaway", () => {
+  it("names a gateway that fails twice as often as all of them, and 10 points more", () => {
+    const data = insights({
+      now: { errors: 6, dropped: 0, notOpened: 0, paid: 54 },
+      gateways: [
+        { key: "phonepe", errors: 5, dropped: 0, notOpened: 0, paid: 10 },
+        { key: "cashfree", errors: 1, dropped: 0, notOpened: 0, paid: 44 },
+      ],
+    });
+    expect(paymentsTakeaway(data, names)).toEqual({ key: "worst", values: { name: "PHONEPE", rate: 33.3, overall: 10 } });
+  });
+
+  it("leaves out a gateway with too few tries, then names a reason that's half of all problems", () => {
+    const data = insights({
+      now: { errors: 3, dropped: 2, notOpened: 0, paid: 30 },
+      gateways: [{ key: "phonepe", errors: 3, dropped: 0, notOpened: 0, paid: 1 }],
+      categories: [
+        { key: "balance", count: 3 },
+        { key: "closed", count: 2 },
+      ],
+    });
+    expect(paymentsTakeaway(data, names)).toEqual({ key: "reason", values: { reason: "“balance”", count: 3, total: 5 } });
+  });
+
+  it("falls back to how many paid in the end, and says nothing with too little", () => {
+    const spread = insights({
+      categories: [
+        { key: "balance", count: 2 },
+        { key: "closed", count: 2 },
+        { key: "declined", count: 1 },
+      ],
+      outcomes: { recovered: 2, other: 1, open: 0, lost: 2 },
+    });
+    expect(paymentsTakeaway(spread, names)).toEqual({ key: "recovered", values: { count: 2, total: 5 } });
+    expect(paymentsTakeaway(insights({ outcomes: { recovered: 1, other: 0, open: 0, lost: 1 } }), names)).toBeNull();
+  });
+});
+
+describe("problems over time", () => {
+  it("stacks the kinds in their fixed colours and adds the ghost of the period before", () => {
+    const theme = chartTheme("light");
+    const option = problemsOption(theme, ["1 Dec", "2 Dec"], [{ errors: 1, dropped: 0, notOpened: 2 }, { errors: 0, dropped: 1, notOpened: 0 }], [2, null], {
+      errors: "Failed",
+      dropped: "Closed",
+      notOpened: "Didn't open",
+      before: "Before",
+      format: String,
+    });
+    const series = option.series as { name: string; stack?: string; data: (number | null)[]; type: string }[];
+    expect(series.map((item) => item.name)).toEqual(["Failed", "Closed", "Didn't open", "Before"]);
+    expect(series.slice(0, 3).every((item) => item.stack === "problems")).toBe(true);
+    expect(series[0]!.data).toEqual([1, 0]);
+    expect(series[3]!.type).toBe("line");
+    expect(series[3]!.data).toEqual([2, null]);
+  });
+});

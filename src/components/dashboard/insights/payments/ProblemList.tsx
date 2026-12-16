@@ -2,26 +2,25 @@
 
 import { ChevronDown, Loader2, Mail, MessageCircle, RotateCw } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type Ref } from "react";
 import { Button } from "@/components/common/Button";
 import { ApiError, api } from "@/lib/api/client";
 import { loadPaymentProblems, noteWhatsAppReminder } from "@/lib/dashboard/insights-data";
-import { bucketsOf } from "@/lib/insights/periods";
-import { fillSeries, percentOf, whatsappLink } from "@/lib/insights/view";
+import type { InsightsRange } from "@/lib/insights/periods";
+import { whatsappLink } from "@/lib/insights/view";
 import { fillTemplate, formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
-import type { PaymentOutcome, PaymentProblemRow, PaymentReminder, PaymentsInsights } from "@/types";
-import { useDashboard } from "../DashboardShell";
-import { IST } from "../parts";
-import { ChoiceChips } from "../ui/controls";
-import { LoadMore } from "../ui/LoadMore";
-import { useToast } from "../ui/Toaster";
-import { BarList, Card, count, SeriesChart, Stat, StatGrid } from "./charts";
-import type { TabProps } from "./tabs";
+import type { PaymentOutcome, PaymentProblemRow, PaymentReminder } from "@/types";
+import { useDashboard } from "../../DashboardShell";
+import { IST } from "../../parts";
+import { ChoiceChips } from "../../ui/controls";
+import { LoadMore } from "../../ui/LoadMore";
+import { useToast } from "../../ui/Toaster";
+import { Card, count } from "../charts";
 
 const PAGE = 20;
-const FILTERS = ["all", "lost", "open", "recovered", "other"] as const;
-type Filter = (typeof FILTERS)[number];
+export const FILTERS = ["all", "lost", "open", "recovered", "other"] as const;
+export type ProblemFilter = (typeof FILTERS)[number];
 
 const OUTCOME_CLASS: Record<PaymentOutcome, string> = {
   recovered: "bg-emerald-600/15 text-emerald-800 dark:text-emerald-200",
@@ -30,23 +29,36 @@ const OUTCOME_CLASS: Record<PaymentOutcome, string> = {
   lost: "bg-rose-600/15 text-rose-800 dark:text-rose-200",
 };
 
-type List = { key: string; status: "loading" | "ready" | "error"; rows: PaymentProblemRow[]; total: number };
+type List = { key: string; status: "ready" | "error"; rows: PaymentProblemRow[]; total: number };
 
 /**
- * Payment problems: failed tries, windows closed without paying and windows
- * that didn't open; what went wrong in plain words; whether they paid in the
- * end (or booked something else); and who had trouble, each with every try
- * (when, how, the gateway's code and words), Send reminder (the email again),
- * a WhatsApp message (noted when opened), every reminder with who and when,
- * and their booking.
+ * Who had trouble paying in the period (not the team's own tests), newest
+ * first, filtered by how it ended (`filter`, also set from "Did they pay in
+ * the end?"), a page at a time. Each opens to every try (when, how, the
+ * gateway's code and words), Send reminder (the email again), a WhatsApp
+ * message (noted when opened), every reminder with who and when, and their
+ * booking.
  */
-export function PaymentsTab({ data, range, serviceNames }: TabProps<PaymentsInsights>) {
+export function ProblemList({
+  range,
+  filter,
+  onFilter,
+  older,
+  serviceNames,
+  ref,
+}: {
+  range: InsightsRange;
+  filter: ProblemFilter;
+  onFilter: (filter: ProblemFilter) => void;
+  older: number;
+  serviceNames: Record<string, string>;
+  ref?: Ref<HTMLDivElement>;
+}) {
   const { content } = useDashboard();
   const w = content.insights;
   const p = w.payments;
-  const [filter, setFilter] = useState<Filter>("all");
   const key = `${range.from}|${range.to}|${filter}`;
-  const [list, setList] = useState<List>({ key: "", status: "loading", rows: [], total: 0 });
+  const [list, setList] = useState<List>({ key: "", status: "ready", rows: [], total: 0 });
   const [attempt, setAttempt] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
 
@@ -71,52 +83,18 @@ export function PaymentsTab({ data, range, serviceNames }: TabProps<PaymentsInsi
       .finally(() => setLoadingMore(false));
   };
 
-  const failRate = percentOf(data.now.errors, data.now.errors + data.now.paid);
-  const failRateBefore = percentOf(data.before.errors, data.before.errors + data.before.paid);
   const current = list.key === key ? list : null;
 
   return (
-    <div className="space-y-4">
-      <StatGrid>
-        <Stat label={p.errors} value={data.now.errors} before={data.before.errors} how={p.errorsHow} upIsGood={false} />
-        <Stat label={p.dropped} value={data.now.dropped} before={data.before.dropped} how={p.droppedHow} upIsGood={false} />
-        <Stat label={p.notOpened} value={data.now.notOpened} before={data.before.notOpened} how={p.notOpenedHow} upIsGood={false} />
-        <Stat label={p.rate} value={failRate} before={failRateBefore} display={fillTemplate(p.rateValue, { percent: failRate })} how={p.rateHow} upIsGood={false} />
-      </StatGrid>
-      <Card title={p.seriesTitle} how={p.seriesHow}>
-        <SeriesChart title={p.seriesTitle} labels={[p.errors, p.dropped, p.notOpened]} rows={fillSeries(data.series, bucketsOf(range), ["errors", "dropped", "notOpened"])} unit={range.unit} />
-      </Card>
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Card title={p.outcomesTitle} how={p.outcomesHow}>
-          <BarList items={(["recovered", "other", "open", "lost"] as const).map((outcome) => ({ key: outcome, label: p.outcomes[outcome], value: data.outcomes[outcome] ?? 0 }))} />
-        </Card>
-        <Card title={p.categoriesTitle} how={p.categoriesHow}>
-          <BarList items={data.categories.map((item) => ({ key: item.key, label: p.categories[item.key] ?? item.key, value: item.count }))} />
-        </Card>
-        <Card title={p.gatewaysTitle} how={p.gatewaysHow}>
-          <BarList
-            items={data.gateways.map((gateway) => ({
-              key: gateway.key,
-              label: p.gateways[gateway.key as keyof typeof p.gateways] ?? gateway.key,
-              value: gateway.errors + gateway.dropped + gateway.notOpened,
-              note: [`${p.kinds.error} ${count(gateway.errors)}`, `${p.kinds.dropped} ${count(gateway.dropped)}`, `${p.kinds.not_opened} ${count(gateway.notOpened)}`].join(" · "),
-            }))}
-          />
-        </Card>
-        <Card title={p.methodsTitle} how={p.methodsHow}>
-          <BarList items={data.methods.map((item) => ({ key: item.key, label: p.methods[item.key as keyof typeof p.methods] ?? item.key, value: item.count }))} />
-        </Card>
-        <Card title={p.triesTitle} how={p.triesHow}>
-          <BarList items={(["one", "two", "more"] as const).map((tries) => ({ key: tries, label: p.tries[tries], value: data.tries[tries] }))} />
-        </Card>
-      </div>
-
+    <div ref={ref} className="scroll-mt-36 lg:scroll-mt-24">
       <Card title={p.listTitle} how={p.listHow}>
-        <ChoiceChips label={p.filter} value={filter} onChange={setFilter} choices={FILTERS.map((value) => ({ value, label: p.filters[value] }))} className="mb-4" />
-        {current === null || current.status === "loading" ? (
-          <p role="status" className="py-8 text-center text-sm text-muted">
-            {w.loading}
-          </p>
+        <ChoiceChips label={p.filter} value={filter} onChange={onFilter} choices={FILTERS.map((value) => ({ value, label: p.filters[value] }))} className="mb-4 mt-2" />
+        {current === null ? (
+          <div role="status" aria-label={w.loading} className="space-y-3">
+            {[0, 1, 2].map((at) => (
+              <div key={at} className="h-20 rounded-2xl bg-subtle motion-safe:animate-pulse" />
+            ))}
+          </div>
         ) : current.status === "error" ? (
           <div role="alert" className="py-6 text-center">
             <p className="text-sm text-fg">{w.error}</p>
@@ -126,7 +104,7 @@ export function PaymentsTab({ data, range, serviceNames }: TabProps<PaymentsInsi
             </Button>
           </div>
         ) : current.rows.length === 0 ? (
-          <p className="py-6 text-center text-sm text-muted">{p.none}</p>
+          <p className="rounded-2xl bg-subtle/60 px-4 py-10 text-center text-sm text-muted">{p.none}</p>
         ) : (
           <>
             <ul className="space-y-3">
@@ -137,7 +115,7 @@ export function PaymentsTab({ data, range, serviceNames }: TabProps<PaymentsInsi
             <LoadMore shown={current.rows.length} total={current.total} more={current.rows.length < current.total} loading={loadingMore} onMore={more} />
           </>
         )}
-        {data.older > 0 ? <p className="mt-3 text-xs text-muted">{fillTemplate(p.older, { count: count(data.older) })}</p> : null}
+        {older > 0 ? <p className="mt-3 text-xs text-muted">{fillTemplate(p.older, { count: count(older) })}</p> : null}
       </Card>
     </div>
   );

@@ -74,7 +74,9 @@ Our own site sending them with nothing in the link isn't a new arrival (null): t
 
 `landing` is the visit's first page.
 
-**Tagging links**: bios, posts and ads should carry tags so they aren't counted as `direct`, for example `https://vidhilikhit.in/?utm_source=instagram&utm_medium=social&utm_content=bio`. The dashboard's Marketing page makes and saves such links with their own results. **Campaign emails** tag their links to the website automatically when sent (`utm_source=email&utm_medium=email&utm_campaign=<subject as a word>&utm_id=em-<start of the campaign's ID>`; `emailTags()` in `src/lib/marketing/links.ts`). Links to other sites, links already tagged by hand and the unsubscribe link are left alone. Booking emails aren't tagged.
+**Tagging links**: bios, posts and ads should carry tags so they aren't counted as `direct`, for example `https://vidhilikhit.in/?utm_source=instagram&utm_medium=social&utm_content=bio`. The dashboard's Marketing page makes and saves such links with their own results. **Campaign emails** tag their links to the website automatically when sent (`utm_source=email&utm_medium=email&utm_campaign=<subject as a word>&utm_id=em-<start of the campaign's ID>`; `emailTags()` in `src/lib/marketing/links.ts`). Links to other sites, links already tagged by hand and the unsubscribe link are left alone.
+
+**Emails to clients** (the welcome, booking, reminder, review request, payment link, "Having trouble paying?", plan, credits and refund emails) tag their links to the website too: `utm_source=email&utm_medium=email&utm_campaign=<which email>`, for example `session-reminder` or `review-request` (`ClientEmailName` in `src/types/marketing.ts`; `clientEmailTags()` in `src/lib/marketing/links.ts`; `render()` in `booking-emails.ts` and `welcomeEmail()`). So Insights shows **Email** as the source and which email brought them back, kept in the daily totals' campaigns for 5 years. Google Meet, WhatsApp and payment gateway links are left alone, and emails to Siddhesh and the team aren't tagged (their links go to the dashboard). A tagged link starts a new visit, like any other.
 
 Also kept per visit: `device` (`mobile`, `tablet` or `desktop`, from the browser's user agent), `lang` (from the landing page: `en`, `hi`, `mr`), and `city`, `region`, `country` (below).
 
@@ -136,12 +138,13 @@ Browser (tracker.ts) ──sendBeacon──► /e  (Cloudflare Worker, src/worke
 
 ## Who isn't counted
 
-- **Siddhesh and the team**, in any browser where they're signed in as staff (it counts again after signing out).
+- **Siddhesh and the team**, in any browser they've used the dashboard or their account page in, **after signing out too**. Two marks, both set when the dashboard or account page confirms the role (`rememberStaff()`, `rememberProfile()` in `src/lib/account/me.ts`): the sign-in note (`vl-me`, `staff: true`; `rememberStaff()` makes it from the session if there's none yet, so signing in on the dashboard alone is enough), which goes on signing out, and the lasting team mark (`vl-team` = `1`, `isTeamBrowser()`), which stays. A client signing in on that browser takes the mark away, and it's counted again. A phone or browser where they never sign in is counted like anyone's.
 - Browsers with **Do Not Track** on.
 - Automated browsers (tests, scrapers: `navigator.webdriver`).
 - **Robots** by their user agent (search crawlers, link previews, monitoring tools; `isBot()`), dropped by the Worker and again by the backend.
 - Traffic from **data centres** (AWS, Google Cloud, Azure, DigitalOcean…). Cloudflare WARP and iCloud Private Relay are real people and are kept.
 - The dashboard itself (tracking runs only in the website's layout), and browsers that block storage.
+- **The team's test bookings** (Insights' numbers, from Step 2): a booking, plan or payment whose client email is the team's (`is_team_email()`) is left out of bookings, sessions, money, the journey and the warnings, and counted apart ("3 test bookings by the team, not counted"). Bookings the team make for real clients count as usual.
 
 ## City
 
@@ -192,7 +195,22 @@ The sweep (every 5 minutes, `tidy_insights()`) adds each day up from its visits 
 | `services` | Visits that looked at each consultation (its page or booking page) |
 | `devices`, `langs`, `cities` | Visits per device, language and city (cities top 20) |
 
-Adding days up over a period counts a person who came on three days three times ("visitor-days"). That's what the v1 Website tab shows today; numbers of different people over a period can only come from `site_visits` (the last 90 days).
+Adding days up over a period counts a person who came on three days three times ("visitor-days"). Numbers of different people over a period can only come from `site_visits` (the last 90 days), so Insights uses the daily totals only for periods that start earlier, and says so.
+
+## Where Insights' numbers come from
+
+Which store each part of the dashboard's Insights reads (docs/dashboard/SKILL.md → Insights has the screens; docs/supabase/SKILL.md the functions):
+
+| Numbers | From | Notes |
+|---|---|---|
+| Visitors, visits, the journey's steps, sources and campaigns, signed-in clients, interested but didn't book | `site_visits` and `visit_people` | Exact, per visit, for periods inside the last 90 days. A visitor is one browser; a signed-in client is one account, however many devices. |
+| The same, for a period starting more than 90 days ago | `site_days` | Shown as "daily totals": visitors are visitor-days, content (`utm_content`) isn't kept, the journey has no Flow and steps don't open. |
+| Where a booking came from | The visit it was made in, else its copied journey (`journeys`), else `bookings.source` | Kept with the booking for good, so bookings by source work for any period. Bookings with none (added by the team, WhatsApp without a website code) are counted apart, not from the website. |
+| Money (Pulse, On pace for, Revenue, money by source and consultation) | `money_ledger` | Cash basis: by the day money moved (online on the day charged, direct on the day booked, plans on the day bought, refunds on the day given). |
+| Bookings, sessions, consultations, how booked | `bookings` | A booking counts once it went through (waiting, confirmed, done or no-show); a session is held once done, or confirmed and over. |
+| Payment problems | `payment_failures` (13 months), then `payment_failure_months` | Each try once; the failure rate is failed tries over failed tries and payments that went through. |
+
+Everywhere, the team's own tests (an email on the team, `is_team_email()`) are left out and counted apart; bookings the team make for real clients count as usual. Each tab is one database call that adds up and returns a few KB, never the rows; the rows behind a number come a page at a time when it's tapped.
 
 ## How long it's kept
 
@@ -261,9 +279,9 @@ To test by hand: a **private window**, not signed in, Do Not Track off. Develope
 | `src/lib/insights/journey.ts` | Steps, the beacon's format and checks, `refOf()`, `findRef()` (shared with the Worker and the backend) |
 | `src/lib/insights/visits.ts` | Pages counted, where a visit came from (`arrival()`: tags, short names, click IDs, medium), cleaning the address (`cleanedAddress()`), device, language, robots |
 | `src/lib/i18n/redirect-script.ts` | The home address's jump, keeping the link's words and the site that sent them |
-| `src/lib/marketing/links.ts` | Adding tags to a link (`taggedLink()`), an email campaign's tags (`emailTags()`) |
+| `src/lib/marketing/links.ts` | Adding tags to a link (`taggedLink()`), an email campaign's tags (`emailTags()`), an email to a client's tags (`clientEmailTags()`) |
 | `src/lib/offers/link-code.ts` | The offer code a link brought, kept for the visit |
-| `src/lib/account/me.ts` | `sessionAccount()`: the signed-in account this browser holds (which visit is whose) |
+| `src/lib/account/me.ts` | `sessionAccount()`: the signed-in account this browser holds (which visit is whose); the staff note and the lasting team mark (`isTeamBrowser()`) that keep the team's browsers out |
 | `src/lib/insights/client-visits.ts` | Reading a client's signed-in visits: pages in order, the furthest step, where it came from, source names |
 | `src/components/dashboard/clients/ClientVisits.tsx` | The client page's Website visits |
 | `src/worker/index.ts` | The Cloudflare Worker at `/e` |
@@ -272,5 +290,6 @@ To test by hand: a **private window**, not signed in, Do Not Track off. Develope
 | `supabase/migrations/20261221090000_utm_tracking.sql` | `site_visits.medium` / `content` / `link`, `site_days.campaigns` / `mediums`, and the new `record_visit_events()`, `roll_site_day()`, `journey_of()` |
 | `supabase/migrations/20261223090000_signed_in_visits.sql` | `visit_people`, `link_visit()`, `client_visits()`, and `tidy_insights()` deleting old links |
 | `supabase/functions/_shared/marketing/marketing-email.ts` | Campaign emails tag their links to the website |
+| `supabase/functions/_shared/emails/booking-emails.ts`, `welcome-email.ts` | Emails to clients tag their links to the website with which email they are |
 | `docs/dashboard/insights-queries.sql` | The SQL Editor report |
 | Tests | `src/lib/insights/journey.test.ts`, `src/lib/insights/insights-rules.test.ts`, `src/lib/insights/tracker.test.ts`, `src/lib/i18n/redirect-script.test.ts`, `src/lib/marketing/links.test.ts`, `src/worker/index.test.ts`, `src/lib/insights/client-visits.test.ts`, `supabase/tests/insights-tracking.test.ts`, `supabase/tests/utm-tracking.test.ts`, `supabase/tests/signed-in-visits.test.ts`, `supabase/tests/insights-queries.test.ts`, `supabase/functions/_shared/insights.test.ts`, `supabase/functions/_shared/marketing/marketing.test.ts` |
