@@ -6,11 +6,13 @@ import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import { Button } from "@/components/common/Button";
 import { EditBookingDetails } from "@/components/section/account/EditBookingDetails";
 import { api } from "@/lib/api/client";
+import { bookingRefunds } from "@/lib/dashboard/booking-refunds";
 import { loadBooking } from "@/lib/dashboard/dashboard-data";
 import { requestStanding } from "@/lib/dashboard/standing";
 import { firstNameOf } from "@/lib/account/me";
 import { fillTemplate, formatDateTime, formatPaise, formatWeekdayDateTime } from "@/lib/format";
 import { gatewayName } from "@/lib/payments/names";
+import { refundSums } from "@/lib/payments/refunds";
 import type { BookingAsks, BookingHistoryEntry, DashboardBooking, DashboardRefund, RequestStanding, UiDictionary } from "@/types";
 import { BookingActions, type ActionResult } from "./BookingActions";
 import { BookingHistory } from "./BookingHistory";
@@ -19,6 +21,7 @@ import { DirectPaymentDetails } from "./DirectPaymentDetails";
 import { MeetingCard } from "./MeetingCard";
 import { OffersUsed } from "./offers/OffersUsed";
 import { PaymentLinkCard } from "./PaymentLinkCard";
+import { OwedRefundCard, RefundsList } from "./RefundsList";
 import type { DashboardContent } from "./dashboard.schema";
 import { useDashboard } from "./DashboardShell";
 import { SessionNotes } from "./notes/SessionNotes";
@@ -210,7 +213,14 @@ export function BookingDetail({
   const amount = amountLabel(booking, b.payment.free);
   // An offer (ours or the gateway's) took some off: the price before it shows, and what was paid.
   const offered = Boolean(booking.price?.offerDiscountPaise || booking.price?.gatewayDiscountPaise);
-  const status = isOwner ? paymentStatus(booking, b.payment) : teamPaymentStatus(booking, b.payment);
+  // Owners: what was paid and refunded, and a refund still to send by hand (the gateway refused it).
+  const money = isOwner ? bookingRefunds(booking, refunds) : null;
+  const status = isOwner
+    ? dotted(
+        paymentStatus(booking, b.payment),
+        booking.paidBy === "outside" && money && money.sums.givenPaise > 0 ? fillTemplate(content.refunds.already, { amount: formatPaise(money.sums.givenPaise, "en") }) : null,
+      )
+    : teamPaymentStatus(booking, b.payment);
   // An unpaid booking whose last attempt failed (owners see why).
   const lastFailure = (booking.status === "held" || booking.status === "expired") && booking.payment?.status === "failed" ? booking.payment : null;
   const language = b.languages[booking.locale as keyof typeof b.languages] ?? booking.locale;
@@ -252,6 +262,11 @@ export function BookingDetail({
         {notice ? (
           <div className="mt-4">
             <Notice text={notice.text} error={notice.error} />
+          </div>
+        ) : null}
+        {money?.owed ? (
+          <div className="mt-5">
+            <OwedRefundCard owed={money.owed} bookingId={booking.id} paidPaise={money.paidPaise} sums={money.sums} payment={booking.payment} onDone={acted} />
           </div>
         ) : null}
         {booking.status === "held" && booking.madeByTeam ? (
@@ -417,19 +432,14 @@ export function BookingDetail({
             {refunds.length > 0 ? (
               <>
                 <h3 className="mt-4 text-sm font-semibold text-fg">{b.payment.refunds}</h3>
-                <ul className="mt-1 space-y-1 text-sm">
-                  {refunds.map((refund) => (
-                    <li key={refund.id} className="flex justify-between gap-3">
-                      <span className="text-muted">
-                        {formatDateTime(refund.createdAt, "en", IST)}
-                        {refund.reason === "released" ? ` · ${b.payment.released}` : ""}
-                      </span>
-                      <span className="text-fg">
-                        {formatPaise(refund.amountPaise, "en")} · {b.payment.refundStatuses[refund.status]}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+                <RefundsList
+                  refunds={refunds}
+                  paidPaise={money?.paidPaise ?? booking.amountPaise ?? 0}
+                  sums={money?.sums ?? refundSums(booking.amountPaise ?? 0, refunds)}
+                  target={{ kind: "booking", id: booking.id }}
+                  labels={b.payment}
+                  onDone={acted}
+                />
               </>
             ) : null}
             {isOwner ? null : <p className="mt-3 text-xs text-muted">{b.payment.teamNote}</p>}

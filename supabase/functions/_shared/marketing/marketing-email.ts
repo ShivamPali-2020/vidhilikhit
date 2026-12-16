@@ -1,3 +1,4 @@
+import { taggedLink, type LinkTags } from "../../../../src/lib/marketing/links.ts";
 import { parseNote } from "../../../../src/lib/notes/markdown.ts";
 import type { NoteLine } from "../../../../src/types/notes.ts";
 import type { BookingLocale } from "../emails/booking-emails.ts";
@@ -10,22 +11,26 @@ const C = EMAIL_BRAND.colors;
 /** Web addresses in the text become links (the notes editor has no link button). */
 const URL_PATTERN = /https?:\/\/[^\s<>()"']+[^\s<>()"'.,;:!?]/g;
 
-const linked = (text: string): string => {
+/** What a link's address becomes (`tag`: our website's links get the campaign's tags; the text shown stays as written). */
+type Tagger = (href: string) => string;
+const asWritten: Tagger = (href) => href;
+
+const linked = (text: string, tag: Tagger): string => {
   let html = "";
   let last = 0;
   for (const match of text.matchAll(URL_PATTERN)) {
     const at = match.index ?? 0;
     html += escapeHtml(text.slice(last, at));
-    html += `<a href="${escapeHtml(match[0])}" target="_blank" style="color:${C.accentInk};font-weight:600">${escapeHtml(match[0])}</a>`;
+    html += `<a href="${escapeHtml(tag(match[0]))}" target="_blank" style="color:${C.accentInk};font-weight:600">${escapeHtml(match[0])}</a>`;
     last = at + match[0].length;
   }
   return html + escapeHtml(text.slice(last));
 };
 
-const inline = (line: NoteLine): string =>
+const inline = (line: NoteLine, tag: Tagger): string =>
   line
     .map((run) => {
-      let html = linked(run.text);
+      let html = linked(run.text, tag);
       if (run.italic) html = `<em>${html}</em>`;
       if (run.bold) html = `<strong>${html}</strong>`;
       return html;
@@ -42,22 +47,24 @@ const COLUMN = 496;
  * The campaign's text (the notes editor's marks, with pictures, buttons,
  * dividers and highlighted cards) as email HTML and as plain text. Tables and
  * inline styles, so it looks the same in Gmail, Outlook and phone mail apps.
+ * `tagLink` changes where links go (buttons, and addresses in the text).
  */
-export const campaignBody = (body: string): { html: string; text: string } => {
+export const campaignBody = (body: string, tagLink: Tagger = asWritten): { html: string; text: string } => {
   const blocks = parseNote(body, { rich: true });
+  const line = (text: NoteLine) => inline(text, tagLink);
   const html = blocks
     .map((block) => {
       if (block.type === "heading") {
-        return `<h2 style="margin:22px 0 10px;font-family:${EMAIL_FONTS.display};font-size:20px;font-weight:700;line-height:28px;color:${C.primary}">${inline(block.text)}</h2>`;
+        return `<h2 style="margin:22px 0 10px;font-family:${EMAIL_FONTS.display};font-size:20px;font-weight:700;line-height:28px;color:${C.primary}">${line(block.text)}</h2>`;
       }
-      if (block.type === "paragraph") return `<p style="${P}">${block.lines.map(inline).join("<br>")}</p>`;
+      if (block.type === "paragraph") return `<p style="${P}">${block.lines.map(line).join("<br>")}</p>`;
       if (block.type === "image") {
         return `<img src="${escapeHtml(block.src)}" width="${COLUMN}" alt="${escapeHtml(block.alt)}" style="display:block;width:100%;max-width:${COLUMN}px;height:auto;margin:6px 0 18px;border:0;border-radius:18px">`;
       }
       if (block.type === "button") {
         return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 20px"><tr>
   <td bgcolor="${C.primary}" style="border-radius:999px;background:${C.primary}">
-    <a href="${escapeHtml(block.href)}" target="_blank" style="display:inline-block;padding:13px 28px;font-family:${EMAIL_FONTS.body};font-size:15px;font-weight:600;line-height:20px;color:${C.ivory};text-decoration:none;border-radius:999px">${escapeHtml(block.label)}&nbsp;&rarr;</a>
+    <a href="${escapeHtml(tagLink(block.href))}" target="_blank" style="display:inline-block;padding:13px 28px;font-family:${EMAIL_FONTS.body};font-size:15px;font-weight:600;line-height:20px;color:${C.ivory};text-decoration:none;border-radius:999px">${escapeHtml(block.label)}&nbsp;&rarr;</a>
   </td>
 </tr></table>`;
       }
@@ -66,13 +73,13 @@ export const campaignBody = (body: string): { html: string; text: string } => {
       }
       if (block.type === "callout") {
         return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#FFF6DD" style="margin:4px 0 20px;background:#FFF6DD;border:1px solid ${C.gold};border-radius:18px"><tr>
-  <td style="padding:16px 20px;font-family:${EMAIL_FONTS.body};font-size:15px;line-height:24px;color:${C.indigo}">${block.lines.map(inline).join("<br>")}</td>
+  <td style="padding:16px 20px;font-family:${EMAIL_FONTS.body};font-size:15px;line-height:24px;color:${C.indigo}">${block.lines.map(line).join("<br>")}</td>
 </tr></table>`;
       }
       const tag = block.type === "bullets" ? "ul" : "ol";
       const start = block.type === "numbers" && block.start !== 1 ? ` start="${block.start}"` : "";
       return `<${tag}${start} style="margin:0 0 16px;padding-left:22px">${block.items
-        .map((item) => `<li style="margin:0 0 6px;font-family:${EMAIL_FONTS.body};font-size:15px;line-height:24px;color:${C.fg}">${inline(item)}</li>`)
+        .map((item) => `<li style="margin:0 0 6px;font-family:${EMAIL_FONTS.body};font-size:15px;line-height:24px;color:${C.fg}">${line(item)}</li>`)
         .join("")}</${tag}>`;
     })
     .join("\n");
@@ -81,7 +88,7 @@ export const campaignBody = (body: string): { html: string; text: string } => {
       if (block.type === "heading") return plain(block.text).toUpperCase();
       if (block.type === "paragraph" || block.type === "callout") return block.lines.map(plain).join("\n");
       if (block.type === "image") return block.alt ? `[${block.alt}]` : "";
-      if (block.type === "button") return `${block.label}: ${block.href}`;
+      if (block.type === "button") return `${block.label}: ${tagLink(block.href)}`;
       if (block.type === "divider") return "-";
       return block.items.map((item, index) => `${block.type === "bullets" ? "•" : `${(block.type === "numbers" ? block.start : 1) + index}.`} ${plain(item)}`).join("\n");
     })
@@ -106,6 +113,8 @@ export type CampaignEmail = {
   test?: boolean;
   /** Sent because an owner chose them, not because they said yes: the footer says so. */
   chosen?: boolean;
+  /** The campaign's tags (`emailTags`), added to its links to our website (`siteUrl`) so Insights and Marketing count the visits it brings. */
+  tags?: LinkTags;
 };
 
 /**
@@ -113,14 +122,21 @@ export type CampaignEmail = {
  * gets it and the unsubscribe link in their language. Tables and inline
  * styles only, like the booking emails.
  */
-export const campaignEmail = ({ subject, body, kind, files = [], name, locale, unsubscribeUrl, siteUrl, test, chosen }: CampaignEmail): RenderedEmail => {
+export const campaignEmail = ({ subject, body, kind, files = [], name, locale, unsubscribeUrl, siteUrl, test, chosen, tags }: CampaignEmail): RenderedEmail => {
   const copy = MARKETING_COPY[locale];
   // {lang} in a button's link takes the client to the website in their language.
   const values = { name: name.trim().split(/\s+/)[0] || copy.friend, lang: locale };
   const badge = kind && kind in copy.kinds ? copy.kinds[kind as CampaignKindKey] : null;
   const attached = files.length > 0 ? fill(copy.attached, { names: files.join(", ") }) : null;
   const filledSubject = fill(subject, values);
-  const content = campaignBody(fill(body, values));
+  const ownHost = (() => {
+    try {
+      return siteUrl ? new URL(siteUrl).host : "";
+    } catch {
+      return "";
+    }
+  })();
+  const content = campaignBody(fill(body, values), tags ? (href) => taggedLink(href, tags, ownHost) : asWritten);
   const finalSubject = test ? `[Test] ${filledSubject}` : filledSubject;
 
   const html = `<!doctype html>

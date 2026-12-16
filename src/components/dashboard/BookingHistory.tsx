@@ -16,6 +16,8 @@ const QUIET_NOTES = new Set(["payment_authorized", "payment_received", "refund_p
 const REASON_NOTES = new Set(["payment_failed", "capture_failed"]);
 /** Kinds whose note is an offer's name (shown in the line itself). */
 const OFFER_NOTES = new Set(["offer_applied", "gateway_offer", "gateway_cashback"]);
+/** Kinds whose note is a line of facts, shown as it is (refunds by hand: amount, day, how, reference, who; owners only). */
+const PLAIN_NOTES = new Set(["refund_owed", "refund_by_hand", "refund_by_hand_changed", "refund_by_hand_removed", "refund_not_owed"]);
 
 /** One step: what happened, with the earlier time or the offer where it helps. */
 const stepLine = (entry: BookingHistoryEntry, labels: Labels) => {
@@ -23,9 +25,10 @@ const stepLine = (entry: BookingHistoryEntry, labels: Labels) => {
   return fillTemplate(labels.kinds[entry.kind] ?? labels.other, { from, offer: entry.note ?? labels.unnamedOffer });
 };
 
-/** A step's note under its line: the reason for a failure, a note someone wrote, or nothing. */
+/** A step's note under its line: the reason for a failure, a note someone wrote, a refund's facts, or nothing. */
 const stepNote = (entry: BookingHistoryEntry, labels: Labels) => {
   if (!entry.note || TIME_NOTES.has(entry.kind) || QUIET_NOTES.has(entry.kind) || OFFER_NOTES.has(entry.kind)) return null;
+  if (PLAIN_NOTES.has(entry.kind)) return entry.note;
   return REASON_NOTES.has(entry.kind) ? fillTemplate(labels.reason, { reason: entry.note }) : fillTemplate(labels.note, { note: entry.note });
 };
 

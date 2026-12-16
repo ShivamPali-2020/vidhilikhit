@@ -13,6 +13,8 @@ const TONES: Record<string, HistoryTone> = {
   capture_failed: "failed",
   refund_failed: "failed",
   order_failed: "failed",
+  // The gateway refused a refund: it's to send by hand.
+  refund_owed: "failed",
 
   payment_received: "done",
   confirmed: "done",
@@ -20,6 +22,7 @@ const TONES: Record<string, HistoryTone> = {
   paid_link: "done",
   completed: "done",
   refund_processed: "done",
+  refund_by_hand: "done",
 
   declined: "ended",
   auto_declined: "ended",

@@ -1,7 +1,8 @@
 import { lineBalance } from "@/lib/subscriptions/credits";
 import { cleanPlanLines, cleanPlanWords, cleanSnapshot, cleanValidity, PLAN_LIMITS } from "@/lib/subscriptions/plans";
 import { getSupabase } from "@/lib/supabase/client";
-import type { ClientSubscription, CreditLink, DirectPaymentDetails, DirectPaymentMethod, Json, PlanLine, PlanValidity, PlanWords, SubscriptionEvent, SubscriptionPlan } from "@/types";
+import { loadRefunds } from "./dashboard-data";
+import type { ClientSubscription, CreditLink, DashboardRefund, DirectPaymentDetails, DirectPaymentMethod, Json, PlanLine, PlanValidity, PlanWords, SubscriptionEvent, SubscriptionPlan } from "@/types";
 
 /**
  * Plans and clients' subscriptions in the dashboard (docs/subscriptions/SKILL.md),
@@ -221,6 +222,8 @@ export const loadSubscription = async (
   events: SubscriptionEvent[];
   bookings: { id: string; reference: string; serviceSlug: string; startsAt: string; status: string; lineId: string }[];
   directPayment: DirectPaymentDetails | null;
+  /** Its refunds (owners; none for team members). */
+  refunds: DashboardRefund[];
 } | null> => {
   const supabase = await getSupabase();
   const { data, error } = await supabase.from("client_subscriptions").select(SUBSCRIPTION_COLUMNS).eq("id", id).maybeSingle();
@@ -228,11 +231,13 @@ export const loadSubscription = async (
   if (!data) return null;
   const [subscription] = await withLines([data as SubscriptionRow]);
   if (!subscription) return null;
-  const [events, bookings, direct] = await Promise.all([
+  const [events, bookings, direct, refunds] = await Promise.all([
     supabase.from("subscription_events").select("id, kind, line_id, credits, from_ends_at, to_ends_at, note, by_name, created_at").eq("subscription_id", id).order("created_at"),
     supabase.from("bookings").select("id, reference, service_slug, starts_at, status, subscription_line").eq("subscription_id", id).order("starts_at", { ascending: false }),
     // Owners only: team members get nothing back.
     subscription.paidBy === "outside" ? supabase.rpc("subscription_direct_payments", { p_ids: [id] }) : Promise.resolve({ data: [], error: null }),
+    // Owners only (row-level security): refunds sent by hand.
+    loadRefunds("subscription_id", id),
   ]);
   if (events.error) throw events.error;
   if (bookings.error) throw bookings.error;
@@ -262,6 +267,7 @@ export const loadSubscription = async (
       lineId: row.subscription_line,
     })),
     directPayment: paid ? { method: paid.paid_via, reference: paid.paid_reference } : null,
+    refunds,
   };
 };
 

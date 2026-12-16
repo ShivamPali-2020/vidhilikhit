@@ -4,6 +4,7 @@ import type { ComponentProps } from "react";
 import { ButtonLink } from "@/components/common/Button";
 import { useSale } from "@/hooks/use-live-offers";
 import { whatsappHref } from "@/lib/booking";
+import { BOOKING_CHAT } from "@/lib/insights/journey";
 import { fillTemplate, formatInr, formatPaise } from "@/lib/format";
 import type { Locale } from "@/types";
 
@@ -29,6 +30,6 @@ export function SaleBookLink({ sale: info, href, ...props }: SaleBookLinkProps) 
           was: formatInr(info.priceInr, info.locale),
         })
       : null;
-  // A combo's message ends with the details to send.
-  return <ButtonLink href={message ? whatsappHref(info.extra ? `${message} ${info.extra}` : message) : href} {...props} />;
+  // A combo's message ends with the details to send; on WhatsApp, the website code (BOOKING_CHAT) last of all.
+  return <ButtonLink href={message ? whatsappHref(info.extra ? `${message} ${info.extra}` : message) : href} {...BOOKING_CHAT} {...props} />;
 }

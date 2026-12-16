@@ -10,7 +10,7 @@ English (`en`), Hindi (`hi`), Marathi (`mr`). Config: `src/config/i18n.config.ts
 ## URLs
 
 - Every page lives under a language: `/en/…`, `/hi/…`, `/mr/…` (`src/app/[lang]/`, `generateStaticParams`, `dynamicParams = false`).
-- `/` (`src/app/(language-redirect)/`) redirects instantly: saved choice → browser language (hi/mr) → English. A meta refresh to `/en/` covers no-JavaScript visitors and crawlers.
+- `/` (`src/app/(language-redirect)/`) redirects instantly: saved choice → browser language (hi/mr) → English (`languageRedirectScript()` in `src/lib/i18n/redirect-script.ts`, tested). The jump keeps everything after `?` and `#` (`/?utm_source=instagram` → `/en/?utm_source=instagram`) and keeps the referring site in `sessionStorage` for the next page, so Insights counts where the visitor came from (docs/dashboard/insights-tracking.md). A meta refresh to `/en/` covers no-JavaScript visitors and crawlers.
 - Each language tree has its own root layout so `<html lang>` is correct; unknown URLs hit `src/app/global-not-found.tsx` (all three languages).
 
 ## Switching

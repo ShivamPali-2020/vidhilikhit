@@ -8,6 +8,7 @@ import { whatsappHref } from "@/lib/booking";
 import { fillTemplate } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
 import type { ContactContent } from "@/types";
+import { track, withWebsiteRef } from "@/lib/insights/tracker";
 
 type WhatsAppComposerProps = {
   form: ContactContent["form"];
@@ -28,7 +29,9 @@ export function WhatsAppComposer({ form, email }: WhatsAppComposerProps) {
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    window.open(whatsappHref(text), "_blank", "noopener,noreferrer");
+    // Ends with "Source: website" (a general chat; booking buttons carry the website code instead).
+    track("whatsapp", "composer");
+    window.open(withWebsiteRef(whatsappHref(text)), "_blank", "noopener,noreferrer");
   };
 
   return (

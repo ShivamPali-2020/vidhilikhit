@@ -39,6 +39,8 @@ const matches = (row: Row, params: URLSearchParams): boolean => {
     if (op === "eq" && String(field) !== value) return false;
     if (op === "neq" && String(field) === value) return false;
     if (op === "is" && value === "null" && field != null) return false;
+    if (op === "is" && value === "true" && field !== true) return false;
+    if (op === "is" && value === "false" && field !== false) return false;
     if (op === "not" && value === "is.null" && field == null) return false;
     if (op === "in") {
       const list = value.replace(/^\(|\)$/g, "").split(",").map((item) => item.replace(/^"|"$/g, ""));
@@ -91,6 +93,10 @@ export const createWorld = (now: () => number) => {
     client_subscriptions: [],
     subscription_events: [],
     plan_orders: [],
+    payment_failures: [],
+    payment_followups: [],
+    site_visits: [],
+    payment_reminders: [],
     job_heartbeats: [],
   };
   const emails: {
@@ -139,7 +145,7 @@ export const createWorld = (now: () => number) => {
     /** What the push service answers (410 = the device is gone). */
     pushStatus: 201,
     /** What Razorpay says was attempted against each order (`GET /orders/:id/payments`). */
-    orderPayments: {} as Record<string, { id: string; status: string; method?: string; error_description?: string | null; created_at: number }[]>,
+    orderPayments: {} as Record<string, { id: string; status: string; method?: string; error_description?: string | null; error_reason?: string | null; error_source?: string | null; created_at: number }[]>,
     /** Razorpay's payments by id (`GET /payments/:id`): what a payment was authorized for, and its offers. */
     razorpayPayments: {} as Record<string, Record<string, unknown>>,
     /** What Cashfree says was attempted against each order (`GET /pg/orders/:id/payments`). */
@@ -211,6 +217,55 @@ export const createWorld = (now: () => number) => {
     return counts.credits + counts.adjusted - counts.waiting - counts.used < 1 ? "plan_used_up" : null;
   };
 
+  /**
+   * `20261219090000_manual_refunds.sql`: a refund's booking is its payment's,
+   * and what's owed, on its way and refunded never passes what was paid
+   * (`check_refund_total()`); null when it fits, else the database's refusal.
+   */
+  const refundTooMuch = (row: Row, ignoreId?: unknown): Response | null => {
+    if (row.status === "failed" || row.reason === "released") return null;
+    const counted = (other: Row) => other.id !== ignoreId && ["owed", "pending", "processed"].includes(String(other.status)) && other.reason !== "released";
+    const others = row.payment_id
+      ? tables.refunds!.filter((other) => other.payment_id === row.payment_id && counted(other))
+      : row.booking_id
+        ? tables.refunds!.filter((other) => other.booking_id === row.booking_id && !other.payment_id && counted(other))
+        : tables.refunds!.filter((other) => other.subscription_id === row.subscription_id && counted(other));
+    const paid = row.payment_id
+      ? Number(tables.payments!.find((payment) => payment.id === row.payment_id)?.amount_paise ?? 0)
+      : row.booking_id
+        ? Number(tables.bookings!.find((booking) => booking.id === row.booking_id)?.amount_paise ?? 0)
+        : Number(tables.client_subscriptions!.find((plan) => plan.id === row.subscription_id)?.amount_paise ?? 0);
+    const total = others.reduce((sum, other) => sum + Number(other.amount_paise), 0) + Number(row.amount_paise);
+    return total > paid ? json({ code: "P0001", message: "refund_too_much" }, 400) : null;
+  };
+
+  const insertRefund = (body: Row) => {
+    const payment = body.payment_id ? tables.payments!.find((row) => row.id === body.payment_id) : undefined;
+    const row: Row = {
+      id: nextId(),
+      created_at: new Date(now()).toISOString(),
+      booking_id: payment?.booking_id ?? null,
+      subscription_id: null,
+      provider_refund_id: null,
+      status: "pending",
+      reason: "",
+      by_hand: false,
+      via: null,
+      reference: null,
+      refunded_on: null,
+      note: null,
+      owed_paise: 0,
+      by_user: null,
+      by_name: null,
+      replaced_by_hand: false,
+      ...body,
+    };
+    const refused = refundTooMuch(row);
+    if (refused) return refused;
+    tables.refunds!.push(row);
+    return json([row], 201);
+  };
+
   const insertBooking = (body: Row) => {
     const row: Row = {
       id: nextId(),
@@ -266,6 +321,77 @@ export const createWorld = (now: () => number) => {
   };
 
   const rpc = (name: string, args: Row) => {
+    // Insights (`20261218090000_insights.sql`): each failed try once; follow-ups claimed once; visits as called.
+    if (name === "note_payment_failure") {
+      const provider = String(args.p_provider ?? "");
+      if (tables.payment_failures!.some((row) => row.provider === provider && row.attempt === args.p_attempt)) return json(false);
+      tables.payment_failures!.push({
+        id: nextId(),
+        at: new Date(now()).toISOString(),
+        kind: args.p_kind,
+        booking_id: args.p_booking ?? null,
+        plan_order_id: args.p_order ?? null,
+        email: String(args.p_email).toLowerCase(),
+        provider,
+        attempt: args.p_attempt,
+        method: args.p_method ?? null,
+        code: args.p_code ?? null,
+        reason: args.p_reason ?? null,
+        source: args.p_source ?? null,
+        category: args.p_category,
+        amount_paise: args.p_amount ?? null,
+      });
+      return json(true);
+    }
+    if (name === "claim_payment_followups") {
+      const groups = new Map<string, Row[]>();
+      for (const row of tables.payment_failures!) {
+        const key = `${String(row.booking_id ?? "")}|${String(row.plan_order_id ?? "")}`;
+        groups.set(key, [...(groups.get(key) ?? []), row]);
+      }
+      const claimed: Row[] = [];
+      for (const rows of groups.values()) {
+        const last = rows.reduce((a, b) => (Date.parse(String(a.at)) >= Date.parse(String(b.at)) ? a : b));
+        const at = Date.parse(String(last.at));
+        if (at > now() - 3_600_000 || at < now() - 2 * 86_400_000) continue;
+        const taken = tables.payment_followups!.some(
+          (row) => (last.booking_id && row.booking_id === last.booking_id) || (last.plan_order_id && row.plan_order_id === last.plan_order_id),
+        );
+        if (taken) continue;
+        tables.payment_followups!.push({ booking_id: last.booking_id, plan_order_id: last.plan_order_id, sent_at: new Date(now()).toISOString(), outcome: "claimed" });
+        claimed.push({
+          booking_id: last.booking_id,
+          plan_order_id: last.plan_order_id,
+          email: last.email,
+          tries: rows.length,
+          last_at: last.at,
+          last_kind: last.kind,
+          last_category: last.category,
+          last_reason: last.reason,
+        });
+      }
+      return json(claimed);
+    }
+    if (name === "mark_payment_followup") {
+      for (const row of tables.payment_followups!) {
+        if ((args.p_booking && row.booking_id === args.p_booking) || (args.p_order && row.plan_order_id === args.p_order)) row.outcome = args.p_outcome;
+      }
+      return json(null);
+    }
+    if (name === "tidy_insights") return json(0);
+    if (name === "payment_trouble_of") {
+      const tries = tables.payment_failures!.filter((row) => (row.booking_id ?? null) === (args.p_booking ?? null) && (row.plan_order_id ?? null) === (args.p_order ?? null));
+      const last = tries.at(-1);
+      return json(last ? [{ email: last.email, tries: tries.length, last_category: last.category, last_reason: last.reason ?? null }] : []);
+    }
+    if (name === "record_visit_events") {
+      tables.site_visits!.push({ ...args });
+      return json(true);
+    }
+    if (name === "visit_by_ref") {
+      const visit = [...tables.site_visits!].reverse().find((row) => row.p_ref === String(args.p_ref ?? "").trim().toUpperCase());
+      return json(visit ? { visit: visit.p_visit, visitor: visit.p_visitor, ref: visit.p_ref, source: visit.p_source } : null);
+    }
     if (name === "expire_stale_holds") {
       let count = 0;
       for (const row of tables.bookings!) {
@@ -451,6 +577,7 @@ export const createWorld = (now: () => number) => {
     }
     if (method === "POST") {
       if (table === "bookings") return insertBooking(body as Row);
+      if (table === "refunds") return insertRefund(body as Row);
       const key = url.searchParams.get("on_conflict")?.split(",") ?? KEYS[table] ?? ["id"];
       const same = (a: Row, b: Row) => key.every((column) => a[column] === b[column]);
       if (prefer?.includes("merge-duplicates")) {
@@ -466,6 +593,7 @@ export const createWorld = (now: () => number) => {
           id: nextId(),
           created_at: new Date(now()).toISOString(),
           refunded_paise: 0,
+          ...(table === "payment_reminders" ? { at: new Date(now()).toISOString() } : {}),
           ...(table === "email_campaign_sends" ? { status: "queued" } : {}),
           ...(table === "email_subscribers" ? { token: crypto.randomUUID() } : {}),
           ...item,
@@ -476,6 +604,12 @@ export const createWorld = (now: () => number) => {
       return json(created, 201);
     }
     if (method === "PATCH") {
+      if (table === "refunds") {
+        for (const row of found) {
+          const refused = "amount_paise" in (body as Row) || "status" in (body as Row) ? refundTooMuch({ ...row, ...(body as Row) }, row.id) : null;
+          if (refused) return refused;
+        }
+      }
       for (const row of found) Object.assign(row, body);
       return json(found);
     }

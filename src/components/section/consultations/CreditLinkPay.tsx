@@ -75,6 +75,7 @@ export function CreditLinkPay({ labels, serviceNames, locale }: { labels: UiDict
         description: t.eyebrow,
         prefill: { name: opened.contact.name, email: opened.contact.email, contact: opened.contact.phone },
         timeoutSeconds: Math.max(60, (Date.parse(opened.payBy) - Date.now()) / 1000),
+        report: { orderId: id },
       });
       if (outcome.kind === "dismissed" && outcome.failure === null) {
         setStage("idle");

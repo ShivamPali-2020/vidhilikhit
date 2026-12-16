@@ -1,6 +1,6 @@
 import { birthFromJson } from "@/lib/account/birth-json";
 import { getSupabase } from "@/lib/supabase/client";
-import type { BirthDetails, ClientRecord, DashboardBooking, DashboardReview, Json } from "@/types";
+import type { BirthDetails, ClientRecord, ClientVisit, DashboardBooking, DashboardReview, Json } from "@/types";
 import { loadBookings } from "./dashboard-data";
 import { loadReviewsByEmail } from "./reviews-data";
 
@@ -69,4 +69,12 @@ export const loadClient = async (
     record,
     plan: plan.data ? { contactName: plan.data.contact_name, locale: plan.data.locale, createdAt: plan.data.created_at } : null,
   };
+};
+
+/** The client's latest visits made while signed in (`client_visits()`: the 20 newest of the last 90 days). Throws on an error. */
+export const loadClientVisits = async (email: string): Promise<ClientVisit[]> => {
+  const supabase = await getSupabase();
+  const { data, error } = await supabase.rpc("client_visits", { p_email: email });
+  if (error) throw error;
+  return Array.isArray(data) ? (data as unknown as ClientVisit[]) : [];
 };

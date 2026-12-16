@@ -14,6 +14,8 @@ export type * from "./database";
 export type * from "./i18n";
 export type * from "./notes";
 export type * from "./offers";
+export type * from "./insights";
+export type * from "./marketing";
 export type * from "./phone";
 export type * from "./rashifal";
 export type * from "./section";

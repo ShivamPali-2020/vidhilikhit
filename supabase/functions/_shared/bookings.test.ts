@@ -25,6 +25,7 @@ import type {
   PlanOrderStatusResponse,
   PublicPlansResponse,
   QuoteResponse,
+  RefundByHandRequest,
   RefundRequest,
   ShareNotesResponse,
   SweepResponse,
@@ -852,6 +853,214 @@ describe("refunds by an owner", () => {
     expect(id).not.toBe("");
     clock = Date.parse(TUESDAY_10) + HOUR;
     expect(await errorCode(await refund(id, { cancel: true }))).toBe("cannot_cancel");
+  });
+});
+
+describe("refunds by hand", () => {
+  const refund = (id: string, body: Partial<RefundRequest>, token = "owner-token") =>
+    post(`/admin/bookings/${id}/refund`, { amountPaise: 329_900, cancel: false, notify: true, ...body }, token);
+  const byHand = (id: string, body: Partial<RefundByHandRequest> = {}, token = "owner-token") =>
+    post(`/admin/bookings/${id}/refunds`, { amountPaise: 329_900, via: "gateway", reference: "T2611021234", refundedOn: "2026-11-02", notify: true, ...body }, token);
+  const send = (method: "PATCH" | "DELETE", path: string, body?: unknown, token = "owner-token") =>
+    app.request(`/api${path}`, { method, headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, ...(body ? { body: JSON.stringify(body) } : {}) });
+  const refundsOf = (id: string) => world.tables.refunds!.filter((row) => row.booking_id === id);
+  const owedOf = (id: string) => refundsOf(id).find((row) => row.status === "owed");
+  const byHandOf = (id: string) => refundsOf(id).filter((row) => row.by_hand && row.status === "processed");
+  const kinds = (id: string) => world.tables.booking_events!.filter((event) => event.booking_id === id).map((event) => event.kind);
+  const confirmedSession = async (token?: string) => {
+    const id = await bookAndPay(token);
+    await post(`/admin/bookings/${id}/confirm`, {}, "owner-token");
+    return id;
+  };
+  /** A confirmed session cancelled by the owner while the gateway takes no refunds (PhonePe for some accounts): ₹3,299 owed. */
+  const owedSession = async () => {
+    const id = await confirmedSession();
+    world.settings.razorpayDown = true;
+    const body = (await (await refund(id, { cancel: true, note: "Siddhesh is travelling." })).json()) as OwnerActionResponse;
+    world.settings.razorpayDown = false;
+    return { id, body };
+  };
+
+  beforeEach(() => {
+    world.tables.admin_emails![0]!.name = "Siddhesh";
+    world.tables.profiles!.push({ id: "user-owner", email: "owner@example.com", locale: "en" });
+  });
+
+  it("a gateway that won't refund: the session is cancelled anyway, the refund is owed by hand, and the owners are told", async () => {
+    const { id, body } = await owedSession();
+    expect(body.refund).toBe("by_hand");
+    // The client sees it on its way.
+    expect(body.booking).toMatchObject({ status: "refund_pending", payment: { status: "captured", refundedPaise: 0, refundingPaise: 329_900 } });
+    expect(owedOf(id)).toMatchObject({ amount_paise: 329_900, status: "owed", by_hand: true, reason: "owner_cancelled" });
+    expect(kinds(id)).toEqual(expect.arrayContaining(["cancelled_by_owner", "refund_owed"]));
+    const task = world.emails.find((email) => email.subject === "To refund by hand: Asha Patil, ₹3,299");
+    expect(task?.to).toBe("owner@example.com");
+    expect(task?.html).toContain("Mark as refunded");
+    expect(task?.html).toContain("pay_TESTPAY01");
+    // The client was told the session is cancelled with the refund.
+    expect(world.emails.some((email) => email.to === "asha@example.com" && email.html.includes("Siddhesh is travelling."))).toBe(true);
+  });
+
+  it("marking it refunded settles it: the booking is refunded, the history says who and how, and the client is emailed", async () => {
+    const { id } = await owedSession();
+    const body = (await (await byHand(id)).json()) as BookingResponse;
+    expect(body.booking).toMatchObject({ status: "refunded", payment: { status: "refunded", refundedPaise: 329_900, refundingPaise: 0 } });
+    expect(owedOf(id)).toBeUndefined();
+    expect(byHandOf(id)).toEqual([
+      expect.objectContaining({ amount_paise: 329_900, owed_paise: 329_900, via: "gateway", reference: "T2611021234", refunded_on: "2026-11-02", by_user: "user-owner", by_name: "Siddhesh", reason: "owner_cancelled" }),
+    ]);
+    expect(world.tables.booking_events!.at(-1)).toMatchObject({ kind: "refund_by_hand", from_status: "refund_pending", to_status: "refunded", note: "₹3,299 · sent 2 Nov 2026 · on the gateway · ref T2611021234 · by Siddhesh" });
+    const email = world.emails.at(-1)!;
+    expect(email).toMatchObject({ to: "asha@example.com", subject: "Refund sent: Career Consultation" });
+    expect(email.html).toContain("T2611021234");
+    expect(email.html).toContain("5–7 working days");
+  });
+
+  it("part now and the rest later; removing one puts it back on the task; never more than was paid", async () => {
+    const { id } = await owedSession();
+    const first = (await (await byHand(id, { amountPaise: 100_000, notify: false })).json()) as BookingResponse;
+    // ₹2,299 still owed: the booking still waits for its refund.
+    expect(first.booking).toMatchObject({ status: "refund_pending", payment: { refundedPaise: 100_000, refundingPaise: 229_900 } });
+    expect(owedOf(id)?.amount_paise).toBe(229_900);
+    expect(await errorCode(await byHand(id, { amountPaise: 229_901 }))).toBe("too_much");
+    const part = byHandOf(id)[0]!;
+    // Corrected to the full amount: the task is settled.
+    expect((await send("PATCH", `/admin/refunds/${String(part.id)}`, { amountPaise: 329_900, via: "upi", reference: "412345678901", refundedOn: "2026-11-02", notify: false })).status).toBe(200);
+    expect(owedOf(id)).toBeUndefined();
+    expect(bookingRow(id).status).toBe("refunded");
+    expect(paymentRow(id)).toMatchObject({ status: "refunded", refunded_paise: 329_900 });
+    expect(world.tables.booking_events!.at(-1)).toMatchObject({ kind: "refund_by_hand_changed", note: "₹1,000 → ₹3,299 · on the gateway → by UPI · ref T2611021234 → 412345678901 · by Siddhesh" });
+    expect(await errorCode(await send("PATCH", `/admin/refunds/${String(part.id)}`, { amountPaise: 330_000, refundedOn: "2026-11-02", notify: false }))).toBe("too_much");
+    expect(await errorCode(await send("PATCH", `/admin/refunds/${String(part.id)}`, { amountPaise: 329_900, refundedOn: "2026-11-03", notify: false }))).toBe("bad_day");
+    // No email for the edits: notify was off.
+    expect(world.emails.filter((email) => email.subject.startsWith("Refund sent"))).toHaveLength(0);
+    // Removed (recorded by mistake): owed again, and the booking waits again.
+    expect((await send("DELETE", `/admin/refunds/${String(part.id)}`)).status).toBe(200);
+    expect(owedOf(id)?.amount_paise).toBe(329_900);
+    expect(bookingRow(id).status).toBe("refund_pending");
+    expect(paymentRow(id)).toMatchObject({ status: "captured", refunded_paise: 0 });
+    expect(kinds(id).at(-1)).toBe("refund_by_hand_removed");
+  });
+
+  it("a refund that isn't owed after all is cleared, with why, and the session stays cancelled", async () => {
+    const { id } = await owedSession();
+    const owed = owedOf(id)!;
+    expect((await post(`/admin/refunds/${String(owed.id)}/not-owed`, { note: "Took another time instead" }, "owner-token")).status).toBe(200);
+    expect(owedOf(id)).toBeUndefined();
+    expect(bookingRow(id).status).toBe("cancelled");
+    expect(world.tables.booking_events!.at(-1)).toMatchObject({ kind: "refund_not_owed", to_status: "cancelled", note: "₹3,299 · Took another time instead · by Siddhesh" });
+    expect((await post(`/admin/refunds/${String(owed.id)}/not-owed`, { note: "again" }, "owner-token")).status).toBe(404);
+  });
+
+  it("a client's cancellation and a decline go ahead when the gateway won't refund", async () => {
+    const mine = await confirmedSession("client-token");
+    world.settings.razorpayDown = true;
+    const cancelled = (await (await post(`/bookings/${mine}/cancel`, {}, "client-token")).json()) as CancelBookingResponse;
+    expect(cancelled.booking).toMatchObject({ status: "refund_pending", payment: { refundingPaise: 329_900 } });
+    expect(owedOf(mine)).toMatchObject({ amount_paise: 329_900, reason: "client_cancelled" });
+    world.settings.razorpayDown = false;
+    const other = await confirmedSession(undefined);
+    bookingRow(other).starts_at = "2026-11-04T04:30:00.000Z";
+    world.settings.razorpayDown = true;
+    const declined = (await (await post(`/admin/bookings/${other}/decline`, { note: "Sorry" }, "owner-token")).json()) as OwnerActionResponse;
+    expect(declined.booking.status).toBe("refund_pending");
+    expect(owedOf(other)).toMatchObject({ amount_paise: 329_900, reason: "declined" });
+  });
+
+  it("a refund the gateway fails is owed by hand too; one stuck on its way can be marked done", async () => {
+    const id = await confirmedSession();
+    bookingRow(id).status = "completed";
+    world.settings.refundStatus = "failed";
+    const failed = (await (await refund(id, { amountPaise: 50_000 })).json()) as OwnerActionResponse;
+    expect(failed.refund).toBe("by_hand");
+    expect(owedOf(id)?.amount_paise).toBe(50_000);
+    expect(kinds(id)).toEqual(expect.arrayContaining(["refund_failed", "refund_owed"]));
+    // Trying the same refund again owes nothing more; it goes through this time but stays on its way.
+    world.settings.refundStatus = "pending";
+    const again = (await (await refund(id, { amountPaise: 50_000 })).json()) as OwnerActionResponse;
+    expect(again.refund).toBe("started");
+    expect(owedOf(id)).toBeUndefined();
+    const stuck = refundsOf(id).find((row) => row.status === "pending")!;
+    expect(await errorCode(await byHand(id, { amountPaise: 40_000, replaces: String(stuck.id) }))).toBe("bad_amount");
+    const marked = (await (await byHand(id, { amountPaise: 50_000, replaces: String(stuck.id), notify: false })).json()) as BookingResponse;
+    expect(marked.booking.payment).toMatchObject({ refundedPaise: 50_000, refundingPaise: 0 });
+    expect(stuck).toMatchObject({ status: "failed", replaced_by_hand: true });
+    expect(byHandOf(id)).toEqual([expect.objectContaining({ amount_paise: 50_000, owed_paise: 50_000 })]);
+  });
+
+  it("a booking paid directly is refunded by hand, and the client's page shows it", async () => {
+    const made = (await (
+      await post(
+        "/admin/bookings",
+        { service: "career-consultation", startsAt: TUESDAY_10, locale: "en", contact: { name: "Asha Patil", email: "asha@example.com", phone: "+919876543210" }, details: {}, payment: { kind: "outside", amountPaise: 150_000 }, notify: false },
+        "owner-token",
+      )
+    ).json()) as CreateOwnerBookingResponse;
+    const id = made.booking.id;
+    const body = (await (await byHand(id, { amountPaise: 50_000, via: "upi", reference: undefined, notify: true })).json()) as BookingResponse;
+    expect(body.booking).toMatchObject({ paidBy: "outside", directRefundedPaise: 50_000, payment: null });
+    expect(byHandOf(id)).toEqual([expect.objectContaining({ payment_id: null, amount_paise: 50_000, via: "upi", reference: null, owed_paise: 0, reason: "owner_refund" })]);
+    expect(await errorCode(await byHand(id, { amountPaise: 100_001 }))).toBe("too_much");
+    expect(world.emails.at(-1)).toMatchObject({ subject: "Refund sent: Career Consultation" });
+    expect(world.emails.at(-1)?.html).not.toContain("give your bank the reference");
+  });
+
+  it("a plan paid for is refunded by hand and can end with it; a gift can't be", async () => {
+    world.tables.subscription_plans!.push({
+      id: "0000000a-0000-4000-8000-00000000000a",
+      name: { en: "Gold plan" },
+      description: null,
+      ribbon: null,
+      price_paise: 999_900,
+      validity_count: 6,
+      validity_unit: "months",
+      lines: [{ id: "career", services: ["career-consultation"], credits: 2 }],
+      shown: true,
+      active: true,
+      archived_at: null,
+    });
+    const give = async (payment: AssignSubscriptionRequest["payment"]) =>
+      (
+        (await (
+          await post(
+            "/admin/subscriptions",
+            { email: "asha@example.com", name: "Asha Patil", planId: "0000000a-0000-4000-8000-00000000000a", startDate: "2026-11-02", payment, notify: false } satisfies AssignSubscriptionRequest,
+            "owner-token",
+          )
+        ).json()) as AssignSubscriptionResponse
+      ).subscriptionId;
+    const paid = await give({ kind: "outside", amountPaise: 999_900 });
+    const planRefund = (id: string, body: Partial<RefundByHandRequest>) =>
+      post(`/admin/subscriptions/${id}/refunds`, { amountPaise: 999_900, via: "bank_transfer", reference: "IMPS1", refundedOn: "2026-11-02", notify: true, ...body }, "owner-token");
+    expect((await planRefund(paid, { cancelPlan: true })).status).toBe(200);
+    expect(world.tables.client_subscriptions!.find((row) => row.id === paid)).toMatchObject({ status: "cancelled" });
+    expect(world.tables.subscription_events!.filter((event) => event.subscription_id === paid).map((event) => [event.kind, event.by_name])).toEqual([
+      ["granted", expect.anything()],
+      ["refunded", "Siddhesh"],
+      ["cancelled", "Siddhesh"],
+    ]);
+    const email = world.emails.at(-1)!;
+    expect(email).toMatchObject({ to: "asha@example.com", subject: "Refund sent: Gold plan" });
+    expect(email.html).toContain("has ended");
+    expect(await errorCode(await planRefund(paid, { amountPaise: 100 }))).toBe("too_much");
+    const refundRow = world.tables.refunds!.find((row) => row.subscription_id === paid)!;
+    // Corrected, then removed: in the plan's history.
+    expect((await send("PATCH", `/admin/refunds/${String(refundRow.id)}`, { amountPaise: 500_000, refundedOn: "2026-11-01", notify: false })).status).toBe(200);
+    expect((await send("DELETE", `/admin/refunds/${String(refundRow.id)}`)).status).toBe(200);
+    expect(world.tables.subscription_events!.filter((event) => event.subscription_id === paid).map((event) => event.kind).slice(-2)).toEqual(["refund_changed", "refund_removed"]);
+    const gift = await give({ kind: "free" });
+    expect(await errorCode(await planRefund(gift, {}))).toBe("not_refundable");
+  });
+
+  it("is for owners only, and needs a real day", async () => {
+    const { id } = await owedSession();
+    expect((await byHand(id, {}, "team-token")).status).toBe(403);
+    expect((await post(`/admin/subscriptions/${id}/refunds`, {}, "team-token")).status).toBe(403);
+    expect((await send("DELETE", `/admin/refunds/${id}`, undefined, "team-token")).status).toBe(403);
+    expect((await post(`/admin/refunds/${id}/not-owed`, { note: "x" }, "team-token")).status).toBe(403);
+    expect(await errorCode(await byHand(id, { refundedOn: "2026-11-03" }))).toBe("bad_day");
+    expect(await errorCode(await byHand(id, { refundedOn: "02/11/2026" }))).toBe("bad_request");
+    expect(await errorCode(await byHand(id, { amountPaise: 50 }))).toBe("bad_request");
   });
 });
 

@@ -27,6 +27,7 @@ import { CampaignAudience } from "./CampaignAudience";
 import { CampaignFiles } from "./CampaignFiles";
 import { CampaignPreview } from "./CampaignPreview";
 import { CampaignRecipients } from "./CampaignRecipients";
+import { CampaignResults } from "./CampaignResults";
 import { CampaignTemplates } from "./CampaignTemplates";
 import { TestDelivery } from "./TestDelivery";
 import { SaveBar } from "../ui/SaveBar";
@@ -435,6 +436,7 @@ export function CampaignEditor() {
                 </p>
               ) : null}
             </Panel>
+            {campaign.status === "scheduled" ? null : <CampaignResults campaignId={campaign.id} words={content.marketing} />}
             <CampaignRecipients campaign={campaign} nameOf={nameOf} selected={viewing?.email ?? null} onSelect={see} initial={to} labels={r} />
             {files}
             <p className="px-1 text-xs text-muted">{c.limit}</p>

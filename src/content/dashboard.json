@@ -29,7 +29,9 @@
     "signOut": "Sign out",
     "requestsBadge": "{count} to confirm",
     "reviewsBadge": "{count} waiting",
-    "plans": "Plans"
+    "plans": "Plans",
+    "insights": "Insights",
+    "marketing": "Marketing"
   },
   "app": {
     "get": "Get the app",
@@ -158,6 +160,11 @@
       "title": "Waiting for payment",
       "text": "Payment links you sent. The session confirms itself when they pay.",
       "until": "Pay by {time}"
+    },
+    "owed": {
+      "title": "To refund by hand",
+      "text": "The payment gateway couldn't send these refunds. Send each one yourself, then mark it as refunded on its booking.",
+      "since": "Since {date}"
     }
   },
   "calendar": {
@@ -504,7 +511,8 @@
       "refundStatuses": {
         "pending": "Pending",
         "processed": "Done",
-        "failed": "Failed"
+        "failed": "Failed",
+        "owed": "To refund by hand"
       },
       "released": "Returned to the client (not confirmed)",
       "releasing": "Going back to the client (not confirmed)",
@@ -584,6 +592,8 @@
       "done": "Refund of {amount} started. It shows as done once the payment gateway finishes it.",
       "doneCancel": "Session cancelled. {amount} is on its way back to the client.",
       "doneCancelNone": "Session cancelled without a refund.",
+      "doneByHand": "The payment gateway couldn't send the refund. Send {amount} to the client yourself, then mark it as refunded (at the top of this page).",
+      "doneCancelByHand": "Session cancelled. The payment gateway couldn't send the refund: send {amount} to the client yourself, then mark it as refunded (at the top of this page).",
       "errors": {
         "too_much": "That's more than what's left to refund. Reload the page and try again.",
         "too_little": "Refund at least ₹1.",
@@ -630,7 +640,12 @@
         "gateway_cashback": "Paid with a cashback offer at the payment gateway: {offer}",
         "calendar_moved": "Moved in Google Calendar to {from}; the session wasn't changed",
         "calendar_removed": "Deleted from Google Calendar; the session wasn't changed",
-        "meet_changed": "Meeting link changed"
+        "meet_changed": "Meeting link changed",
+        "refund_owed": "Refund to send by hand",
+        "refund_by_hand": "Refunded by hand",
+        "refund_by_hand_changed": "Refund sent by hand changed",
+        "refund_by_hand_removed": "Refund sent by hand removed",
+        "refund_not_owed": "Refund marked as not owed"
       },
       "unnamedOffer": "no name given",
       "other": "Status changed",
@@ -769,7 +784,15 @@
       "email": "Email",
       "emailHint": "Their confirmation, or the payment link, goes here.",
       "phone": "WhatsApp number (optional)",
-      "language": "Their language"
+      "language": "Their language",
+      "ref": "Website ref (optional)",
+      "refHint": "From the end of the client's WhatsApp message, like VL-7K2Q: it links this booking to their visits on the website. Paste their message anywhere on this page and it's filled in.",
+      "refChecking": "Looking it up…",
+      "refFound": "{visits} on the website · came from {source} · last seen {when}",
+      "refVisit": "1 visit",
+      "refVisits": "{count} visits",
+      "refNotFound": "No visit had this ref in the last 90 days. Check it, or leave it empty.",
+      "refBad": "A ref looks like VL-7K2Q."
     },
     "service": {
       "title": "Consultation",
@@ -849,7 +872,8 @@
     "done": {
       "confirmed": "Booked and confirmed. The client is emailed the Meet link.",
       "confirmedNoMeet": "Booked and confirmed. Google Calendar isn't connected: a Meet link is added by itself once it is, or add one on the booking.",
-      "link": "Booked. Send the client the payment link below."
+      "link": "Booked. Send the client the payment link below.",
+      "refNotFound": "The website ref didn't match a visit, so it isn't linked."
     },
     "errors": {
       "time_taken": "Another session is already confirmed at this time. Choose another.",
@@ -909,6 +933,44 @@
       "bookings": "Bookings",
       "reviews": "Their reviews",
       "noReviews": "No reviews from them yet.",
+      "visits": {
+        "title": "Website visits",
+        "note": "Visits they made while signed in to the website, from the last 90 days.",
+        "loading": "Loading their visits…",
+        "error": "Their visits couldn't be loaded.",
+        "empty": "No visits while signed in, in the last 90 days.",
+        "minutes": "{count} min",
+        "underMinute": "under a minute",
+        "from": "From {source}",
+        "direct": "Came straight to the site",
+        "more": "+{count} more",
+        "showMore": "Show {count} more",
+        "booked": "Booked {reference}",
+        "pageNames": {
+          "home": "Home",
+          "services": "Consultations"
+        },
+        "devices": {
+          "mobile": "Phone",
+          "tablet": "Tablet",
+          "desktop": "Computer"
+        },
+        "steps": {
+          "booked": "Sent a booking",
+          "paid": "Paid",
+          "pay": "Opened the payment",
+          "contact": "Filled in contact details",
+          "details": "Filled in their details",
+          "time": "Chose a time",
+          "book": "Opened a booking page",
+          "whatsapp": "Tapped WhatsApp",
+          "call": "Tapped Call",
+          "plan": "Opened a plan's payment",
+          "consultation": "Looked at a consultation",
+          "consultations": "Looked at consultations",
+          "tool": "Used a free tool"
+        }
+      },
       "edit": {
         "button": "Edit details",
         "title": "Client details",
@@ -2589,6 +2651,96 @@
     "error": "Couldn't save them. Please try again.",
     "referenceShown": "Reference"
   },
+  "refunds": {
+    "button": "Mark as refunded",
+    "title": "Mark a refund as sent",
+    "editTitle": "Change this refund",
+    "doneTitle": "Mark it as done by hand",
+    "text": "For money you sent back yourself: on the payment gateway's dashboard, or by UPI, bank transfer or cash. Nothing is sent from here.",
+    "doneText": "The payment gateway hasn't finished this refund. If you sent it yourself, record it here; what the gateway says about it later is ignored.",
+    "paid": "Paid {amount}",
+    "already": "{amount} refunded already",
+    "owedNow": "{amount} to send by hand",
+    "howMuch": "How much went back",
+    "all": "All that's left · {amount}",
+    "owed": "What's owed · {amount}",
+    "part": "Another amount",
+    "amount": "Amount (₹)",
+    "amountHint": "Between ₹1 and {amount}.",
+    "tooMuch": "That's more than the {amount} that can go back.",
+    "tooLittle": "Enter at least ₹1.",
+    "via": "How it went back",
+    "vias": {
+      "gateway": "Gateway dashboard",
+      "upi": "UPI",
+      "bank_transfer": "Bank transfer",
+      "cash": "Cash",
+      "card": "Card",
+      "other": "Other"
+    },
+    "reference": "Reference (optional)",
+    "referenceHint": "The refund ID or UTR number, to find it later.",
+    "day": "Sent on",
+    "badDay": "Pick today or an earlier day.",
+    "note": "Note for the client (optional)",
+    "notePlaceholder": "For example: Sorry for the trouble; I've sent the full amount back by UPI.",
+    "notify": "Tell the client",
+    "notifyHint": "They get an email and an app notification with the amount, the day and how it went back.",
+    "notifyEditHint": "Off: the change is only recorded here. On: they get an email with the corrected details.",
+    "cancelPlan": "Also cancel the plan",
+    "cancelPlanHint": "No more bookings can use it; sessions already made stay.",
+    "save": "Mark {amount} as refunded",
+    "saveEdit": "Save changes",
+    "saving": "Saving…",
+    "back": "Back",
+    "done": "Refund of {amount} recorded.",
+    "donePlanCancelled": "Refund of {amount} recorded and the plan cancelled.",
+    "edited": "Refund changed.",
+    "removed": "Refund removed. What it covered is back to be refunded.",
+    "change": "Change",
+    "remove": "Remove",
+    "removeAsk": "Remove this refund? Only for one recorded by mistake: what it covered goes back to be refunded. The client isn't told.",
+    "removeYes": "Remove it",
+    "keep": "Keep it",
+    "byHand": "By hand",
+    "by": "by {name}",
+    "ref": "ref {reference}",
+    "sentOn": "sent {date}",
+    "stuck": "Still on its way. Sent it yourself instead?",
+    "markDone": "Mark as done by hand",
+    "replaced": "Given up at the gateway; done by hand",
+    "owedCard": {
+      "title": "To refund by hand · {amount}",
+      "text": "The payment gateway couldn't send this refund. Send it to the client yourself (on the gateway's dashboard, or by UPI or bank transfer), then mark it as refunded.",
+      "since": "Waiting since {date}",
+      "order": "Gateway order",
+      "payment": "Gateway payment",
+      "notOwed": "Not owed"
+    },
+    "notOwed": {
+      "title": "Not owed after all?",
+      "text": "For when the client took another time or a credit instead. Nothing is sent and the client isn't told.",
+      "why": "Why",
+      "placeholder": "For example: Moved to another session instead.",
+      "needed": "Write why first.",
+      "yes": "It isn't owed",
+      "done": "Marked as not owed."
+    },
+    "plan": {
+      "title": "Refunds",
+      "none": "No refunds yet.",
+      "left": "{amount} can still go back."
+    },
+    "errors": {
+      "too_much": "That's more than can go back now. Reload the page and try again.",
+      "too_little": "Refund at least ₹1.",
+      "bad_day": "Pick today or an earlier day.",
+      "not_refundable": "Nothing was paid for this, so there's nothing to refund.",
+      "not_on_its_way": "That refund isn't on its way any more. Reload the page.",
+      "bad_amount": "A refund on its way is marked done for its whole amount.",
+      "not_found": "That refund changed. Reload the page."
+    }
+  },
   "plans": {
     "title": "Plans",
     "text": "Credits for consultations, for a set time: clients book with them without paying each time. Give one to a client, or (soon) let them buy it online.",
@@ -2938,6 +3090,9 @@
       "extended": "Last day {from} → {to} · {by}",
       "cancelled": "Cancelled · {by}",
       "paymentDetails": "How it was paid changed · {by}",
+      "refunded": "Refunded by hand · {by}",
+      "refundChanged": "Refund changed · {by}",
+      "refundRemoved": "Refund removed · {by}",
       "someone": "the team"
     },
     "bookings": {
@@ -2951,5 +3106,704 @@
     "none": "No plan yet.",
     "give": "Give a plan",
     "open": "Open"
+  },
+  "insights": {
+    "title": "Insights",
+    "text": "How the practice is doing: bookings, money, clients, the website and payments. Tap ⓘ beside any number to see how it's counted.",
+    "period": "Period",
+    "periods": {
+      "month": "This month",
+      "lastMonth": "Last month",
+      "90d": "Last 90 days",
+      "year": "This year (Apr–Mar)",
+      "12m": "Last 12 months",
+      "custom": "Custom dates"
+    },
+    "compare": {
+      "month": "vs the same days last month",
+      "lastMonth": "vs the month before",
+      "90d": "vs the 90 days before",
+      "year": "vs the same days last year",
+      "12m": "vs the 12 months before",
+      "custom": "vs the same length of time before"
+    },
+    "from": "From",
+    "to": "To",
+    "tabsLabel": "Insights sections",
+    "tabs": {
+      "overview": "Overview",
+      "bookings": "Bookings",
+      "money": "Money",
+      "clients": "Clients",
+      "website": "Website",
+      "plans": "Plans & offers",
+      "payments": "Payment problems"
+    },
+    "loading": "Adding up the numbers…",
+    "error": "The numbers couldn't load. Check your connection and try again.",
+    "retry": "Try again",
+    "howCounted": "How this is counted",
+    "about": "About these numbers",
+    "aboutText": "Everything is in India time. A period up to today is compared with the same stretch just before it, so half a month is never compared with a whole one. The team sees every number except money.",
+    "nothing": "Nothing in this period.",
+    "before": "Before: {value}",
+    "up": "+{percent}%",
+    "down": "−{percent}%",
+    "same": "No change",
+    "fresh": "None before",
+    "other": "Other",
+    "unknown": "Not known",
+    "direct": "Direct",
+    "langs": {
+      "en": "English",
+      "hi": "Hindi",
+      "mr": "Marathi"
+    },
+    "devices": {
+      "mobile": "Phones",
+      "tablet": "Tablets",
+      "desktop": "Computers"
+    },
+    "overview": {
+      "tiles": {
+        "bookings": "Bookings",
+        "sessions": "Sessions held",
+        "newClients": "New clients",
+        "money": "Money in",
+        "visitors": "Website visitors",
+        "paymentProblems": "Payment problems"
+      },
+      "how": {
+        "bookings": "Bookings made in this period that went past paying: waiting for Siddhesh, confirmed, done, declined or cancelled. Times chosen but never paid for aren't counted. Bookings the team made are counted.",
+        "sessions": "Sessions whose time fell in this period and happened: marked done, or confirmed and over.",
+        "newClients": "People whose first booking that went through (waiting, confirmed, done or no-show) was made in this period, matched by email. It's the same rule as the \"New clients\" offer, so the numbers agree. Declined or expired requests don't make someone a client.",
+        "money": "Online payments charged in this period, plus sessions paid directly and plans or credits sold, less refunds given in it.",
+        "visitors": "Different people on the website each day, added up over the period, so someone who comes on three days counts three times. Siddhesh and the team, robots and the dashboard aren't counted.",
+        "paymentProblems": "Failed tries and payment windows that didn't open. Windows closed without paying are on the Payment problems tab."
+      },
+      "funnelTitle": "From visit to session",
+      "funnelText": "Website bookings made in this period, step by step. Bookings the team made aren't in it.",
+      "steps": {
+        "visitors": "Visited the website",
+        "consult": "Looked at consultations",
+        "form": "Opened a booking page",
+        "started": "Chose a time",
+        "sent": "Sent a request",
+        "confirmed": "Confirmed",
+        "held": "Session held"
+      },
+      "stepOf": "{percent}% of the step before",
+      "again": "{count} of the requests were from clients booking again.",
+      "funnelHow": "The first three steps come from the visitor counter (each person once a day). The rest are website bookings made in this period. Chose a time: picked a time and went to pay (or sent a free or credit request). Sent a request: paid, or free. Confirmed: Siddhesh confirmed it, even if it was cancelled later. Visitors are counted from the day the counter went live, so early periods show only the booking steps.",
+      "seriesTitle": "Bookings and sessions",
+      "seriesBookings": "Bookings",
+      "seriesSessions": "Sessions held",
+      "seriesHow": "Bookings by the day they were made; sessions by the day they happened."
+    },
+    "bookings": {
+      "total": "Bookings",
+      "statusTitle": "Where they stand now",
+      "statuses": {
+        "waiting": "Waiting for Siddhesh",
+        "upcoming": "Confirmed, still to come",
+        "done": "Done",
+        "noShow": "No-show",
+        "declined": "Declined",
+        "lapsed": "Expired (not answered in time)",
+        "cancelled": "Cancelled",
+        "refunded": "Cancelled and refunded"
+      },
+      "statusHow": "Bookings made in this period, by where each stands today. Expired: Siddhesh didn't confirm before the deadline, so it was declined by itself and refunded.",
+      "seriesTitle": "Bookings over time",
+      "seriesHow": "Bookings by the day they were made, split by where they stand now.",
+      "made": "Made",
+      "confirmed": "Confirmed",
+      "declined": "Declined",
+      "cancelled": "Cancelled",
+      "servicesTitle": "Consultations",
+      "servicesHow": "Bookings made in this period for each consultation, and how many of them have been held. Combos are marked.",
+      "held": "{count} held",
+      "combo": "Combo",
+      "waysTitle": "How they were booked",
+      "ways": {
+        "website": "Paid online on the website",
+        "free": "Free requests (100% off)",
+        "credit": "With a plan's credit",
+        "team": "Made by the team"
+      },
+      "waysHow": "Made by the team: New booking in the dashboard (paid directly, free or a payment link). With a plan's credit: from the website or the dashboard.",
+      "sourcesTitle": "Where website bookings came from",
+      "sourcesHow": "From the link the client came by on that visit: a campaign tag (?utm_source=…) when the link had one, else the site that sent them (Google, Instagram…), else Direct (typed in, a bookmark, or an app like WhatsApp that doesn't say). Bookings from before Insights show as Not known.",
+      "langsTitle": "Language",
+      "langsHow": "The language the client booked in. Their emails go in it.",
+      "heatTitle": "Busiest days and hours",
+      "heatHow": "Sessions held or confirmed whose time falls in this period, by weekday and starting hour, India time. Darker is busier. Use it when setting your weekly hours.",
+      "days": {
+        "1": "Mon",
+        "2": "Tue",
+        "3": "Wed",
+        "4": "Thu",
+        "5": "Fri",
+        "6": "Sat",
+        "7": "Sun"
+      },
+      "lead": "Booked ahead",
+      "leadValue": "{days} days",
+      "leadHow": "The middle value (median) of the days between making a booking and its session.",
+      "wait": "Time to confirm",
+      "waitValue": "{hours} h",
+      "waitHow": "The middle value (median) of the hours a request waited before Siddhesh confirmed it.",
+      "rescheduled": "Rescheduled",
+      "rescheduledHow": "Sessions moved to another time in this period."
+    },
+    "money": {
+      "net": "Money in, after refunds",
+      "netHow": "Paid online + paid directly + plans and credits, less refunds given in this period.",
+      "online": "Paid online",
+      "onlineHow": "Online payments for sessions, by the day the money was charged. With Razorpay that's when Siddhesh confirmed; with Cashfree and PhonePe it's when the client paid.",
+      "direct": "Paid directly",
+      "directHow": "Sessions marked paid directly (UPI, cash, bank transfer…) that went ahead, by the day they were booked.",
+      "plans": "Plans and credits",
+      "plansHow": "Plans and credit packs paid online or directly, by the day they were given. Complimentary ones are ₹0.",
+      "refunds": "Refunds",
+      "refundsHow": "Refunds given in this period, on their way or done, whenever their session was.",
+      "average": "Average per paid session",
+      "averageHow": "Paid online plus paid directly, divided by those sessions. Plans aren't in it.",
+      "discounts": "Taken off by your offers",
+      "discountsHow": "What your offers took off bookings that went through in this period.",
+      "gatewayDiscounts": "Taken off by the gateway",
+      "gatewayDiscountsHow": "Discounts a gateway or a bank gave on their own (not your offers).",
+      "seriesTitle": "Money over time",
+      "seriesHow": "Each kind of money by its day, as above. Refunds show below the line.",
+      "servicesTitle": "Money per consultation",
+      "servicesHow": "Online payments charged and direct payments in this period, for each consultation, before refunds.",
+      "refundsTitle": "Refunds by reason",
+      "reasons": {
+        "released": "Held payment released (not confirmed)",
+        "declined": "Declined or expired",
+        "client_cancelled": "Cancelled by the client",
+        "owner_cancelled": "Session cancelled by you",
+        "owner_refund": "Refunded by you",
+        "time_taken": "Time already taken",
+        "captured": "Charged, then returned"
+      },
+      "ownersOnly": "Money is for the owners."
+    },
+    "clients": {
+      "new": "New clients",
+      "returning": "Returning clients",
+      "returningHow": "Clients with a booking that went through in this period who had booked before.",
+      "active": "Clients who booked",
+      "activeHow": "Different clients with a booking that went through in this period.",
+      "seriesTitle": "New and returning",
+      "seriesNew": "New",
+      "seriesReturning": "Returning",
+      "seriesHow": "Each client once per day, week or month: new in the one where their first booking was made.",
+      "repeat": "Came back",
+      "repeatValue": "{percent}%",
+      "repeatText": "{repeat} of {ever} clients",
+      "repeatHow": "Of everyone who ever had a booking go through (up to the end of this period), the share who had a second one.",
+      "days": "Days to come back",
+      "daysValue": "{days} days",
+      "daysHow": "The middle value (median) of the days between a client's first and second booking.",
+      "topTitle": "Most bookings in this period",
+      "topHow": "Clients with the most bookings that went through in this period. Owners also see what each paid in it (after refunds).",
+      "topBookings": "{count} bookings",
+      "topSessions": "{count} held",
+      "langsTitle": "New clients' language",
+      "signups": "New accounts",
+      "signupsHow": "People who signed up on the website in this period. They may not have booked yet.",
+      "added": "Added by the team",
+      "addedHow": "Clients added on the Clients page, or typed in when booking or giving a plan for them.",
+      "loyal": "Loyal clients now",
+      "loyalHow": "Today: 10 sessions held, or marked Loyal by an owner."
+    },
+    "website": {
+      "visitors": "Visitors",
+      "visitorsHow": "Different people on the website each day, added up over the period. Siddhesh and the team (once they've signed in on that device), robots, test browsers, browsers asking not to be tracked and the dashboard aren't counted.",
+      "views": "Page views",
+      "viewsHow": "Every page opened on the website.",
+      "consult": "Looked at consultations",
+      "consultHow": "Visitors who opened the Consultations page, a consultation, or a plan.",
+      "form": "Opened a booking page",
+      "formHow": "Visitors who opened a consultation's booking page.",
+      "tool": "Used a free tool",
+      "toolHow": "Visitors who opened Kundli, Kundli matching, Manglik dosha, Panchang or the horoscope.",
+      "seriesTitle": "Visitors over time",
+      "seriesHow": "Visitors and page views by day, week or month.",
+      "pagesTitle": "Top pages",
+      "pagesHow": "Page views per page. After a day ends only its top 10 pages are kept, so less-visited pages show as Other.",
+      "sourcesTitle": "Where visitors came from",
+      "sourcesHow": "From the link each visitor first came by that day: a campaign tag (?utm_source=…), else the site that sent them, else Direct. Add ?utm_source=instagram (or any word) to links you share to see them here.",
+      "devicesTitle": "Phones and computers",
+      "langsTitle": "Language",
+      "since": "Counting since {date}.",
+      "notYet": "The visitor counter hasn't counted anyone yet. It starts once this version of the website is live.",
+      "privacy": "No cookies. Each day the backend keeps a scrambled code made from a visitor's internet address, browser and a secret that changes daily, only to count them once, and deletes it when the day ends. The address itself is never stored. Daily totals are kept for 13 months, then merged into monthly totals."
+    },
+    "plans": {
+      "activePlans": "Plans running",
+      "activePacks": "Credit packs running",
+      "activeHow": "Running today: started, not yet ended, not cancelled.",
+      "ending": "Ending in 30 days",
+      "endingHow": "Plans and packs whose last day is in the next 30 days: a chance to remind them to book, or offer a renewal.",
+      "startedTitle": "Given in this period",
+      "startedHow": "Plans and credit packs given in this period: bought on the website, paid directly, or complimentary.",
+      "startedPlans": "Plans",
+      "startedPacks": "Credit packs",
+      "bought": "Bought online",
+      "paid": "Paid",
+      "free": "Complimentary",
+      "creditsTitle": "Credits",
+      "creditsHow": "Given: credits in plans and packs given in this period, with the team's changes. Used: sessions with a credit, held or confirmed, whose time is in this period. Ended unused: credits left when a plan or pack ended in this period.",
+      "given": "Given",
+      "used": "Used",
+      "unused": "Ended unused",
+      "linksTitle": "Payment links for credits",
+      "linksHow": "Links sent in this period, by where each stands now.",
+      "links": {
+        "sent": "Sent",
+        "paid": "Paid",
+        "waiting": "Waiting",
+        "expired": "Expired",
+        "cancelled": "Cancelled"
+      },
+      "checkoutsTitle": "Plans bought on the website",
+      "checkoutsHow": "Clients who opened the payment window for a plan in this period, and how many paid.",
+      "checkoutsStarted": "Started paying",
+      "checkoutsPaid": "Paid",
+      "money": "Plans and credits sold",
+      "moneyHow": "Plans and credit packs paid online or directly, given in this period.",
+      "offersTitle": "Offers",
+      "offersHow": "Bookings that went through in this period with each offer: how many, what it took off, and what those bookings came to.",
+      "offerUses": "{count} uses",
+      "offerDiscount": "{amount} off",
+      "offerMoney": "{amount} in bookings",
+      "noOffers": "No offer was used in this period.",
+      "marketingTitle": "Email marketing",
+      "marketingHow": "Subscribed now: clients who said yes and haven't unsubscribed. Said yes and Unsubscribed: changes in this period. Campaigns sent: finished in this period.",
+      "subscribers": "Subscribed now",
+      "joined": "Said yes",
+      "left": "Unsubscribed",
+      "campaigns": "Campaigns sent",
+      "emails": "Emails sent",
+      "reviewsTitle": "Reviews and free tools",
+      "reviewsHow": "Reviews clients sent through the review page in this period, reviews on the website now, and kundlis people saved to their accounts.",
+      "reviewsReceived": "Reviews sent",
+      "reviewsShown": "On the website now",
+      "kundlis": "Kundlis saved"
+    },
+    "payments": {
+      "errors": "Failed tries",
+      "errorsHow": "Each try the gateway said failed: a wrong PIN, a bank declining, a UPI request that ran out… Each try once, however many times it was reported.",
+      "dropped": "Closed without paying",
+      "droppedHow": "The client opened the payment window and closed it without paying and without an error. A few still pay a moment later (a UPI payment finishing after the window closed): those show as Paid later.",
+      "notOpened": "Window didn't open",
+      "notOpenedHow": "The payment window couldn't open: the gateway refused the order or its page didn't load. Several at once usually mean the gateway is down (Settings → Gateway status).",
+      "rate": "Failure rate",
+      "rateValue": "{percent}%",
+      "rateHow": "Failed tries ÷ (failed tries + payments that went through) in this period.",
+      "seriesTitle": "Problems over time",
+      "seriesHow": "Each kind of problem by its day.",
+      "categoriesTitle": "What went wrong",
+      "categoriesHow": "Every problem in plain words, from the gateway's own code and message (shown on each try below).",
+      "categories": {
+        "wrong_pin": "Wrong PIN or OTP",
+        "balance": "Not enough balance",
+        "declined": "Bank declined",
+        "cancelled": "Cancelled in the payment app",
+        "timed_out": "Timed out",
+        "limit": "Over a limit",
+        "gateway": "Gateway problem",
+        "closed": "Closed without paying",
+        "not_opened": "Window didn't open",
+        "other": "Other"
+      },
+      "gatewaysTitle": "By gateway",
+      "gatewaysHow": "Problems with each gateway in this period.",
+      "methodsTitle": "Failed tries by how they paid",
+      "methodsHow": "The payment method of each failed try, when the gateway said.",
+      "methods": {
+        "upi": "UPI",
+        "card": "Card",
+        "netbanking": "Net banking",
+        "wallet": "Wallet",
+        "emi": "EMI",
+        "paylater": "Pay later",
+        "unknown": "Not known"
+      },
+      "gateways": {
+        "razorpay": "Razorpay",
+        "cashfree": "Cashfree",
+        "phonepe": "PhonePe",
+        "unknown": "Not known"
+      },
+      "outcomesTitle": "Did they pay in the end?",
+      "outcomesHow": "Everyone with a problem in this period. Paid later: they paid for it in the end, or booked the same consultation (or bought the same plan) afterwards. Booked something else: they booked or bought something different instead. Can still pay: their time is still held or their link hasn't run out. Never paid: the rest.",
+      "outcomes": {
+        "recovered": "Paid later",
+        "other": "Booked something else",
+        "open": "Can still pay",
+        "lost": "Never paid"
+      },
+      "triesTitle": "Tries before paying",
+      "triesHow": "Payments that went through in this period, by how many failed tries came before them.",
+      "tries": {
+        "one": "First try",
+        "two": "Second try",
+        "more": "Third or later"
+      },
+      "listTitle": "Who had trouble paying",
+      "listHow": "Newest first, each try with when, how and what the gateway said. An hour after the last try, one still unpaid gets one \"Having trouble paying?\" email with a way to try again (another time, if theirs has gone), and you get one too. Send reminder emails them that again now, and WhatsApp opens a chat: each is noted here with who and when, and after a reminder the automatic email isn't sent.",
+      "filter": "Show",
+      "filters": {
+        "all": "Everyone",
+        "lost": "Never paid",
+        "open": "Can still pay",
+        "recovered": "Paid later",
+        "other": "Booked something else"
+      },
+      "what": {
+        "booking": "Booking",
+        "plan": "Plan",
+        "credits": "Credits"
+      },
+      "triesCount": "{count} tries",
+      "oneTry": "1 try",
+      "followedUp": "Emailed automatically · {when}",
+      "reminded": "Reminder emailed by {by} · {when}",
+      "chatted": "WhatsApp opened by {by} · {when}",
+      "someone": "the team",
+      "remind": "Send reminder",
+      "reminding": "Sending…",
+      "remindDone": "Reminder emailed to {name}.",
+      "remindErrors": {
+        "nothing_to_pay": "They've paid or booked since, so there's nothing to remind them of.",
+        "generic": "The reminder didn't go. Please try again."
+      },
+      "openBooking": "Open booking",
+      "openClient": "Open client",
+      "whatsapp": "WhatsApp",
+      "whatsappText": "Hello {name}, this is Siddhesh's team. We saw your payment for {what} didn't go through. Can we help?",
+      "kinds": {
+        "error": "Failed",
+        "dropped": "Closed",
+        "not_opened": "Didn't open"
+      },
+      "code": "Code: {code}",
+      "blames": "From: {source}",
+      "older": "{count} older problems are kept only as monthly totals.",
+      "more": "Show more",
+      "none": "No payment problems in this period."
+    }
+  },
+  "marketing": {
+    "title": "Marketing",
+    "intro": "Make a link for each place you post, then see what it brings: visits, WhatsApp chats and bookings.",
+    "newLink": "New link",
+    "loading": "Loading your links…",
+    "error": "Your links couldn't be loaded.",
+    "retry": "Try again",
+    "filterLabel": "Show links from",
+    "all": "All",
+    "archived": "Archived",
+    "platforms": {
+      "instagram": "Instagram",
+      "facebook": "Facebook",
+      "youtube": "YouTube",
+      "whatsapp": "WhatsApp",
+      "google": "Google",
+      "print": "Print",
+      "email": "Email",
+      "other": "Other"
+    },
+    "periodLabel": "Period",
+    "periods": {
+      "d7": "Last 7 days",
+      "d30": "Last 30 days",
+      "d90": "Last 90 days",
+      "all": "All time"
+    },
+    "byOccasion": "By occasion",
+    "noOccasion": "No occasion",
+    "nothing": "No links here yet.",
+    "units": {
+      "visits": {
+        "one": "visit",
+        "many": "visits"
+      },
+      "chats": {
+        "one": "chat",
+        "many": "chats"
+      },
+      "bookings": {
+        "one": "booking",
+        "many": "bookings"
+      }
+    },
+    "brought": "brought in",
+    "spark": "Visits each day, last 30 days",
+    "occasion": "Occasion: {name}",
+    "sent": "Sent {date}",
+    "badges": {
+      "top": "🔥 Top link",
+      "new": "New",
+      "quiet": "Quiet for {days} days"
+    },
+    "tips": {
+      "notPosted": "No visits yet: has it been posted?",
+      "addCode": "Many visits but no chats: try adding an offer code.",
+      "noChats": "Many visits but no chats: try opening a consultation's page instead.",
+      "pasteCode": "Chats but no bookings counted: paste the client's website code into New booking."
+    },
+    "actions": {
+      "copy": "Copy",
+      "copied": "Link copied",
+      "copyFailed": "Couldn't copy. Open the link's page and copy it from there.",
+      "qr": "QR",
+      "share": "Share",
+      "edit": "Edit",
+      "archive": "Archive",
+      "restore": "Bring back",
+      "archivedDone": "Archived. The link still works and counts.",
+      "restoredDone": "Back on the page.",
+      "undo": "Undo",
+      "openCampaign": "Open the campaign",
+      "story": "See its story"
+    },
+    "empty": {
+      "title": "Make a link, post it, see what it brings",
+      "text": "Start with one of these, made in one tap:",
+      "note": "Each opens your home page in English. New link makes any other.",
+      "making": "Making…"
+    },
+    "places": {
+      "instagram-bio": {
+        "label": "Instagram bio",
+        "name": "Instagram bio",
+        "tip": "Paste it in your Instagram profile: Edit profile → Links.",
+        "hint": "Stays up for good"
+      },
+      "instagram-story": {
+        "label": "Instagram story",
+        "name": "Instagram story",
+        "tip": "Add a Link sticker to your story and paste it there.",
+        "hint": "For one story"
+      },
+      "instagram-post": {
+        "label": "Instagram post or reel",
+        "name": "Instagram post",
+        "tip": "Instagram doesn't open links in captions: put it in your bio, or a story sticker, and say “link in bio”.",
+        "hint": "Post or reel"
+      },
+      "facebook": {
+        "label": "Facebook",
+        "name": "Facebook post",
+        "tip": "Paste it in your post or your page's About.",
+        "hint": "Post or page"
+      },
+      "youtube": {
+        "label": "YouTube",
+        "name": "YouTube description",
+        "tip": "Paste it in the video's description or a pinned comment.",
+        "hint": "Description"
+      },
+      "whatsapp-status": {
+        "label": "WhatsApp status",
+        "name": "WhatsApp status",
+        "tip": "Share it in your WhatsApp status or a broadcast.",
+        "hint": "Status or broadcast"
+      },
+      "google-listing": {
+        "label": "Google listing",
+        "name": "Google listing",
+        "tip": "In your Google Business Profile, put it as the Website link.",
+        "hint": "Business Profile"
+      },
+      "print": {
+        "label": "Print / QR card",
+        "name": "Visiting card QR",
+        "tip": "Download the QR or the print card and print it.",
+        "hint": "Cards and posters"
+      },
+      "other": {
+        "label": "Other",
+        "name": "Other link",
+        "tip": "Post it wherever you planned.",
+        "hint": "Anywhere else"
+      }
+    },
+    "sheet": {
+      "title": "New link",
+      "close": "Close",
+      "stepOf": "Step {step} of {count}",
+      "steps": [
+        "Where",
+        "Page",
+        "Name"
+      ],
+      "back": "Back",
+      "next": "Next",
+      "create": "Make the link",
+      "creating": "Making…",
+      "starters": "Quick start",
+      "where": {
+        "title": "Where will you post it?",
+        "otherLabel": "Where is it going?",
+        "otherHint": "For example: newspaper ad, temple poster"
+      },
+      "page": {
+        "title": "Which page opens?",
+        "kinds": {
+          "home": "Home",
+          "services": "Consultations",
+          "service": "A consultation",
+          "tool": "A free tool"
+        },
+        "hints": {
+          "home": "Your home page",
+          "services": "Every consultation",
+          "service": "Straight to one",
+          "tool": "Kundli, matching and more"
+        },
+        "pickService": "Which consultation?",
+        "pickTool": "Which tool?",
+        "tools": {
+          "kundli": "Free Kundli",
+          "kundli-matching": "Kundli matching",
+          "manglik-dosha": "Manglik check",
+          "panchang": "Panchang",
+          "horoscope": "Horoscope"
+        },
+        "language": "In which language?",
+        "langs": {
+          "en": "English",
+          "hi": "हिंदी",
+          "mr": "मराठी"
+        }
+      },
+      "name": {
+        "title": "Name it",
+        "name": "Name",
+        "nameHint": "Only you and the team see it.",
+        "occasion": "Occasion (optional)",
+        "occasionHint": "Groups links for one festival or offer, like Diwali 2026.",
+        "occasionPlaceholder": "Diwali 2026",
+        "code": "Offer code (optional)",
+        "codeHint": "Filled in at the pay step, and said in the WhatsApp message while booking is on WhatsApp.",
+        "noCode": "No code",
+        "preview": "Your link"
+      },
+      "ready": {
+        "title": "Ready!",
+        "text": "Your link is saved. Copy it, share it or download its QR.",
+        "tipTitle": "Where to paste it",
+        "done": "Done",
+        "another": "Make another"
+      }
+    },
+    "edit": {
+      "title": "Edit link",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Saved",
+      "locked": "This link has visits, so where it opens and its offer code stay as they are. You can still rename it or change its occasion."
+    },
+    "qr": {
+      "title": "QR code",
+      "text": "Scan it with your phone to test, then download it.",
+      "qrOnly": "QR only (PNG)",
+      "card": "Print card (PNG)",
+      "making": "Making…",
+      "cardTitle": "Scan to book a consultation",
+      "cardSubtitle": "Vedic astrology with Siddhesh",
+      "failed": "The picture couldn't be made. Try again."
+    },
+    "errors": {
+      "generic": "That didn't work. Try again.",
+      "inUse": "This link already has visits, so where it opens can't change.",
+      "name": "Give it a name.",
+      "other": "Say where it's going."
+    },
+    "story": {
+      "back": "Marketing",
+      "loading": "Loading the link…",
+      "notFound": "This link doesn't exist.",
+      "funnelTitle": "What it brought",
+      "funnel": {
+        "visits": "Visits",
+        "looked": "Looked at consultations",
+        "chats": "Chats",
+        "bookings": "Bookings",
+        "money": "Brought in"
+      },
+      "left": "{count} stopped here",
+      "chartTitle": "Each day",
+      "chart": {
+        "visits": "Visits",
+        "chats": "Chats"
+      },
+      "pages": "What they looked at",
+      "cities": "Where they're from",
+      "who": "Who they are",
+      "devices": {
+        "mobile": "Phone",
+        "tablet": "Tablet",
+        "desktop": "Computer"
+      },
+      "newVisitors": "New to the site",
+      "returning": "Been before",
+      "noData": "Nothing yet.",
+      "bookings": "Bookings it brought",
+      "noBookings": "No bookings yet.",
+      "feed": "Just now",
+      "noFeed": "No visits in the last 90 days.",
+      "feedWords": {
+        "someone": "Someone",
+        "newOne": "A new visitor",
+        "inCity": "{who} in {city}",
+        "view": "opened {page}",
+        "whatsapp": "chatted on WhatsApp",
+        "call": "tapped Call",
+        "time": "chose a time",
+        "pay": "opened the payment",
+        "paid": "paid",
+        "booked": "booked",
+        "plan": "looked at a plan"
+      },
+      "ago": {
+        "now": "just now",
+        "minutes": "{count} min ago",
+        "hours": "{count}h ago",
+        "days": "{count}d ago"
+      },
+      "pageNames": {
+        "home": "the home page",
+        "services": "Consultations"
+      },
+      "about": "About these numbers",
+      "aboutLines": [
+        "A visit is one sitting on the website that came through this link. The same person coming back through it later is another visit.",
+        "Chats are visits that tapped WhatsApp or Call. Looked at consultations: the list, a consultation or its booking page.",
+        "A booking counts for the last link the client came through before booking, so all links' bookings add up to the real number.",
+        "While booking is on WhatsApp, a booking counts only when the team pastes the client's website code (“Website code: VL-…”) into New booking.",
+        "Each day's numbers update every few minutes. Pages, cities and devices come from the days in the period; the live list from the last 90 days."
+      ],
+      "details": {
+        "title": "The link",
+        "opens": "Opens",
+        "tags": "Tags",
+        "made": "Made",
+        "code": "Offer code",
+        "noCode": "None",
+        "link": "Link"
+      }
+    },
+    "campaign": {
+      "title": "From this email",
+      "line": "{visits} · {chats} · {bookings}",
+      "none": "No visits from this email yet. Links to the website in it are counted when clients open them.",
+      "open": "See its story"
+    }
   }
 }

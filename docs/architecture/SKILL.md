@@ -10,7 +10,7 @@ Full plan: `docs/PLAN.md`. This page covers what exists and the rules to keep it
 ## Shape of the system
 
 ```
-Browser ──► Cloudflare (static files from `out/`)
+Browser ──► Cloudflare (static files from `out/`; `/e` visit beacons → `src/worker/` → backend)
    │
    ├──► Supabase Edge Function `api` (Hono)  ── money, secrets, Google, email, cron
    └──► Supabase (Postgres + Auth + Storage) ── reads/writes the user owns, under RLS
@@ -33,6 +33,7 @@ Browser ──► Cloudflare (static files from `out/`)
 | `src/lib/` | Logic without UI: `astro/` (the astrology engine + tests), `pdf/` (PDF download, report theme), `i18n/`, `content/`, `catalog/` (services, remedies, reviews), `seo/` (metadata, JSON-LD), `api/` (backend client), `supabase/` (browser client, loaded on first use), `account/` (sign-in, account data), `phone/` (country codes, checking and saving phone numbers), `booking-rules/` (open times, deadlines, refunds - shared with the backend, relative imports only), `payments/` (the payment window, per gateway: `checkout.ts` + `razorpay.ts`), `app/` (install prompt, service worker, notifications; docs/app/SKILL.md), `utils/`, `booking.ts` (WhatsApp/booking links), `format.ts` (₹, dates, times, templates), `fonts.ts`, `navigation.ts`. |
 | `src/hooks/` | Reusable React hooks (`use-session` = sign-in state). |
 | `src/types/` | Every shared TypeScript type, one file per domain, re-exported from `src/types/index.ts`. |
+| `src/worker/` | The Cloudflare Worker in front of the site, run only for `/e` (the visit beacons: robots dropped, city added, forwarded to the backend without the IP). Tested with Vitest; keep it tiny and dependency-free. |
 | `supabase/functions/` | The backend (`api/index.ts` entry + `_shared/` code). |
 | `supabase/migrations/`, `supabase/tests/` | Database schema and its row-level security tests (PGlite, in `npm test`). See `docs/supabase/SKILL.md`. |
 | `public/` | Static files copied as-is: `sw.js` (the app's service worker), `app/` (app icons), `brand/` (logo sprite), `images/` (pre-optimised photos), `og/` (share image), `data/places-v2.json` and `data/places-v2/` (birth places: the main list and India's village files, `scripts/build-places.mjs`), `_headers`, `_redirects` (old Wix URLs). |
@@ -57,7 +58,7 @@ Read `node_modules/next/dist/docs/` before using any Next.js API - this version 
 
 - Server Components by default; add `"use client"` only for state, effects, browser APIs or Framer Motion.
 - Section components never fetch data; they get validated `content` props (so the dashboard can preview them).
-- Heavy libraries load on demand with `import()`: the astrology engine when a tool calculates, `html-to-image` + `jspdf` when a PDF is downloaded, the place list when a place field is focused, the notes editor (Tiptap, dashboard only) when a note field shows. Big client sections load through `.lazy.tsx` wrappers (`docs/sections/SKILL.md`).
+- Heavy libraries load on demand with `import()`: the astrology engine when a tool calculates, `html-to-image` + `jspdf` when a PDF is downloaded, the place list when a place field is focused, the notes editor (Tiptap, dashboard only) when a note field shows, `qrcode-generator` (MIT, pinned, dashboard only) when a Marketing link's QR shows. Big client sections load through `.lazy.tsx` wrappers (`docs/sections/SKILL.md`).
 - No hard-coded copy in components: text comes from `src/content/<lang>/`.
 - `npm run check` (lint with zero warnings + typecheck + tests) must pass before any commit.
 - JSDoc on every exported function/component/type; inline comments only where the *why* isn't obvious.

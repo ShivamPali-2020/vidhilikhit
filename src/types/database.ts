@@ -8,6 +8,9 @@
  */
 
 /** A JSON value stored in a `jsonb` column. */
+/** The period every Insights function takes (src/lib/insights/periods.ts). */
+type InsightsArgs = { p_from: string; p_to: string; p_prev_from: string; p_prev_to: string; p_unit: string };
+
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 /** How a booking is paid (`bookings.paid_by`). */
@@ -136,13 +139,39 @@ type PaymentRow = {
   updated_at: string;
 };
 
+/**
+ * Where a refund stands (`refunds.status`): `owed` = still to refund by hand
+ * (the gateway refused it), `pending` = on its way at the gateway,
+ * `processed` = back with the client, `failed` = the gateway gave up.
+ */
+export type RefundState = "owed" | "pending" | "processed" | "failed";
+
+/** How money refunded by hand went back (`refunds.via`): `gateway` = on the gateway's own dashboard. */
+export type RefundVia = "gateway" | DirectPaymentMethod;
+
 type RefundRow = {
   id: string;
-  payment_id: string;
+  /** An online booking's payment; null for a booking paid directly or a plan. */
+  payment_id: string | null;
+  /** What was refunded: a booking, or a plan or credit pack. */
+  booking_id: string | null;
+  subscription_id: string | null;
   provider_refund_id: string | null;
   amount_paise: number;
-  status: "pending" | "processed" | "failed";
+  status: RefundState;
   reason: string;
+  /** Done by hand (recorded by an owner), or still to do by hand (`owed`). */
+  by_hand: boolean;
+  via: RefundVia | null;
+  reference: string | null;
+  /** The India date the money was sent (by hand). */
+  refunded_on: string | null;
+  note: string | null;
+  /** How much of this refund settled money the site owed. */
+  owed_paise: number;
+  by_user: string | null;
+  by_name: string | null;
+  replaced_by_hand: boolean;
   created_at: string;
   updated_at: string;
 };
@@ -198,6 +227,27 @@ type TimeOffRow = {
   updated_at: string;
   updated_by: string | null;
 };
+
+/** A saved Marketing link (20261222090000_marketing_links.sql): its ID is the link's `utm_id`. */
+type MarketingLinkRow = {
+  id: string;
+  name: string;
+  place: string;
+  source: string;
+  medium: string | null;
+  content: string | null;
+  occasion: string | null;
+  campaign: string | null;
+  page: string;
+  lang: "en" | "hi" | "mr";
+  offer_code: string | null;
+  created_by: string | null;
+  created_by_name: string | null;
+  created_at: string;
+  updated_at: string;
+  archived_at: string | null;
+};
+type MarketingLinkWritable = Pick<MarketingLinkRow, "name" | "place" | "source" | "medium" | "content" | "occasion" | "campaign" | "page" | "lang" | "offer_code" | "archived_at">;
 
 /** A content store document: dashboard edits over the seed files. */
 type SiteContentRow = {
@@ -413,7 +463,7 @@ export type ClientSubscriptionRow = {
 export type SubscriptionEventRow = {
   id: number;
   subscription_id: string;
-  kind: "granted" | "adjusted" | "extended" | "cancelled";
+  kind: "granted" | "adjusted" | "extended" | "cancelled" | "payment_details" | "refunded" | "refund_changed" | "refund_removed";
   line_id: string | null;
   credits: number | null;
   from_ends_at: string | null;
@@ -601,6 +651,12 @@ export type Database = {
         Row: SubscriptionEventRow;
         Insert: never;
         Update: never;
+        Relationships: [];
+      };
+      marketing_links: {
+        Row: MarketingLinkRow;
+        Insert: Partial<MarketingLinkWritable> & Pick<MarketingLinkWritable, "name" | "place" | "source" | "page">;
+        Update: Partial<MarketingLinkWritable>;
         Relationships: [];
       };
       time_off: {
@@ -810,6 +866,26 @@ export type Database = {
       cancel_subscription: { Args: { p_id: string; p_note: string }; Returns: undefined };
       subscription_direct_payments: { Args: { p_ids: string[] }; Returns: { id: string; paid_via: DirectPaymentMethod | null; paid_reference: string | null }[] };
       set_subscription_direct_payment: { Args: { p_id: string; p_method: DirectPaymentMethod | null; p_reference: string | null }; Returns: undefined };
+      // Insights (20261218090000_insights.sql): each answers one tab as JSON (src/types/insights.ts).
+      insights_overview: { Args: InsightsArgs; Returns: Json };
+      insights_bookings: { Args: InsightsArgs; Returns: Json };
+      insights_money: { Args: InsightsArgs; Returns: Json };
+      insights_clients: { Args: InsightsArgs; Returns: Json };
+      insights_plans: { Args: InsightsArgs; Returns: Json };
+      insights_website: { Args: InsightsArgs; Returns: Json };
+      insights_payments: { Args: InsightsArgs; Returns: Json };
+      insights_payment_problems: { Args: { p_from: string; p_to: string; p_outcome: string; p_limit: number; p_offset: number }; Returns: Json };
+      // Insights tracking (20261220090000_insights_tracking.sql): the money ledger's rows (owners), a WhatsApp chat noted, a WhatsApp ref looked up.
+      insights_ledger: { Args: { p_from: string; p_to: string; p_kind?: string; p_limit?: number; p_offset?: number }; Returns: Json };
+      note_payment_whatsapp: { Args: { p_booking: string | null; p_order: string | null }; Returns: string };
+      website_ref: { Args: { p_ref: string }; Returns: Json };
+      // Marketing links (20261222090000_marketing_links.sql): the page's cards and one link's story (src/types/marketing.ts); null days: ever.
+      marketing_overview: { Args: { p_days: number | null }; Returns: Json };
+      marketing_link_story: { Args: { p_link: string; p_days: number | null }; Returns: Json };
+      /** The website: links the signed-in client's visit to their account (false for staff, or when it isn't linked). */
+      link_visit: { Args: { p_visit: string }; Returns: boolean };
+      /** Owners and the team: a client's latest visits made while signed in (`ClientVisit[]`). */
+      client_visits: { Args: { p_email: string }; Returns: Json };
       dashboard_subscriptions: {
         Args: { p_tab?: string; p_query?: string | null; p_limit?: number; p_offset?: number };
         Returns: (Pick<ClientSubscriptionRow, "id" | "email" | "contact_name" | "kind" | "starts_at" | "ends_at" | "status" | "source" | "paid_by" | "created_at"> & { plan_name: string; total: number })[];

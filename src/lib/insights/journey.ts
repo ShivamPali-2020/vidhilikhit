@@ -1,0 +1,196 @@
+/**
+ * A website visit's journey (docs/dashboard/SKILL.md → Insights → Tracking),
+ * shared by the browser (which notes the steps, `tracker.ts`), the Cloudflare
+ * Worker at `/e` and the backend (which checks and keeps them). Relative
+ * imports only: the backend and the Worker bundle this file.
+ *
+ * A visitor is an anonymous random ID the browser makes and keeps (13 months
+ * from their last visit); a visit is a new random ID after 30 quiet minutes.
+ * No name, no IP address.
+ */
+import { cleanSource, cleanWord, visitPath } from "./visits.ts";
+
+/** The journey's steps as bits (the same in SQL: `journey_steps()`; a test checks). */
+export const JOURNEY_STEPS = {
+  /** Pages viewed: the consultations list, a consultation, a booking page, a free tool. */
+  consultations: 1,
+  consultation: 2,
+  book: 4,
+  /** The booking page's steps: a time chosen, the details and contact steps done, the payment window opened, paid or failed. */
+  time: 8,
+  details: 16,
+  contact: 32,
+  pay: 64,
+  paid: 128,
+  failed: 256,
+  /** A WhatsApp or phone link tapped. */
+  whatsapp: 512,
+  call: 1024,
+  tool: 2048,
+  /** An offer code typed, and whether it applied. */
+  code: 4096,
+  code_ok: 8192,
+  code_bad: 16384,
+  /** A plan's payment window opened. */
+  plan: 32768,
+  /** A booking sent (free, with a credit, or paid). */
+  booked: 65536,
+} as const;
+
+export type JourneyStep = keyof typeof JOURNEY_STEPS;
+
+/** Steps the browser says; the others come from the pages viewed. */
+export const SAID_STEPS = ["time", "details", "contact", "pay", "paid", "failed", "whatsapp", "call", "code", "code_ok", "code_bad", "plan", "booked"] as const satisfies readonly JourneyStep[];
+export type SaidStep = (typeof SAID_STEPS)[number];
+
+/** `[milliseconds since the visit started, a page view or a step, detail]`. */
+export type JourneyEvent = [number, "view" | SaidStep, string?];
+
+/** A visit ends after 30 quiet minutes; a visitor is forgotten after 13 months away. */
+export const VISIT_IDLE_MS = 30 * 60_000;
+export const VISITOR_KEPT_MS = 395 * 24 * 60 * 60_000;
+
+/** What the browser sends to `/e` (as text, no CORS preflight). */
+export type JourneyBeacon = {
+  /** Visitor and visit IDs. */
+  v: string;
+  s: string;
+  /** The visitor ID was made in this visit. */
+  n?: 1;
+  /** Milliseconds since the visit started, now. */
+  a: number;
+  src: string;
+  /** The link's tags, when it had them: `utm_campaign`, `utm_medium` (or the one worked out), `utm_content`, `utm_id`. Pages from before these were sent leave them out. */
+  cmp?: string;
+  med?: string;
+  cnt?: string;
+  lnk?: string;
+  /** The visit's first page. */
+  land: string;
+  e: JourneyEvent[];
+};
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+const DAY_MS = 24 * 60 * 60_000;
+const MAX_EVENTS = 40;
+
+/** The steps a page shows by being viewed. */
+export const pageSteps = (path: string): number => {
+  const rest = path.replace(/^\/(en|hi|mr)/, "");
+  if (rest === "/services/") return JOURNEY_STEPS.consultations;
+  if (/^\/services\/[a-z0-9-]+\/$/.test(rest)) return JOURNEY_STEPS.consultation;
+  if (/^\/book\/[a-z0-9-]+\/$/.test(rest) && rest !== "/book/status/") return JOURNEY_STEPS.book;
+  if (/^\/(kundli|kundli-matching|manglik-dosha|panchang|horoscope)\//.test(rest)) return JOURNEY_STEPS.tool;
+  return 0;
+};
+
+/** The steps in a bit set, by name. */
+export const stepsIn = (bits: number): JourneyStep[] => (Object.keys(JOURNEY_STEPS) as JourneyStep[]).filter((step) => (bits & JOURNEY_STEPS[step]) !== 0);
+
+/** A visitor's WhatsApp ref, "VL-7K2Q": the first 20 bits of their ID in Crockford's base 32 (no I, L, O or U). */
+export const refOf = (visitor: string): string => {
+  const bits = Number.parseInt(visitor.replace(/-/g, "").slice(0, 5), 16) || 0;
+  let code = "";
+  for (let shift = 15; shift >= 0; shift -= 5) code += CROCKFORD[(bits >> shift) & 31];
+  return `VL-${code}`;
+};
+
+/**
+ * On a WhatsApp link that books (a consultation's Book button, the booking
+ * page's, a plan's Enquire): its message ends with the visitor's website
+ * code instead of just "Source: website" (`withWebsiteRef` in `tracker.ts`).
+ */
+export const BOOKING_CHAT = { "data-wa": "book" } as const;
+
+/** A ref in pasted text ("…Website code: VL-7K2Q", any case; O read as 0, I and L as 1); null when there's none. */
+export const findRef = (text: string): string | null => {
+  const match = /(?:^|[^A-Z0-9])VL[\s-]?([0-9A-Z]{4})(?![A-Z0-9])/i.exec(text);
+  if (!match?.[1]) return null;
+  const code = match[1].toUpperCase().replace(/O/g, "0").replace(/[IL]/g, "1");
+  return [...code].every((char) => CROCKFORD.includes(char)) ? `VL-${code}` : null;
+};
+
+/** A campaign name as stored (`utm_campaign`): like a source word, up to 60 characters. */
+export const cleanCampaign = (raw: string | null | undefined): string | null => cleanWord(raw, 60);
+
+/** A saved link's ID as stored (`utm_id`): like a source word, up to 40 characters. */
+export const cleanLinkId = (raw: string | null | undefined): string | null => cleanWord(raw, 40);
+
+/** A step's detail as kept: a consultation, tool, code or page, in plain characters. */
+const cleanDetail = (raw: unknown): string | undefined => {
+  if (typeof raw !== "string") return undefined;
+  const detail = raw.trim().replace(/[^A-Za-z0-9._/:-]+/g, "").slice(0, 80);
+  return detail || undefined;
+};
+
+/** A beacon as the backend keeps it. */
+export type CheckedBeacon = {
+  visitor: string;
+  visit: string;
+  isNew: boolean;
+  /** Milliseconds since the visit started. */
+  ago: number;
+  source: string;
+  campaign: string | null;
+  medium: string | null;
+  content: string | null;
+  link: string | null;
+  landing: string;
+  views: number;
+  steps: number;
+  /** `[seconds since the start, step or "view", detail?]`. */
+  events: [number, string, string?][];
+};
+
+/**
+ * Checks a beacon from the browser: IDs, our own pages only, known steps,
+ * times inside the visit; at most 40 events. Null when it's not one.
+ */
+export const checkBeacon = (raw: unknown): CheckedBeacon | null => {
+  if (!raw || typeof raw !== "object") return null;
+  const body = raw as Record<string, unknown>;
+  const visitor = typeof body.v === "string" ? body.v.toLowerCase() : "";
+  const visit = typeof body.s === "string" ? body.s.toLowerCase() : "";
+  if (!UUID.test(visitor) || !UUID.test(visit) || visitor === visit) return null;
+  const ago = typeof body.a === "number" && Number.isFinite(body.a) ? Math.round(body.a) : -1;
+  if (ago < 0 || ago > DAY_MS) return null;
+  const landing = typeof body.land === "string" ? visitPath(body.land) : null;
+  if (!landing || !Array.isArray(body.e)) return null;
+
+  let steps = pageSteps(landing);
+  let views = 0;
+  const events: [number, string, string?][] = [];
+  for (const item of body.e.slice(0, MAX_EVENTS)) {
+    if (!Array.isArray(item)) continue;
+    const [at, name, rawDetail] = item as unknown[];
+    if (typeof at !== "number" || !Number.isFinite(at) || at < 0 || at > ago + 60_000) continue;
+    const seconds = Math.round(at / 1000);
+    if (name === "view") {
+      const path = typeof rawDetail === "string" ? visitPath(rawDetail) : null;
+      if (!path) continue;
+      views += 1;
+      steps |= pageSteps(path);
+      events.push([seconds, "view", path]);
+    } else if (typeof name === "string" && (SAID_STEPS as readonly string[]).includes(name)) {
+      steps |= JOURNEY_STEPS[name as SaidStep];
+      const detail = cleanDetail(rawDetail);
+      events.push(detail ? [seconds, name, detail] : [seconds, name]);
+    }
+  }
+  return {
+    visitor,
+    visit,
+    isNew: body.n === 1,
+    ago,
+    source: cleanSource(typeof body.src === "string" ? body.src : null) ?? "direct",
+    campaign: cleanCampaign(typeof body.cmp === "string" ? body.cmp : null),
+    medium: cleanWord(typeof body.med === "string" ? body.med : null),
+    content: cleanWord(typeof body.cnt === "string" ? body.cnt : null),
+    link: cleanLinkId(typeof body.lnk === "string" ? body.lnk : null),
+    landing,
+    views,
+    steps,
+    events,
+  };
+};

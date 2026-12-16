@@ -1,17 +1,17 @@
 "use client";
 
-import { ChevronRight, Hourglass, Inbox, Plus, RotateCw, Video } from "lucide-react";
+import { ChevronRight, HandCoins, Hourglass, Inbox, Plus, RotateCw, Video } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { PushToggle } from "@/components/common/app/PushToggle";
 import { Button, buttonClasses } from "@/components/common/Button";
 import { bookingConfig } from "@/config/booking.config";
 import { addDays, localDate } from "@/lib/booking-rules/slots";
-import { loadDesk } from "@/lib/dashboard/dashboard-data";
+import { loadDesk, loadOwedRefunds } from "@/lib/dashboard/dashboard-data";
 import { requestStanding } from "@/lib/dashboard/standing";
-import { fillTemplate, formatTime, formatWeekdayDateTime } from "@/lib/format";
+import { fillTemplate, formatDateTime, formatPaise, formatTime, formatWeekdayDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
-import type { DashboardBooking } from "@/types";
+import type { DashboardBooking, OwedRefund } from "@/types";
 import type { ActionResult } from "./BookingActions";
 import { CalendarCard } from "./CalendarCard";
 import { useDashboard } from "./DashboardShell";
@@ -22,7 +22,7 @@ import { PageHeader } from "./ui/controls";
 type Load =
   | { status: "loading" }
   | { status: "error" }
-  | { status: "ready"; requests: DashboardBooking[]; upcoming: DashboardBooking[]; links: DashboardBooking[]; loadedAt: number };
+  | { status: "ready"; requests: DashboardBooking[]; upcoming: DashboardBooking[]; links: DashboardBooking[]; owed: OwedRefund[]; loadedAt: number };
 
 const WEEK = 7 * 24 * 3_600_000;
 
@@ -57,11 +57,12 @@ function SessionRow({ booking, serviceName }: { booking: DashboardBooking; servi
 /**
  * The dashboard's home: three counts, every request waiting for a decision
  * (soonest deadline first, each with its clash and other requests shown and
- * its actions inline), today's and tomorrow's sessions, notifications on
- * this device, and the Google Calendar connection.
+ * its actions inline), refunds to send by hand (owners: the gateway refused
+ * them), today's and tomorrow's sessions, notifications on this device, and
+ * the Google Calendar connection.
  */
 export function DashboardHome({ serviceNames }: { serviceNames: Record<string, string> }) {
-  const { content, firstName, refreshRequests, token } = useDashboard();
+  const { content, firstName, refreshRequests, token, isOwner } = useDashboard();
   const h = content.home;
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -69,14 +70,15 @@ export function DashboardHome({ serviceNames }: { serviceNames: Record<string, s
 
   useEffect(() => {
     let active = true;
-    loadDesk().then(
-      (desk) => active && setLoad({ status: "ready", ...desk, loadedAt: Date.now() }),
+    // Refunds to send by hand are the owners' (a failure there leaves the rest of the desk showing).
+    Promise.all([loadDesk(), isOwner ? loadOwedRefunds().catch(() => []) : []]).then(
+      ([desk, owed]) => active && setLoad({ status: "ready", ...desk, owed, loadedAt: Date.now() }),
       () => active && setLoad({ status: "error" }),
     );
     return () => {
       active = false;
     };
-  }, [attempt]);
+  }, [attempt, isOwner]);
 
   const reload = () => setAttempt((count) => count + 1);
   const acted = (result: ActionResult) => {
@@ -198,6 +200,30 @@ export function DashboardHome({ serviceNames }: { serviceNames: Record<string, s
             </section>
 
             <div className="space-y-6 xl:sticky xl:top-8 xl:self-start">
+              {load.owed.length > 0 ? (
+                <section aria-labelledby="owed-title" className="rounded-3xl border border-rose-600/30 bg-rose-600/[0.06] p-5">
+                  <h2 id="owed-title" className="flex items-center gap-2 font-display text-xl font-semibold text-fg">
+                    <HandCoins className="size-5 text-rose-700 dark:text-rose-300" aria-hidden />
+                    {h.owed.title}
+                  </h2>
+                  <p className="mt-1 text-sm text-muted">{h.owed.text}</p>
+                  <ul className="mt-3 divide-y divide-border">
+                    {load.owed.map((item) => (
+                      <li key={item.id}>
+                        <Link href={`/dashboard/booking/?id=${item.bookingId}`} className="flex items-center gap-3 rounded-lg py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate font-medium text-fg">{item.contactName}</span>
+                            <span className="block truncate text-sm text-muted">
+                              {nameOf(item.serviceSlug)} · {fillTemplate(h.owed.since, { date: formatDateTime(item.createdAt, "en", IST) })}
+                            </span>
+                          </span>
+                          <span className="shrink-0 font-semibold tabular-nums text-rose-700 dark:text-rose-300">{formatPaise(item.amountPaise, "en")}</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ) : null}
               {load.links.length > 0 ? (
                 <section aria-labelledby="links-title" className="rounded-3xl border border-accent-ink/30 bg-accent/[0.06] p-5">
                   <h2 id="links-title" className="flex items-center gap-2 font-display text-xl font-semibold text-fg">

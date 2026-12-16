@@ -38,6 +38,25 @@ export const parseMe = (raw: string): Me | null => {
   }
 };
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/**
+ * The signed-in account's ID as this browser's session holds it, else null.
+ * Only for the website's own bookkeeping (which visit is whose, in
+ * `src/lib/insights/tracker.ts`): the database takes the account from the
+ * session itself.
+ */
+export const sessionAccount = (): string | null => {
+  try {
+    const raw = window.localStorage.getItem(sessionKey());
+    if (!raw) return null;
+    const id = (JSON.parse(raw) as { user?: { id?: unknown } } | null)?.user?.id;
+    return typeof id === "string" && UUID.test(id) ? id : null;
+  } catch {
+    return null;
+  }
+};
+
 /** The stored note while a session exists, else "" (a string, so React can compare snapshots). */
 export const meSnapshot = (): string => {
   try {
