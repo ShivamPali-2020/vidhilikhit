@@ -22,6 +22,7 @@ import {
   sessionReminderEmail,
   subscriptionEmail,
   subscriptionNoticeEmail,
+  type EmailPlanNotice,
 } from "./booking-emails.ts";
 import { EMAIL_BRAND, escapeHtml } from "./brand.ts";
 import { parseSender } from "./send.ts";
@@ -226,7 +227,7 @@ describe("booking emails", () => {
       expect(email.subject).toContain("Gold");
       expect(email.text).toContain("3,000");
       expect(email.text).toContain(BOOKING_COPY[locale].refundSent.vias.bank_transfer);
-      expect(email.html).toContain(`${siteUrl}/${locale}/account/#plans`);
+      expect(email.text).toContain(`${siteUrl}/${locale}/account/?utm_source=email&utm_medium=email&utm_campaign=plan-refund-sent#plans`);
       expect(`${email.subject} ${email.text}`).not.toMatch(/\{\w+\}/);
     }
     const kept = planRefundSentEmail({ contact_name: "Asha Patil", locale: "en", plan: "Gold", cancelled: false }, refund, siteUrl);
@@ -317,7 +318,7 @@ describe("credits given without a plan", () => {
       const email = creditsEmail({ ...pack, locale }, "https://vidhilikhit.example");
       expect(email.subject).toBe(BOOKING_COPY[locale].credits.subject);
       expect(email.html).toContain("2 × Career");
-      expect(email.html).toContain(`https://vidhilikhit.example/${locale}/account/#plans`);
+      expect(email.text).toContain(`https://vidhilikhit.example/${locale}/account/?utm_source=email&utm_medium=email&utm_campaign=credits-given#plans`);
       expect(email.html).not.toContain(BOOKING_COPY[locale].subscription.renew);
     }
   });
@@ -357,5 +358,88 @@ describe("parseSender", () => {
     expect(parseSender("Vidhilikhit <no-reply@vidhilikhit.in>")).toEqual({ name: "Vidhilikhit", email: "no-reply@vidhilikhit.in" });
     expect(parseSender("no-reply@vidhilikhit.in")).toEqual({ email: "no-reply@vidhilikhit.in" });
     expect(parseSender("<no-reply@vidhilikhit.in>")).toEqual({ email: "no-reply@vidhilikhit.in" });
+  });
+});
+
+describe("links in emails say which email they came from", () => {
+  const siteUrl = "https://vidhilikhit.example";
+  const booking = {
+    id: "00000000-0000-4000-8000-000000000002",
+    reference: "VL-7K3Q9M",
+    service_slug: "career",
+    starts_at: "2026-11-03T04:30:00.000Z",
+    amount_paise: 219_900,
+    contact_name: "Asha Patil",
+    contact_email: "asha@example.com",
+    contact_phone: "+919876543210",
+    locale: "en",
+    details: {},
+    confirm_by: "2026-11-02T20:00:00.000Z",
+    meet_url: "https://meet.google.com/abc-defg-hij",
+  };
+  /** Every link in an email's HTML, as a browser reads it. */
+  const hrefs = (html: string) => [...html.matchAll(/href="([^"]+)"/g)].map((match) => match[1]!.replaceAll("&amp;", "&"));
+  const ours = (html: string) => hrefs(html).filter((href) => href.startsWith(siteUrl));
+
+  it("tags every link to the website in an email to a client, and only those", () => {
+    const email = bookingConfirmedEmail({ booking, siteUrl });
+    const status = `${siteUrl}/en/book/status/?id=${booking.id}&utm_source=email&utm_medium=email&utm_campaign=booking-confirmed`;
+    expect(ours(email.html)).toEqual([status]);
+    expect(email.text).toContain(status);
+    // Google Meet's link is left exactly as it was.
+    expect(hrefs(email.html)).toContain(booking.meet_url);
+    // In the HTML, the link's & are written as &amp;.
+    expect(email.html).toContain("?id=00000000-0000-4000-8000-000000000002&amp;utm_source=email");
+  });
+
+  it("names each email: the reminder, the review request (its own details kept), the payment trouble email, plans and credits", () => {
+    const reminder = sessionReminderEmail({ booking, siteUrl, whatsapp: "919422000000" });
+    expect(hrefs(reminder.html).filter((href) => href.startsWith("https://wa.me/")).every((href) => !href.includes("utm_"))).toBe(true);
+    expect(ours(reminder.html).every((href) => href.includes("utm_campaign=session-reminder"))).toBe(true);
+
+    const review = reviewRequestEmail({ booking, siteUrl });
+    const [reviewLink] = ours(review.html);
+    const url = new URL(reviewLink!);
+    expect(url.pathname).toBe("/en/review/");
+    expect(url.searchParams.get("utm_campaign")).toBe("review-request");
+    expect([...url.searchParams.keys()].filter((key) => !key.startsWith("utm_")).length).toBeGreaterThan(0);
+
+    const notice: EmailPlanNotice = { contact_name: "Asha Patil", locale: "en", plan: "Gold", ends_at: "2027-01-31T18:30:00.000Z", credits_left: 2, notice: "ending" };
+    const named = (email: { html: string }) => [...new Set(ours(email.html).map((href) => new URL(href).searchParams.get("utm_campaign")))];
+    expect(named(subscriptionNoticeEmail(notice, siteUrl))).toEqual(["plan-ending"]);
+    expect(named(subscriptionNoticeEmail({ ...notice, notice: "nudge" }, siteUrl))).toEqual(["plan-unused"]);
+    expect(named(subscriptionNoticeEmail({ ...notice, notice: "ended" }, siteUrl))).toEqual(["plan-ended"]);
+    expect(named(subscriptionNoticeEmail({ ...notice, kind: "credits" }, siteUrl))).toEqual(["credits-ending"]);
+    expect(named(subscriptionNoticeEmail({ ...notice, kind: "credits", notice: "nudge" }, siteUrl))).toEqual(["credits-unused"]);
+    expect(named(subscriptionNoticeEmail({ ...notice, kind: "credits", notice: "ended" }, siteUrl))).toEqual(["credits-ended"]);
+    expect(named(clientAddedEmail({ name: "Asha Patil", email: "asha@example.com", locale: "en" }, siteUrl))).toEqual(["client-added"]);
+    expect(named(paymentLinkEmail({ booking, siteUrl }))).toEqual(["payment-link"]);
+  });
+
+  it("leaves the team's emails untagged: their links go to the dashboard", () => {
+    for (const email of [ownerNewBookingEmail({ booking, siteUrl, locale: "en" }), ownerPaidEmail({ booking, siteUrl, locale: "en" })]) {
+      expect(ours(email.html).length).toBeGreaterThan(0);
+      expect(`${email.html} ${email.text}`).not.toContain("utm_");
+    }
+  });
+
+  it("tags the welcome email's pages, not its WhatsApp link, in every language", () => {
+    for (const locale of ["en", "hi", "mr"] as const) {
+      const email = welcomeEmail({ firstName: "Asha", email: "asha@example.com", locale, siteUrl });
+      const links = ours(email.html);
+      expect(links.length).toBeGreaterThan(3);
+      for (const href of links) {
+        const url = new URL(href);
+        expect(url.pathname.startsWith(`/${locale}/`)).toBe(true);
+        expect([url.searchParams.get("utm_source"), url.searchParams.get("utm_medium"), url.searchParams.get("utm_campaign")]).toEqual(["email", "email", "welcome"]);
+      }
+      expect(email.text).toContain(`${siteUrl}/${locale}/account/?utm_source=email&utm_medium=email&utm_campaign=welcome`);
+      expect(hrefs(email.html).find((href) => href.startsWith("https://wa.me/"))).not.toContain("utm_");
+    }
+  });
+
+  it("tags nothing without a site address", () => {
+    const email = bookingReceivedEmail({ booking, siteUrl: "" });
+    expect(`${email.html} ${email.text}`).not.toContain("utm_");
   });
 });

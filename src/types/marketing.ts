@@ -5,6 +5,40 @@ import type { Locale } from "./i18n";
  * with their own results, and email campaigns shown the same way.
  */
 
+/**
+ * The emails to clients whose links to the website say which email they are
+ * (`utm_campaign`, with `utm_source` and `utm_medium` "email"), so Insights
+ * shows which email brought someone back. Email campaigns have their own
+ * tags; emails to Siddhesh and the team (links into the dashboard) have none.
+ */
+export type ClientEmailName =
+  | "welcome"
+  | "client-added"
+  | "booking-received"
+  | "booking-confirmed"
+  | "booking-moved"
+  | "booking-declined"
+  | "booking-cancelled"
+  | "payment-link"
+  | "payment-trouble"
+  | "meeting-link"
+  | "meeting-link-changed"
+  | "session-reminder"
+  | "session-notes"
+  | "review-request"
+  | "refund"
+  | "refund-sent"
+  | "plan-given"
+  | "plan-ending"
+  | "plan-unused"
+  | "plan-ended"
+  | "plan-refund-sent"
+  | "credits-given"
+  | "credits-payment-link"
+  | "credits-ending"
+  | "credits-unused"
+  | "credits-ended";
+
 /** Where a link is posted, by platform (each has its colour and mark). */
 export type LinkPlatform = "instagram" | "facebook" | "youtube" | "whatsapp" | "google" | "print" | "email" | "other";
 

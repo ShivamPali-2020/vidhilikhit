@@ -74,7 +74,9 @@ Our own site sending them with nothing in the link isn't a new arrival (null): t
 
 `landing` is the visit's first page.
 
-**Tagging links**: bios, posts and ads should carry tags so they aren't counted as `direct`, for example `https://vidhilikhit.in/?utm_source=instagram&utm_medium=social&utm_content=bio`. The dashboard's Marketing page makes and saves such links with their own results. **Campaign emails** tag their links to the website automatically when sent (`utm_source=email&utm_medium=email&utm_campaign=<subject as a word>&utm_id=em-<start of the campaign's ID>`; `emailTags()` in `src/lib/marketing/links.ts`). Links to other sites, links already tagged by hand and the unsubscribe link are left alone. Booking emails aren't tagged.
+**Tagging links**: bios, posts and ads should carry tags so they aren't counted as `direct`, for example `https://vidhilikhit.in/?utm_source=instagram&utm_medium=social&utm_content=bio`. The dashboard's Marketing page makes and saves such links with their own results. **Campaign emails** tag their links to the website automatically when sent (`utm_source=email&utm_medium=email&utm_campaign=<subject as a word>&utm_id=em-<start of the campaign's ID>`; `emailTags()` in `src/lib/marketing/links.ts`). Links to other sites, links already tagged by hand and the unsubscribe link are left alone.
+
+**Emails to clients** (the welcome, booking, reminder, review request, payment link, "Having trouble paying?", plan, credits and refund emails) tag their links to the website too: `utm_source=email&utm_medium=email&utm_campaign=<which email>`, for example `session-reminder` or `review-request` (`ClientEmailName` in `src/types/marketing.ts`; `clientEmailTags()` in `src/lib/marketing/links.ts`; `render()` in `booking-emails.ts` and `welcomeEmail()`). So Insights shows **Email** as the source and which email brought them back, kept in the daily totals' campaigns for 5 years. Google Meet, WhatsApp and payment gateway links are left alone, and emails to Siddhesh and the team aren't tagged (their links go to the dashboard). A tagged link starts a new visit, like any other.
 
 Also kept per visit: `device` (`mobile`, `tablet` or `desktop`, from the browser's user agent), `lang` (from the landing page: `en`, `hi`, `mr`), and `city`, `region`, `country` (below).
 
@@ -136,7 +138,7 @@ Browser (tracker.ts) ──sendBeacon──► /e  (Cloudflare Worker, src/worke
 
 ## Who isn't counted
 
-- **Siddhesh and the team**, in any browser where they're signed in as staff (it counts again after signing out).
+- **Siddhesh and the team**, in any browser they've used the dashboard or their account page in, **after signing out too**. Two marks, both set when the dashboard or account page confirms the role (`rememberStaff()`, `rememberProfile()` in `src/lib/account/me.ts`): the sign-in note (`vl-me`, `staff: true`; `rememberStaff()` makes it from the session if there's none yet, so signing in on the dashboard alone is enough), which goes on signing out, and the lasting team mark (`vl-team` = `1`, `isTeamBrowser()`), which stays. A client signing in on that browser takes the mark away, and it's counted again. A phone or browser where they never sign in is counted like anyone's.
 - Browsers with **Do Not Track** on.
 - Automated browsers (tests, scrapers: `navigator.webdriver`).
 - **Robots** by their user agent (search crawlers, link previews, monitoring tools; `isBot()`), dropped by the Worker and again by the backend.
@@ -261,9 +263,9 @@ To test by hand: a **private window**, not signed in, Do Not Track off. Develope
 | `src/lib/insights/journey.ts` | Steps, the beacon's format and checks, `refOf()`, `findRef()` (shared with the Worker and the backend) |
 | `src/lib/insights/visits.ts` | Pages counted, where a visit came from (`arrival()`: tags, short names, click IDs, medium), cleaning the address (`cleanedAddress()`), device, language, robots |
 | `src/lib/i18n/redirect-script.ts` | The home address's jump, keeping the link's words and the site that sent them |
-| `src/lib/marketing/links.ts` | Adding tags to a link (`taggedLink()`), an email campaign's tags (`emailTags()`) |
+| `src/lib/marketing/links.ts` | Adding tags to a link (`taggedLink()`), an email campaign's tags (`emailTags()`), an email to a client's tags (`clientEmailTags()`) |
 | `src/lib/offers/link-code.ts` | The offer code a link brought, kept for the visit |
-| `src/lib/account/me.ts` | `sessionAccount()`: the signed-in account this browser holds (which visit is whose) |
+| `src/lib/account/me.ts` | `sessionAccount()`: the signed-in account this browser holds (which visit is whose); the staff note and the lasting team mark (`isTeamBrowser()`) that keep the team's browsers out |
 | `src/lib/insights/client-visits.ts` | Reading a client's signed-in visits: pages in order, the furthest step, where it came from, source names |
 | `src/components/dashboard/clients/ClientVisits.tsx` | The client page's Website visits |
 | `src/worker/index.ts` | The Cloudflare Worker at `/e` |
@@ -272,5 +274,6 @@ To test by hand: a **private window**, not signed in, Do Not Track off. Develope
 | `supabase/migrations/20261221090000_utm_tracking.sql` | `site_visits.medium` / `content` / `link`, `site_days.campaigns` / `mediums`, and the new `record_visit_events()`, `roll_site_day()`, `journey_of()` |
 | `supabase/migrations/20261223090000_signed_in_visits.sql` | `visit_people`, `link_visit()`, `client_visits()`, and `tidy_insights()` deleting old links |
 | `supabase/functions/_shared/marketing/marketing-email.ts` | Campaign emails tag their links to the website |
+| `supabase/functions/_shared/emails/booking-emails.ts`, `welcome-email.ts` | Emails to clients tag their links to the website with which email they are |
 | `docs/dashboard/insights-queries.sql` | The SQL Editor report |
 | Tests | `src/lib/insights/journey.test.ts`, `src/lib/insights/insights-rules.test.ts`, `src/lib/insights/tracker.test.ts`, `src/lib/i18n/redirect-script.test.ts`, `src/lib/marketing/links.test.ts`, `src/worker/index.test.ts`, `src/lib/insights/client-visits.test.ts`, `supabase/tests/insights-tracking.test.ts`, `supabase/tests/utm-tracking.test.ts`, `supabase/tests/signed-in-visits.test.ts`, `supabase/tests/insights-queries.test.ts`, `supabase/functions/_shared/insights.test.ts`, `supabase/functions/_shared/marketing/marketing.test.ts` |

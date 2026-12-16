@@ -5,7 +5,7 @@
  * links when sent) and the dashboard's Marketing page (saved links). Relative
  * imports only: the backend bundles this file.
  */
-import type { LinkFields, MarketingLink } from "../../types/marketing.ts";
+import type { ClientEmailName, LinkFields, MarketingLink } from "../../types/marketing.ts";
 import { cleanWord } from "../insights/visits.ts";
 
 /** A link's tags: `utm_source`, `utm_medium`, `utm_campaign`, `utm_content` and `utm_id` (the saved link). */
@@ -62,6 +62,22 @@ export const emailTags = (campaign: { id: string; subject: string }): LinkTags =
   campaign: campaignWord(campaign.subject),
   id: emailLinkId(campaign.id),
 });
+
+/**
+ * The tags every link to our website in an email to a client gets (a
+ * booking's, a plan's, the welcome…): "email", and which email it is as the
+ * campaign ("session-reminder").
+ */
+export const clientEmailTags = (name: ClientEmailName): LinkTags => ({ source: "email", medium: "email", campaign: name });
+
+/** The host of a site address ("https://vidhilikhit.in" → "vidhilikhit.in"); "" when it isn't one (nothing gets tagged). */
+export const hostOf = (siteUrl: string): string => {
+  try {
+    return new URL(siteUrl).host;
+  } catch {
+    return "";
+  }
+};
 
 /**
  * A saved link's address (the Marketing page): its page in its language, its

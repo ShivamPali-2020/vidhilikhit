@@ -1,5 +1,5 @@
 import { getPublicEnv } from "@/config/env";
-import { meSnapshot, parseMe, sessionAccount, subscribeMe } from "@/lib/account/me";
+import { isTeamBrowser, meSnapshot, parseMe, sessionAccount, subscribeMe } from "@/lib/account/me";
 import { fillTemplate } from "@/lib/format";
 import { keepLinkedCode, savedCode } from "@/lib/offers/link-code";
 import { getSupabase } from "@/lib/supabase/client";
@@ -68,7 +68,7 @@ let codeLine = "Offer code: {code}";
 const skipped = (): boolean => {
   try {
     if (navigator.webdriver || navigator.doNotTrack === "1") return true;
-    return parseMe(meSnapshot())?.staff === true;
+    return parseMe(meSnapshot())?.staff === true || isTeamBrowser();
   } catch {
     return true;
   }

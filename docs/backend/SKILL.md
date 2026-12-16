@@ -30,7 +30,7 @@ supabase/functions/
   _shared/google.ts  OAuth connect (state signed), busy times, events with Meet links
   _shared/crypto.ts  HMAC, constant-time compare, AES-GCM (Web Crypto only)
   _shared/http.ts   Fetch type, error body, bearer token, UUID check
-  _shared/emails/   emails as code: brand.ts (theme colours, escaping), welcome-*.ts, booking-copy.ts + booking-emails.ts (en/hi/mr)
+  _shared/emails/   emails as code: brand.ts (theme colours, escaping), welcome-*.ts, booking-copy.ts + booking-emails.ts (en/hi/mr); links to the website in emails to clients carry utm_source=email and which email it is (docs/dashboard/insights-tracking.md)
   _shared/env.ts    readEnv(source, runtime): typed settings from raw env vars
   _shared/*.test.ts Vitest tests - run the app in Node; test-fakes.ts stands in for Supabase, Razorpay, Cashfree, PhonePe, Google, Resend and the deploy hook
 supabase/config.toml  [functions.api] verify_jwt = false (routes check auth themselves)
