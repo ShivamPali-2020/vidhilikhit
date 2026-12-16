@@ -124,7 +124,11 @@ describe("marketing links", () => {
     expect(storyCard).toMatchObject({ name: "Diwali story", visits: 2, looked: 2, chats: 1, bookings: 1, paise: 219900, createdByName: "Siddhesh" });
     expect(statusCard).toMatchObject({ visits: 1, chats: 1, bookings: 1, paise: 219900 });
     expect(storyCard.spark).toHaveLength(30);
-    expect(storyCard.spark.at(-1)).toBe(2);
+    // The story's two visits were 300 and 50 minutes ago: both today in India time, or (before 5 am) one or both yesterday.
+    const istDay = (ms: number) => new Date(ms + 330 * 60_000).toISOString().slice(0, 10);
+    const today = istDay(Date.now());
+    expect(storyCard.spark.at(-1)).toBe([300, 50].filter((minutes) => istDay(Date.now() - minutes * 60_000) === today).length);
+    expect(storyCard.spark.slice(-2).reduce((sum, day) => sum + day, 0)).toBe(2);
     expect(forOwner.links).toHaveLength(2);
 
     const forTeam = await overview(helper);
@@ -161,7 +165,8 @@ describe("marketing links", () => {
   it("counts an email campaign's visits under its own link, for owners only", async () => {
     await t.asOwner();
     const { rows } = await t.db.query<{ id: string; link: string }>(
-      "insert into public.email_campaigns (subject, body, status, started_at) values ('Diwali offers', 'Hi', 'sent', now()) returning id, public.email_link_id(id) as link",
+      // Sent an hour before its visit (5 minutes ago), as it would be.
+      "insert into public.email_campaigns (subject, body, status, started_at) values ('Diwali offers', 'Hi', 'sent', now() - interval '1 hour') returning id, public.email_link_id(id) as link",
     );
     const campaign = rows[0]!;
     expect(campaign.link).toBe(emailLinkId(campaign.id));
