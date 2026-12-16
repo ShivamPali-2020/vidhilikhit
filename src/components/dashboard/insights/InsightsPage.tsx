@@ -17,9 +17,10 @@ import { PeriodBar } from "./command/PeriodBar";
 import { PulseBand, PulseSkeleton } from "./command/PulseBand";
 import { JourneyTab } from "./journey/JourneyTab";
 import { PaymentsTab } from "./PaymentsTab";
-import { BookingsTab, ClientsTab, MoneyTab, OverviewTab, PlansTab, WebsiteTab } from "./tabs";
+import { BookingsTab, ClientsTab, MoneyTab, OverviewTab, PlansTab } from "./tabs";
+import { WebsiteTab } from "./website/WebsiteTab";
 
-const TABS: readonly InsightsTab[] = ["journey", "overview", "bookings", "money", "clients", "website", "plans", "payments"];
+const TABS: readonly InsightsTab[] = ["journey", "website", "overview", "bookings", "money", "clients", "plans", "payments"];
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 type Load = { key: string; status: "loading" } | { key: string; status: "error" } | { key: string; status: "ready"; data: InsightsData[InsightsTab] };
@@ -98,8 +99,8 @@ export function InsightsPage({ serviceNames }: { serviceNames: Record<string, st
   };
 
   useEffect(() => {
-    // Journey loads itself (it has its own filters).
-    if (tab === "journey") return;
+    // Journey and Website load themselves (they have their own filters and drill-downs).
+    if (tab === "journey" || tab === "website") return;
     const kept = cache.current.get(key);
     if (kept) {
       setLoad({ key, status: "ready", data: kept });
@@ -223,6 +224,7 @@ export function InsightsPage({ serviceNames }: { serviceNames: Record<string, st
 
   const view = (): ReactNode => {
     if (tab === "journey") return <JourneyTab range={range} serviceNames={serviceNames} cache={cache} attempt={attempt} onDrill={setDrill} />;
+    if (tab === "website") return <WebsiteTab range={range} cache={cache} attempt={attempt} money={money} onDrill={setDrill} />;
     if (current === null || current.status === "loading") {
       return (
         <p role="status" className="py-20 text-center text-muted">
@@ -252,8 +254,6 @@ export function InsightsPage({ serviceNames }: { serviceNames: Record<string, st
         return <MoneyTab {...props} data={data as InsightsData["money"]} />;
       case "clients":
         return <ClientsTab {...props} data={data as InsightsData["clients"]} />;
-      case "website":
-        return <WebsiteTab {...props} data={data as InsightsData["website"]} />;
       case "plans":
         return <PlansTab {...props} data={data as InsightsData["plans"]} />;
       case "payments":

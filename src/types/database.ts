@@ -876,6 +876,22 @@ export type Database = {
         Args: { p_from: string; p_to: string; p_step?: string | null; p_outcome?: string | null; p_source?: string | null; p_device?: string | null; p_limit?: number; p_offset?: number };
         Returns: Json;
       };
+      // Insights' Website (20261227090000_insights_website.sql): where visits and bookings came from, and the visits or bookings behind a row.
+      insights_sources: { Args: InsightsArgs; Returns: Json };
+      insights_origin_rows: {
+        Args: {
+          p_list: string;
+          p_from: string;
+          p_to: string;
+          p_medium?: string | null;
+          p_source?: string | null;
+          p_campaign?: string | null;
+          p_content?: string | null;
+          p_limit?: number;
+          p_offset?: number;
+        };
+        Returns: Json;
+      };
       website_ref: { Args: { p_ref: string }; Returns: Json };
       // Marketing links (20261222090000_marketing_links.sql): the page's cards and one link's story (src/types/marketing.ts); null days: ever.
       marketing_overview: { Args: { p_days: number | null }; Returns: Json };

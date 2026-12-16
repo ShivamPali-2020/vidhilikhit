@@ -84,20 +84,6 @@ export type PlansInsights = {
   kundlis: number;
 };
 
-export type SiteNumbers = { visitors: number; views: number; consult: number; form: number; tool: number };
-
-export type WebsiteInsights = {
-  now: SiteNumbers;
-  before: SiteNumbers;
-  series: { bucket: string; visitors: number; views: number }[];
-  pages: CountMap;
-  sources: CountMap;
-  devices: CountMap;
-  langs: CountMap;
-  /** The first day counted (null before any visit). */
-  since: string | null;
-};
-
 export type PaymentCounts = { errors: number; dropped: number; notOpened: number; paid: number };
 
 export type PaymentsInsights = {
@@ -160,7 +146,7 @@ export type InsightsData = {
   bookings: BookingsInsights;
   money: MoneyInsights;
   clients: ClientsInsights;
-  website: WebsiteInsights;
+  website: SourcesInsights;
   plans: PlansInsights;
   payments: PaymentsInsights;
 };
@@ -355,3 +341,50 @@ export type JourneyInsights = {
 export type JourneyFilter = { source: string | null; device: "mobile" | "tablet" | "desktop" | null };
 /** The visits behind a step, an outcome, a source or a device. */
 export type VisitFilter = JourneyFilter & { step: JourneyPathStep | JourneyExtra | null; outcome: JourneyOutcome | null };
+
+/** A visit's or booking's channel (`utm_medium`, or worked out from the source), source, campaign and content; '' is none (no channel: direct). */
+export type Origin = { medium: string; source: string; campaign: string; content: string };
+/** The levels of Website's drill-down, in order. */
+export type OriginLevel = keyof Origin;
+
+/** One channel → source → campaign → content: its visits (null for periods older than the 90 days visits are kept), chats, bookings and the money they brought in (owners). */
+export type OriginRow = Origin & { visits: number | null; chats: number; bookings: number; paise: number | null };
+
+/** A campaign: visits (daily totals), bookings, where it mostly came from, and the first and last day it was seen (ever; null when no visit had it). */
+export type WebsiteCampaign = {
+  campaign: string;
+  source: string | null;
+  medium: string | null;
+  visits: number;
+  bookings: number;
+  paise: number | null;
+  firstDay: string | null;
+  lastDay: string | null;
+};
+
+/** Insights → Website (`insights_sources`). Money is null for the team. */
+export type SourcesInsights = {
+  owner: boolean;
+  /** Per visit (the period is within the 90 days visits are kept); false: bookings by origin and each channel's visits from the daily totals. */
+  exact: boolean;
+  /** `offSite`: bookings not from the website (added by the team, WhatsApp without a code). */
+  totals: { visits: number; chats: number | null; bookings: number; paise: number | null; offSite: number; offSitePaise: number | null };
+  /** At most 300, the most visits first. */
+  rows: OriginRow[];
+  /** Older periods: each channel's visits ("none": direct). */
+  mediums: CountMap | null;
+  campaigns: WebsiteCampaign[];
+  series: { bucket: string; visitors: number }[];
+  seriesBefore: { bucket: string; visitors: number }[];
+  pages: CountMap;
+  devices: CountMap;
+  langs: CountMap;
+  cities: CountMap;
+  /** Different signed-in clients (null for older periods). */
+  signedIn: number | null;
+  /** The first day the website's visits were counted. */
+  since: string | null;
+};
+
+/** The visits or bookings behind a Website row: null is any, '' is none. */
+export type OriginFilter = { list: "visits" | "bookings" } & { [K in OriginLevel]: string | null };

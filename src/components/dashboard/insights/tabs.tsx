@@ -4,8 +4,8 @@ import Link from "next/link";
 import { sourceName } from "@/lib/insights/client-visits";
 import { bucketsOf, type InsightsRange } from "@/lib/insights/periods";
 import { fillSeries, percentOf, rankCounts } from "@/lib/insights/view";
-import { fillTemplate, formatLongDate } from "@/lib/format";
-import type { BookingsInsights, ClientsInsights, CountMap, MoneyInsights, OverviewInsights, PlansInsights, WebsiteInsights } from "@/types";
+import { fillTemplate } from "@/lib/format";
+import type { BookingsInsights, ClientsInsights, CountMap, MoneyInsights, OverviewInsights, PlansInsights } from "@/types";
 import { useDashboard } from "../DashboardShell";
 import { ComboMark } from "../parts";
 import { BarList, Card, count, Facts, Funnel, Heatmap, SeriesChart, Stat, StatGrid, type BarItem } from "./charts";
@@ -220,45 +220,6 @@ export function ClientsTab({ data, range, money }: TabProps<ClientsInsights>) {
           <BarList items={barsOf(data.langs, (key) => w.langs[key as keyof typeof w.langs] ?? key)} />
         </Card>
       </Grid>
-    </div>
-  );
-}
-
-export function WebsiteTab({ data, range }: TabProps<WebsiteInsights>) {
-  const w = useWords();
-  const s = w.website;
-  const sourceLabel = useSourceLabel();
-  return (
-    <div className="space-y-4">
-      {data.since === null ? <p className="rounded-2xl bg-accent/10 px-4 py-3 text-sm text-fg">{s.notYet}</p> : null}
-      <StatGrid>
-        <Stat label={s.visitors} value={data.now.visitors} before={data.before.visitors} how={s.visitorsHow} />
-        <Stat label={s.views} value={data.now.views} before={data.before.views} how={s.viewsHow} />
-        <Stat label={s.consult} value={data.now.consult} before={data.before.consult} how={s.consultHow} />
-        <Stat label={s.form} value={data.now.form} before={data.before.form} how={s.formHow} />
-        <Stat label={s.tool} value={data.now.tool} before={data.before.tool} how={s.toolHow} />
-      </StatGrid>
-      <Card title={s.seriesTitle} how={s.seriesHow}>
-        <SeriesChart title={s.seriesTitle} labels={[s.visitors, s.views]} rows={fillSeries(data.series, bucketsOf(range), ["visitors", "views"])} unit={range.unit} />
-      </Card>
-      <Grid>
-        <Card title={s.pagesTitle} how={s.pagesHow}>
-          <BarList items={barsOf(data.pages, (key) => (key === "other" ? w.other : key), 10)} />
-        </Card>
-        <Card title={s.sourcesTitle} how={s.sourcesHow}>
-          <BarList items={barsOf(data.sources, sourceLabel)} />
-        </Card>
-        <Card title={s.devicesTitle}>
-          <BarList items={barsOf(data.devices, (key) => w.devices[key as keyof typeof w.devices] ?? (key === "other" ? w.other : key))} />
-        </Card>
-        <Card title={s.langsTitle}>
-          <BarList items={barsOf(data.langs, (key) => w.langs[key as keyof typeof w.langs] ?? (key === "other" ? w.other : key))} />
-        </Card>
-      </Grid>
-      <div className="space-y-1 rounded-3xl border border-dashed border-border px-5 py-4 text-xs leading-relaxed text-muted">
-        {data.since ? <p className="font-medium text-fg">{fillTemplate(s.since, { date: formatLongDate(data.since, "en") })}</p> : null}
-        <p>{s.privacy}</p>
-      </div>
     </div>
   );
 }

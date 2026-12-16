@@ -4,14 +4,14 @@ import { Mail, MessageCircle, RotateCw, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/common/Button";
-import { loadRows, loadVisitRows } from "@/lib/dashboard/insights-data";
+import { loadOriginRows, loadRows, loadVisitRows } from "@/lib/dashboard/insights-data";
 import { furthestStep, sourceName, STRONG_STEPS } from "@/lib/insights/client-visits";
 import type { InsightsRange } from "@/lib/insights/periods";
 import { rowsCsv, type CsvWords } from "@/lib/insights/rows-csv";
 import { whatsappLink } from "@/lib/insights/view";
 import { fillTemplate, formatDateTime, formatPaise } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
-import type { BookingRowItem, BookingStatus, InterestedRowItem, MoneyRowItem, PersonRowItem, RowsList, RowsPage, VisitFilter, VisitRowItem } from "@/types";
+import type { BookingRowItem, BookingStatus, InterestedRowItem, MoneyRowItem, OriginFilter, PersonRowItem, RowsList, RowsPage, VisitFilter, VisitRowItem } from "@/types";
 import { useDashboard } from "../../DashboardShell";
 import { dotted, IST, StatusPill } from "../../parts";
 import { DrillSheet } from "../kit/DrillSheet";
@@ -20,9 +20,10 @@ import { Shimmer } from "../kit/parts";
 /**
  * A list a number opens, for a stretch of days (India dates). Visits can be
  * narrowed (`filter`: a step of the Journey, an outcome, a source, a device),
+ * and Website's visits and bookings by where they came from (`origin`), each
  * with their own `title`.
  */
-export type Drill = { list: RowsList; range: Pick<InsightsRange, "from" | "to">; filter?: VisitFilter; title?: string };
+export type Drill = { list: RowsList; range: Pick<InsightsRange, "from" | "to">; filter?: VisitFilter; origin?: OriginFilter; title?: string };
 
 const PAGE = 50;
 /** The most rows a download asks for (the database's own limit). */
@@ -30,9 +31,13 @@ const FILE_ROWS = 2_000;
 
 type Row = BookingRowItem | MoneyRowItem | VisitRowItem | PersonRowItem | InterestedRowItem;
 
-/** One page of a drill's rows: narrowed visits from `insights_visit_rows`, everything else from `insights_rows`. */
+/** One page of a drill's rows: Website's from `insights_origin_rows`, narrowed visits from `insights_visit_rows`, everything else from `insights_rows`. */
 const pageOf = (drill: Drill, limit: number, offset = 0): Promise<RowsPage<Row>> =>
-  drill.list === "visits" && drill.filter ? loadVisitRows(drill.range, drill.filter, limit, offset) : loadRows<Row>(drill.list, drill.range, limit, offset);
+  drill.origin
+    ? loadOriginRows(drill.range, drill.origin, limit, offset)
+    : drill.list === "visits" && drill.filter
+      ? loadVisitRows(drill.range, drill.filter, limit, offset)
+      : loadRows<Row>(drill.list, drill.range, limit, offset);
 type State = { status: "loading" } | { status: "error" } | { status: "ready"; page: RowsPage<Row>; more: "idle" | "busy" | "failed" };
 
 const when = (instant: string) => formatDateTime(instant, "en", IST);
@@ -263,6 +268,8 @@ export function DrillPanel({ drill, serviceNames, onClose }: { drill: Drill; ser
     ? undefined
     : list === "money" && page.paise !== undefined
       ? fillTemplate(lists.moneyNote, { count: page.total.toLocaleString("en-IN"), money: formatPaise(page.paise, "en") })
+      : list === "bookings" && typeof page.paise === "number"
+        ? fillTemplate(lists.broughtNote, { count: page.total.toLocaleString("en-IN"), money: formatPaise(page.paise, "en") })
       : list === "visits" && page.visitors !== undefined
         ? fillTemplate(lists.visitsNote, { visitors: page.visitors.toLocaleString("en-IN"), visits: page.total.toLocaleString("en-IN") })
         : fillTemplate(lists.total, { count: page.total.toLocaleString("en-IN") });

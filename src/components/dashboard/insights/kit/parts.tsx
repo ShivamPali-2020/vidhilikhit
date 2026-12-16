@@ -55,13 +55,24 @@ export const SERIES_BG = ["bg-chart-1", "bg-chart-2", "bg-chart-3", "bg-chart-4"
 /** Labels inside a series colour: white, except near-black on the light gold (slot 2). */
 const SERIES_INK = ["text-white", "text-brand-indigo", "text-white", "text-white", "text-white", "text-white", "text-white", "text-white"] as const;
 
-export type Part = { key: string; label: string; value: number; display?: string };
+/** The quiet neutral for whatever has no series colour of its own (e.g. channels without a fixed one). */
+export const NEUTRAL_BG = "bg-muted/45";
+
+/** A series colour by its fixed slot (0–7), or the neutral for null. */
+export const seriesBg = (slot: number | null): string => (slot === null ? NEUTRAL_BG : SERIES_BG[slot % SERIES_BG.length]!);
+
+/** `slot`: the part's own series colour (0–7, null for the neutral) when it has a fixed one; else its place in `parts`. */
+export type Part = { key: string; label: string; value: number; display?: string; slot?: number | null };
+
+const partBg = (part: Part, at: number) => (part.slot === undefined ? SERIES_BG[at % SERIES_BG.length]! : seriesBg(part.slot));
+const partInk = (part: Part, at: number) => (part.slot === null ? "text-fg" : SERIES_INK[(part.slot ?? at) % SERIES_INK.length]!);
 
 /**
  * One whole split into its parts (devices, languages, how booked): a 28 px
  * bar of blocks, each its share wide, with the share printed inside when
  * there's room, and the names in order underneath. Each part keeps its
- * colour by its place in `parts` (give them in a fixed order, not by size).
+ * colour by its place in `parts` (give them in a fixed order, not by size),
+ * or by its own `slot` (channels).
  */
 export function SegmentedBar({ parts, label, format = (value: number) => value.toLocaleString("en-IN") }: { parts: readonly Part[]; label: string; format?: (value: number) => string }) {
   const { content } = useDashboard();
@@ -77,7 +88,7 @@ export function SegmentedBar({ parts, label, format = (value: number) => value.t
             <span
               key={part.key}
               title={`${part.label}: ${part.display ?? format(part.value)} · ${fillTemplate(content.insights.kit.share, { percent: share })}`}
-              className={cn("flex min-w-1 items-center overflow-hidden rounded px-1.5 text-xs font-semibold tabular-nums", SERIES_BG[at % SERIES_BG.length], SERIES_INK[at % SERIES_INK.length])}
+              className={cn("flex min-w-1 items-center overflow-hidden rounded px-1.5 text-xs font-semibold tabular-nums", partBg(part, at), partInk(part, at))}
               style={{ flexGrow: part.value, flexBasis: 0 }}
             >
               {share >= 12 ? `${share}%` : null}
@@ -88,7 +99,7 @@ export function SegmentedBar({ parts, label, format = (value: number) => value.t
       <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted">
         {parts.map((part, at) => (
           <li key={part.key} className="inline-flex items-center gap-1.5">
-            <span aria-hidden className={cn("size-2.5 rounded-sm", SERIES_BG[at % SERIES_BG.length])} />
+            <span aria-hidden className={cn("size-2.5 rounded-sm", partBg(part, at))} />
             <span className="text-fg">{part.label}</span>
             <span className="tabular-nums">{part.display ?? format(part.value)}</span>
           </li>

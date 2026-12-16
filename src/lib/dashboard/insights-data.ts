@@ -1,6 +1,23 @@
 import { getSupabase } from "@/lib/supabase/client";
 import type { InsightsRange } from "@/lib/insights/periods";
-import type { AttentionInsights, InsightsData, InsightsTab, JourneyFilter, JourneyInsights, PaymentOutcome, PaymentProblemsPage, PulseInsights, RowsList, RowsPage, VisitFilter, VisitRowItem, WebsiteRefVisit } from "@/types";
+import type {
+  AttentionInsights,
+  BookingRowItem,
+  InsightsData,
+  InsightsTab,
+  JourneyFilter,
+  JourneyInsights,
+  OriginFilter,
+  PaymentOutcome,
+  PaymentProblemsPage,
+  PulseInsights,
+  RowsList,
+  RowsPage,
+  SourcesInsights,
+  VisitFilter,
+  VisitRowItem,
+  WebsiteRefVisit,
+} from "@/types";
 
 /**
  * Insights' reads (docs/dashboard/SKILL.md → Insights): one database call per
@@ -8,7 +25,7 @@ import type { AttentionInsights, InsightsData, InsightsTab, JourneyFilter, Journ
  * The functions check who's asking: the team gets no money, and Money refuses
  * them.
  */
-export const loadInsights = async <T extends Exclude<InsightsTab, "journey">>(tab: T, range: InsightsRange): Promise<InsightsData[T]> => {
+export const loadInsights = async <T extends Exclude<InsightsTab, "journey" | "website">>(tab: T, range: InsightsRange): Promise<InsightsData[T]> => {
   const supabase = await getSupabase();
   const { data, error } = await supabase.rpc(`insights_${tab}`, {
     p_from: range.from,
@@ -107,4 +124,30 @@ export const loadVisitRows = async (range: Pick<InsightsRange, "from" | "to">, f
   });
   if (error) throw error;
   return data as unknown as RowsPage<VisitRowItem>;
+};
+
+/** The Website tab for a period: every channel → source → campaign → content with visits, chats, bookings and money, campaigns, visitors over time, pages, devices, languages, cities. */
+export const loadSources = async (range: InsightsRange): Promise<SourcesInsights> => {
+  const supabase = await getSupabase();
+  const { data, error } = await supabase.rpc("insights_sources", { p_from: range.from, p_to: range.to, p_prev_from: range.prevFrom, p_prev_to: range.prevTo, p_unit: range.unit });
+  if (error) throw error;
+  return data as unknown as SourcesInsights;
+};
+
+/** The visits or the bookings behind a Website row (null: any; '': none), newest first. */
+export const loadOriginRows = async (range: Pick<InsightsRange, "from" | "to">, filter: OriginFilter, limit = 50, offset = 0): Promise<RowsPage<VisitRowItem | BookingRowItem>> => {
+  const supabase = await getSupabase();
+  const { data, error } = await supabase.rpc("insights_origin_rows", {
+    p_list: filter.list,
+    p_from: range.from,
+    p_to: range.to,
+    p_medium: filter.medium,
+    p_source: filter.source,
+    p_campaign: filter.campaign,
+    p_content: filter.content,
+    p_limit: limit,
+    p_offset: offset,
+  });
+  if (error) throw error;
+  return data as unknown as RowsPage<VisitRowItem | BookingRowItem>;
 };
