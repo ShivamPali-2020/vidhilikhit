@@ -44,6 +44,140 @@ const comboIdeaSchema = z.object({
   form: z.array(z.union([ideaField, z.object({ section: text, accordion: z.boolean(), fields: z.array(ideaField) })])),
 });
 
+/** A place on the Marketing page's New link (`src/config/marketing.config.ts` → `LINK_PLACES`): its tile, the name it suggests, where to paste the link, and a line under the tile. */
+const linkPlaceWords = z.object({ label: text, name: text, tip: text, hint: text });
+/** A count's word: "1 visit", "2 visits". */
+const unitWords = z.object({ one: text, many: text });
+const platformWords = z.object({ instagram: text, facebook: text, youtube: text, whatsapp: text, google: text, print: text, email: text, other: text });
+
+/** The Marketing page (docs/dashboard/marketing.md): saved links with their own results. */
+const marketingSchema = z.object({
+  title: text,
+  intro: text,
+  newLink: text,
+  loading: text,
+  error: text,
+  retry: text,
+  filterLabel: text,
+  all: text,
+  archived: text,
+  platforms: platformWords,
+  periodLabel: text,
+  periods: z.object({ d7: text, d30: text, d90: text, all: text }),
+  byOccasion: text,
+  noOccasion: text,
+  nothing: text,
+  units: z.object({ visits: unitWords, chats: unitWords, bookings: unitWords }),
+  /** Under the money a link brought (owners). */
+  brought: text,
+  spark: text,
+  /** "{name}": the occasion on a card. */
+  occasion: text,
+  /** "{date}": an email card. */
+  sent: text,
+  /** `quiet`: "{days}". */
+  badges: z.object({ top: text, new: text, quiet: text }),
+  tips: z.object({ notPosted: text, addCode: text, noChats: text, pasteCode: text }),
+  actions: z.object({
+    copy: text,
+    copied: text,
+    copyFailed: text,
+    qr: text,
+    share: text,
+    edit: text,
+    archive: text,
+    restore: text,
+    archivedDone: text,
+    restoredDone: text,
+    undo: text,
+    openCampaign: text,
+    story: text,
+  }),
+  empty: z.object({ title: text, text: text, note: text, making: text }),
+  places: z.object({
+    "instagram-bio": linkPlaceWords,
+    "instagram-story": linkPlaceWords,
+    "instagram-post": linkPlaceWords,
+    facebook: linkPlaceWords,
+    youtube: linkPlaceWords,
+    "whatsapp-status": linkPlaceWords,
+    "google-listing": linkPlaceWords,
+    print: linkPlaceWords,
+    other: linkPlaceWords,
+  }),
+  sheet: z.object({
+    title: text,
+    close: text,
+    /** "{step}", "{count}". */
+    stepOf: text,
+    steps: z.tuple([text, text, text]),
+    back: text,
+    next: text,
+    create: text,
+    creating: text,
+    starters: text,
+    where: z.object({ title: text, otherLabel: text, otherHint: text }),
+    page: z.object({
+      title: text,
+      kinds: z.object({ home: text, services: text, service: text, tool: text }),
+      hints: z.object({ home: text, services: text, service: text, tool: text }),
+      pickService: text,
+      pickTool: text,
+      tools: z.object({ kundli: text, "kundli-matching": text, "manglik-dosha": text, panchang: text, horoscope: text }),
+      language: text,
+      langs: z.object({ en: text, hi: text, mr: text }),
+    }),
+    name: z.object({
+      title: text,
+      name: text,
+      nameHint: text,
+      occasion: text,
+      occasionHint: text,
+      occasionPlaceholder: text,
+      code: text,
+      codeHint: text,
+      noCode: text,
+      preview: text,
+    }),
+    ready: z.object({ title: text, text: text, tipTitle: text, done: text, another: text }),
+  }),
+  edit: z.object({ title: text, save: text, saving: text, saved: text, locked: text }),
+  qr: z.object({ title: text, text: text, qrOnly: text, card: text, making: text, cardTitle: text, cardSubtitle: text, failed: text }),
+  errors: z.object({ generic: text, inUse: text, name: text, other: text }),
+  story: z.object({
+    back: text,
+    loading: text,
+    notFound: text,
+    funnelTitle: text,
+    funnel: z.object({ visits: text, looked: text, chats: text, bookings: text, money: text }),
+    /** "{count}": how many didn't go on to the next step. */
+    left: text,
+    chartTitle: text,
+    chart: z.object({ visits: text, chats: text }),
+    pages: text,
+    cities: text,
+    who: text,
+    devices: z.object({ mobile: text, tablet: text, desktop: text }),
+    newVisitors: text,
+    returning: text,
+    noData: text,
+    bookings: text,
+    noBookings: text,
+    feed: text,
+    noFeed: text,
+    /** `inCity`: "{who}", "{city}"; `view`: "{page}". */
+    feedWords: z.object({ someone: text, newOne: text, inCity: text, view: text, whatsapp: text, call: text, time: text, pay: text, paid: text, booked: text, plan: text }),
+    /** "{count}". */
+    ago: z.object({ now: text, minutes: text, hours: text, days: text }),
+    pageNames: z.object({ home: text, services: text }),
+    about: text,
+    aboutLines: z.array(text).min(1),
+    details: z.object({ title: text, opens: text, tags: text, made: text, code: text, noCode: text, link: text }),
+  }),
+  /** A sent campaign's page: what its emails brought. `line`: "{visits}", "{chats}", "{bookings}". */
+  campaign: z.object({ title: text, line: text, none: text, open: text }),
+});
+
 export const dashboardSchema = z.object({
   meta: z.object({ title: text, description: text }),
   /** Beside the logo in the top bar. */
@@ -58,6 +192,7 @@ export const dashboardSchema = z.object({
     offers: text,
     plans: text,
     insights: text,
+    marketing: text,
     availability: text,
     team: text,
     services: text,
@@ -2675,6 +2810,7 @@ export const dashboardSchema = z.object({
       none: text,
     }),
   }),
+  marketing: marketingSchema,
 });
 
 export type DashboardContent = z.infer<typeof dashboardSchema>;

@@ -1,4 +1,5 @@
 import type { CampaignActionResponse } from "../../../../src/types/api.ts";
+import { emailTags } from "../../../../src/lib/marketing/links.ts";
 import { bookingLocale, type BookingLocale } from "../emails/booking-emails.ts";
 import { emailProvider, sendEmailWithReason, toBase64, type EmailAttachment } from "../emails/send.ts";
 import type { BackendEnv } from "../env.ts";
@@ -235,6 +236,7 @@ export const createMarketing = (env: BackendEnv, fetcher: Fetch, db: Db, now: ()
       unsubscribeUrl: unsubscribePage(locale, subscriber.token, campaign.id),
       siteUrl: env.siteUrl,
       chosen: subscriber.subscribed !== true,
+      tags: emailTags(campaign),
     });
     const result = await sendEmailWithReason(env, fetcher, subscriber.email, email, `campaign-${campaign.id}-${subscriber.email}`, {
       from: env.marketingFrom,
@@ -394,6 +396,7 @@ export const createMarketing = (env: BackendEnv, fetcher: Fetch, db: Db, now: ()
         unsubscribeUrl: `${env.siteUrl}/en/unsubscribe/?t=test`,
         siteUrl: env.siteUrl,
         test: true,
+        tags: emailTags(campaign),
       });
       const result = await sendEmailWithReason(env, fetcher, to, email, `campaign-test-${id}-${now()}`, { from: env.marketingFrom, attachments });
       // The email service's own words, so the owner (or whoever set it up) can fix it.

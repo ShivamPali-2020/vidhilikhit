@@ -29,7 +29,7 @@ export function WhatsAppComposer({ form, email }: WhatsAppComposerProps) {
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    // With the visitor's WhatsApp ref, so a booking made in the chat links to their visits (Insights).
+    // Ends with "Source: website" (a general chat; booking buttons carry the website code instead).
     track("whatsapp", "composer");
     window.open(withWebsiteRef(whatsappHref(text)), "_blank", "noopener,noreferrer");
   };

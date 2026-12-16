@@ -19,8 +19,9 @@ import { ApiError, api } from "@/lib/api/client";
 import { answerRows, checkAnswers } from "@/lib/combos/combo";
 import { fillTemplate, formatFullDateTime, formatLongDate, formatPaise } from "@/lib/format";
 import { localizedHref } from "@/lib/i18n/paths";
-import { savedCode, saveCode } from "@/lib/offers/live";
+import { savedCode, saveCode } from "@/lib/offers/link-code";
 import { normalizeCode } from "@/lib/offers/pricing";
+import { BOOKING_CHAT } from "@/lib/insights/journey";
 import { journeyFields, track } from "@/lib/insights/tracker";
 import { openCheckout } from "@/lib/payments/checkout";
 import { gatewayName, PUBLISHED_GATEWAY, trustGateway } from "@/lib/payments/names";
@@ -534,6 +535,7 @@ export function BookingFlow({ service, content, formLabels, phoneLabels, duratio
             <p className="text-sm text-fg">{openings.status === "off" ? c.pay.errors.notConfigured : c.time.noneAtAll}</p>
             <a
               href={helpHref}
+              {...BOOKING_CHAT}
               target="_blank"
               rel="noopener noreferrer"
               className="mt-3 inline-flex h-11 items-center gap-2 rounded-full bg-brand-whatsapp px-5 text-sm font-semibold text-white transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"

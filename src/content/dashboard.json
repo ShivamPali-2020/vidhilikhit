@@ -30,7 +30,8 @@
     "requestsBadge": "{count} to confirm",
     "reviewsBadge": "{count} waiting",
     "plans": "Plans",
-    "insights": "Insights"
+    "insights": "Insights",
+    "marketing": "Marketing"
   },
   "app": {
     "get": "Get the app",
@@ -3456,6 +3457,315 @@
       "older": "{count} older problems are kept only as monthly totals.",
       "more": "Show more",
       "none": "No payment problems in this period."
+    }
+  },
+  "marketing": {
+    "title": "Marketing",
+    "intro": "Make a link for each place you post, then see what it brings: visits, WhatsApp chats and bookings.",
+    "newLink": "New link",
+    "loading": "Loading your links…",
+    "error": "Your links couldn't be loaded.",
+    "retry": "Try again",
+    "filterLabel": "Show links from",
+    "all": "All",
+    "archived": "Archived",
+    "platforms": {
+      "instagram": "Instagram",
+      "facebook": "Facebook",
+      "youtube": "YouTube",
+      "whatsapp": "WhatsApp",
+      "google": "Google",
+      "print": "Print",
+      "email": "Email",
+      "other": "Other"
+    },
+    "periodLabel": "Period",
+    "periods": {
+      "d7": "Last 7 days",
+      "d30": "Last 30 days",
+      "d90": "Last 90 days",
+      "all": "All time"
+    },
+    "byOccasion": "By occasion",
+    "noOccasion": "No occasion",
+    "nothing": "No links here yet.",
+    "units": {
+      "visits": {
+        "one": "visit",
+        "many": "visits"
+      },
+      "chats": {
+        "one": "chat",
+        "many": "chats"
+      },
+      "bookings": {
+        "one": "booking",
+        "many": "bookings"
+      }
+    },
+    "brought": "brought in",
+    "spark": "Visits each day, last 30 days",
+    "occasion": "Occasion: {name}",
+    "sent": "Sent {date}",
+    "badges": {
+      "top": "🔥 Top link",
+      "new": "New",
+      "quiet": "Quiet for {days} days"
+    },
+    "tips": {
+      "notPosted": "No visits yet: has it been posted?",
+      "addCode": "Many visits but no chats: try adding an offer code.",
+      "noChats": "Many visits but no chats: try opening a consultation's page instead.",
+      "pasteCode": "Chats but no bookings counted: paste the client's website code into New booking."
+    },
+    "actions": {
+      "copy": "Copy",
+      "copied": "Link copied",
+      "copyFailed": "Couldn't copy. Open the link's page and copy it from there.",
+      "qr": "QR",
+      "share": "Share",
+      "edit": "Edit",
+      "archive": "Archive",
+      "restore": "Bring back",
+      "archivedDone": "Archived. The link still works and counts.",
+      "restoredDone": "Back on the page.",
+      "undo": "Undo",
+      "openCampaign": "Open the campaign",
+      "story": "See its story"
+    },
+    "empty": {
+      "title": "Make a link, post it, see what it brings",
+      "text": "Start with one of these, made in one tap:",
+      "note": "Each opens your home page in English. New link makes any other.",
+      "making": "Making…"
+    },
+    "places": {
+      "instagram-bio": {
+        "label": "Instagram bio",
+        "name": "Instagram bio",
+        "tip": "Paste it in your Instagram profile: Edit profile → Links.",
+        "hint": "Stays up for good"
+      },
+      "instagram-story": {
+        "label": "Instagram story",
+        "name": "Instagram story",
+        "tip": "Add a Link sticker to your story and paste it there.",
+        "hint": "For one story"
+      },
+      "instagram-post": {
+        "label": "Instagram post or reel",
+        "name": "Instagram post",
+        "tip": "Instagram doesn't open links in captions: put it in your bio, or a story sticker, and say “link in bio”.",
+        "hint": "Post or reel"
+      },
+      "facebook": {
+        "label": "Facebook",
+        "name": "Facebook post",
+        "tip": "Paste it in your post or your page's About.",
+        "hint": "Post or page"
+      },
+      "youtube": {
+        "label": "YouTube",
+        "name": "YouTube description",
+        "tip": "Paste it in the video's description or a pinned comment.",
+        "hint": "Description"
+      },
+      "whatsapp-status": {
+        "label": "WhatsApp status",
+        "name": "WhatsApp status",
+        "tip": "Share it in your WhatsApp status or a broadcast.",
+        "hint": "Status or broadcast"
+      },
+      "google-listing": {
+        "label": "Google listing",
+        "name": "Google listing",
+        "tip": "In your Google Business Profile, put it as the Website link.",
+        "hint": "Business Profile"
+      },
+      "print": {
+        "label": "Print / QR card",
+        "name": "Visiting card QR",
+        "tip": "Download the QR or the print card and print it.",
+        "hint": "Cards and posters"
+      },
+      "other": {
+        "label": "Other",
+        "name": "Other link",
+        "tip": "Post it wherever you planned.",
+        "hint": "Anywhere else"
+      }
+    },
+    "sheet": {
+      "title": "New link",
+      "close": "Close",
+      "stepOf": "Step {step} of {count}",
+      "steps": [
+        "Where",
+        "Page",
+        "Name"
+      ],
+      "back": "Back",
+      "next": "Next",
+      "create": "Make the link",
+      "creating": "Making…",
+      "starters": "Quick start",
+      "where": {
+        "title": "Where will you post it?",
+        "otherLabel": "Where is it going?",
+        "otherHint": "For example: newspaper ad, temple poster"
+      },
+      "page": {
+        "title": "Which page opens?",
+        "kinds": {
+          "home": "Home",
+          "services": "Consultations",
+          "service": "A consultation",
+          "tool": "A free tool"
+        },
+        "hints": {
+          "home": "Your home page",
+          "services": "Every consultation",
+          "service": "Straight to one",
+          "tool": "Kundli, matching and more"
+        },
+        "pickService": "Which consultation?",
+        "pickTool": "Which tool?",
+        "tools": {
+          "kundli": "Free Kundli",
+          "kundli-matching": "Kundli matching",
+          "manglik-dosha": "Manglik check",
+          "panchang": "Panchang",
+          "horoscope": "Horoscope"
+        },
+        "language": "In which language?",
+        "langs": {
+          "en": "English",
+          "hi": "हिंदी",
+          "mr": "मराठी"
+        }
+      },
+      "name": {
+        "title": "Name it",
+        "name": "Name",
+        "nameHint": "Only you and the team see it.",
+        "occasion": "Occasion (optional)",
+        "occasionHint": "Groups links for one festival or offer, like Diwali 2026.",
+        "occasionPlaceholder": "Diwali 2026",
+        "code": "Offer code (optional)",
+        "codeHint": "Filled in at the pay step, and said in the WhatsApp message while booking is on WhatsApp.",
+        "noCode": "No code",
+        "preview": "Your link"
+      },
+      "ready": {
+        "title": "Ready!",
+        "text": "Your link is saved. Copy it, share it or download its QR.",
+        "tipTitle": "Where to paste it",
+        "done": "Done",
+        "another": "Make another"
+      }
+    },
+    "edit": {
+      "title": "Edit link",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Saved",
+      "locked": "This link has visits, so where it opens and its offer code stay as they are. You can still rename it or change its occasion."
+    },
+    "qr": {
+      "title": "QR code",
+      "text": "Scan it with your phone to test, then download it.",
+      "qrOnly": "QR only (PNG)",
+      "card": "Print card (PNG)",
+      "making": "Making…",
+      "cardTitle": "Scan to book a consultation",
+      "cardSubtitle": "Vedic astrology with Siddhesh",
+      "failed": "The picture couldn't be made. Try again."
+    },
+    "errors": {
+      "generic": "That didn't work. Try again.",
+      "inUse": "This link already has visits, so where it opens can't change.",
+      "name": "Give it a name.",
+      "other": "Say where it's going."
+    },
+    "story": {
+      "back": "Marketing",
+      "loading": "Loading the link…",
+      "notFound": "This link doesn't exist.",
+      "funnelTitle": "What it brought",
+      "funnel": {
+        "visits": "Visits",
+        "looked": "Looked at consultations",
+        "chats": "Chats",
+        "bookings": "Bookings",
+        "money": "Brought in"
+      },
+      "left": "{count} stopped here",
+      "chartTitle": "Each day",
+      "chart": {
+        "visits": "Visits",
+        "chats": "Chats"
+      },
+      "pages": "What they looked at",
+      "cities": "Where they're from",
+      "who": "Who they are",
+      "devices": {
+        "mobile": "Phone",
+        "tablet": "Tablet",
+        "desktop": "Computer"
+      },
+      "newVisitors": "New to the site",
+      "returning": "Been before",
+      "noData": "Nothing yet.",
+      "bookings": "Bookings it brought",
+      "noBookings": "No bookings yet.",
+      "feed": "Just now",
+      "noFeed": "No visits in the last 90 days.",
+      "feedWords": {
+        "someone": "Someone",
+        "newOne": "A new visitor",
+        "inCity": "{who} in {city}",
+        "view": "opened {page}",
+        "whatsapp": "chatted on WhatsApp",
+        "call": "tapped Call",
+        "time": "chose a time",
+        "pay": "opened the payment",
+        "paid": "paid",
+        "booked": "booked",
+        "plan": "looked at a plan"
+      },
+      "ago": {
+        "now": "just now",
+        "minutes": "{count} min ago",
+        "hours": "{count}h ago",
+        "days": "{count}d ago"
+      },
+      "pageNames": {
+        "home": "the home page",
+        "services": "Consultations"
+      },
+      "about": "About these numbers",
+      "aboutLines": [
+        "A visit is one sitting on the website that came through this link. The same person coming back through it later is another visit.",
+        "Chats are visits that tapped WhatsApp or Call. Looked at consultations: the list, a consultation or its booking page.",
+        "A booking counts for the last link the client came through before booking, so all links' bookings add up to the real number.",
+        "While booking is on WhatsApp, a booking counts only when the team pastes the client's website code (“Website code: VL-…”) into New booking.",
+        "Each day's numbers update every few minutes. Pages, cities and devices come from the days in the period; the live list from the last 90 days."
+      ],
+      "details": {
+        "title": "The link",
+        "opens": "Opens",
+        "tags": "Tags",
+        "made": "Made",
+        "code": "Offer code",
+        "noCode": "None",
+        "link": "Link"
+      }
+    },
+    "campaign": {
+      "title": "From this email",
+      "line": "{visits} · {chats} · {bookings}",
+      "none": "No visits from this email yet. Links to the website in it are counted when clients open them.",
+      "open": "See its story"
     }
   }
 }

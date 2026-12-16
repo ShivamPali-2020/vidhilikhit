@@ -1,6 +1,6 @@
 # Insights tracking: visitors, visits and journeys
 
-How the website counts visitors for the dashboard's Insights, what each number means, and how to check it yourself. The short version for the dashboard is in `docs/dashboard/SKILL.md` → Insights → Tracking; the database side is in `docs/supabase/SKILL.md` → Insights (migration `20261220090000_insights_tracking.sql`).
+How the website counts visitors for the dashboard's Insights, what each number means, and how to check it yourself. The short version for the dashboard is in `docs/dashboard/SKILL.md` → Insights → Tracking; the database side is in `docs/supabase/SKILL.md` → Insights (migrations `20261220090000_insights_tracking.sql` and `20261221090000_utm_tracking.sql`, the link's tags).
 
 No cookies, no names, no IP addresses. A visitor is a random ID their browser makes and keeps. The privacy policy (`src/content/<lang>/privacy.json`) says this in plain words: change it whenever this changes.
 
@@ -14,7 +14,7 @@ No cookies, no names, no IP addresses. A visitor is a random ID their browser ma
 | **Step** | Something reached during a visit: a page kind (the consultations list, a free tool…) or an action (chose a time, tapped WhatsApp, paid…). Stored together as one number (`steps`). |
 | **Event** | One thing that happened, in order, with its time: a page view or a step (`events`). |
 | **Journey** | What a visitor did up to a booking, copied onto the booking (`journeys`). |
-| **Ref** | The visitor's short code, like `VL-7K2Q`, added to WhatsApp messages from the site. |
+| **Ref** | The visitor's short code, like `VL-7K2Q`, added to WhatsApp messages from the site's booking buttons ("Website code: VL-7K2Q"). |
 
 ## Who counts as a visitor
 
@@ -33,17 +33,48 @@ So "visitors" is a little more than the number of real people. `new_visitor` is 
 - It starts on the first page opened, and stays alive while anything happens (a page, a step, a tap).
 - After **30 minutes** of nothing, the next thing starts a **new visit**: a new row, same visitor. Coming back within 30 minutes carries on the same row (its `started_at` stays, and `steps`, `views` and `events` grow).
 - A visit belongs to the **India day it started** (`day`), even if it runs past midnight.
-- A tab left open and used again later is a new visit. If the only "referrer" is our own site, it keeps the last visit's source rather than counting as `direct`.
+- **A link with different tags starts a new visit at once**, without waiting 30 minutes: another source, campaign or saved link (`utm_id`) than the visit's. The same link again, another page, or a site sending them without tags carries on the same visit.
+- A tab left open and used again later is a new visit. If the only "referrer" is our own site, it keeps the last visit's source and medium rather than counting as `direct` (but not its campaign, content or link).
 
 ## Where a visit came from
 
-Worked out once, at the start of each visit (`trafficSource()` in `src/lib/insights/visits.ts`):
+Read once per page load from the link and the referrer (`arrival()` in `src/lib/insights/visits.ts`), when the first page view is noted. Used when a visit starts.
 
-1. **`utm_source`** in the link, cleaned to lowercase letters, digits, `.`, `-`, `_` (`?utm_source=Insta Bio` → `insta-bio`).
+**The tags read** (all cleaned to lowercase letters, digits, `.`, `-`, `_`: `Diwali Sale 2026!` → `diwali-sale-2026`):
+
+| Tag | Kept as | Up to |
+|---|---|---|
+| `utm_source` | `source` (with short names merged, below) | 40 characters |
+| `utm_medium` | `medium` | 60 |
+| `utm_campaign` | `campaign` | 60 |
+| `utm_content` | `content`: which exact link (`bio`, `story`, `visiting-card`) | 60 |
+| `utm_id` | `link`: a saved link from the dashboard's Marketing page, or an email campaign's (`em-…`) | 40 |
+
+`utm_term` isn't read.
+
+**Short names merged** (only when they're the whole word): `ig`, `insta` → `instagram`; `fb` → `facebook`; `yt` → `youtube`; `wa` → `whatsapp`; `gmb`, `gbp` → `google-business`; `mail`, `newsletter` → `email`. Anything else stays as typed (`insta-story` stays).
+
+**The source**, in this order:
+1. **`utm_source`** in the link.
 2. Else **the site that sent them**, named when well known: `google`, `search` (Bing, DuckDuckGo, Yahoo, Yandex, Ecosia), `instagram`, `facebook`, `youtube`, `whatsapp`, `x`, `linkedin`, `pinterest`, `telegram`, `ai` (ChatGPT, Perplexity, Gemini, Claude, Copilot); any other site by its name (`astro-blog.com` → `astro-blog`).
-3. Else **`direct`**: the address typed, a bookmark, or an app that hides where the link was (WhatsApp and Instagram apps often do).
+3. Else an **ad click ID** in the link: `gclid`, `gbraid` or `wbraid` → `google`; `fbclid` → `meta` (Meta adds it to links out of both Facebook and Instagram).
+4. Else **`direct`**: the address typed, a bookmark, or an app that hides where the link was (WhatsApp and Instagram apps often do).
 
-`campaign` is `utm_campaign` (same cleaning). `landing` is the visit's first page. Tip: links in bios, posts and ads should carry `?utm_source=instagram&utm_campaign=diwali` so they aren't counted as `direct`.
+Our own site sending them with nothing in the link isn't a new arrival (null): the visit carries on.
+
+**The medium**: `utm_medium` when the link has it. Otherwise it's worked out:
+- `paid` when the link has a Google click ID (whatever the site);
+- `search` for google and search; `social` for instagram, facebook, youtube, whatsapp, x, linkedin, pinterest, telegram and meta; `ai`; `email`; `listing` for google-business; `print` for qr;
+- `referral` for any other site that sent them;
+- empty for `direct`, and for a tagged source it doesn't know (`?utm_source=poster`).
+
+**The home address** (`vidhilikhit.in/`) picks a language and jumps to `/en/` (or `/hi/`, `/mr/`): `languageRedirectScript()` in `src/lib/i18n/redirect-script.ts`. The jump keeps everything after `?` and `#`, and keeps the site that sent them in `sessionStorage` (`vl-jump-referrer`, "" when none) for one page, because the next page's referrer is our own home page. The tracker uses it instead and removes it. The old Wix addresses' 301s (`public/_redirects`) keep the link's words already (checked on test).
+
+**The address bar is cleaned** right after reading (`cleanedAddress()`, `history.replaceState`): the `utm_*` words and the click IDs go, so a copied address doesn't pass the visitor's source on to a friend. Everything else stays, including an offer code (`?code=DIWALI`). This happens in browsers that aren't counted too.
+
+`landing` is the visit's first page.
+
+**Tagging links**: bios, posts and ads should carry tags so they aren't counted as `direct`, for example `https://vidhilikhit.in/?utm_source=instagram&utm_medium=social&utm_content=bio`. The dashboard's Marketing page makes and saves such links with their own results. **Campaign emails** tag their links to the website automatically when sent (`utm_source=email&utm_medium=email&utm_campaign=<subject as a word>&utm_id=em-<start of the campaign's ID>`; `emailTags()` in `src/lib/marketing/links.ts`). Links to other sites, links already tagged by hand and the unsubscribe link are left alone. Booking emails aren't tagged.
 
 Also kept per visit: `device` (`mobile`, `tablet` or `desktop`, from the browser's user agent), `lang` (from the landing page: `en`, `hi`, `mr`), and `city`, `region`, `country` (below).
 
@@ -119,14 +150,17 @@ From Cloudflare, worked out from the network at that moment; the IP address is n
 ## The WhatsApp ref
 
 - `VL-` plus 4 characters made from the visitor ID (`refOf()`; letters and digits without I, L, O, U). The same for every visit of that visitor.
-- Added at the end of every WhatsApp message started from the site ("Ref VL-7K2Q", `ui.json` → `booking.whatsappRef`), unless it already has one. Browsers that aren't counted (staff signed in) get no ref.
+- Added at the end of WhatsApp messages from **booking buttons** only: a consultation's Book button, the booking page's WhatsApp link and a plan's Enquire ("Website code: VL-7K2Q", `ui.json` → `booking.whatsappRef`). They carry `{...BOOKING_CHAT}` (`data-wa="book"`, `src/lib/insights/journey.ts`), which the tracker reads when the link is tapped.
+- Every other WhatsApp message from the site (the floating button, footer, menu, Contact page, the message composer, a booking's status page) ends with just "Source: website" (`booking.whatsappSource`), and so does a booking button's from a browser that isn't counted (staff signed in, Do Not Track). So a general chat that later turns into a booking can't be linked to its visits; its WhatsApp tap still counts in the numbers.
+- A booking button's message also says the **offer code** the visit's link brought (`?code=DIWALI`, kept for the visit by `keepLinkedCode()` in `src/lib/offers/link-code.ts`), on the line above: "Offer code: DIWALI" (`booking.whatsappCode`). Booking on WhatsApp has no pay step, so Siddhesh gives the offer price in the chat.
+- Nothing is added when the message has its last line already.
 - In the dashboard, **New booking → Website ref** links a booking made over WhatsApp to that visitor. The lookup (`visit_by_ref()`) picks the visit with that ref that tapped WhatsApp, latest first, within the last 90 days.
 - About a million codes exist, so two visitors can rarely share one; the preview (visits, where they came from, last seen) helps tell.
 
 ## Bookings and their journey
 
 - Website bookings, credit bookings and plan checkouts send their visitor and visit IDs (`journeyFields()`), kept as `visitor_id` / `visit_id` on `bookings` and `plan_orders`. A booking made by the team gets them from the Website ref.
-- **A day after** the booking (so paying in the next hours is included), the sweep copies its journey into `journeys` (`journey_of()`): visits before the booking, the first visit's date and the days from it to the booking, where the first visit came from (source, campaign, landing), the visit it was made in (with its events), every step reached, and every source seen before booking.
+- **A day after** the booking (so paying in the next hours is included), the sweep copies its journey into `journeys` (`journey_of()`): visits before the booking, the first visit's date and the days from it to the booking, where the first visit came from (source, medium, campaign, content, link, landing), the visit it was made in (with the same and its events), every step reached, every source seen before booking, and `links`: every saved link they came through before booking, the latest last (the Marketing page gives the booking to the last one).
 - The journey is **kept with the booking** after the visits themselves are deleted. Only bookings from the last 89 days are copied (their visits must still exist).
 
 ## The daily summary (`site_days`)
@@ -140,6 +174,8 @@ The sweep (every 5 minutes, `tidy_insights()`) adds each day up from its visits 
 | `visits`, `views` | Visits, and pages viewed in them |
 | `steps` | For each step, how many visitors reached it that day; `looked` = any of the consultations list, a consultation or a booking page |
 | `sources`, `landings` | Visits per source and per first page (top 20) |
+| `campaigns` | Visits per campaign (top 20; visits without one aren't counted), so campaigns stay for 5 years |
+| `mediums` | Visits per medium (top 20; `none` for visits without one, mostly direct) |
 | `pages` | Views per page (top 20) |
 | `services` | Visits that looked at each consultation (its page or booking page) |
 | `devices`, `langs`, `cities` | Visits per device, language and city (cities top 20) |
@@ -167,6 +203,16 @@ select v.started_at at time zone 'Asia/Kolkata' as started, v.landing, v.source,
  order by v.last_at desc
  limit 10;
 ```
+
+The latest visits with their link's tags:
+```sql
+select started_at at time zone 'Asia/Kolkata' as started, source, medium, campaign, content, link, landing
+  from site_visits
+ order by last_at desc
+ limit 10;
+```
+
+To check the tags end to end: open `<test site>/?utm_source=Insta&utm_medium=social&utm_campaign=Diwali 2026&utm_content=bio` in a private window. The address bar should land on `/en/` without the tags, and the latest row should read `instagram | social | diwali-2026 | bio | /en/`.
 
 One visit's events, and its ref:
 ```sql
@@ -198,10 +244,15 @@ To test by hand: a **private window**, not signed in, Do Not Track off. Develope
 | File | What |
 |---|---|
 | `src/components/common/JourneyTracker.tsx` | Starts tracking in the website's layout; notes each page |
-| `src/lib/insights/tracker.ts` | The visitor and visit in `localStorage`, `track()`, sending, the WhatsApp ref on links |
+| `src/lib/insights/tracker.ts` | The visitor and visit in `localStorage`, reading the link and cleaning the address bar (`readLanding()`), a new visit for a different tagged link, `track()`, sending, the last lines on WhatsApp links (`withWebsiteRef()`: the offer code and website code for booking buttons, else "Source: website") |
 | `src/lib/insights/journey.ts` | Steps, the beacon's format and checks, `refOf()`, `findRef()` (shared with the Worker and the backend) |
-| `src/lib/insights/visits.ts` | Pages counted, source, device, language, robots |
+| `src/lib/insights/visits.ts` | Pages counted, where a visit came from (`arrival()`: tags, short names, click IDs, medium), cleaning the address (`cleanedAddress()`), device, language, robots |
+| `src/lib/i18n/redirect-script.ts` | The home address's jump, keeping the link's words and the site that sent them |
+| `src/lib/marketing/links.ts` | Adding tags to a link (`taggedLink()`), an email campaign's tags (`emailTags()`) |
+| `src/lib/offers/link-code.ts` | The offer code a link brought, kept for the visit |
 | `src/worker/index.ts` | The Cloudflare Worker at `/e` |
 | `supabase/functions/_shared/insights/events.ts` | `POST /api/e` |
 | `supabase/migrations/20261220090000_insights_tracking.sql` | `site_visits`, `site_days`, `journeys`, `record_visit_events()`, `roll_site_day()`, `journey_of()`, `copy_journeys()`, `visit_by_ref()`, `website_ref()`, `tidy_insights()` |
-| Tests | `src/lib/insights/journey.test.ts`, `src/worker/index.test.ts`, `supabase/tests/insights-tracking.test.ts`, `supabase/functions/_shared/insights.test.ts` |
+| `supabase/migrations/20261221090000_utm_tracking.sql` | `site_visits.medium` / `content` / `link`, `site_days.campaigns` / `mediums`, and the new `record_visit_events()`, `roll_site_day()`, `journey_of()` |
+| `supabase/functions/_shared/marketing/marketing-email.ts` | Campaign emails tag their links to the website |
+| Tests | `src/lib/insights/journey.test.ts`, `src/lib/insights/insights-rules.test.ts`, `src/lib/insights/tracker.test.ts`, `src/lib/i18n/redirect-script.test.ts`, `src/lib/marketing/links.test.ts`, `src/worker/index.test.ts`, `supabase/tests/insights-tracking.test.ts`, `supabase/tests/utm-tracking.test.ts`, `supabase/functions/_shared/insights.test.ts`, `supabase/functions/_shared/marketing/marketing.test.ts` |

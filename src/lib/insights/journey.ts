@@ -8,7 +8,7 @@
  * from their last visit); a visit is a new random ID after 30 quiet minutes.
  * No name, no IP address.
  */
-import { cleanSource, visitPath } from "./visits.ts";
+import { cleanSource, cleanWord, visitPath } from "./visits.ts";
 
 /** The journey's steps as bits (the same in SQL: `journey_steps()`; a test checks). */
 export const JOURNEY_STEPS = {
@@ -60,7 +60,11 @@ export type JourneyBeacon = {
   /** Milliseconds since the visit started, now. */
   a: number;
   src: string;
+  /** The link's tags, when it had them: `utm_campaign`, `utm_medium` (or the one worked out), `utm_content`, `utm_id`. Pages from before these were sent leave them out. */
   cmp?: string;
+  med?: string;
+  cnt?: string;
+  lnk?: string;
   /** The visit's first page. */
   land: string;
   e: JourneyEvent[];
@@ -92,7 +96,14 @@ export const refOf = (visitor: string): string => {
   return `VL-${code}`;
 };
 
-/** A ref in pasted text ("…Ref VL-7K2Q", any case; O read as 0, I and L as 1); null when there's none. */
+/**
+ * On a WhatsApp link that books (a consultation's Book button, the booking
+ * page's, a plan's Enquire): its message ends with the visitor's website
+ * code instead of just "Source: website" (`withWebsiteRef` in `tracker.ts`).
+ */
+export const BOOKING_CHAT = { "data-wa": "book" } as const;
+
+/** A ref in pasted text ("…Website code: VL-7K2Q", any case; O read as 0, I and L as 1); null when there's none. */
 export const findRef = (text: string): string | null => {
   const match = /(?:^|[^A-Z0-9])VL[\s-]?([0-9A-Z]{4})(?![A-Z0-9])/i.exec(text);
   if (!match?.[1]) return null;
@@ -101,16 +112,10 @@ export const findRef = (text: string): string | null => {
 };
 
 /** A campaign name as stored (`utm_campaign`): like a source word, up to 60 characters. */
-export const cleanCampaign = (raw: string | null | undefined): string | null => {
-  const word = (raw ?? "")
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9._-]+/g, "-")
-    .replace(/^[^a-z0-9]+/, "")
-    .slice(0, 60)
-    .replace(/[-.]+$/, "");
-  return /^[a-z0-9][a-z0-9._-]{0,59}$/.test(word) ? word : null;
-};
+export const cleanCampaign = (raw: string | null | undefined): string | null => cleanWord(raw, 60);
+
+/** A saved link's ID as stored (`utm_id`): like a source word, up to 40 characters. */
+export const cleanLinkId = (raw: string | null | undefined): string | null => cleanWord(raw, 40);
 
 /** A step's detail as kept: a consultation, tool, code or page, in plain characters. */
 const cleanDetail = (raw: unknown): string | undefined => {
@@ -128,6 +133,9 @@ export type CheckedBeacon = {
   ago: number;
   source: string;
   campaign: string | null;
+  medium: string | null;
+  content: string | null;
+  link: string | null;
   landing: string;
   views: number;
   steps: number;
@@ -177,6 +185,9 @@ export const checkBeacon = (raw: unknown): CheckedBeacon | null => {
     ago,
     source: cleanSource(typeof body.src === "string" ? body.src : null) ?? "direct",
     campaign: cleanCampaign(typeof body.cmp === "string" ? body.cmp : null),
+    medium: cleanWord(typeof body.med === "string" ? body.med : null),
+    content: cleanWord(typeof body.cnt === "string" ? body.cnt : null),
+    link: cleanLinkId(typeof body.lnk === "string" ? body.lnk : null),
     landing,
     views,
     steps,

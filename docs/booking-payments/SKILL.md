@@ -305,7 +305,7 @@ Every way a payment can go wrong is kept for the dashboard's Insights → Paymen
 - a website booking who hasn't booked since → the consultation's booking page ("your time is still open", or, when it's gone, "choose another time": `PaymentTrouble.open` `time` / `another`);
 - a plan checkout with no plan bought since → the plans section;
 
-emails the client **Having trouble paying?** (`paymentTroubleEmail`, their language: what it was for, the way to try again, WhatsApp), emails the owners (`ownerPaymentTroubleEmail`: tries, the last problem, a button to Insights → Payment problems) and pushes the staff (`staffTroubleCopy`). Otherwise it's marked `skipped`. Anyone the team already emailed a reminder since their last try is skipped.
+emails the client **Having trouble paying?** (`paymentTroubleEmail`, their language: what it was for, the way to try again, WhatsApp), emails the owners (`ownerPaymentTroubleEmail`: tries, the last problem, **Open in the dashboard** → the booking's page, or the client's page for a plan checkout) and pushes the staff (`staffTroubleCopy`). Otherwise it's marked `skipped`. Anyone the team already emailed a reminder since their last try is skipped.
 
 **Reminders by hand.** Insights → Payment problems → **Send reminder** (`POST /api/admin/payments/remind`, `remindPayment`: the same client email, only while it can still be paid, else `409 nothing_to_pay`) and the WhatsApp button (`note_payment_whatsapp()`) are recorded in `payment_reminders` and listed with who and when.
 

@@ -70,7 +70,7 @@ export default async function LanguageLayout({ children, params }: LayoutProps<"
           <WhatsAppButton label={dict.a11y.whatsapp} message={dict.booking.general} aboveTabBar={hasMobileTabBar()} />
           <MobileTabBar locale={lang} dict={dict} />
           {/* Insights' tracking: an anonymous visitor ID, no cookies (docs/dashboard/SKILL.md → Insights → Tracking). */}
-          <JourneyTracker refLine={dict.booking.whatsappRef} />
+          <JourneyTracker refLine={dict.booking.whatsappRef} sourceLine={dict.booking.whatsappSource} codeLine={dict.booking.whatsappCode} />
         </Providers>
       </body>
     </html>

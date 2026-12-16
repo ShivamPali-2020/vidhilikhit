@@ -228,6 +228,27 @@ type TimeOffRow = {
   updated_by: string | null;
 };
 
+/** A saved Marketing link (20261222090000_marketing_links.sql): its ID is the link's `utm_id`. */
+type MarketingLinkRow = {
+  id: string;
+  name: string;
+  place: string;
+  source: string;
+  medium: string | null;
+  content: string | null;
+  occasion: string | null;
+  campaign: string | null;
+  page: string;
+  lang: "en" | "hi" | "mr";
+  offer_code: string | null;
+  created_by: string | null;
+  created_by_name: string | null;
+  created_at: string;
+  updated_at: string;
+  archived_at: string | null;
+};
+type MarketingLinkWritable = Pick<MarketingLinkRow, "name" | "place" | "source" | "medium" | "content" | "occasion" | "campaign" | "page" | "lang" | "offer_code" | "archived_at">;
+
 /** A content store document: dashboard edits over the seed files. */
 type SiteContentRow = {
   key: string;
@@ -632,6 +653,12 @@ export type Database = {
         Update: never;
         Relationships: [];
       };
+      marketing_links: {
+        Row: MarketingLinkRow;
+        Insert: Partial<MarketingLinkWritable> & Pick<MarketingLinkWritable, "name" | "place" | "source" | "page">;
+        Update: Partial<MarketingLinkWritable>;
+        Relationships: [];
+      };
       time_off: {
         Row: TimeOffRow;
         Insert: Pick<TimeOffRow, "starts_at" | "ends_at"> & Partial<Pick<TimeOffRow, "all_day" | "note">>;
@@ -852,6 +879,9 @@ export type Database = {
       insights_ledger: { Args: { p_from: string; p_to: string; p_kind?: string; p_limit?: number; p_offset?: number }; Returns: Json };
       note_payment_whatsapp: { Args: { p_booking: string | null; p_order: string | null }; Returns: string };
       website_ref: { Args: { p_ref: string }; Returns: Json };
+      // Marketing links (20261222090000_marketing_links.sql): the page's cards and one link's story (src/types/marketing.ts); null days: ever.
+      marketing_overview: { Args: { p_days: number | null }; Returns: Json };
+      marketing_link_story: { Args: { p_link: string; p_days: number | null }; Returns: Json };
       dashboard_subscriptions: {
         Args: { p_tab?: string; p_query?: string | null; p_limit?: number; p_offset?: number };
         Returns: (Pick<ClientSubscriptionRow, "id" | "email" | "contact_name" | "kind" | "starts_at" | "ends_at" | "status" | "source" | "paid_by" | "created_at"> & { plan_name: string; total: number })[];

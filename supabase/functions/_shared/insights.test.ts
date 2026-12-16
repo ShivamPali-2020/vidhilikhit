@@ -134,7 +134,9 @@ describe("following up a payment that didn't go through", () => {
     const owner = world.emails.find((email) => email.to === "owner@example.com")!;
     expect(owner.subject).toBe("Asha Patil couldn't pay for Career Consultation");
     expect(owner.text).toContain("Last problem: Wrong PIN or OTP · Payment failed because of incorrect PIN");
-    expect(owner.html).toContain("/dashboard/insights/?tab=payments");
+    // The owners open the booking itself (Insights may be switched off on the build).
+    expect(owner.html).toContain(`/dashboard/booking/?id=${created.bookingId}`);
+    expect(owner.html).toContain("Open in the dashboard");
     expect(world.tables.payment_followups).toEqual([expect.objectContaining({ booking_id: created.bookingId, outcome: "emailed" })]);
 
     clock += HOUR;
@@ -213,6 +215,9 @@ describe("following up a payment that didn't go through", () => {
     const client = world.emails.find((email) => email.to === "meera@example.com")!;
     expect(client.html).toContain(link!.url.replace(/&/g, "&amp;"));
     expect(client.text).toContain("you can pay until");
+    // The owners open the client (there's no booking yet).
+    const owner = world.emails.find((email) => email.to === "owner@example.com")!;
+    expect(owner.html).toContain("/dashboard/client/?email=meera%40example.com");
   });
 });
 
@@ -267,6 +272,13 @@ describe("the journey's steps (/e)", () => {
       }),
     ]);
     expect(JSON.stringify(visits())).not.toContain("203.0.113.7");
+  });
+
+  it("keeps the link's medium, content and saved link, cleaned; pages from before them send none", async () => {
+    await beacon({ v: VISITOR, s: VISIT, a: 10, src: "IG", med: "Social", cnt: "Story 2", lnk: "K7M2QD", land: "/en/", e: [[0, "view", "/en/"]] });
+    expect(visits()[0]).toMatchObject({ p_source: "instagram", p_medium: "social", p_content: "story-2", p_link: "k7m2qd" });
+    await beacon({ v: VISITOR, s: VISIT, a: 20, src: "google", land: "/en/", e: [[0, "view", "/en/"]] });
+    expect(visits()[1]).toMatchObject({ p_source: "google", p_medium: null, p_content: null, p_link: null });
   });
 
   it("skips robots, other pages and nonsense, and always answers 204", async () => {

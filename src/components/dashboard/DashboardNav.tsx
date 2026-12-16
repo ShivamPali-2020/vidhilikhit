@@ -1,18 +1,19 @@
 "use client";
 
-import { BadgePercent, CalendarDays, ChartColumn, CalendarRange, Clock3, Contact, Crown, ExternalLink, FileText, House, LayoutGrid, LogOut, Megaphone, MessageSquareQuote, Settings2, Sparkles, Users, X, type LucideIcon } from "lucide-react";
+import { BadgePercent, CalendarDays, ChartColumn, CalendarRange, Clock3, Contact, Crown, ExternalLink, FileText, House, LayoutGrid, Link2, LogOut, Megaphone, MessageSquareQuote, Settings2, Sparkles, Users, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { InstallApp } from "@/components/common/app/InstallApp";
 import { Logo } from "@/components/common/logo/Logo";
 import { PublishCard } from "./publish/PublishControls";
+import { INSIGHTS_ON } from "@/config/features.config";
 import { i18nConfig } from "@/config/i18n.config";
 import { fillTemplate } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
 import type { DashboardContent } from "./dashboard.schema";
 
-type NavKey = "home" | "calendar" | "bookings" | "clients" | "campaigns" | "offers" | "plans" | "insights" | "availability" | "services" | "pages" | "reviews" | "team" | "settings";
+type NavKey = "home" | "calendar" | "bookings" | "clients" | "campaigns" | "offers" | "plans" | "marketing" | "insights" | "availability" | "services" | "pages" | "reviews" | "team" | "settings";
 
 /** What the navigation counts: requests to confirm (on Bookings) and reviews waiting (on Reviews). */
 export type NavCounts = { bookings: number; reviews: number };
@@ -28,6 +29,8 @@ type NavItem = {
   badge?: keyof NavCounts;
   /** Only owners see it (the team, the business settings, marketing emails). */
   ownerOnly?: true;
+  /** Not shown on this build (Insights in production until it's ready, `INSIGHTS_ON`). */
+  off?: boolean;
 };
 
 /** Every page of the dashboard, in order; phones show the first three in the tab bar and the rest under More. */
@@ -40,8 +43,10 @@ const NAV: readonly NavItem[] = [
   { key: "offers", href: "/dashboard/offers/", icon: BadgePercent, group: "work", ownerOnly: true, matches: (path) => path.startsWith("/dashboard/offer") },
   // The team sees who has a plan and changes credits; plans and prices are the owners'.
   { key: "plans", href: "/dashboard/plans/", icon: Crown, group: "work", matches: (path) => path.startsWith("/dashboard/plan") || path.startsWith("/dashboard/subscription") },
+  // Everyone makes links and sees what they brought; the database leaves money and email campaigns out for the team.
+  { key: "marketing", href: "/dashboard/marketing/", icon: Link2, group: "work", matches: (path) => path.startsWith("/dashboard/marketing") },
   // Everyone sees Insights; the database leaves money out for the team.
-  { key: "insights", href: "/dashboard/insights/", icon: ChartColumn, group: "work", matches: (path) => path.startsWith("/dashboard/insights") },
+  { key: "insights", href: "/dashboard/insights/", icon: ChartColumn, group: "work", off: !INSIGHTS_ON, matches: (path) => path.startsWith("/dashboard/insights") },
   { key: "availability", href: "/dashboard/availability/", icon: Clock3, group: "setup", matches: (path) => path.startsWith("/dashboard/availability") },
   { key: "services", href: "/dashboard/services/", icon: Sparkles, group: "website", matches: (path) => path.startsWith("/dashboard/service") || path.startsWith("/dashboard/combo") },
   { key: "pages", href: "/dashboard/pages/", icon: FileText, group: "website", matches: (path) => path.startsWith("/dashboard/page") },
@@ -53,7 +58,7 @@ const NAV: readonly NavItem[] = [
 const TAB_COUNT = 3;
 
 /** The pages this person may open: everything for owners, no owners-only pages for team members. */
-const navFor = (isOwner: boolean) => NAV.filter((item) => isOwner || !item.ownerOnly);
+const navFor = (isOwner: boolean) => NAV.filter((item) => !item.off && (isOwner || !item.ownerOnly));
 
 /** A badge's spoken label: "2 to confirm", "1 waiting". */
 const badgeLabel = (badge: keyof NavCounts, counts: NavCounts, content: DashboardContent) =>

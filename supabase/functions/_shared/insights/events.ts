@@ -25,7 +25,8 @@ export const geoFrom = (header: string | undefined): { city: string | null; regi
  * Cloudflare Worker drops robots, adds the city (`x-vl-geo`) and passes them
  * on with the browser's user agent but never the address. Checked here
  * (`checkBeacon`: IDs, our own pages, known steps), then kept with
- * `record_visit_events()`: the visit, its WhatsApp ref, device and language.
+ * `record_visit_events()`: the visit, its WhatsApp ref, device and language,
+ * and its link's tags (source, medium, campaign, content, saved link).
  * Always answers 204: the page never waits on it or learns anything.
  */
 export const eventRoutes = (db: Db, now: () => number = Date.now) => {
@@ -55,6 +56,9 @@ export const eventRoutes = (db: Db, now: () => number = Date.now) => {
         p_views: beacon.views,
         p_steps: beacon.steps,
         p_events: beacon.events,
+        p_medium: beacon.medium,
+        p_content: beacon.content,
+        p_link: beacon.link,
       });
     } catch (error) {
       console.error("journey not kept", error);

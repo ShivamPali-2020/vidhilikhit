@@ -246,7 +246,7 @@ export function NewBooking({ services, formLabels, comboLabels }: { services: Bo
   }, [search]);
   const results = found && found.search === search && query.trim().length >= 2 ? found.clients : null;
 
-  // The website ref from the end of the client's WhatsApp message ("Ref VL-7K2Q"): links this booking
+  // The website ref from the end of the client's WhatsApp message ("Website code: VL-7K2Q"): links this booking
   // to their visits. Pasting their message anywhere on the page fills it in; it's looked up as typing pauses.
   const [websiteRef, setWebsiteRef] = useState("");
   const refTyped = useDebounced(websiteRef.trim());

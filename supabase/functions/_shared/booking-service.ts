@@ -1245,12 +1245,14 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
         }
         const trouble: PaymentTrouble = { ...found, whatsapp: (await (whatsapp ??= content.whatsapp().catch(() => ""))) || null };
         await send(trouble.email, paymentTroubleEmail(trouble, env.siteUrl), `pay-trouble-${id}`);
-        const dashboardUrl = `${env.siteUrl}/dashboard/insights/?tab=payments`;
+        // The booking itself (a plan checkout: the client), where the team can message them.
+        const page = row.booking_id ? `/dashboard/booking/?id=${row.booking_id}` : `/dashboard/client/?email=${encodeURIComponent(trouble.email)}`;
+        const dashboardUrl = `${env.siteUrl}${page}`;
         await emailOwners((locale) => ownerPaymentTroubleEmail({ ...trouble, dashboardUrl }, locale, env.siteUrl), `owner-pay-trouble-${id}`);
         await push.toStaffMessage({
           title: fill(staffTroubleCopy.title, { name: trouble.name.split(" ")[0] || trouble.email }),
           body: fill(staffTroubleCopy.body, { what: trouble.what, last: BOOKING_COPY.en.trouble.categories[trouble.category] }),
-          url: "/dashboard/insights/?tab=payments",
+          url: page,
           tag: `trouble-${id}`,
         });
         await db.rpc("mark_payment_followup", { p_booking: row.booking_id, p_order: row.plan_order_id, p_outcome: "emailed" });

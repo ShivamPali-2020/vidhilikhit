@@ -3,6 +3,7 @@ import type { CampaignActionResponse, CreateOrderRequest, EmailDeliveryResponse,
 import { createApp } from "../app.ts";
 import { readEnv } from "../env.ts";
 import { createWorld, SUPABASE } from "../test-fakes.ts";
+import { emailLinkId } from "../../../../src/lib/marketing/links.ts";
 import { campaignBody, campaignEmail } from "./marketing-email.ts";
 
 const envWith = (extra: Record<string, string> = {}) =>
@@ -128,7 +129,9 @@ describe("campaigns", () => {
     expect(asha.subject).toBe("Happy Diwali, Asha");
     expect(asha.from).toBe("Siddhesh · Vidhilikhit <no-reply@vidhilikhit.example>");
     expect(asha.html).toContain("<strong>light</strong>");
-    expect(asha.html).toContain('href="https://vidhilikhit.example/blog/diwali"');
+    // Links to the website carry the campaign's tags (the text shown stays as written), so its visits are counted.
+    expect(asha.html).toContain(`href="https://vidhilikhit.example/blog/diwali?utm_source=email&amp;utm_medium=email&amp;utm_campaign=happy-diwali&amp;utm_id=${emailLinkId(id)}"`);
+    expect(asha.html).toContain(">https://vidhilikhit.example/blog/diwali</a>");
     expect(asha.html).toContain("ईमेल पाना बंद करें");
     const token = world.tables.email_subscribers!.find((row) => row.email === "asha@example.com")!.token;
     expect(asha.html).toContain(`https://vidhilikhit.example/hi/unsubscribe/?t=${token}&amp;c=${id}`);
@@ -372,8 +375,8 @@ describe("campaigns with pictures and files", () => {
     expect([...world.storage.keys()]).toEqual([`campaign-images/${id}/kept.jpg`]);
     const asha = marketingEmails().find((email) => email.to === "asha@example.com")!;
     expect(asha.html).toContain(`<img src="${picture(id, "kept.jpg")}"`);
-    // A button to this website opens it in the client's language.
-    expect(asha.html).toContain('href="https://vidhilikhit.example/hi/services/"');
+    // A button to this website opens it in the client's language (with the campaign's tags).
+    expect(asha.html).toContain('href="https://vidhilikhit.example/hi/services/?utm_source=email');
     expect(asha.html).toContain("पर्व की शुभकामनाएँ");
   });
 
@@ -497,6 +500,29 @@ describe("the campaign email", () => {
   it("names the kind of email at the top, in the client's language", () => {
     expect(campaignEmail({ subject: "S", body: "Hi", kind: "offer", name: "", locale: "mr", unsubscribeUrl: "https://x.example/u", siteUrl: "" }).html).toContain("खास ऑफर");
     expect(campaignEmail({ subject: "S", body: "Hi", name: "", locale: "en", unsubscribeUrl: "https://x.example/u", siteUrl: "" }).html).not.toContain("Special offer");
+  });
+
+  it("tags its links to the website (buttons and addresses in the text), not other sites or the unsubscribe link", () => {
+    const tags = { source: "email", medium: "email", campaign: "diwali-offers", id: "em-1a2b3c4d" };
+    const query = "utm_source=email&amp;utm_medium=email&amp;utm_campaign=diwali-offers&amp;utm_id=em-1a2b3c4d";
+    const email = campaignEmail({
+      subject: "Diwali offers",
+      body: "[Book now](https://vidhilikhit.example/{lang}/services/){button}\n\nSee https://vidhilikhit.example/en/remedies/ and https://youtube.com/@vidhilikhit.",
+      name: "Asha",
+      locale: "hi",
+      unsubscribeUrl: "https://vidhilikhit.example/hi/unsubscribe/?t=abc",
+      siteUrl: "https://vidhilikhit.example",
+      tags,
+    });
+    expect(email.html).toContain(`href="https://vidhilikhit.example/hi/services/?${query}"`);
+    expect(email.html).toContain(`href="https://vidhilikhit.example/en/remedies/?${query}"`);
+    expect(email.html).toContain('href="https://youtube.com/@vidhilikhit"');
+    expect(email.html).toContain('href="https://vidhilikhit.example/hi/unsubscribe/?t=abc"');
+    expect(email.text).toContain("utm_source=email&utm_medium=email&utm_campaign=diwali-offers&utm_id=em-1a2b3c4d");
+    // Without tags (the dashboard's preview), links stay as written.
+    expect(campaignEmail({ subject: "S", body: "https://vidhilikhit.example/en/", name: "", locale: "en", unsubscribeUrl: "#", siteUrl: "https://vidhilikhit.example" }).html).toContain(
+      'href="https://vidhilikhit.example/en/"',
+    );
   });
 
   it("greets someone without a name as a friend, in their language", () => {

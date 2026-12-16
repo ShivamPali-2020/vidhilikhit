@@ -8,6 +8,7 @@ import { inViewOnce, riseVariants, staggerVariants } from "@/components/common/m
 import { PlanCard } from "@/components/common/plans/PlanCard";
 import { api } from "@/lib/api/client";
 import { whatsappHref } from "@/lib/booking";
+import { BOOKING_CHAT } from "@/lib/insights/journey";
 import { fillTemplate, formatPaise } from "@/lib/format";
 import { planWordsIn } from "@/lib/subscriptions/plans";
 import { cn } from "@/lib/utils/cn";
@@ -97,7 +98,7 @@ export function SubscriptionsBand({ labels, offerLabels, names, locale, phoneLab
                     {labels.checkout.buy}
                   </Button>
                 ) : (
-                  <a href={whatsappHref(message)} target="_blank" rel="noopener noreferrer" className={cn(buttonClasses(), "w-full")}>
+                  <a href={whatsappHref(message)} {...BOOKING_CHAT} target="_blank" rel="noopener noreferrer" className={cn(buttonClasses(), "w-full")}>
                     <MessageCircle className="size-4" aria-hidden />
                     {labels.enquire}
                   </a>

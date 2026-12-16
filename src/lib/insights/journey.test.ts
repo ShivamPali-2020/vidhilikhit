@@ -21,6 +21,7 @@ describe("the journey's rules", () => {
     expect(refOf("00000000-0000-4000-8000-000000000000")).toBe("VL-0000");
     expect(refOf("fffff000-0000-4000-8000-000000000000")).toBe("VL-ZZZZ");
     expect(findRef("Hello, I'd like to book Career Consultation.\n\nRef VL-F8Y9")).toBe("VL-F8Y9");
+    expect(findRef("Namaste Siddhesh, I would like to book the Career consultation.\n\nWebsite code: VL-F8Y9")).toBe("VL-F8Y9");
     expect(findRef("ref vl-f8y9 thanks")).toBe("VL-F8Y9");
     expect(findRef("Ref VL 7K2Q")).toBe("VL-7K2Q");
     // Read as typed by hand: O is 0, I and L are 1.
@@ -80,5 +81,13 @@ describe("the journey's rules", () => {
     expect(checkBeacon({ v: VISITOR, s: VISIT, a: 2 * 24 * 60 * 60_000, land: "/en/", e: [] })).toBeNull();
     expect(checkBeacon({ v: VISITOR, s: VISIT, a: 10, land: "/dashboard/", e: [] })).toBeNull();
     expect(checkBeacon(null)).toBeNull();
+  });
+
+  it("keeps the link's medium, content and saved link, cleaned, and takes a beacon without them", () => {
+    const tagged = checkBeacon({ v: VISITOR, s: VISIT, a: 10, src: "yt", med: "Paid Ads", cnt: "Reel 14 Dec", lnk: "K7M2QD", land: "/en/", e: [] });
+    expect(tagged).toMatchObject({ source: "youtube", medium: "paid-ads", content: "reel-14-dec", link: "k7m2qd" });
+    const old = checkBeacon({ v: VISITOR, s: VISIT, a: 10, src: "google", cmp: "diwali", land: "/en/", e: [] });
+    expect(old).toMatchObject({ source: "google", campaign: "diwali", medium: null, content: null, link: null });
+    expect(checkBeacon({ v: VISITOR, s: VISIT, a: 10, src: "x", med: 5, cnt: "  ", lnk: "z".repeat(60), land: "/en/", e: [] })).toMatchObject({ medium: null, content: null, link: "z".repeat(40) });
   });
 });

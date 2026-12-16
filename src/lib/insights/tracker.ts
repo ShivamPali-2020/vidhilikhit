@@ -1,8 +1,9 @@
 import { getPublicEnv } from "@/config/env";
 import { meSnapshot, parseMe } from "@/lib/account/me";
 import { fillTemplate } from "@/lib/format";
-import { cleanCampaign, refOf, VISIT_IDLE_MS, VISITOR_KEPT_MS, type JourneyBeacon, type JourneyEvent, type SaidStep } from "./journey";
-import { cleanSource, trafficSource, visitPath } from "./visits";
+import { keepLinkedCode, savedCode } from "@/lib/offers/link-code";
+import { BOOKING_CHAT, cleanCampaign, cleanLinkId, refOf, VISIT_IDLE_MS, VISITOR_KEPT_MS, type JourneyBeacon, type JourneyEvent, type SaidStep } from "./journey";
+import { arrival, cleanedAddress, cleanSource, cleanWord, JUMP_REFERRER_KEY, visitPath, type Arrival } from "./visits";
 
 /**
  * The website's side of Insights' tracking (docs/dashboard/SKILL.md →
@@ -14,6 +15,11 @@ import { cleanSource, trafficSource, visitPath } from "./visits";
  * city and passes it on without the address. Never throws, never waits.
  * Siddhesh and his team (noted on this device when they sign in), test
  * browsers and browsers asking not to be tracked aren't counted.
+ *
+ * Where a visit came from is read once per page load from the link's tags
+ * (`utm_*`, ad click IDs) and the referrer (`arrival` in `visits.ts`); the
+ * tags are then taken out of the address bar. A link with different tags
+ * starts a new visit at once (docs/dashboard/insights-tracking.md).
  */
 
 const KEY = "vl-journey";
@@ -30,7 +36,11 @@ type Visit = {
   /** The visitor ID was made in this visit. */
   isNew: boolean;
   src: string;
+  /** The link's medium, campaign, content and saved link (`utm_id`), when it had them. */
+  med: string | null;
   cmp: string | null;
+  cnt: string | null;
+  lnk: string | null;
   land: string;
 };
 
@@ -38,7 +48,12 @@ let queue: JourneyEvent[] = [];
 let queued: Visit | null = null;
 let timer: number | undefined;
 let started = false;
-let refLine = "Ref {ref}";
+/** Where this page load came from: undefined until read, null once a visit has taken it (or it's none). */
+let landed: Arrival | null | undefined;
+/** The lines a WhatsApp message ends with (`ui.json` → `booking.whatsappRef` / `whatsappSource` / `whatsappCode`). */
+let refLine = "Website code: {ref}";
+let sourceLine = "Source: website";
+let codeLine = "Offer code: {code}";
 
 const skipped = (): boolean => {
   try {
@@ -63,15 +78,69 @@ const read = (): Visit | null => {
     const value = JSON.parse(window.localStorage.getItem(KEY) ?? "null") as Partial<Visit> | null;
     if (!value || typeof value.v !== "string" || !UUID.test(value.v) || typeof value.s !== "string" || !UUID.test(value.s)) return null;
     if (typeof value.start !== "number" || typeof value.at !== "number" || typeof value.land !== "string") return null;
-    return { v: value.v, s: value.s, start: value.start, at: value.at, isNew: value.isNew === true, src: cleanSource(value.src) ?? "direct", cmp: cleanCampaign(value.cmp), land: value.land };
+    return {
+      v: value.v,
+      s: value.s,
+      start: value.start,
+      at: value.at,
+      isNew: value.isNew === true,
+      src: cleanSource(value.src) ?? "direct",
+      med: cleanWord(value.med),
+      cmp: cleanCampaign(value.cmp),
+      cnt: cleanWord(value.cnt),
+      lnk: cleanLinkId(value.lnk),
+      land: value.land,
+    };
   } catch {
     return null;
   }
 };
 
 /**
- * The visit now, marked active: a new visit after 30 quiet minutes (with where
- * it came from), a new visitor ID after 13 months away. Null when this browser
+ * Reads where this page load came from (once): the link's tags and the
+ * referrer, or the site the home address's jump kept (`JUMP_REFERRER_KEY`:
+ * this page's referrer is then our own home page). Then takes the tags out
+ * of the address bar, counted or not, so a copied address doesn't pass them
+ * on. First asked by the first page view (once the page is idle, after
+ * Next.js's router has started), or a tap before it.
+ */
+const readLanding = (): void => {
+  if (landed !== undefined || typeof window === "undefined") return;
+  landed = null;
+  try {
+    let referrer = document.referrer;
+    try {
+      const jumped = window.sessionStorage.getItem(JUMP_REFERRER_KEY);
+      if (jumped !== null) {
+        window.sessionStorage.removeItem(JUMP_REFERRER_KEY);
+        const own = !referrer || new URL(referrer).host === window.location.host;
+        if (own) referrer = jumped;
+      }
+    } catch {
+      // Storage blocked: the referrer as it is.
+    }
+    const { pathname, search, hash, host } = window.location;
+    landed = arrival(search, referrer, host);
+    const cleaned = cleanedAddress(pathname, search, hash);
+    // Null state, as Next.js asks: its router copies its own state over and keeps the new address.
+    if (cleaned) window.history.replaceState(null, "", cleaned);
+  } catch {
+    // Counting never gets in the way.
+  }
+};
+
+/** Where this page load came from, for the first visit decision only (later ones in this tab get nothing). */
+const takeLanding = (): Arrival | null => {
+  readLanding();
+  const came = landed ?? null;
+  landed = null;
+  return came;
+};
+
+/**
+ * The visit now, marked active: a new visit after 30 quiet minutes, or at
+ * once when a link with different tags arrives (another source, campaign or
+ * saved link); a new visitor ID after 13 months away. Null when this browser
  * isn't counted (or has no storage).
  */
 const current = (): Visit | null => {
@@ -80,9 +149,11 @@ const current = (): Visit | null => {
     const now = Date.now();
     let visit = read();
     if (visit && now - visit.at > VISITOR_KEPT_MS) visit = null;
-    if (!visit || now - visit.at > VISIT_IDLE_MS || now < visit.at - VISIT_IDLE_MS) {
+    const came = takeLanding();
+    const idle = !visit || now - visit.at > VISIT_IDLE_MS || now < visit.at - VISIT_IDLE_MS;
+    const switched = Boolean(visit && came?.tagged && (came.source !== visit.src || came.campaign !== visit.cmp || came.link !== visit.lnk));
+    if (!visit || idle || switched) {
       flush();
-      const params = new URLSearchParams(window.location.search);
       visit = {
         v: visit?.v ?? newId(),
         s: newId(),
@@ -90,8 +161,11 @@ const current = (): Visit | null => {
         at: now,
         isNew: !visit,
         // Our own site sending them (a tab left open): where the last visit came from.
-        src: trafficSource(window.location.search, document.referrer, window.location.host) ?? visit?.src ?? "direct",
-        cmp: cleanCampaign(params.get("utm_campaign")),
+        src: came?.source ?? visit?.src ?? "direct",
+        med: came ? came.medium : (visit?.med ?? null),
+        cmp: came?.campaign ?? null,
+        cnt: came?.content ?? null,
+        lnk: came?.link ?? null,
         land: visitPath(window.location.pathname) ?? `/${document.documentElement.lang || "en"}/`,
       };
     }
@@ -121,6 +195,9 @@ export const flush = (): void => {
       a: Math.max(0, Date.now() - visit.start),
       src: visit.src,
       ...(visit.cmp ? { cmp: visit.cmp } : {}),
+      ...(visit.med ? { med: visit.med } : {}),
+      ...(visit.cnt ? { cnt: visit.cnt } : {}),
+      ...(visit.lnk ? { lnk: visit.lnk } : {}),
       land: visit.land,
       e: events,
     };
@@ -150,6 +227,7 @@ export const track = (step: SaidStep, detail?: string): void => note(step, detai
 
 /** A page viewed: the last page's steps go first (one beacon per page). */
 export const trackView = (pathname: string): void => {
+  readLanding();
   const path = visitPath(pathname);
   if (!path) return;
   flush();
@@ -171,21 +249,25 @@ export const websiteRef = (): string | null => {
 const WHATSAPP = /^https:\/\/(wa\.me|api\.whatsapp\.com|web\.whatsapp\.com)\//;
 
 /**
- * A WhatsApp link with "Ref VL-7K2Q" at the end of its message, so the team
- * can link a booking made in that chat to this visitor's visits. Unchanged
- * when this browser isn't counted, or the message has a ref already.
+ * A WhatsApp link with a line at the end of its message: for a booking chat
+ * (`booking`), the visitor's website code ("Website code: VL-7K2Q"),
+ * so the team can link the booking made in that chat to their visits; for
+ * any other chat, or a browser that isn't counted, just "Source: website".
+ * A booking chat also says the offer code the visit's link brought
+ * ("Offer code: DIWALI", the line above), since booking on WhatsApp has no
+ * pay step to fill it in. Unchanged when the message has its last line already.
  */
-export const withWebsiteRef = (href: string): string => {
+export const withWebsiteRef = (href: string, booking = false): string => {
   if (!WHATSAPP.test(href)) return href;
-  const ref = websiteRef();
-  if (!ref) return href;
   try {
     const url = new URL(href);
     const text = url.searchParams.get("text") ?? "";
-    if (/\bVL-[0-9A-Z]{4}\b/.test(text)) return href;
-    const line = fillTemplate(refLine, { ref });
+    if (/\bVL-[0-9A-Z]{4}\b/.test(text) || text.includes(sourceLine)) return href;
+    const ref = booking ? websiteRef() : null;
+    const code = booking ? savedCode() : null;
+    const lines = [...(code ? [fillTemplate(codeLine, { code })] : []), ref ? fillTemplate(refLine, { ref }) : sourceLine].join("\n");
     const params = [...url.searchParams.entries()].filter(([key]) => key !== "text");
-    params.push(["text", text ? `${text}\n\n${line}` : line]);
+    params.push(["text", text ? `${text}\n\n${lines}` : lines]);
     return `${url.origin}${url.pathname}?${params.map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`).join("&")}`;
   } catch {
     return href;
@@ -193,14 +275,19 @@ export const withWebsiteRef = (href: string): string => {
 };
 
 /**
- * Starts the tracking once (the website's layout): WhatsApp and phone links
- * tapped anywhere are noted (WhatsApp's get the ref first), and what's noted
- * is sent when the page is hidden or left. `line` is the ref's words ("Ref {ref}").
+ * Starts the tracking once (the website's layout): keeps an offer code the link brought,
+ * notes WhatsApp and phone links tapped anywhere (WhatsApp's get their last
+ * lines first: the website code and offer code on links marked
+ * `BOOKING_CHAT`, else "Source: website"), and sends what's noted when the
+ * page is hidden or left. `words` are those lines' words.
  */
-export const startJourney = (line: string): void => {
-  refLine = line || refLine;
+export const startJourney = (words: { ref: string; source: string; code: string }): void => {
+  refLine = words.ref || refLine;
+  sourceLine = words.source || sourceLine;
+  codeLine = words.code || codeLine;
   if (started || typeof window === "undefined") return;
   started = true;
+  keepLinkedCode();
   document.addEventListener(
     "click",
     (event) => {
@@ -208,7 +295,7 @@ export const startJourney = (line: string): void => {
       if (!(target instanceof HTMLAnchorElement)) return;
       const page = visitPath(window.location.pathname) ?? undefined;
       if (WHATSAPP.test(target.href)) {
-        target.href = withWebsiteRef(target.href);
+        target.href = withWebsiteRef(target.href, target.dataset.wa === BOOKING_CHAT["data-wa"]);
         track("whatsapp", page);
         flush();
       } else if (target.href.startsWith("tel:")) {

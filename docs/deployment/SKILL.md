@@ -132,6 +132,7 @@ Without it, Publish still makes the content live for the backend (prices), and t
 | `NEXT_PUBLIC_SITE_URL` | `https://vidhilikhit.shivampali.workers.dev` | `https://vidhilikhit.in` |
 | `NEXT_PUBLIC_SITE_ENV` | `preview` → noindex + `robots.txt` blocks all | `production` |
 | `NEXT_PUBLIC_ONLINE_BOOKING` | empty (online) | `off` (WhatsApp). Only the default until an owner first chooses in Settings → **How clients book** and publishes; from then the published choice decides and this does nothing |
+| `NEXT_PUBLIC_INSIGHTS` | empty (on) | empty (off: the dashboard's Insights menu and page hidden until its new dashboard is ready; tracking still runs). Set `on` to show it |
 | `NEXT_PUBLIC_SUPABASE_URL` / `_PUBLISHABLE_KEY` | test project | production project |
 | `NEXT_PUBLIC_API_URL` | `https://jvafbdaadvygldiergic.supabase.co/functions/v1/api` | `https://<prod ref>.supabase.co/functions/v1/api` |
 | `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` / `_BING_SITE_VERIFICATION` | empty | the `content` of the Search Console / Bing meta tag (optional: verifying by DNS needs neither) |

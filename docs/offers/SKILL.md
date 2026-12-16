@@ -33,7 +33,7 @@ A combo (and later a plan) can save twice: its own price below what its parts ar
 | | |
 |---|---|
 | **Sale** (`kind = sale`) | Applies by itself to everyone it's for. For everyone: the website shows its prices crossed out. |
-| **Code** (`kind = code`) | The client types it at the pay step (any case; spaces dropped), or a link fills it in (`?code=DIWALI` on any page: kept for the visit). Default one use per client. |
+| **Code** (`kind = code`) | The client types it at the pay step (any case; spaces dropped), or a link fills it in (`?code=DIWALI` on any page: kept for the visit by `src/lib/offers/link-code.ts`, from the first page on; the address-bar cleaning of tracking tags leaves it there). While booking is on WhatsApp, a booking button's message says it ("Offer code: DIWALI", docs/dashboard/insights-tracking.md → The WhatsApp ref). Default one use per client. |
 | Everyone (`all`) | Anyone. Only these can show in the banner. |
 | New clients (`new`) | No earlier booking with that email that went through (waiting, confirmed, done, no-show; paid, free or paid to Siddhesh). |
 | Loyal (`loyal`) | 10 sessions held or an owner's choice (`src/lib/clients/loyalty.ts`); the quote asks the database for this one client (`client_is_loyal()`). |

@@ -714,7 +714,7 @@ export const BOOKING_COPY = {
       ownerTitle: "A payment didn't go through",
       ownerIntro: "{name} tried to pay for {what} and hasn't paid in the hour since.",
       ownerEmailed: "We've emailed them a link to try again. You may want to message them too.",
-      ownerButton: "Open Payment problems",
+      ownerButton: "Open in the dashboard",
       factTries: "Tries",
       factLast: "Last problem",
       categories: {
@@ -1109,7 +1109,7 @@ export const BOOKING_COPY = {
       ownerTitle: "एक भुगतान पूरा नहीं हुआ",
       ownerIntro: "{name} ने {what} के लिए भुगतान करने की कोशिश की, लेकिन पिछले एक घंटे में भुगतान नहीं हुआ।",
       ownerEmailed: "हमने उन्हें फिर से कोशिश करने का लिंक ईमेल कर दिया है। आप उन्हें संदेश भी भेज सकते हैं।",
-      ownerButton: "भुगतान की दिक़्क़तें खोलें",
+      ownerButton: "डैशबोर्ड में खोलें",
       factTries: "कोशिशें",
       factLast: "आख़िरी दिक़्क़त",
       categories: {
@@ -1504,7 +1504,7 @@ export const BOOKING_COPY = {
       ownerTitle: "एक पेमेंट पूर्ण झाले नाही",
       ownerIntro: "{name} यांनी {what} साठी पेमेंट करण्याचा प्रयत्न केला, पण गेल्या एका तासात पेमेंट झाले नाही.",
       ownerEmailed: "आम्ही त्यांना पुन्हा प्रयत्न करण्याची लिंक ईमेल केली आहे. तुम्ही त्यांना संदेशही पाठवू शकता.",
-      ownerButton: "पेमेंटच्या अडचणी उघडा",
+      ownerButton: "डॅशबोर्डमध्ये उघडा",
       factTries: "प्रयत्न",
       factLast: "शेवटची अडचण",
       categories: {

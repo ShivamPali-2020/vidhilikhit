@@ -1,5 +1,5 @@
 import { api } from "@/lib/api/client";
-import { normalizeCode } from "@/lib/offers/pricing";
+import { keepLinkedCode } from "@/lib/offers/link-code";
 import type { PublicOffer } from "@/types";
 
 /**
@@ -11,8 +11,6 @@ import type { PublicOffer } from "@/types";
  */
 
 const KEY = "vl-offers";
-/** A code that came with a link (`?code=DIWALI`), kept for this visit so it waits at the pay step. */
-const CODE_KEY = "vl-offer-code";
 const KEEP_MS = 60_000;
 const NONE: readonly PublicOffer[] = [];
 
@@ -43,38 +41,11 @@ const remember = (next: readonly PublicOffer[]) => {
   }
 };
 
-/**
- * A link's `?code=` when it can be an offer code. Signing in with Google
- * comes back with `?code=<uuid>` too (Supabase's PKCE), which never fits
- * an offer code's 3 to 20 characters, so it's left alone.
- */
-const linkedCode = (): string | null => normalizeCode(new URLSearchParams(window.location.search).get("code") ?? "");
-
-/** The code a link brought (any page; the booking page fills it in), or the one applied last. */
-export const savedCode = (): string | null => {
-  try {
-    return linkedCode() ?? normalizeCode(window.sessionStorage.getItem(CODE_KEY) ?? "");
-  } catch {
-    return null;
-  }
-};
-
-/** Keeps the applied code for this visit (null forgets it). */
-export const saveCode = (code: string | null) => {
-  try {
-    if (code) window.sessionStorage.setItem(CODE_KEY, code);
-    else window.sessionStorage.removeItem(CODE_KEY);
-  } catch {
-    // Storage blocked: the code is kept on this page only.
-  }
-};
-
 /** Reads the offers once (the first price or banner on the page asks), and keeps a code a link brought. */
 const start = () => {
   if (started || typeof window === "undefined") return;
   started = true;
-  const linked = linkedCode();
-  if (linked) saveCode(linked);
+  keepLinkedCode();
   const kept = remembered();
   if (kept) {
     publish(kept);
