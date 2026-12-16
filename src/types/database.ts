@@ -867,6 +867,15 @@ export type Database = {
       insights_attention: { Args: Record<string, never>; Returns: Json };
       insights_rows: { Args: { p_list: string; p_from: string; p_to: string; p_limit?: number; p_offset?: number }; Returns: Json };
       set_money_goal: { Args: { p_paise: number | null }; Returns: number | null };
+      // Insights' Journey (20261226090000_insights_journey.sql): the path, the Flow, and the visits behind them.
+      insights_journey: {
+        Args: { p_from: string; p_to: string; p_prev_from: string; p_prev_to: string; p_source?: string | null; p_device?: string | null };
+        Returns: Json;
+      };
+      insights_visit_rows: {
+        Args: { p_from: string; p_to: string; p_step?: string | null; p_outcome?: string | null; p_source?: string | null; p_device?: string | null; p_limit?: number; p_offset?: number };
+        Returns: Json;
+      };
       website_ref: { Args: { p_ref: string }; Returns: Json };
       // Marketing links (20261222090000_marketing_links.sql): the page's cards and one link's story (src/types/marketing.ts); null days: ever.
       marketing_overview: { Args: { p_days: number | null }; Returns: Json };

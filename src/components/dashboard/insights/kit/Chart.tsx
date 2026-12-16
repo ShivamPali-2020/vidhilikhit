@@ -24,7 +24,8 @@ export function useChartLook(): ChartLook {
 }
 
 /** What was tapped in a chart: its series and data point (a bar, a day, a step). */
-export type ChartPick = { seriesIndex: number; dataIndex: number; name: string; seriesName: string };
+/** What was tapped: a bar, point or box (`edge` false), or a Sankey band (`edge` true, `dataIndex` its link). */
+export type ChartPick = { seriesIndex: number; dataIndex: number; name: string; seriesName: string; edge: boolean };
 
 export type ChartTable = { head: readonly string[]; rows: readonly (readonly string[])[] };
 
@@ -84,6 +85,7 @@ export function Chart({ label, option, table, className = "h-56 sm:h-72", empty,
             dataIndex: params.dataIndex ?? 0,
             name: String(params.name ?? ""),
             seriesName: String(params.seriesName ?? ""),
+            edge: params.dataType === "edge",
           });
         });
         observer = new ResizeObserver(() => {

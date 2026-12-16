@@ -1,6 +1,6 @@
 import { getSupabase } from "@/lib/supabase/client";
 import type { InsightsRange } from "@/lib/insights/periods";
-import type { AttentionInsights, InsightsData, InsightsTab, PaymentOutcome, PaymentProblemsPage, PulseInsights, RowsList, RowsPage, WebsiteRefVisit } from "@/types";
+import type { AttentionInsights, InsightsData, InsightsTab, JourneyFilter, JourneyInsights, PaymentOutcome, PaymentProblemsPage, PulseInsights, RowsList, RowsPage, VisitFilter, VisitRowItem, WebsiteRefVisit } from "@/types";
 
 /**
  * Insights' reads (docs/dashboard/SKILL.md → Insights): one database call per
@@ -8,7 +8,7 @@ import type { AttentionInsights, InsightsData, InsightsTab, PaymentOutcome, Paym
  * The functions check who's asking: the team gets no money, and Money refuses
  * them.
  */
-export const loadInsights = async <T extends InsightsTab>(tab: T, range: InsightsRange): Promise<InsightsData[T]> => {
+export const loadInsights = async <T extends Exclude<InsightsTab, "journey">>(tab: T, range: InsightsRange): Promise<InsightsData[T]> => {
   const supabase = await getSupabase();
   const { data, error } = await supabase.rpc(`insights_${tab}`, {
     p_from: range.from,
@@ -75,4 +75,36 @@ export const saveMoneyGoal = async (paise: number | null): Promise<number | null
   const { data, error } = await supabase.rpc("set_money_goal", { p_paise: paise });
   if (error) throw error;
   return data ?? null;
+};
+
+/** The Journey for a period, narrowed by a source and a device: the path (and the period before), chats and tools, the Flow, the interested count. */
+export const loadJourney = async (range: InsightsRange, filter: JourneyFilter): Promise<JourneyInsights> => {
+  const supabase = await getSupabase();
+  const { data, error } = await supabase.rpc("insights_journey", {
+    p_from: range.from,
+    p_to: range.to,
+    p_prev_from: range.prevFrom,
+    p_prev_to: range.prevTo,
+    p_source: filter.source,
+    p_device: filter.device,
+  });
+  if (error) throw error;
+  return data as unknown as JourneyInsights;
+};
+
+/** The visits behind a step of the path, an outcome of the Flow, a source or a device, newest first. */
+export const loadVisitRows = async (range: Pick<InsightsRange, "from" | "to">, filter: VisitFilter, limit = 50, offset = 0): Promise<RowsPage<VisitRowItem>> => {
+  const supabase = await getSupabase();
+  const { data, error } = await supabase.rpc("insights_visit_rows", {
+    p_from: range.from,
+    p_to: range.to,
+    p_step: filter.step,
+    p_outcome: filter.outcome,
+    p_source: filter.source,
+    p_device: filter.device,
+    p_limit: limit,
+    p_offset: offset,
+  });
+  if (error) throw error;
+  return data as unknown as RowsPage<VisitRowItem>;
 };

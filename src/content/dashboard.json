@@ -3132,6 +3132,7 @@
     "to": "To",
     "tabsLabel": "Insights sections",
     "tabs": {
+      "journey": "Journey",
       "overview": "Overview",
       "bookings": "Bookings",
       "money": "Money",
@@ -3139,6 +3140,79 @@
       "website": "Website",
       "plans": "Plans & offers",
       "payments": "Payment problems"
+    },
+    "journey": {
+      "steps": {
+        "visits": "Visits",
+        "looked": "Looked at consultations",
+        "consultation": "Opened a consultation",
+        "book": "Opened a booking page",
+        "time": "Chose a time",
+        "details": "Filled in their details",
+        "pay": "Opened the payment",
+        "booked": "Booked"
+      },
+      "visitorsDaily": "Visitors (each day)",
+      "left": "{count} went no further",
+      "kept": "{percent}% came on",
+      "ofAll": "{percent}% of visits",
+      "before": "Before: {count}",
+      "ghost": "Where the period before was",
+      "biggestDrop": "Biggest drop",
+      "open": "Open the visits that got to “{step}”",
+      "views": {
+        "label": "How to show the journey",
+        "path": "Path",
+        "flow": "Flow"
+      },
+      "pathLabel": "The journey of a visit, step by step",
+      "flowLabel": "Where visits came from, and how far they got",
+      "flowNote": "Tap a band or a box to see its visits.",
+      "filters": {
+        "sources": "Where visits came from",
+        "allSources": "All sources",
+        "devices": "Device",
+        "allDevices": "All devices"
+      },
+      "dailyTotals": "This period goes back further than the 90 days visits are kept, so these are the daily totals: visitors who reached each step, each day. Choosing a source or device, and the Flow, need a period within the last 90 days.",
+      "outcomes": {
+        "looked": "Looked around",
+        "book": "Opened a booking page",
+        "chat": "WhatsApp or call",
+        "booked": "Booked"
+      },
+      "takeaway": {
+        "dropAt": "The biggest drop is before “{step}”: {percent}% of those who got to “{from}” went no further.",
+        "noBookings": "{count} visits so far, and none has booked yet in this period."
+      },
+      "side": {
+        "title": "Other ways in",
+        "whatsapp": "Tapped WhatsApp",
+        "call": "Tapped Call",
+        "tool": "Used a free tool",
+        "toolBooked": "{count} of them booked",
+        "plan": "Opened a plan's payment"
+      },
+      "interested": {
+        "title": "Interested, didn't book",
+        "text": "Signed-in clients who opened a booking page in this period and haven't booked since.",
+        "seeAll": "See all {count}",
+        "none": "No one right now: everyone who got that far booked, or no signed-in client reached a booking page.",
+        "older": "Signed-in visits are kept for 90 days, so only the last 90 days of this period are looked at."
+      },
+      "how": {
+        "path": "Each visit counts at every step it reached or went past, so a visit that booked counts at every step before it too. A visit is one browser's time on the site, ending after 30 quiet minutes. The team's own browsers aren't counted.",
+        "flow": "Each visit once, by where it came from (the six biggest sources; the rest as Other) and the furthest it got: booked; else a WhatsApp chat or a call; else a booking page; else it looked around."
+      },
+      "visitsTitle": "Visits: {what}",
+      "empty": "No visits in this period yet.",
+      "table": {
+        "step": "Step",
+        "visits": "Visits",
+        "share": "Of all visits",
+        "source": "Source",
+        "outcome": "Got to"
+      }
     },
     "loading": "Adding up the numbers…",
     "error": "The numbers couldn't load. Check your connection and try again.",

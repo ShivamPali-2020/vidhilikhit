@@ -4,27 +4,35 @@ import { Mail, MessageCircle, RotateCw, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/common/Button";
-import { loadRows } from "@/lib/dashboard/insights-data";
+import { loadRows, loadVisitRows } from "@/lib/dashboard/insights-data";
 import { furthestStep, sourceName, STRONG_STEPS } from "@/lib/insights/client-visits";
 import type { InsightsRange } from "@/lib/insights/periods";
 import { rowsCsv, type CsvWords } from "@/lib/insights/rows-csv";
 import { whatsappLink } from "@/lib/insights/view";
 import { fillTemplate, formatDateTime, formatPaise } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
-import type { BookingRowItem, BookingStatus, InterestedRowItem, MoneyRowItem, PersonRowItem, RowsList, RowsPage, VisitRowItem } from "@/types";
+import type { BookingRowItem, BookingStatus, InterestedRowItem, MoneyRowItem, PersonRowItem, RowsList, RowsPage, VisitFilter, VisitRowItem } from "@/types";
 import { useDashboard } from "../../DashboardShell";
 import { dotted, IST, StatusPill } from "../../parts";
 import { DrillSheet } from "../kit/DrillSheet";
 import { Shimmer } from "../kit/parts";
 
-/** A list a number opens, for a stretch of days (India dates). */
-export type Drill = { list: RowsList; range: Pick<InsightsRange, "from" | "to"> };
+/**
+ * A list a number opens, for a stretch of days (India dates). Visits can be
+ * narrowed (`filter`: a step of the Journey, an outcome, a source, a device),
+ * with their own `title`.
+ */
+export type Drill = { list: RowsList; range: Pick<InsightsRange, "from" | "to">; filter?: VisitFilter; title?: string };
 
 const PAGE = 50;
 /** The most rows a download asks for (the database's own limit). */
 const FILE_ROWS = 2_000;
 
 type Row = BookingRowItem | MoneyRowItem | VisitRowItem | PersonRowItem | InterestedRowItem;
+
+/** One page of a drill's rows: narrowed visits from `insights_visit_rows`, everything else from `insights_rows`. */
+const pageOf = (drill: Drill, limit: number, offset = 0): Promise<RowsPage<Row>> =>
+  drill.list === "visits" && drill.filter ? loadVisitRows(drill.range, drill.filter, limit, offset) : loadRows<Row>(drill.list, drill.range, limit, offset);
 type State = { status: "loading" } | { status: "error" } | { status: "ready"; page: RowsPage<Row>; more: "idle" | "busy" | "failed" };
 
 const when = (instant: string) => formatDateTime(instant, "en", IST);
@@ -44,7 +52,7 @@ function useWords() {
   return { content, w, visits, stepOf, source: (key: string) => sourceName(key, { direct: w.direct, other: w.other, unknown: w.unknown }) };
 }
 
-function Line({ children, className }: { children: ReactNode; className?: string }) {
+export function Line({ children, className }: { children: ReactNode; className?: string }) {
   return <li className={cn("flex flex-col gap-1.5 py-3.5 first:pt-0 last:pb-0", className)}>{children}</li>;
 }
 
@@ -143,7 +151,8 @@ function PersonLine({ row }: { row: PersonRowItem }) {
   );
 }
 
-function InterestedLine({ row, serviceNames }: { row: InterestedRowItem; serviceNames: Record<string, string> }) {
+/** An interested client: who, which consultation, how far they got, with WhatsApp and email ready (also on the Journey tab). */
+export function InterestedLine({ row, serviceNames }: { row: InterestedRowItem; serviceNames: Record<string, string> }) {
   const { w } = useWords();
   const lists = w.command.lists;
   const consultation = row.service ? (serviceNames[row.service] ?? row.service) : lists.aConsultation;
@@ -198,27 +207,27 @@ function LineFor({ list, row, serviceNames }: { list: RowsList; row: Row; servic
  * more, the total (and for money the sum, for visits the visitors) on top,
  * and Download CSV for the whole list. Each row opens the booking or the
  * client; the interested have WhatsApp and email buttons with a message
- * ready. Mount it with a `key` of the list and dates so a new list starts
+ * ready. Mount it with a new `key` for each drill so a new list starts
  * fresh.
  */
 export function DrillPanel({ drill, serviceNames, onClose }: { drill: Drill; serviceNames: Record<string, string>; onClose: () => void }) {
   const { content, isOwner } = useDashboard();
   const { w, visits, stepOf } = useWords();
   const lists = w.command.lists;
-  const { list, range } = drill;
+  const { list } = drill;
   const [state, setState] = useState<State>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
-    loadRows<Row>(list, range, PAGE).then(
+    pageOf(drill, PAGE).then(
       (page) => active && setState({ status: "ready", page, more: "idle" }),
       () => active && setState({ status: "error" }),
     );
     return () => {
       active = false;
     };
-  }, [list, range, attempt]);
+  }, [drill, attempt]);
 
   const retry = () => {
     setState({ status: "loading" });
@@ -230,7 +239,7 @@ export function DrillPanel({ drill, serviceNames, onClose }: { drill: Drill; ser
     const { page } = state;
     setState({ ...state, more: "busy" });
     try {
-      const next = await loadRows<Row>(list, range, PAGE, page.rows.length);
+      const next = await pageOf(drill, PAGE, page.rows.length);
       setState({ status: "ready", page: { ...next, rows: [...page.rows, ...next.rows] }, more: "idle" });
     } catch {
       setState({ status: "ready", page, more: "failed" });
@@ -247,7 +256,7 @@ export function DrillPanel({ drill, serviceNames, onClose }: { drill: Drill; ser
     reached: (steps) => stepOf(steps)?.label ?? "",
     when,
   };
-  const download = async () => rowsCsv(list, (await loadRows<Row>(list, range, FILE_ROWS)).rows, isOwner, words);
+  const download = async () => rowsCsv(list, (await pageOf(drill, FILE_ROWS)).rows, isOwner, words);
 
   const page = state.status === "ready" ? state.page : null;
   const text = !page
@@ -259,7 +268,7 @@ export function DrillPanel({ drill, serviceNames, onClose }: { drill: Drill; ser
         : fillTemplate(lists.total, { count: page.total.toLocaleString("en-IN") });
 
   return (
-    <DrillSheet title={lists.titles[list]} text={text} download={page && page.total > 0 ? download : null} onClose={onClose}>
+    <DrillSheet title={drill.title ?? lists.titles[list]} text={text} download={page && page.total > 0 ? download : null} onClose={onClose}>
       {state.status === "loading" ? (
         <div role="status" aria-label={lists.loading} className="space-y-4">
           {[0, 1, 2, 3, 4].map((at) => (

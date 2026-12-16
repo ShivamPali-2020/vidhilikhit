@@ -6,7 +6,7 @@ import type { PaymentCategory, PaymentProblemKind } from "@/lib/insights/payment
  * members. `bucket` is an India date: a day, a week's Monday or a month's first.
  */
 
-export type InsightsTab = "overview" | "bookings" | "money" | "clients" | "website" | "plans" | "payments";
+export type InsightsTab = "journey" | "overview" | "bookings" | "money" | "clients" | "website" | "plans" | "payments";
 
 /** `{ key: count }`, as the database adds them up (with "other" for the rest). */
 export type CountMap = Record<string, number>;
@@ -155,6 +155,7 @@ export type PaymentProblemRow = {
 export type PaymentProblemsPage = { total: number; rows: PaymentProblemRow[] };
 
 export type InsightsData = {
+  journey: JourneyInsights;
   overview: OverviewInsights;
   bookings: BookingsInsights;
   money: MoneyInsights;
@@ -326,3 +327,31 @@ export type InterestedRowItem = {
 };
 
 export type RowsPage<T> = { total: number; paise?: number; visitors?: number; rows: T[] };
+
+/** The Journey tab's path steps, in order (each counts visits that got there or further). */
+export type JourneyPathStep = "visits" | "looked" | "consultation" | "book" | "time" | "details" | "pay" | "booked";
+/** How far a visit got, for the Flow. */
+export type JourneyOutcome = "looked" | "book" | "chat" | "booked";
+export type JourneyFlowLink = { source: string; outcome: JourneyOutcome; visits: number };
+/** Other things a visit can do, each opening its visits. */
+export type JourneyExtra = "whatsapp" | "call" | "tool" | "plan";
+
+export type JourneyInsights = {
+  /** Per visit (the period is within the 90 days visits are kept); false: visitors per day from the daily totals, without filters or Flow. */
+  exact: boolean;
+  path: { step: JourneyPathStep; visits: number }[];
+  /** The period before, the same filters (null when it isn't exact). */
+  before: { step: JourneyPathStep; visits: number }[] | null;
+  side: { whatsapp: number; call: number; tool: number; toolBooked: number | null; plan: number };
+  /** The sources to filter by (top 8 with visits) and the devices (null when not exact). */
+  sources: { key: string; visits: number }[];
+  devices: Record<"mobile" | "tablet" | "desktop", number> | null;
+  flow: JourneyFlowLink[];
+  /** Signed-in clients interested but who didn't book (the list: insights_rows('interested')). */
+  interested: number;
+};
+
+/** What narrows the Journey (and the visits a step opens). */
+export type JourneyFilter = { source: string | null; device: "mobile" | "tablet" | "desktop" | null };
+/** The visits behind a step, an outcome, a source or a device. */
+export type VisitFilter = JourneyFilter & { step: JourneyPathStep | JourneyExtra | null; outcome: JourneyOutcome | null };

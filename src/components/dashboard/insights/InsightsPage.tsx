@@ -15,10 +15,11 @@ import { Attention, type AttentionAction } from "./command/Attention";
 import { DrillPanel, type Drill } from "./command/DrillPanel";
 import { PeriodBar } from "./command/PeriodBar";
 import { PulseBand, PulseSkeleton } from "./command/PulseBand";
+import { JourneyTab } from "./journey/JourneyTab";
 import { PaymentsTab } from "./PaymentsTab";
 import { BookingsTab, ClientsTab, MoneyTab, OverviewTab, PlansTab, WebsiteTab } from "./tabs";
 
-const TABS: readonly InsightsTab[] = ["overview", "bookings", "money", "clients", "website", "plans", "payments"];
+const TABS: readonly InsightsTab[] = ["journey", "overview", "bookings", "money", "clients", "website", "plans", "payments"];
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 type Load = { key: string; status: "loading" } | { key: string; status: "error" } | { key: string; status: "ready"; data: InsightsData[InsightsTab] };
@@ -45,7 +46,7 @@ export function InsightsPage({ serviceNames }: { serviceNames: Record<string, st
   const { content, isOwner } = useDashboard();
   const w = content.insights;
   const tabs = TABS.filter((tab) => isOwner || tab !== "money");
-  const [tab, setTab] = useState<InsightsTab>("overview");
+  const [tab, setTab] = useState<InsightsTab>("journey");
   const [period, setPeriod] = useState<PeriodKey>("month");
   const [now] = useState(() => Date.now());
   const [custom, setCustom] = useState(() => ({ from: istDay(now - 29 * 86_400_000), to: istDay(now) }));
@@ -97,6 +98,8 @@ export function InsightsPage({ serviceNames }: { serviceNames: Record<string, st
   };
 
   useEffect(() => {
+    // Journey loads itself (it has its own filters).
+    if (tab === "journey") return;
     const kept = cache.current.get(key);
     if (kept) {
       setLoad({ key, status: "ready", data: kept });
@@ -219,6 +222,7 @@ export function InsightsPage({ serviceNames }: { serviceNames: Record<string, st
   };
 
   const view = (): ReactNode => {
+    if (tab === "journey") return <JourneyTab range={range} serviceNames={serviceNames} cache={cache} attempt={attempt} onDrill={setDrill} />;
     if (current === null || current.status === "loading") {
       return (
         <p role="status" className="py-20 text-center text-muted">
@@ -302,7 +306,7 @@ export function InsightsPage({ serviceNames }: { serviceNames: Record<string, st
         <p className="mt-2 max-w-prose leading-relaxed">{w.aboutText}</p>
       </details>
 
-      {drill ? <DrillPanel key={`${drill.list}|${drill.range.from}|${drill.range.to}`} drill={drill} serviceNames={serviceNames} onClose={() => setDrill(null)} /> : null}
+      {drill ? <DrillPanel key={JSON.stringify(drill)} drill={drill} serviceNames={serviceNames} onClose={() => setDrill(null)} /> : null}
     </div>
   );
 }

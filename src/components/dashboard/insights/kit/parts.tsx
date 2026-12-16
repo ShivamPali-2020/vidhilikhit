@@ -34,7 +34,7 @@ export function Sparkline({ values, className, ring = "ring-surface" }: { values
   );
 }
 
-/** A chart's takeaway in plain words, under it (`src/lib/insights/words.ts`); nothing when there's too little to say. */
+/** A chart's takeaway in plain words, under it (from rules in `src/lib/insights/`, e.g. `journeyTakeaway`); nothing when there's too little to say. */
 export function Takeaway({ text, className }: { text: string | null; className?: string }) {
   const { content } = useDashboard();
   if (!text) return null;
