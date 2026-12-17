@@ -36,7 +36,7 @@ type Journey = {
   exact: boolean;
   path: { step: string; visits: number }[];
   before: { step: string; visits: number }[] | null;
-  side: { whatsapp: number; call: number; tool: number; toolBooked: number | null; plan: number };
+  side: { whatsapp: number; call: number; tool: number; toolBooked: number | null; toolUsed: number; toolPdf: number; plan: number };
   sources: { key: string; visits: number }[];
   devices: Record<string, number> | null;
   flow: { source: string; outcome: string; visits: number }[];
@@ -90,7 +90,7 @@ describe("the path", () => {
     // visits, looked, consultation, book, time, details, pay, booked
     expect(counts(out.path)).toEqual([11, 4, 3, 3, 3, 2, 2, 1]);
     expect(counts(out.before!)).toEqual([2, 2, 1, 1, 1, 1, 1, 1]);
-    expect(out.side).toEqual({ whatsapp: 1, call: 1, tool: 2, toolBooked: 1, plan: 0 });
+    expect(out.side).toEqual({ whatsapp: 1, call: 1, tool: 2, toolBooked: 1, toolUsed: 0, toolPdf: 0, plan: 0 });
   });
 
   it("is narrowed by a source and a device, and so is the period before", async () => {

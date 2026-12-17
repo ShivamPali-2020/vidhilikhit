@@ -20,6 +20,7 @@ import { clearHash, hashParams, readBirth, replaceHash, writeBirth } from "@/lib
 import { deviceDateKey } from "@/lib/astro/time";
 import { grahaOf } from "@/lib/astro/zodiac";
 import { fillTemplate, formatLongDate } from "@/lib/format";
+import { trackTool } from "@/lib/insights/tracker";
 import { fileSlug } from "@/lib/pdf/download-pdf";
 import { cn } from "@/lib/utils/cn";
 import type { AstroNames, BirthDetails, Gender, Kundli, Locale, MilanResult, MilanToolContent } from "@/types";
@@ -67,7 +68,7 @@ export function MilanTool({ content, names, labels, locale }: MilanToolProps) {
   const [ownSide, setOwnSide] = useState<Person | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
-  const { printing, ref: reportRef, download } = usePdfDownload();
+  const { printing, ref: reportRef, download } = usePdfDownload("milan");
 
   const calculate = async (boyBirth: BirthDetails, girlBirth: BirthDetails) => {
     setBusy(true);
@@ -84,6 +85,7 @@ export function MilanTool({ content, names, labels, locale }: MilanToolProps) {
         { moonLongitude: grahaOf(girlChart.planets, "moon").longitude, manglik: isManglik(girlChart) },
       );
       setMatch({ boy: boyChart, girl: girlChart, milan, at: new Date() });
+      trackTool("milan", "used");
       const params = new URLSearchParams();
       writeBirth(params, boyBirth, PREFIX.boy);
       writeBirth(params, girlBirth, PREFIX.girl);

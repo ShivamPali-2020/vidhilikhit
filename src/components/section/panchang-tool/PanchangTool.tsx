@@ -12,6 +12,7 @@ import { labelClass } from "@/components/common/form/styles";
 import { hashParams, replaceHash } from "@/lib/astro/birth-link";
 import { isValidTimeZone, localDateKey } from "@/lib/astro/time";
 import { fillTemplate, formatLongDate } from "@/lib/format";
+import { trackTool } from "@/lib/insights/tracker";
 import { fileSlug } from "@/lib/pdf/download-pdf";
 import { cn } from "@/lib/utils/cn";
 import type { AstroNames, GeoPlace, Locale, Panchang, PanchangToolContent, UiDictionary } from "@/types";
@@ -50,14 +51,16 @@ export function PanchangTool({ content, initial, names, labels, locale }: Pancha
   const dateId = useId();
   const placeId = useId();
   const resultsRef = useRef<HTMLDivElement>(null);
-  const { printing, ref: reportRef, download } = usePdfDownload();
+  const { printing, ref: reportRef, download } = usePdfDownload("panchang");
   const p = labels.panchang;
 
-  const calculate = async (nextDate: string, nextPlace: GeoPlace) => {
+  /** `chosen`: the visitor picked the date or place (opening on today, or a shared link, isn't "used" for Insights). */
+  const calculate = async (nextDate: string, nextPlace: GeoPlace, chosen = false) => {
     setBusy(true);
     try {
       const { calculatePanchang } = await import("@/lib/astro/panchang");
       setPanchang(calculatePanchang(nextDate, nextPlace));
+      if (chosen) trackTool("panchang", "used");
       const params = new URLSearchParams({
         d: nextDate,
         p: nextPlace.name,
@@ -90,12 +93,12 @@ export function PanchangTool({ content, initial, names, labels, locale }: Pancha
 
   const changeDate = (next: string) => {
     setDate(next);
-    if (next && place) void calculate(next, place);
+    if (next && place) void calculate(next, place, true);
   };
 
   const changePlace = (next: GeoPlace | null) => {
     setPlace(next);
-    if (next && date) void calculate(date, next);
+    if (next && date) void calculate(date, next, true);
   };
 
   const showToday = () => {

@@ -3209,6 +3209,7 @@
         "call": "Tapped Call",
         "tool": "Used a free tool",
         "toolBooked": "{count} of them booked",
+        "toolResults": "{used} got a result · {pdf} took the PDF",
         "plan": "Opened a plan's payment"
       },
       "interested": {
@@ -3217,6 +3218,22 @@
         "seeAll": "See all {count}",
         "none": "No one right now: everyone who got that far booked, or no signed-in client reached a booking page.",
         "older": "Signed-in visits are kept for 90 days, so only the last 90 days of this period are looked at."
+      },
+      "recent": {
+        "title": "Recent visitors",
+        "text": "The latest people on the website in this period, each once. Tap one to see their whole journey.",
+        "seeAll": "See all {count}",
+        "none": "No visitors in this period yet.",
+        "older": "Visits are kept for 90 days, so only the last 90 days of this period are looked at.",
+        "visits": "{count} visits",
+        "visitsOne": "1 visit",
+        "now": "On the site now",
+        "ago": {
+          "now": "just now",
+          "minutes": "{count} min ago",
+          "hours": "{count} h ago",
+          "days": "{count} d ago"
+        }
       },
       "how": {
         "path": "Each visit counts at every step it reached or went past, so a visit that booked counts at every step before it too. A visit is one browser's time on the site, ending after 30 quiet minutes. The team's own browsers aren't counted.",
@@ -3377,7 +3394,10 @@
           "signedIn": "Signed-in clients",
           "requests": "Requests waiting over a day",
           "links": "Payment links waiting",
-          "interested": "Interested, didn't book"
+          "interested": "Interested, didn't book",
+          "toolPeople": "Free tools: follow up",
+          "toolVisits": "Free tool visits",
+          "recentVisitors": "Recent visitors"
         },
         "visitsNote": "{visitors} visitors made {visits} visits.",
         "moneyNote": "{count} lines, {money} in all.",
@@ -3435,7 +3455,9 @@
           "sessions": "Sessions",
           "ahead": "Booked for",
           "cameBack": "Came back",
-          "subscribed": "Gets marketing emails"
+          "subscribed": "Gets marketing emails",
+          "tool": "Free tool",
+          "did": "What they did"
         }
       }
     },
@@ -3776,11 +3798,76 @@
       "langsTitle": "Language",
       "citiesTitle": "Cities",
       "citiesHow": "From Cloudflare, for the moment of the visit. The internet address itself never reaches the database.",
-      "extrasTitle": "Reviews and free tools",
+      "extrasTitle": "Reviews and saved kundlis",
       "extrasHow": "Reviews clients sent through the review page in this period, reviews on the website now, and kundlis people saved to their accounts.",
       "reviewsReceived": "Reviews sent",
       "reviewsShown": "On the website now",
       "kundlis": "Kundlis saved",
+      "tools": {
+        "title": "Free tools",
+        "text": "How far people get with each free tool, and who to follow up with.",
+        "how": "Visitors in this period at each step: opened the tool; got a result (made a kundli, worked out a match, got a Manglik answer, or chose a date or place in Panchang; for Rashifal, read a sign); downloaded the PDF; and booked, in that visit or a later one in the period. Shares are of those who opened the tool; the dashed mark is the period before. Results and PDFs are counted from December 2026. What people type into the tools is never sent.",
+        "names": {
+          "kundli": "Kundli",
+          "milan": "Kundli Milan",
+          "manglik": "Manglik",
+          "panchang": "Panchang",
+          "rashifal": "Rashifal"
+        },
+        "steps": {
+          "opened": "Opened",
+          "used": "Got a result",
+          "pdf": "PDF",
+          "booked": "Booked"
+        },
+        "rashifalUsed": "Read a sign",
+        "openedCount": "{count} opened",
+        "before": "Period before: {percent}%",
+        "openStep": "See the visits: {tool}, {step}",
+        "drillTitle": "{tool}: {step}",
+        "bookedOlder": "Booked shows for periods within the last 90 days.",
+        "takeawayBooked": "{tool} led to the most bookings: {count}.",
+        "takeawayResults": "{tool} is opened most ({count} people), and {percent}% of them got a result.",
+        "signsTitle": "Most read signs",
+        "signsLabel": "Readers of each sign",
+        "signsTop": "{rashi} is read most · {percent}% of sign readers",
+        "signsNone": "No one read a sign in this period.",
+        "periods": {
+          "all": "All",
+          "today": "Today",
+          "tomorrow": "Tomorrow",
+          "weekly": "Weekly",
+          "monthly": "Monthly"
+        },
+        "rashis": {
+          "mesh": "Mesh",
+          "vrishabh": "Vrishabh",
+          "mithun": "Mithun",
+          "kark": "Kark",
+          "simha": "Simha",
+          "kanya": "Kanya",
+          "tula": "Tula",
+          "vrishchik": "Vrishchik",
+          "dhanu": "Dhanu",
+          "makar": "Makar",
+          "kumbh": "Kumbh",
+          "meen": "Meen"
+        },
+        "follow": {
+          "title": "Follow up",
+          "text": "Signed-in clients who used a free tool and haven't booked since.",
+          "none": "No one to follow up with: nobody signed in used a tool, or they've all booked.",
+          "seeAll": "See all {count}",
+          "older": "Signed-in visits are kept for 90 days, so only the last 90 days of this period are looked at."
+        },
+        "did": {
+          "used": "Got a result",
+          "pdf": "Downloaded the PDF",
+          "read": "Read {rashi} · {period}"
+        },
+        "message": "Namaste {name}, this is Siddhesh's team at Vidhilikhit. Thank you for using our free {tool}. If you'd like Siddhesh to read it with you in a consultation, we'd be happy to help you book a time.",
+        "subject": "Your {tool} from Vidhilikhit"
+      },
       "signedInTitle": "Signed-in clients",
       "signedInText": "Different clients who visited while signed in, however many devices they used.",
       "signedInSee": "See them",
@@ -3796,6 +3883,78 @@
       "since": "Counting since {date}.",
       "notYet": "The visitor counter hasn't counted anyone yet. It starts once this version of the website is live.",
       "privacy": "No cookies. Each day the backend keeps a scrambled code made from a visitor's internet address, browser and a secret that changes daily, only to count them once, and deletes it when the day ends. The address itself is never stored. Daily totals are kept for 13 months, then merged into monthly totals."
+    },
+    "person": {
+      "open": "Journey",
+      "openLabel": "See {name}'s journey",
+      "openVisitor": "See this visitor's journey",
+      "seeAll": "See their whole journey",
+      "visitor": "A visitor",
+      "visitorFrom": "A visitor from {city}",
+      "loading": "Loading their journey…",
+      "error": "Their journey couldn't be loaded.",
+      "empty": "No visits kept for them. Visits are kept for 90 days.",
+      "openClient": "Open client",
+      "firstSeen": "First seen {when}",
+      "firstFrom": "First came from {source}",
+      "firstDirect": "First came straight to the site",
+      "newVisitor": "New visitor",
+      "returning": "Came before",
+      "browsers": "On {count} browsers",
+      "ref": "Website code {ref}",
+      "stats": {
+        "visits": "Visits",
+        "pages": "Pages",
+        "time": "On the site",
+        "furthest": "Got as far as"
+      },
+      "furthestNone": "Looked around",
+      "didTitle": "What they did",
+      "did": {
+        "booked": "Booked",
+        "tool": "{tool}",
+        "toolPdf": "{tool} + PDF",
+        "rashi": "Read {rashi}",
+        "whatsapp": "Tapped WhatsApp",
+        "call": "Tapped Call",
+        "code": "Tried {code}"
+      },
+      "timelineTitle": "Every visit, newest first",
+      "visitCount": "Visit {count}",
+      "duration": {
+        "hours": "{count} h",
+        "minutes": "{count} min",
+        "seconds": "{count} s"
+      },
+      "under": "a moment",
+      "gap": {
+        "minutes": "{count} min between visits",
+        "hours": "{count} h between visits",
+        "day": "1 day between visits",
+        "days": "{count} days between visits"
+      },
+      "rashiPage": "Rashifal: {rashi} · {period}",
+      "booking": "Booking: {service}",
+      "capped": "Only the first 80 pages and steps of this visit were kept.",
+      "newest": "Showing their newest {count} visits.",
+      "events": {
+        "time": "Chose a time",
+        "details": "Filled in their details",
+        "contact": "Filled in contact details",
+        "pay": "Opened the payment",
+        "paid": "Paid",
+        "failed": "Payment didn't go through",
+        "whatsapp": "Tapped WhatsApp",
+        "call": "Tapped Call",
+        "code": "Typed the code {code}",
+        "code_ok": "The code {code} worked",
+        "code_bad": "The code {code} didn't work",
+        "plan": "Opened a plan's payment",
+        "booked": "Sent a booking",
+        "tool_used": "Got a {tool} result",
+        "pdf": "Downloaded the {tool} PDF"
+      },
+      "note": "A visitor is one browser until they sign in; then every browser they signed in on joins up. Visits are kept for 90 days."
     },
     "plans": {
       "title": "Offers",

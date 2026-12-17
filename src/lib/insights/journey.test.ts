@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkBeacon, cleanCampaign, findRef, JOURNEY_STEPS, pageSteps, refOf, stepsIn } from "./journey";
+import { checkBeacon, cleanCampaign, findRef, JOURNEY_STEPS, pageSteps, rashiOfPath, refOf, stepsIn, toolOfPath } from "./journey";
 
 const VISITOR = "7a3c9e10-1b2c-4d5e-8f90-123456789abc";
 const VISIT = "0f1e2d3c-4b5a-4968-8776-5a4b3c2d1e0f";
@@ -14,6 +14,26 @@ describe("the journey's rules", () => {
     expect(pageSteps("/en/horoscope/daily/mesh/")).toBe(JOURNEY_STEPS.tool);
     expect(pageSteps("/en/about/")).toBe(0);
     expect(stepsIn(JOURNEY_STEPS.book | JOURNEY_STEPS.paid)).toEqual(["book", "paid"]);
+  });
+
+  it("knows each free tool's pages, and a Rashifal sign's page by period and sign", () => {
+    expect(toolOfPath("/en/kundli/")).toBe("kundli");
+    expect(toolOfPath("/hi/kundli-matching/")).toBe("milan");
+    expect(toolOfPath("/mr/manglik-dosha/")).toBe("manglik");
+    expect(toolOfPath("/en/panchang/")).toBe("panchang");
+    expect(toolOfPath("/en/horoscope/weekly/mesh/")).toBe("rashifal");
+    expect(toolOfPath("/en/services/")).toBeNull();
+    expect(rashiOfPath("/hi/horoscope/weekly/mesh/")).toBe("weekly|mesh");
+    expect(rashiOfPath("/en/horoscope/today/meen/")).toBe("today|meen");
+    expect(rashiOfPath("/en/horoscope/")).toBeNull();
+    expect(rashiOfPath("/en/horoscope/yearly/mesh/")).toBeNull();
+  });
+
+  it("takes a leave beacon only when it brings nothing else", () => {
+    const base = { v: VISITOR, s: VISIT, a: 60_000, src: "direct", land: "/en/" };
+    expect(checkBeacon({ ...base, e: [], l: 1 })?.leaving).toBe(true);
+    expect(checkBeacon({ ...base, e: [[1000, "view", "/en/services/"]], l: 1 })?.leaving).toBe(false);
+    expect(checkBeacon({ ...base, e: [] })?.leaving).toBe(false);
   });
 
   it("gives each visitor a short WhatsApp ref and finds it again in a pasted message", () => {

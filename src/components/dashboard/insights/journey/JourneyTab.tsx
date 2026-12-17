@@ -3,18 +3,18 @@
 import { Layers, MessageCircle, Phone, RotateCw, UserRoundSearch, WandSparkles, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/common/Button";
-import { loadJourney, loadRows } from "@/lib/dashboard/insights-data";
+import { loadJourney, loadRecentVisitors, loadRows } from "@/lib/dashboard/insights-data";
 import { sourceName } from "@/lib/insights/client-visits";
 import { journeyTakeaway, pathRows } from "@/lib/insights/journey-path";
 import type { InsightsRange } from "@/lib/insights/periods";
 import { fillTemplate } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
-import type { InterestedRowItem, JourneyExtra, JourneyFilter, JourneyInsights, JourneyPathStep, RowsPage, VisitFilter } from "@/types";
+import type { InterestedRowItem, JourneyExtra, JourneyFilter, JourneyInsights, JourneyPathStep, RecentVisitorRowItem, RowsPage, VisitFilter } from "@/types";
 import { useDashboard } from "../../DashboardShell";
 import type { TabCache } from "../kit/useTabData";
 import { Panel, Segmented } from "../../ui/controls";
 import { count, How } from "../charts";
-import { InterestedLine, type Drill } from "../command/DrillPanel";
+import { InterestedLine, RecentVisitorLine, type Drill } from "../command/DrillPanel";
 import { Shimmer, Takeaway } from "../kit/parts";
 import { FlowView, type FlowPick } from "./FlowView";
 import { PathView } from "./PathView";
@@ -48,7 +48,13 @@ function OtherWays({ side, canOpen, onOpen }: { side: JourneyInsights["side"]; c
       key: "tool",
       icon: WandSparkles,
       value: side.tool,
-      sub: side.toolBooked ? fillTemplate(w.toolBooked, { count: count(side.toolBooked) }) : undefined,
+      sub:
+        [
+          side.toolUsed || side.toolPdf ? fillTemplate(w.toolResults, { used: count(side.toolUsed), pdf: count(side.toolPdf) }) : null,
+          side.toolBooked ? fillTemplate(w.toolBooked, { count: count(side.toolBooked) }) : null,
+        ]
+          .filter(Boolean)
+          .join(" · ") || undefined,
       tone: "bg-accent/15 text-accent-ink",
     },
     { key: "plan", icon: Layers, value: side.plan, tone: "bg-primary/10 text-primary dark:text-brand-lavender" },
@@ -147,10 +153,72 @@ function Interested({ total, range, exact, serviceNames, onAll }: { total: numbe
   );
 }
 
+/** How many recent visitors the tab shows before See all. */
+const RECENT = 6;
+
+/** The latest visitors in the period, narrowed by the chips, each opening their journey; See all opens the rest. */
+function RecentVisitors({ range, filter, exact, onAll }: { range: InsightsRange; filter: JourneyFilter; exact: boolean; onAll: (total: number) => void }) {
+  const { content } = useDashboard();
+  const w = content.insights.journey.recent;
+  const [page, setPage] = useState<{ key: string; page: RowsPage<RecentVisitorRowItem> | null; failed: boolean }>({ key: "", page: null, failed: false });
+  const [retry, setRetry] = useState(0);
+  const key = `${range.from}|${range.to}|${filter.source ?? ""}|${filter.device ?? ""}|${retry}`;
+
+  useEffect(() => {
+    let active = true;
+    loadRecentVisitors(range, filter, RECENT).then(
+      (next) => active && setPage({ key, page: next, failed: false }),
+      () => active && setPage({ key, page: null, failed: true }),
+    );
+    return () => {
+      active = false;
+    };
+  }, [key, range, filter]);
+
+  const current = page.key === key ? page : null;
+  const total = current?.page?.total ?? 0;
+  return (
+    <Panel title={w.title} text={w.text}>
+      <div className="mt-1 space-y-3">
+        {!exact ? <p className="text-xs text-muted">{w.older}</p> : null}
+        {current === null ? (
+          <div className="space-y-3">
+            {[0, 1, 2].map((at) => (
+              <Shimmer key={at} className="h-14" />
+            ))}
+          </div>
+        ) : current.failed || !current.page ? (
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-3 text-sm">
+            <span className="text-rose-700 dark:text-rose-300">{content.insights.command.lists.error}</span>
+            <Button variant="secondary" className="h-9 px-4" onClick={() => setRetry((value) => value + 1)}>
+              <RotateCw className="size-4" aria-hidden />
+              {content.insights.retry}
+            </Button>
+          </div>
+        ) : current.page.rows.length === 0 ? (
+          <p className="rounded-2xl bg-subtle/60 px-3.5 py-3 text-sm text-muted">{w.none}</p>
+        ) : (
+          <ul className="grid gap-x-6 sm:grid-cols-2">
+            {current.page.rows.map((row) => (
+              <RecentVisitorLine key={row.visitor} row={row} />
+            ))}
+          </ul>
+        )}
+        {total > RECENT ? (
+          <Button variant="secondary" className="h-9 w-full px-4" onClick={() => onAll(total)}>
+            {fillTemplate(w.seeAll, { count: count(total) })}
+          </Button>
+        ) : null}
+      </div>
+    </Panel>
+  );
+}
+
 /**
  * Insights → Journey: what a visit does on the website, as a Path (every
  * screen) or a Flow (computers), narrowed by source and device; chats, calls,
- * free tools and plans; and the signed-in clients interested who didn't book.
+ * free tools and plans; the signed-in clients interested who didn't book;
+ * and the recent visitors, each opening their journey.
  * One call per period and filter (`insights_journey`), kept in the page's
  * cache until ⟳. Everything opens its visits in the side sheet.
  */
@@ -284,39 +352,55 @@ export function JourneyTab({
       ) : null}
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <Panel
-          title={flowOn ? w.flowLabel : w.pathLabel}
-          actions={
-            exact ? (
-              <div className="hidden lg:block">
-                <Segmented label={w.views.label} value={view} onChange={setView} options={[{ value: "path", label: w.views.path }, { value: "flow", label: w.views.flow }]} />
-              </div>
-            ) : null
-          }
-        >
-          <div className="mt-2 space-y-4">
-            {rows[0]?.visits === 0 ? (
-              <p className="rounded-2xl bg-subtle/60 px-4 py-10 text-center text-sm text-muted">{w.empty}</p>
-            ) : flowOn ? (
-              <>
+        <div className="min-w-0 space-y-5">
+          <Panel
+            title={flowOn ? w.flowLabel : w.pathLabel}
+            actions={
+              exact ? (
                 <div className="hidden lg:block">
-                  <FlowView flow={data.flow} sourceName={name} onPick={openFlow} />
+                  <Segmented label={w.views.label} value={view} onChange={setView} options={[{ value: "path", label: w.views.path }, { value: "flow", label: w.views.flow }]} />
                 </div>
-                <div className="lg:hidden">{path}</div>
-              </>
-            ) : (
-              path
-            )}
-            {!flowOn && hasBefore ? (
-              <p className="flex items-center gap-2 px-3 text-xs text-muted">
-                <span aria-hidden className="h-3 w-0 border-l-2 border-dashed border-fg/45" />
-                {w.ghost}
-              </p>
-            ) : null}
-            <Takeaway text={takeaway ? fillTemplate(w.takeaway[takeaway.key], takeaway.values) : null} />
-            <How text={flowOn ? w.how.flow : w.how.path} />
-          </div>
-        </Panel>
+              ) : null
+            }
+          >
+            <div className="mt-2 space-y-4">
+              {rows[0]?.visits === 0 ? (
+                <p className="rounded-2xl bg-subtle/60 px-4 py-10 text-center text-sm text-muted">{w.empty}</p>
+              ) : flowOn ? (
+                <>
+                  <div className="hidden lg:block">
+                    <FlowView flow={data.flow} sourceName={name} onPick={openFlow} />
+                  </div>
+                  <div className="lg:hidden">{path}</div>
+                </>
+              ) : (
+                path
+              )}
+              {!flowOn && hasBefore ? (
+                <p className="flex items-center gap-2 px-3 text-xs text-muted">
+                  <span aria-hidden className="h-3 w-0 border-l-2 border-dashed border-fg/45" />
+                  {w.ghost}
+                </p>
+              ) : null}
+              <Takeaway text={takeaway ? fillTemplate(w.takeaway[takeaway.key], takeaway.values) : null} />
+              <How text={flowOn ? w.how.flow : w.how.path} />
+            </div>
+          </Panel>
+
+          <RecentVisitors
+            range={range}
+            filter={filter}
+            exact={exact}
+            onAll={() =>
+              onDrill({
+                list: "recentVisitors",
+                range: { from: range.from, to: range.to },
+                filter: { source: filter.source, device: filter.device, step: null, outcome: null },
+                title: [content.insights.command.lists.titles.recentVisitors, narrowed].filter(Boolean).join(" · "),
+              })
+            }
+          />
+        </div>
 
         <div className="space-y-5">
           <OtherWays side={data.side} canOpen={exact} onOpen={(step) => openVisits({ step, outcome: null }, w.side[step])} />

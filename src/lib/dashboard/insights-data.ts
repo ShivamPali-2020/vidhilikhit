@@ -5,17 +5,24 @@ import type {
   BookingRowItem,
   ClientList,
   ClientRowItem,
+  FreeToolKey,
   InsightsData,
   InsightsTab,
   JourneyFilter,
   JourneyInsights,
   OriginFilter,
   PaymentOutcome,
+  PersonJourney,
+  PersonKey,
   PaymentProblemsPage,
   PulseInsights,
+  RecentVisitorRowItem,
   RowsList,
   RowsPage,
   SourcesInsights,
+  ToolPersonRowItem,
+  ToolsInsights,
+  ToolStep,
   VisitFilter,
   VisitRowItem,
   WebsiteExtras,
@@ -181,4 +188,44 @@ export const loadWebsiteExtras = async (range: Pick<InsightsRange, "from" | "to"
   const { data, error } = await supabase.rpc("insights_website_extras", { p_from: range.from, p_to: range.to });
   if (error) throw error;
   return data as unknown as WebsiteExtras;
+};
+
+/** The Free tools card for a period and the period before (Insights → Website). */
+export const loadTools = async (range: InsightsRange): Promise<ToolsInsights> => {
+  const supabase = await getSupabase();
+  const { data, error } = await supabase.rpc("insights_tools", { p_from: range.from, p_to: range.to, p_prev_from: range.prevFrom, p_prev_to: range.prevTo });
+  if (error) throw error;
+  return data as unknown as ToolsInsights;
+};
+
+/** Signed-in clients who used a free tool and haven't booked since: one page. */
+export const loadToolPeople = async (range: Pick<InsightsRange, "from" | "to">, limit = 50, offset = 0): Promise<RowsPage<ToolPersonRowItem>> => {
+  const supabase = await getSupabase();
+  const { data, error } = await supabase.rpc("insights_tool_people", { p_from: range.from, p_to: range.to, p_limit: limit, p_offset: offset });
+  if (error) throw error;
+  return data as unknown as RowsPage<ToolPersonRowItem>;
+};
+
+/** The latest visitors in a stretch (each browser once, newest first), narrowed like the Journey tab: one page. */
+export const loadRecentVisitors = async (range: Pick<InsightsRange, "from" | "to">, filter: JourneyFilter, limit = 50, offset = 0): Promise<RowsPage<RecentVisitorRowItem>> => {
+  const supabase = await getSupabase();
+  const { data, error } = await supabase.rpc("insights_recent_visitors", { p_from: range.from, p_to: range.to, p_source: filter.source, p_device: filter.device, p_limit: limit, p_offset: offset });
+  if (error) throw error;
+  return data as unknown as RowsPage<RecentVisitorRowItem>;
+};
+
+/** The visits behind one free tool's step: one page. */
+export const loadToolVisits = async (range: Pick<InsightsRange, "from" | "to">, tool: { tool: FreeToolKey; step: ToolStep }, limit = 50, offset = 0): Promise<RowsPage<VisitRowItem>> => {
+  const supabase = await getSupabase();
+  const { data, error } = await supabase.rpc("insights_tool_visits", { p_from: range.from, p_to: range.to, p_tool: tool.tool, p_step: tool.step, p_limit: limit, p_offset: offset });
+  if (error) throw error;
+  return data as unknown as RowsPage<VisitRowItem>;
+};
+
+/** One person's journey: every visit kept, from a visit tapped or a client's email (null when there's none). */
+export const loadPerson = async (key: PersonKey): Promise<PersonJourney | null> => {
+  const supabase = await getSupabase();
+  const { data, error } = await supabase.rpc("insights_person", "visit" in key ? { p_visit: key.visit } : { p_email: key.email });
+  if (error) throw error;
+  return data as unknown as PersonJourney | null;
 };

@@ -445,6 +445,10 @@ export const createWorld = (now: () => number) => {
       tables.site_visits!.push({ ...args });
       return json(true);
     }
+    if (name === "visit_left") {
+      tables.visits_left = [...(tables.visits_left ?? []), { ...args }];
+      return json(true);
+    }
     if (name === "visit_by_ref") {
       const visit = [...tables.site_visits!].reverse().find((row) => row.p_ref === String(args.p_ref ?? "").trim().toUpperCase());
       return json(visit ? { visit: visit.p_visit, visitor: visit.p_visitor, ref: visit.p_ref, source: visit.p_source } : null);

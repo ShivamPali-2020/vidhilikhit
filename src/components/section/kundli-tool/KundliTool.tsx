@@ -48,9 +48,9 @@ export function KundliTool({ content, names, labels, locale }: KundliToolProps) 
     hasDetails,
     formRef,
     resultsRef,
-  } = useBirthTool(labels.actions.error);
+  } = useBirthTool(labels.actions.error, "kundli");
   const [chartStyle, setChartStyle] = useChartStyle();
-  const { printing, ref: reportRef, download } = usePdfDownload();
+  const { printing, ref: reportRef, download } = usePdfDownload("kundli");
 
   const title = (name: string) =>
     name.trim() ? fillTemplate(content.resultsTitle, { name: name.trim() }) : content.resultsTitleNoName;

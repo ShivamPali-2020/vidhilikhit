@@ -42,6 +42,7 @@ Built 2026-12-16, not deployed. How it works is in [insights-tracking.md](insigh
   - Pings don't keep a visit going. After 30 minutes with no page or step, the pings stop and the visit ends as it does today.
   - A hidden tab (switched to WhatsApp, a locked phone) sends no pings.
   - Closing the page sends a last "left" beacon, so they drop off at once.
+- Insights Step 3.2 added the leave time: a leave beacon moves the visit's `last_at` (`visit_left()`; [insights-tracking.md](insights-tracking.md) → When a visit starts and ends). Live now reuses it, and the journey sheet and Recent visitors' "On the site now" (`onSiteNow()`, 5 minutes) are where it plugs in.
 - **Live** means seen in the last 2 minutes. The visit row gets a `seen_at` time; pings aren't steps, so they don't show in journeys or the numbers.
 - **The dashboard** reads the live list from one database function (owners and the team) every 15 seconds while the page is open. It doesn't hold a constant connection, so it doesn't use up Supabase's free Realtime connections.
 

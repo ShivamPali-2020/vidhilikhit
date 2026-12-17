@@ -49,9 +49,9 @@ export function ManglikTool({ content, names, labels, locale }: ManglikToolProps
     hasDetails,
     formRef,
     resultsRef,
-  } = useBirthTool(labels.actions.error);
+  } = useBirthTool(labels.actions.error, "manglik");
   const [chartStyle, setChartStyle] = useChartStyle();
-  const { printing, ref: reportRef, download } = usePdfDownload();
+  const { printing, ref: reportRef, download } = usePdfDownload("manglik");
 
   const title = (name: string) =>
     name.trim() ? fillTemplate(content.resultsTitle, { name: name.trim() }) : content.resultsTitleNoName;

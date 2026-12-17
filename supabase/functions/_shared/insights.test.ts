@@ -289,6 +289,41 @@ describe("the journey's steps (/e)", () => {
     expect((await app.request("/api/e", { method: "POST", headers: { "User-Agent": IPHONE }, body: "not json" })).status).toBe(204);
     expect(visits()).toHaveLength(0);
   });
+
+  it("keeps a free tool's result and PDF with the tool, and drops ones naming no tool", async () => {
+    await beacon({
+      v: VISITOR,
+      s: VISIT,
+      a: 120_000,
+      src: "direct",
+      land: "/en/kundli/",
+      e: [
+        [0, "view", "/en/kundli/"],
+        [30_000, "tool_used", "kundli"],
+        [60_000, "pdf", "kundli"],
+        [70_000, "pdf", "asha-1994"],
+        [80_000, "tool_used"],
+      ],
+    });
+    expect(visits()[0]).toMatchObject({
+      p_steps: 2048 | 131072 | 262144,
+      p_events: [
+        [0, "view", "/en/kundli/"],
+        [30, "tool_used", "kundli"],
+        [60, "pdf", "kundli"],
+      ],
+    });
+  });
+
+  it("takes a leave beacon as only when the visit's last page ended", async () => {
+    await beacon({ v: VISITOR, s: VISIT, a: 300_000, src: "direct", land: "/en/", e: [], l: 1 });
+    expect(visits()).toHaveLength(0);
+    expect(world.tables.visits_left).toEqual([{ p_visit: VISIT, p_visitor: VISITOR }]);
+    // A leave mark with events is an ordinary beacon.
+    await beacon({ v: VISITOR, s: VISIT, a: 310_000, src: "direct", land: "/en/", e: [[305_000, "view", "/en/services/"]], l: 1 });
+    expect(visits()).toHaveLength(1);
+    expect(world.tables.visits_left).toHaveLength(1);
+  });
 });
 
 describe("where a booking came from", () => {

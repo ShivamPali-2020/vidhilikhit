@@ -19,6 +19,7 @@ import { type Drill } from "../command/DrillPanel";
 import { Chart, useChartLook } from "../kit/Chart";
 import { SegmentedBar, seriesBg, Shimmer } from "../kit/parts";
 import { OriginBoard, useOriginName } from "./OriginBoard";
+import { ToolsCard } from "./ToolsCard";
 
 /** The last answer (kept on screen, dimmed, while the next loads): loading while its `key` isn't the one wanted. */
 type Load = { key: string; status: "error" | "ready"; data: SourcesInsights | null };
@@ -141,8 +142,8 @@ function VisitorsChart({ data, range }: { data: SourcesInsights; range: Insights
 /**
  * Insights → Website: where visits came from (channel → source → campaign →
  * link) with what each brought (chats, bookings, money), campaigns, visitors
- * over time against the period before, pages, devices, languages, cities and
- * signed-in clients. One call per period (`insights_sources`), kept in the
+ * over time against the period before, the free tools (`ToolsCard`), pages,
+ * devices, languages, cities and signed-in clients. One call per period (`insights_sources`), kept in the
  * page's cache until ⟳; every count opens its list in the side sheet.
  */
 /** Reviews clients sent and on the website, and kundlis saved: its own small call (`insights_website_extras`). */
@@ -283,6 +284,8 @@ export function WebsiteTab({
       </div>
 
       <VisitorsChart data={data} range={range} />
+
+      <ToolsCard range={range} cache={cache} attempt={attempt} onDrill={onDrill} />
 
       <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
         <Card title={w.pagesTitle} how={w.pagesHow}>
