@@ -1,0 +1,32 @@
+{
+  "languages": "Every page is in English, Hindi and Marathi: the same path under /en/, /hi/ and /mr/ (the links below are English).",
+  "headings": {
+    "consultations": "Consultations",
+    "booking": "How to book",
+    "tools": "Free tools",
+    "rashifal": "Rashifal (horoscope)",
+    "about": "About Siddhesh",
+    "policies": "Policies",
+    "contact": "Contact",
+    "faq": "Questions and answers",
+    "details": "Consultation details",
+    "policyText": "Policies in full"
+  },
+  "consultation": "{price}, {minutes} minutes",
+  "booking": {
+    "online": "Open a consultation and press Book: choose a time, fill in your details and pay online. Siddhesh then confirms the session; if he can't, the payment is refunded in full. Sessions are online, with a Google Meet link.",
+    "whatsapp": "Press Book on a consultation to message Siddhesh on WhatsApp ({phone}). He replies with a time and how to pay."
+  },
+  "rashifal": {
+    "pattern": "One page per rashi and period: {url}, where period is today, tomorrow, weekly or monthly, and rashi is {rashis}.",
+    "fresh": "The readings are written from the real positions of the Moon and planets and remade every morning (India time)."
+  },
+  "contact": {
+    "phone": "Phone and WhatsApp: {phone}",
+    "email": "Email: {email}",
+    "address": "Address: {address}",
+    "profiles": "Profiles: {profiles}"
+  },
+  "includes": "Includes",
+  "full": "A longer version, with every consultation, the questions and answers and the policies in full: {url}"
+}

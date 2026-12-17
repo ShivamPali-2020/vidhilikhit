@@ -1,6 +1,6 @@
 ---
 name: vidhilikhit-seo
-description: SEO and AI-agent readiness for Vidhilikhit - page metadata, canonical and hreflang, robots and sitemap, preview noindex, structured data (JSON-LD) and llms.txt plans. Use when adding pages or changing metadata.
+description: SEO and AI-agent readiness for Vidhilikhit - page metadata, canonical and hreflang, robots and sitemap, preview noindex, structured data (JSON-LD), the daily rebuild and IndexNow, Rashifal titles and FAQs, and llms.txt. Use when adding pages or changing metadata.
 ---
 
 # SEO and AI agents
@@ -42,12 +42,37 @@ description: SEO and AI-agent readiness for Vidhilikhit - page metadata, canonic
 - `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` / `NEXT_PUBLIC_BING_SITE_VERIFICATION` (optional) output the Search Console / Bing Webmaster ownership meta tags.
 - Why "Vidhilikhit" doesn't find the site today: vidhilikhit.in still serves the old Wix site, whose title is "Astrologer Near Me | Nakshatra Astrological Services" (no brand) and whose description points to vidhilikhit.com. The new site is on the workers.dev preview, which is `noindex` on purpose. Rankings move only after launch on the real domain (see the go-live checklist in `docs/deployment/SKILL.md`). Off-site: a Google Business Profile named "Vidhilikhit by Nakshatra Astrology" (Pusad) and social profiles linking to the site, then added to `siteConfig.social` (`sameAs`).
 
+## Fresh every day (2026-12-17)
+
+Search engines and AI assistants read the HTML, so the daily pages must be rebuilt each day (visitors' browsers recalculate the readings anyway).
+
+- **Which pages:** `src/lib/seo/fresh-pages.ts` (imports nothing; the backend shares it): today's and tomorrow's Rashifal, the Rashifal hub and the Panchang every day; the weekly readings on Mondays; the monthly ones on the 1st.
+- **Daily rebuild:** the 5-minute sweep (`supabase/functions/_shared/site-refresh.ts`) POSTs the website's deploy hook (`DEPLOY_HOOK_URL`, the one Publish uses) once per Indian day, from 00:05 IST (`dailyRebuildDue()`); its heartbeat is `job_heartbeats` → `daily-rebuild`. A refused hook is tried again next sweep; a sweep that missed midnight rebuilds later that day. Both environments rebuild (about 30 builds a month each, within Workers Builds' free minutes). Without `DEPLOY_HOOK_URL` nothing happens. `SweepResponse.siteRebuilt` says when it started.
+- **Sitemap `lastmod`:** `freshLastModified()` dates those pages: the build day, the week's Monday (weekly) or the month's 1st (monthly). Other pages carry none.
+- **IndexNow** (Bing, Yandex and others; ChatGPT search reads Bing's index): the same sweep reads the site's `/build-info.json`; for a **production** build (`siteEnv: "production"`) newer than the last one pinged (`job_heartbeats` → `indexnow`, holding that build's `builtAt`) it sends that day's fresh URLs, taken from the site's own `sitemap.xml`, to `api.indexnow.org` with the key in `src/config/seo.config.ts` (`indexNowKey`; `public/<key>.txt` proves the site is ours). So every build (daily, Publish, a release) is announced once; preview sites never are. A refusal is tried again next sweep. `SweepResponse.indexNow` = URLs sent.
+
+## Rashifal pages (2026-12-17)
+
+- **Titles match how people search** (Search Console, December 2026): the Latin-letter name, the language's own words and the date, e.g. mr "Tula Rashi Today in Marathi | आजचे तूळ राशी भविष्य, 17 डिसेंबर 2026", hi "Aaj Ka Tula Rashifal | आज का तुला राशिफल, 17 दिसंबर 2026 (Libra)", en "Tula Rashi Today: Libra Horoscope for 17 December 2026". Words: `horoscope-rashi.json` → `reading.metaTitles` / `metaDescriptions` with `{rashi}` (page language), `{latin}` (the English content's name), `{western}` and `{date}` (`formatPeriodTitle()`: "17 December 2026", "14–20 December 2026", "December 2026"; Western digits, Marathi's comma before the year dropped). The dates are the build day's, which the daily rebuild keeps right.
+- **Heading:** the `<h1>` stays in the page's language; under it `reading.subtitle` ("Tula (Libra)" in hi/mr, "Libra" in English). The reading's date line follows (live).
+- **Answer-first:** the reading's first line opens in bold with `reading.lead` ("Tula rashi today, 17 December 2026:"), so Google and AI assistants can quote one self-contained sentence.
+- **Questions** (`reading.faq`, `rashifalFaq()` in `src/lib/astro/rashifal-faq.ts`): lucky colour and number, the four areas with their scores, how the reading is written, and whether it's personal, answered from the reading itself. The page shows them (live, inside `LiveReading`) and gives the build day's as `FAQPage`.
+- **JSON-LD:** `BreadcrumbList`, `FAQPage` and `Article` (`rashifalArticleJsonLd`): headline, description, `about`, `inLanguage`, `datePublished` (the build day, the week's Monday or the month's 1st) and `dateModified` (the build). The author and publisher are the practice (`Organization`, the business's `@id`), not Siddhesh: the engine writes the readings.
+
+## AI search (2026-12-17)
+
+- **`/llms.txt`** and **`/llms-full.txt`** (`src/app/llms.txt/route.ts`, `src/app/llms-full.txt/route.ts`, force-static; built by `buildLlmsTxt()` in `src/lib/seo/llms.ts`): in English, from the same config and content as the pages: who Siddhesh is, every consultation with its price and length, how to book (online or WhatsApp, as the build books), the free tools, Rashifal and its URL pattern, About / Reviews / Remedies, the policies and contact (plus profiles once set). The full version adds each consultation's description, every page's questions (each once) and the policies in full. The framing words are in `src/content/llms.json` (English only).
+- **robots.txt** names the AI crawlers as allowed (`seoConfig.aiCrawlers`: OpenAI, Perplexity, Anthropic, Google-Extended, Applebot-Extended, Bingbot). Cloudflare's "Block AI crawlers" must stay **off** for the domain.
+- **Bing Webmaster Tools:** verify the site (`NEXT_PUBLIC_BING_SITE_VERIFICATION`) and submit the sitemap; IndexNow then shows under its IndexNow page.
+
+## Titles of the tools and Home (2026-12-17)
+
+hi/mr tool titles lead with the Latin words people type, then the Devanagari ("Kundli in Marathi | मोफत जन्मकुंडली - …", "Aaj Ka Panchang | आज का पंचांग - …"); the Rashifal hub's too ("Rashi Bhavishya in Marathi | राशीभविष्य - …"); Home's hi/mr `fullTitle` starts "Vidhilikhit (विधिलिखित) by Nakshatra Astrology". English titles were already in Latin letters.
+
 ## Planned
 
-- **`/llms.txt` + `/llms-full.txt`** (Phase 6): generated from config - services, prices, booking steps, policies.
-- Per-page share images (Phase 6), if useful.
-- Daily rebuild (00:05 IST, Supabase cron → Cloudflare deploy hook, Phase 3/4) so the Rashifal and Panchang HTML stay current for search engines; until then visitors still see today's readings (recalculated in the browser).
-- At launch: turn off Cloudflare's default AI-crawler block; set `NEXT_PUBLIC_SITE_ENV=production`.
+- Rashifal 2027 (yearly pages, engine + Siddhesh's note): `seo-growth-plan.md` part 5.
+- Per-page share images, if useful.
 
 ## Rules
 

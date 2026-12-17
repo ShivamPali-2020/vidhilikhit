@@ -1,6 +1,6 @@
 # SEO growth plan: more visitors from Google and ChatGPT (plan)
 
-Status: **planned 2026-12-17**, nothing built. Asked: "make the SEO more powerful so that I should get more visitors both on Google & ChatGPT". Decisions are taken one at a time (below); when a part is built, its rules move into [SKILL.md](SKILL.md) and this page is removed.
+Status: **planned 2026-12-17; batch 1 (parts 1, 2, 3, 4 and 6) built 2026-12-17, not released** - its rules are in [SKILL.md](SKILL.md). Left: part 5 (Rashifal 2027), part 7 (measuring), and the off-site steps under decision 4. Asked: "make the SEO more powerful so that I should get more visitors both on Google & ChatGPT". Decisions are taken one at a time (below); when a part is built, its rules move into [SKILL.md](SKILL.md) and this page is removed.
 
 ## What the data says (Search Console, last 28 days, 2026-12-17)
 
@@ -46,7 +46,7 @@ Each part: no new paid services; tests where there's logic (titles, dates, llms.
 3. ~~Yearly 2027 pages (part 5)~~ → **engine + Siddhesh's note** (2026-12-17): the engine writes each sign's 2027 reading from the year's transits (Jupiter, Saturn, Rahu/Ketu sign changes with dates; career, money, love, health; best months); Siddhesh can add a short note per sign from the dashboard, shown as "Siddhesh's view". 36 pages (12 signs × en/hi/mr).
 4. ~~Siddhesh's public profiles for `sameAs`~~ → **he has them; the user adds them in Dashboard → Settings → social profiles and publishes** (2026-12-17). They flow into `sameAs` on the business and `Person` JSON-LD and into `llms.txt` (part 4). If there's no Google Business Profile yet, make a free one for Nakshatra Astrology, Pusad (Maps and "astrologer near me"). Check after publishing: the Home page's JSON-LD `sameAs` isn't empty.
 
-All decisions are taken; **next: build part 1** (the daily rebuild).
+All decisions are taken. **Built (batch 1):** parts 1, 2, 3, 4 and 6. Differences from the text above: the daily rebuild runs from the 5-minute sweep (not a separate cron job); the Rashifal heading's date is the reading's live date line right under the heading, with "Tula (Libra)" under the `<h1>`; the `Article` JSON-LD's author is the practice, since the engine writes the readings. **Next: part 5** (Rashifal 2027, batch 2).
 
 ## Not doing
 

@@ -130,6 +130,42 @@ export const faqJsonLd = (items: { question: string; answer: string }[]) => ({
   })),
 });
 
+/** The practice as an author or publisher, named (Google wants a name, not only an `@id`). */
+const practice = (locale: Locale) => ({
+  "@type": "Organization",
+  "@id": businessId(),
+  name: `${siteConfig.name} by ${siteConfig.practice}`,
+  url: absolute(localizedHref(locale, "/")),
+  logo: absolute("/brand/logo-full.svg"),
+});
+
+/**
+ * One Rashifal reading as a dated article (docs/seo/SKILL.md → Rashifal
+ * pages): when it was written (the build, remade each morning) and for which
+ * days. Written by the practice's engine, so the practice is its author.
+ */
+export const rashifalArticleJsonLd = (
+  locale: Locale,
+  path: string,
+  page: { headline: string; description: string; about: string },
+  dates: { published: string; modified: string },
+) => ({
+  "@context": CONTEXT,
+  "@type": "Article",
+  headline: page.headline,
+  description: page.description,
+  about: page.about,
+  url: absolute(localizedHref(locale, path)),
+  mainEntityOfPage: absolute(localizedHref(locale, path)),
+  inLanguage: i18nConfig.settings[locale].intl,
+  datePublished: dates.published,
+  dateModified: dates.modified,
+  image: absolute("/brand/logo-full.svg"),
+  author: practice(locale),
+  publisher: practice(locale),
+  isAccessibleForFree: true,
+});
+
 /** A free tool page (Kundli, Milan, Manglik, Panchang): a free web application by the practice. */
 export const toolJsonLd = (locale: Locale, path: string, name: string, description: string) => ({
   "@context": CONTEXT,

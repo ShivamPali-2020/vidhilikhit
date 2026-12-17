@@ -106,6 +106,7 @@ import { createWeekly } from "./insights/weekly.ts";
 import { cleanSource } from "../../../src/lib/insights/visits.ts";
 import { findRef } from "../../../src/lib/insights/journey.ts";
 import { SWEEP_HEARTBEAT } from "./health.ts";
+import { createSiteRefresh } from "./site-refresh.ts";
 import { createClientAccounts, type ClientDetails } from "./client-accounts.ts";
 import { createAuthAdmin, createDb, DbError, OVERLAP } from "./supabase.ts";
 
@@ -428,6 +429,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
   const marketing = createMarketing(env, fetcher, db, now);
   const offers = createOffers(db, { now });
   /** Insights' Monday email to owners (`insights/weekly.ts`). */
+  const siteRefresh = createSiteRefresh(env, fetcher, db, now);
   const weekly = createWeekly(db, (to, email, key) => sendEmail(env, fetcher, to, email, key), env.siteUrl, now);
   /** Insights' urgent pushes to everyone with Urgent alerts on (`insights/urgent.ts`). */
   const urgent = createUrgent(
@@ -3790,8 +3792,8 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
      * keeps the requests' grey events), gives sessions without a meeting link
      * a Google Meet (the client is emailed it), then emails reminders and review
      * requests, and the next batch of any campaign going out, and on Monday
-     * mornings Insights' email to owners. Clients saved before profiles held
-     * them get their accounts.
+     * mornings Insights' email to owners. Once a day it rebuilds the website,
+     * and it tells IndexNow about each new production build's fresh pages.
      */
     sweep: async (): Promise<SweepResponse> => {
       const expired = await db.rpc<number>("expire_stale_holds");
@@ -3820,9 +3822,11 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       const urgentPushes = await urgent.sendDue();
       // Insights: yesterday's visitor hashes go, old days become months (docs/dashboard/SKILL.md → Insights).
       await db.rpc("tidy_insights").catch((error: unknown) => console.error("insights not tidied", error));
+      // Search engines: the site rebuilt once a day (00:05 IST) and each new production build's fresh pages sent to IndexNow.
+      const site = await siteRefresh.runDue();
       // For outside monitoring (`GET /api/health/deep`): the sweep finished. Never stops the sweep's answer.
       await db.upsert("job_heartbeats", { name: SWEEP_HEARTBEAT, ran_at: iso(now()) }).catch((error: unknown) => console.error("sweep heartbeat not written", error));
-      return { ok: true, expired, declined, completed, calendarFlags, meetLinks, reminded, reviewsAsked, campaignEmails, planNotices, paymentFollowups, weeklyEmails, urgentPushes };
+      return { ok: true, expired, declined, completed, calendarFlags, meetLinks, reminded, reviewsAsked, campaignEmails, planNotices, paymentFollowups, weeklyEmails, urgentPushes, siteRebuilt: site.rebuilt, indexNow: site.indexNow };
     },
   };
 };

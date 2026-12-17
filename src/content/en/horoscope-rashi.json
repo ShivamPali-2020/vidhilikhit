@@ -13,18 +13,45 @@
         "monthly": "{rashi} Monthly Rashifal"
       },
       "metaTitles": {
-        "today": "{rashi} Rashifal Today - {western} Daily Horoscope",
-        "tomorrow": "{rashi} Rashifal Tomorrow - {western} Horoscope",
-        "weekly": "{rashi} Weekly Rashifal - {western} Horoscope This Week",
-        "monthly": "{rashi} Monthly Rashifal - {western} Horoscope This Month"
+        "today": "{latin} Rashi Today: {western} Horoscope for {date}",
+        "tomorrow": "{latin} Rashi Tomorrow: {western} Horoscope for {date}",
+        "weekly": "{latin} Rashi This Week: {western} Weekly Horoscope, {date}",
+        "monthly": "{latin} Rashi This Month: {western} Monthly Horoscope, {date}"
       },
       "metaDescriptions": {
-        "today": "Today's {rashi} ({western}) Rashifal: love, career, health and money, lucky colour and number, from the Moon's real transit.",
-        "tomorrow": "Tomorrow's {rashi} ({western}) Rashifal: love, career, health and money, lucky colour and number.",
-        "weekly": "{rashi} ({western}) Rashifal for this week: best days, planets changing sign, and love, career, health and money.",
-        "monthly": "{rashi} ({western}) Rashifal for this month: the Sun, Jupiter, Saturn and Rahu through your houses, with love, career, health and money."
+        "today": "{rashi} rashi today, {date} ({western}): love, career, health and money, lucky colour and number, from the Moon's real transit.",
+        "tomorrow": "{rashi} rashi tomorrow, {date} ({western}): love, career, health and money, lucky colour and number.",
+        "weekly": "{rashi} ({western}) rashifal for {date}: best days, planets changing sign, and love, career, health and money.",
+        "monthly": "{rashi} ({western}) rashifal for {date}: the Sun, Jupiter, Saturn and Rahu through your houses, with love, career, health and money."
+      },
+      "subtitle": "{western}",
+      "lead": {
+        "today": "{rashi} rashi today, {date}:",
+        "tomorrow": "{rashi} rashi tomorrow, {date}:",
+        "weekly": "{rashi} rashi this week, {date}:",
+        "monthly": "{rashi} rashi this month, {date}:"
       },
       "basedOn": "Written from the real sky: the Moon's house from {rashi}, the nakshatra and the planets' movements.",
+      "faq": {
+        "title": "Questions about this reading",
+        "lucky": {
+          "today": "What is {rashi} rashi's lucky colour and number today?",
+          "tomorrow": "What is {rashi} rashi's lucky colour and number tomorrow?",
+          "weekly": "What is {rashi} rashi's lucky colour and number this week?",
+          "monthly": "What is {rashi} rashi's lucky colour and number this month?"
+        },
+        "luckyAnswer": "The lucky colour is {color} and the lucky number is {number} ({date}).",
+        "areas": {
+          "today": "How is today for {rashi} rashi in love, career, health and money?",
+          "tomorrow": "How is tomorrow for {rashi} rashi in love, career, health and money?",
+          "weekly": "How is this week for {rashi} rashi in love, career, health and money?",
+          "monthly": "How is this month for {rashi} rashi in love, career, health and money?"
+        },
+        "areaAnswer": "{score}. {text}",
+        "method": "How is this {rashi} Rashifal written?",
+        "personal": "Is this reading the same for every {rashi} native?",
+        "personalAnswer": "{title}. {text}"
+      },
       "personal": {
         "title": "This reading is for every {rashi} native",
         "text": "Your own chart shows far more. Siddhesh reads it personally.",
