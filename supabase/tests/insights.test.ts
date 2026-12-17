@@ -124,8 +124,8 @@ describe("insights", () => {
          (public.ist_today() - 2, 5, 10, '{"looked": 3, "book": 1, "tool": 1}', '{"/en/": 10}')`,
     );
 
-    const clients = await call<{ returning: number; top: { email: string; paise: number | null }[] }>(helper, "insights_clients");
-    expect(clients.returning).toBeGreaterThanOrEqual(1);
+    const clients = await call<{ stages: { now: { returning: number } }; top: { email: string; paise: number | null }[] }>(helper, "insights_clients");
+    expect(clients.stages.now.returning).toBeGreaterThanOrEqual(1);
     expect(clients.top.every((row) => row.paise === null)).toBe(true);
     const clientsOwner = await call<{ top: { email: string; paise: number | null }[] }>(owner, "insights_clients");
     expect(clientsOwner.top.find((row) => row.email === "meera@example.com")?.paise).toBe(150000);
@@ -144,9 +144,9 @@ describe("insights", () => {
     expect(asha?.paise).toBeNull();
     expect(rows[0]!.out.total).toBeGreaterThanOrEqual(2);
 
-    const plans = await call<{ offers: unknown; marketing: unknown; reviews: { shown: number } }>(helper, "insights_plans");
-    expect(plans.offers).toBeNull();
-    expect(plans.marketing).toBeNull();
+    const plans = await call<{ totals: { now: { discount: number | null; paise: number | null } }; plans: { paise: number | null } }>(helper, "insights_plans");
+    expect(plans.totals.now).toMatchObject({ discount: null, paise: null });
+    expect(plans.plans.paise).toBeNull();
   });
 
   it("has dropped the old Overview, Bookings, Money and Website tabs' functions", async () => {

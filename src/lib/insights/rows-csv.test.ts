@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
-import type { BookingRowItem, MoneyRowItem, VisitRowItem } from "@/types";
+import type { BookingRowItem, ClientRowItem, MoneyRowItem, VisitRowItem } from "@/types";
 import { rowsCsv, type CsvWords } from "./rows-csv";
 
 const words: CsvWords = {
   columns: {
     date: "Date", session: "Session", name: "Name", email: "Email", phone: "Phone", consultation: "Consultation", status: "Status", how: "How booked", source: "Source",
     amount: "Amount (₹)", kind: "Kind", way: "Way", gateway: "Gateway", offer: "Offer", landing: "Landing page", device: "Device", city: "City", views: "Pages", visits: "Visits",
-    reached: "Got to", signedIn: "Signed in",
+    reached: "Got to", signedIn: "Signed in", firstBooked: "First booked", lastSeen: "Last seen", sessions: "Sessions", ahead: "Booked for", cameBack: "Came back",
+    subscribed: "Gets marketing emails",
   },
   service: (slug) => (slug === "career-consultation" ? "Career" : (slug ?? "")),
   status: (status) => (status === "confirmed" ? "Confirmed" : status),
@@ -15,6 +16,7 @@ const words: CsvWords = {
   device: (device) => (device === "mobile" ? "Phone" : device),
   reached: (steps) => (steps & 8 ? "Chose a time" : "Looked around"),
   when: (instant) => instant.slice(0, 10),
+  day: (instant) => `day ${instant.slice(0, 10)}`,
 };
 
 const booking: BookingRowItem = {
@@ -53,6 +55,19 @@ describe("Download CSV for each list", () => {
     expect(rowsCsv("visits", [visit, { ...visit, steps: 0, person: null }], true, words).rows).toEqual([
       ["2026-12-14", "google", "/en/", "Phone", "Pune", 4, "Chose a time", "asha@example.com"],
       ["2026-12-14", "google", "/en/", "Phone", "Pune", 4, "Looked around", null],
+    ]);
+  });
+
+  it("writes clients with their dates, sessions and marketing emails, with rupees for owners only", () => {
+    const client: ClientRowItem = {
+      email: "meera@example.com", name: "Meera", phone: "+919800000001", firstAt: "2026-05-02T10:00:00Z", backAt: null, lastSeen: "2026-11-20T10:00:00Z",
+      aheadAt: "2026-12-30T05:30:00Z", sessions: 3, subscribed: true, planName: null, planEndsAt: null, paise: 450000,
+    };
+    const owner = rowsCsv("clients", [client], true, words);
+    expect(owner.head).toEqual(["Name", "Email", "Phone", "First booked", "Last seen", "Sessions", "Booked for", "Came back", "Gets marketing emails", "Amount (₹)"]);
+    expect(owner.rows[0]).toEqual(["Meera", "meera@example.com", "+919800000001", "day 2026-05-02", "day 2026-11-20", 3, "day 2026-12-30", null, "✓", 4500]);
+    expect(rowsCsv("clients", [{ ...client, subscribed: false, paise: null }], false, words).rows[0]).toEqual([
+      "Meera", "meera@example.com", "+919800000001", "day 2026-05-02", "day 2026-11-20", 3, "day 2026-12-30", null, "",
     ]);
   });
 });

@@ -134,8 +134,8 @@ describe("following up a payment that didn't go through", () => {
     const owner = world.emails.find((email) => email.to === "owner@example.com")!;
     expect(owner.subject).toBe("Asha Patil couldn't pay for Career Consultation");
     expect(owner.text).toContain("Last problem: Wrong PIN or OTP · Payment failed because of incorrect PIN");
-    // The owners open the booking itself (Insights may be switched off on the build).
-    expect(owner.html).toContain(`/dashboard/booking/?id=${created.bookingId}`);
+    // The owners open Insights → Payments with this problem highlighted.
+    expect(owner.html).toContain(`/dashboard/insights/?tab=payments&amp;period=90d&amp;problem=${created.bookingId}`);
     expect(owner.html).toContain("Open in the dashboard");
     expect(world.tables.payment_followups).toEqual([expect.objectContaining({ booking_id: created.bookingId, outcome: "emailed" })]);
 
@@ -215,9 +215,9 @@ describe("following up a payment that didn't go through", () => {
     const client = world.emails.find((email) => email.to === "meera@example.com")!;
     expect(client.html).toContain(link!.url.replace(/&/g, "&amp;"));
     expect(client.text).toContain("you can pay until");
-    // The owners open the client (there's no booking yet).
+    // The owners open Insights → Payments at this payment link (there's no booking yet).
     const owner = world.emails.find((email) => email.to === "owner@example.com")!;
-    expect(owner.html).toContain("/dashboard/client/?email=meera%40example.com");
+    expect(owner.html).toContain(`problem=${link!.id}`);
   });
 });
 

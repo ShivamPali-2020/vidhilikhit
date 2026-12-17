@@ -1,4 +1,4 @@
-import type { PaymentOutcome, PaymentsInsights } from "@/types";
+import type { PaymentOutcome, PaymentProblemRow, PaymentProblemsPage, PaymentsInsights } from "@/types";
 import { barStyle, categoryAxis, ghostLine, tooltipHtml, valueAxis, type ChartOption, type TooltipRow } from "./chart-options";
 import { compactCount, type ChartTheme } from "./chart-theme";
 import type { Sentence } from "./pulse";
@@ -112,4 +112,25 @@ export const problemsOption = (
       ...(before ? [ghostLine(theme, words.before, before)] : []),
     ],
   };
+};
+
+/** A problem's id: its booking, else its plan order (what a pay alert's `?problem=` names). */
+export const problemId = (row: Pick<PaymentProblemRow, "bookingId" | "orderId">) => row.bookingId ?? row.orderId ?? "";
+
+/** The most pages read looking for a pay alert's problem. */
+export const SEEK_PAGES = 5;
+
+/**
+ * The list's first page and, while looking for `wanted` (a pay alert's
+ * problem), more pages until it's there, the list ends or `pages` are read.
+ */
+export const pagesUntil = async (load: (offset: number) => Promise<PaymentProblemsPage>, wanted: string | null, pages = SEEK_PAGES): Promise<PaymentProblemsPage> => {
+  let page = await load(0);
+  let rows = page.rows;
+  for (let read = 1; wanted && read < pages && rows.length < page.total && !rows.some((row) => problemId(row) === wanted); read += 1) {
+    page = await load(rows.length);
+    if (page.rows.length === 0) break;
+    rows = [...rows, ...page.rows];
+  }
+  return { total: page.total, rows };
 };

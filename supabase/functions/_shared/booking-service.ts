@@ -1234,8 +1234,8 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
         }
         const trouble: PaymentTrouble = { ...found, whatsapp: (await (whatsapp ??= content.whatsapp().catch(() => ""))) || null };
         await send(trouble.email, paymentTroubleEmail(trouble, env.siteUrl), `pay-trouble-${id}`);
-        // The booking itself (a plan checkout: the client), where the team can message them.
-        const page = row.booking_id ? `/dashboard/booking/?id=${row.booking_id}` : `/dashboard/client/?email=${encodeURIComponent(trouble.email)}`;
+        // Insights → Payments, with this problem opened and highlighted (the last 90 days, so it's in the list).
+        const page = `/dashboard/insights/?tab=payments&period=90d&problem=${encodeURIComponent(id)}`;
         const dashboardUrl = `${env.siteUrl}${page}`;
         await emailOwners((locale) => ownerPaymentTroubleEmail({ ...trouble, dashboardUrl }, locale, env.siteUrl), `owner-pay-trouble-${id}`);
         await push.toStaffMessage({

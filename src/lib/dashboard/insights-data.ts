@@ -3,6 +3,8 @@ import type { InsightsRange } from "@/lib/insights/periods";
 import type {
   AttentionInsights,
   BookingRowItem,
+  ClientList,
+  ClientRowItem,
   InsightsData,
   InsightsTab,
   JourneyFilter,
@@ -16,6 +18,7 @@ import type {
   SourcesInsights,
   VisitFilter,
   VisitRowItem,
+  WebsiteExtras,
   WebsiteRefVisit,
 } from "@/types";
 
@@ -150,4 +153,32 @@ export const loadOriginRows = async (range: Pick<InsightsRange, "from" | "to">, 
   });
   if (error) throw error;
   return data as unknown as RowsPage<VisitRowItem | BookingRowItem>;
+};
+
+/** The clients behind a stage, a badge or a month's new clients (`month`: its first day), for a period. */
+export const loadClientRows = async (
+  range: Pick<InsightsRange, "from" | "to">,
+  filter: { list: ClientList; month?: string },
+  limit = 50,
+  offset = 0,
+): Promise<RowsPage<ClientRowItem>> => {
+  const supabase = await getSupabase();
+  const { data, error } = await supabase.rpc("insights_client_rows", {
+    p_list: filter.list,
+    p_from: range.from,
+    p_to: range.to,
+    p_month: filter.month ?? null,
+    p_limit: limit,
+    p_offset: offset,
+  });
+  if (error) throw error;
+  return data as unknown as RowsPage<ClientRowItem>;
+};
+
+/** The Website tab's reviews and saved kundlis for a period. */
+export const loadWebsiteExtras = async (range: Pick<InsightsRange, "from" | "to">): Promise<WebsiteExtras> => {
+  const supabase = await getSupabase();
+  const { data, error } = await supabase.rpc("insights_website_extras", { p_from: range.from, p_to: range.to });
+  if (error) throw error;
+  return data as unknown as WebsiteExtras;
 };

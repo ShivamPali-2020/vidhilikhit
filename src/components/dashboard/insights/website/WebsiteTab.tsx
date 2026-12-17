@@ -1,19 +1,20 @@
 "use client";
 
 import { Megaphone, RotateCw, UsersRound } from "lucide-react";
-import { useEffect, useMemo, useState, type RefObject } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/common/Button";
-import { loadSources } from "@/lib/dashboard/insights-data";
+import { loadSources, loadWebsiteExtras } from "@/lib/dashboard/insights-data";
 import { compactCount } from "@/lib/insights/chart-theme";
 import { bucketLabel, bucketsOf, type InsightsRange } from "@/lib/insights/periods";
 import { rankCounts } from "@/lib/insights/view";
 import { channelSlot, mergePages, seriesValues, tagName, visitorsOption, type OriginPath } from "@/lib/insights/website";
 import { fillTemplate, formatLongDate } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
-import type { InsightsData, InsightsTab, SourcesInsights, WebsiteCampaign } from "@/types";
+import type { SourcesInsights, WebsiteCampaign } from "@/types";
 import { useDashboard } from "../../DashboardShell";
+import { useTabData, type TabCache } from "../kit/useTabData";
 import { Panel } from "../../ui/controls";
-import { BarList, Card, count } from "../charts";
+import { BarList, Card, count, Facts } from "../charts";
 import { type Drill } from "../command/DrillPanel";
 import { Chart, useChartLook } from "../kit/Chart";
 import { SegmentedBar, seriesBg, Shimmer } from "../kit/parts";
@@ -144,6 +145,28 @@ function VisitorsChart({ data, range }: { data: SourcesInsights; range: Insights
  * signed-in clients. One call per period (`insights_sources`), kept in the
  * page's cache until ⟳; every count opens its list in the side sheet.
  */
+/** Reviews clients sent and on the website, and kundlis saved: its own small call (`insights_website_extras`). */
+function ExtrasCard({ range, cache, attempt }: { range: InsightsRange; cache: TabCache; attempt: number }) {
+  const { content } = useDashboard();
+  const w = content.insights.website;
+  const { data } = useTabData(`website-extras|${range.from}|${range.to}`, () => loadWebsiteExtras(range), cache, attempt);
+  return (
+    <Card title={w.extrasTitle} how={w.extrasHow}>
+      {data ? (
+        <Facts
+          items={[
+            { key: "received", label: w.reviewsReceived, value: count(data.reviews.received) },
+            { key: "shown", label: w.reviewsShown, value: count(data.reviews.shown) },
+            { key: "kundlis", label: w.kundlis, value: count(data.kundlis) },
+          ]}
+        />
+      ) : (
+        <Shimmer className="mt-2 h-24" />
+      )}
+    </Card>
+  );
+}
+
 export function WebsiteTab({
   range,
   cache,
@@ -152,7 +175,7 @@ export function WebsiteTab({
   onDrill,
 }: {
   range: InsightsRange;
-  cache: RefObject<Map<string, InsightsData[InsightsTab]>>;
+  cache: TabCache;
   attempt: number;
   money: (paise: number) => string;
   onDrill: (drill: Drill) => void;
@@ -261,7 +284,7 @@ export function WebsiteTab({
 
       <VisitorsChart data={data} range={range} />
 
-      <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
         <Card title={w.pagesTitle} how={w.pagesHow}>
           <div className="mt-2">
             <BarList items={pages.map((page) => ({ key: page.key, label: page.key === "/" ? w.home : page.key === "other" ? words.other : page.key, value: page.views }))} format={compactCount} />
@@ -281,6 +304,7 @@ export function WebsiteTab({
             <BarList items={rankCounts(data.cities, 8).map((city) => ({ key: city.key, label: city.key === "other" ? words.other : city.key, value: city.count }))} />
           </div>
         </Card>
+        <ExtrasCard range={range} cache={cache} attempt={attempt} />
       </div>
 
       <div className="space-y-1 rounded-3xl border border-dashed border-border px-5 py-4 text-xs leading-relaxed text-muted">

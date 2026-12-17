@@ -4,11 +4,11 @@ import { ChartColumn, RotateCw } from "lucide-react";
 import { useReducedMotion } from "motion/react";
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/common/Button";
-import { loadAttention, loadInsights, loadPulse, saveMoneyGoal } from "@/lib/dashboard/insights-data";
+import { loadAttention, loadPulse, saveMoneyGoal } from "@/lib/dashboard/insights-data";
 import { istDay, PERIODS, periodRange, type PeriodKey } from "@/lib/insights/periods";
 import { formatPaise } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
-import type { AttentionItem, InsightsData, InsightsTab, PulseInsights, RowsList } from "@/types";
+import type { AttentionItem, InsightsTab, PulseInsights, RowsList } from "@/types";
 import { useDashboard } from "../DashboardShell";
 import { PageHeader } from "../ui/controls";
 import { Attention, type AttentionAction } from "./command/Attention";
@@ -17,18 +17,15 @@ import { PeriodBar } from "./command/PeriodBar";
 import { PulseBand, PulseSkeleton } from "./command/PulseBand";
 import { JourneyTab } from "./journey/JourneyTab";
 import { PaymentsTab } from "./payments/PaymentsTab";
-import { ClientsTab, PlansTab } from "./tabs";
+import { ClientsTab } from "./clients/ClientsTab";
+import { OffersTab } from "./offers/OffersTab";
 import { ConsultationsTab } from "./consultations/ConsultationsTab";
 import { RevenueTab } from "./revenue/RevenueTab";
 import { WebsiteTab } from "./website/WebsiteTab";
 
 const TABS: readonly InsightsTab[] = ["journey", "website", "revenue", "consultations", "payments", "clients", "plans"];
-/** Tabs that load themselves (their own filters, drill-downs and placeholders); Clients and Plans & offers load here until Step 3. */
-const OWN_LOAD = ["journey", "website", "revenue", "consultations", "payments"] as const satisfies readonly InsightsTab[];
-const loadsItself = (tab: InsightsTab): tab is (typeof OWN_LOAD)[number] => (OWN_LOAD as readonly InsightsTab[]).includes(tab);
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-type Load = { key: string; status: "loading" } | { key: string; status: "error" } | { key: string; status: "ready"; data: InsightsData[InsightsTab] };
 type PulseLoad = { key: string; status: "loading" } | { key: string; status: "error" } | { key: string; status: "ready"; data: PulseInsights };
 type AttentionLoad = { status: "loading" } | { status: "error" } | { status: "ready"; items: AttentionItem[] };
 
@@ -45,8 +42,9 @@ const money = (paise: number) => formatPaise(paise, "en");
  * sheet. Then one tab at a time, each one database call that returns the
  * totals (never the rows); a tab or Pulse already seen for a period isn't
  * asked for again until ⟳. The tab and period stay in the address (`?tab=`,
- * `?period=`, `?from=&to=`), so the owners' "trouble paying" email opens
- * Payment problems. The team sees everything but money.
+ * `?period=`, `?from=&to=`); the "trouble paying" email and push add
+ * `?problem=` (a booking or plan order), which Payments opens and
+ * highlights. The team sees everything but money.
  */
 export function InsightsPage({ serviceNames }: { serviceNames: Record<string, string> }) {
   const { content, isOwner } = useDashboard();
@@ -57,25 +55,26 @@ export function InsightsPage({ serviceNames }: { serviceNames: Record<string, st
   const [now] = useState(() => Date.now());
   const [custom, setCustom] = useState(() => ({ from: istDay(now - 29 * 86_400_000), to: istDay(now) }));
   const [attempt, setAttempt] = useState(0);
-  const cache = useRef(new Map<string, InsightsData[InsightsTab]>());
-  const [load, setLoad] = useState<Load>({ key: "", status: "loading" });
+  const cache = useRef(new Map<string, unknown>());
   const pulses = useRef(new Map<string, PulseInsights>());
   const [pulse, setPulse] = useState<PulseLoad>({ key: "", status: "loading" });
   const [pulseAttempt, setPulseAttempt] = useState(0);
   const [attention, setAttention] = useState<AttentionLoad>({ status: "loading" });
   const [attentionAttempt, setAttentionAttempt] = useState(0);
   const [drill, setDrill] = useState<Drill | null>(null);
+  /** A pay alert's problem (`?problem=`), highlighted in Payments' list. */
+  const [problem, setProblem] = useState<string | null>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
   const still = useReducedMotion();
 
   const range = useMemo(() => periodRange(period, now, custom), [period, now, custom]);
-  const key = `${tab}|${range.from}|${range.to}`;
   const pulseKey = `${range.from}|${range.to}`;
 
   const readAddress = useEffectEvent(() => {
     const params = new URLSearchParams(window.location.search);
     const wantedTab = tabs.find((item) => item === params.get("tab"));
     if (wantedTab) setTab(wantedTab);
+    setProblem(params.get("problem"));
     const wantedPeriod = PERIODS.find((item) => item === params.get("period"));
     if (wantedPeriod) setPeriod(wantedPeriod);
     const from = params.get("from") ?? "";
@@ -92,6 +91,8 @@ export function InsightsPage({ serviceNames }: { serviceNames: Record<string, st
     const nextPeriod = next.period ?? period;
     const nextCustom = next.custom ?? custom;
     url.searchParams.set("tab", next.tab ?? tab);
+    // The pay alert's highlight is for when it opens, not after a change.
+    url.searchParams.delete("problem");
     url.searchParams.set("period", nextPeriod);
     if (nextPeriod === "custom") {
       url.searchParams.set("from", nextCustom.from);
@@ -102,27 +103,6 @@ export function InsightsPage({ serviceNames }: { serviceNames: Record<string, st
     }
     window.history.replaceState(null, "", url.toString());
   };
-
-  useEffect(() => {
-    if (loadsItself(tab)) return;
-    const kept = cache.current.get(key);
-    if (kept) {
-      setLoad({ key, status: "ready", data: kept });
-      return;
-    }
-    let active = true;
-    setLoad({ key, status: "loading" });
-    loadInsights(tab, range).then(
-      (data) => {
-        cache.current.set(key, data);
-        if (active) setLoad({ key, status: "ready", data });
-      },
-      () => active && setLoad({ key, status: "error" }),
-    );
-    return () => {
-      active = false;
-    };
-  }, [key, tab, range, attempt]);
 
   useEffect(() => {
     const kept = pulses.current.get(pulseKey);
@@ -206,9 +186,8 @@ export function InsightsPage({ serviceNames }: { serviceNames: Record<string, st
     remember({ custom: next });
   };
 
-  const current = load.key === key ? load : null;
   const currentPulse = pulse.key === pulseKey ? pulse : null;
-  const busy = currentPulse?.status === "loading" || attention.status === "loading" || current?.status === "loading";
+  const busy = currentPulse?.status === "loading" || attention.status === "loading";
 
   const pulseView = (): ReactNode => {
     if (currentPulse === null || currentPulse.status === "loading") return <PulseSkeleton />;
@@ -231,28 +210,9 @@ export function InsightsPage({ serviceNames }: { serviceNames: Record<string, st
     if (tab === "website") return <WebsiteTab range={range} cache={cache} attempt={attempt} money={money} onDrill={setDrill} />;
     if (tab === "revenue") return <RevenueTab range={range} serviceNames={serviceNames} cache={cache} attempt={attempt} money={money} onDrill={setDrill} />;
     if (tab === "consultations") return <ConsultationsTab range={range} serviceNames={serviceNames} cache={cache} attempt={attempt} money={money} onDrill={setDrill} />;
-    if (tab === "payments") return <PaymentsTab range={range} serviceNames={serviceNames} cache={cache} attempt={attempt} />;
-    if (current === null || current.status === "loading") {
-      return (
-        <p role="status" className="py-20 text-center text-muted">
-          {w.loading}
-        </p>
-      );
-    }
-    if (current.status === "error") {
-      return (
-        <div role="alert" className="rounded-3xl border border-border bg-surface p-6 text-center">
-          <p className="text-fg">{w.error}</p>
-          <Button variant="secondary" className="mt-4" onClick={() => setAttempt((value) => value + 1)}>
-            <RotateCw className="size-4" aria-hidden />
-            {w.retry}
-          </Button>
-        </div>
-      );
-    }
-    const props = { range, serviceNames, money };
-    const data = current.data;
-    return tab === "clients" ? <ClientsTab {...props} data={data as InsightsData["clients"]} /> : <PlansTab {...props} data={data as InsightsData["plans"]} />;
+    if (tab === "payments") return <PaymentsTab range={range} serviceNames={serviceNames} cache={cache} attempt={attempt} problem={problem} />;
+    if (tab === "clients") return <ClientsTab range={range} cache={cache} attempt={attempt} money={money} onDrill={setDrill} />;
+    return <OffersTab range={range} cache={cache} attempt={attempt} money={money} onDrill={setDrill} />;
   };
 
   return (

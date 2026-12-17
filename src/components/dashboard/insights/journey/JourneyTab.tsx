@@ -1,7 +1,7 @@
 "use client";
 
 import { Layers, MessageCircle, Phone, RotateCw, UserRoundSearch, WandSparkles, type LucideIcon } from "lucide-react";
-import { useEffect, useMemo, useState, type RefObject } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/common/Button";
 import { loadJourney, loadRows } from "@/lib/dashboard/insights-data";
 import { sourceName } from "@/lib/insights/client-visits";
@@ -9,8 +9,9 @@ import { journeyTakeaway, pathRows } from "@/lib/insights/journey-path";
 import type { InsightsRange } from "@/lib/insights/periods";
 import { fillTemplate } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
-import type { InsightsData, InsightsTab, InterestedRowItem, JourneyExtra, JourneyFilter, JourneyInsights, JourneyPathStep, RowsPage, VisitFilter } from "@/types";
+import type { InterestedRowItem, JourneyExtra, JourneyFilter, JourneyInsights, JourneyPathStep, RowsPage, VisitFilter } from "@/types";
 import { useDashboard } from "../../DashboardShell";
+import type { TabCache } from "../kit/useTabData";
 import { Panel, Segmented } from "../../ui/controls";
 import { count, How } from "../charts";
 import { InterestedLine, type Drill } from "../command/DrillPanel";
@@ -162,7 +163,7 @@ export function JourneyTab({
 }: {
   range: InsightsRange;
   serviceNames: Record<string, string>;
-  cache: RefObject<Map<string, InsightsData[InsightsTab]>>;
+  cache: TabCache;
   attempt: number;
   onDrill: (drill: Drill) => void;
 }) {

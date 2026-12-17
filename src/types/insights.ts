@@ -12,35 +12,78 @@ export type InsightsTab = "journey" | "website" | "revenue" | "consultations" | 
 export type CountMap = Record<string, number>;
 export type Keyed = { key: string; count: number };
 
+/** Where a client stands (`client_stage()`): every client is in one. */
+export type ClientStage = "new" | "returning" | "drifting" | "lapsed";
+export type ClientStages = Record<ClientStage, number>;
+/** The clients a number on the Clients tab opens (`insights_client_rows`): a stage, a badge, or a month's new clients. */
+export type ClientList = ClientStage | "loyal" | "onPlan" | "cohort" | "ending";
+
 export type ClientsInsights = {
-  newNow: number;
-  newBefore: number;
-  active: number;
-  returning: number;
+  /** Each stage at the period's end, and at its start (new = first booked in the period before). */
+  stages: { now: ClientStages; before: ClientStages };
+  /** Across the stages, today. */
+  badges: { loyal: number; onPlan: number };
   series: { bucket: string; new: number; returning: number }[];
+  /** All clients per bucket in the period before (the ghost line). */
+  seriesBefore: { bucket: string; clients: number }[];
+  /** The last 12 months' new clients, newest first; `back` = how many booked again within 1, 2, 3, 6 and 12 months (null until that has passed). */
+  cohorts: { month: string; clients: number; back: (number | null)[] }[];
+  /** New clients by where their first booking came from (a website source, `team` or `untracked`). */
+  origins: Keyed[];
+  /** Owners: who paid most in the period; the team: most sessions held (`paise` null). */
+  top: { email: string; name: string; sessions: number; paise: number | null }[];
   everClients: number;
   repeatClients: number;
   daysToReturn: number | null;
   langs: CountMap;
-  top: { email: string; name: string; bookings: number; sessions: number; paise: number | null }[];
   signups: number;
   added: number;
-  loyal: number;
 };
 
-export type PlansInsights = {
-  active: { plans: number; packs: number };
-  endingSoon: number;
-  started: { plans: number; packs: number; bought: number; paid: number; free: number };
-  credits: { given: number; used: number; unused: number };
-  links: { sent: number; paid: number; cancelled: number; expired: number; waiting: number };
-  checkouts: { started: number; paid: number };
+/** A client in a list (`insights_client_rows`); money (all they've paid, less refunds) is null for the team. */
+export type ClientRowItem = {
+  email: string;
+  name: string;
+  phone: string | null;
+  firstAt: string | null;
+  /** Their second booking that went through. */
+  backAt: string | null;
+  lastSeen: string | null;
+  /** Their next session booked ahead. */
+  aheadAt: string | null;
+  sessions: number;
+  subscribed: boolean;
+  /** The plan or pack ending soon (the `ending` list only). */
+  planName: string | null;
+  planEndsAt: string | null;
   paise: number | null;
-  offers: { id: string; name: string; uses: number; discount: number; paise: number }[] | null;
-  marketing: { subscribers: number; joined: number; left: number; campaigns: number; emails: number } | null;
-  reviews: { received: number; shown: number };
-  kundlis: number;
 };
+
+/** One offer's bookings in a period (`offer_results()`); discount and money null for the team. */
+export type OfferResult = { id: string; name: string; code: string | null; uses: number; free: number; newClients: number; discount: number | null; paise: number | null };
+export type OfferTotals = Omit<OfferResult, "id" | "name" | "code">;
+
+/** Insights → Offers & plans (`insights_plans`). */
+export type PlansInsights = {
+  offers: OfferResult[];
+  totals: { now: OfferTotals; before: OfferTotals };
+  /** Visitors a day who typed a code on a booking page, and whether it worked. */
+  codes: { tried: number; worked: number; failed: number };
+  plans: {
+    active: { plans: number; packs: number };
+    endingSoon: number;
+    started: { plans: number; packs: number; bought: number; free: number };
+    /** Plans and packs that ended in the period, and how many of those clients started another by 30 days after. */
+    renewals: { ended: number; renewed: number };
+    credits: { given: number; used: number; unused: number };
+    links: { sent: number; paid: number; expired: number; waiting: number };
+    checkouts: { started: number; paid: number };
+    paise: number | null;
+  };
+};
+
+/** The Website tab's reviews and saved kundlis (`insights_website_extras`). */
+export type WebsiteExtras = { reviews: { received: number; shown: number }; kundlis: number };
 
 export type PaymentCounts = { errors: number; dropped: number; notOpened: number; paid: number };
 
@@ -273,7 +316,8 @@ export type InterestedRowItem = {
   service: string | null;
 };
 
-export type RowsPage<T> = { total: number; paise?: number; visitors?: number; rows: T[] };
+/** One page of a list; `subscribed` (client lists) = how many of all of them get marketing emails. */
+export type RowsPage<T> = { total: number; paise?: number; visitors?: number; subscribed?: number; rows: T[] };
 
 /** The Journey tab's path steps, in order (each counts visits that got there or further). */
 export type JourneyPathStep = "visits" | "looked" | "consultation" | "book" | "time" | "details" | "pay" | "booked";
