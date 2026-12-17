@@ -1,6 +1,6 @@
 # Insights Step 3.2: free tools, Rashifal and each person's journey
 
-Status: planned 2026-12-17, decisions agreed, nothing built. Comes before **Live now**
+Status: planned 2026-12-17, decisions agreed. **Part 1 (tracking and data) built** 2026-12-17: migration `20270102090000_insights_tools_people.sql` (not pushed yet). The leave time needed no new column: a leave beacon moves `site_visits.last_at` (`visit_left()`). Comes before **Live now**
 ([signed-in-and-live-plan.md](signed-in-and-live-plan.md) → B), which reuses its leave time.
 When it's built, its rules move into [SKILL.md](SKILL.md) → Insights and
 [insights-tracking.md](insights-tracking.md), and this file is removed (as Steps 2–3.1's were).

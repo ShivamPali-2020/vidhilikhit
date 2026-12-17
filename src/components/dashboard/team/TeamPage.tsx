@@ -63,7 +63,7 @@ function TestButton() {
       type="button"
       onClick={() => void test()}
       disabled={busy}
-      className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-xs font-semibold text-fg transition-colors hover:border-accent-ink/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60"
+      className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-surface px-3 text-xs font-semibold text-fg transition-colors hover:border-accent-ink/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60"
     >
       {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Send className="size-3.5 text-accent-ink" aria-hidden />}
       {busy ? a.testing : a.test}
@@ -71,21 +71,19 @@ function TestButton() {
   );
 }
 
-/** One of a person's alerts: what it is, a line on what it sends, its switch, and (the Monday email) its language. */
-function AlertTile({ icon: Icon, title, hint, checked, onChange, label, children }: { icon: LucideIcon; title: string; hint: string; checked: boolean; onChange: (on: boolean) => void; label: string; children?: ReactNode }) {
+/** One of a person's alerts, as a full-width row: what it is, a line on what it sends, its switch, and (the Monday email) its language below. */
+function AlertRow({ icon: Icon, title, hint, checked, onChange, label, children }: { icon: LucideIcon; title: string; hint: string; checked: boolean; onChange: (on: boolean) => void; label: string; children?: ReactNode }) {
   return (
-    <div className={cn("flex flex-col gap-2 rounded-2xl border p-3 transition-colors", checked ? "border-accent-ink/30 bg-accent/[0.06]" : "border-border/80 bg-bg/40")}>
-      <div className="flex items-start gap-2.5">
-        <span className={cn("grid size-8 shrink-0 place-items-center rounded-xl transition-colors", checked ? "bg-brand-indigo text-brand-gold" : "bg-subtle text-muted")} aria-hidden>
-          <Icon className="size-4" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-medium text-fg">{title}</span>
-          <span className="block text-xs leading-snug text-muted">{hint}</span>
-        </span>
-        <Switch checked={checked} onChange={onChange} label={label} />
+    <div className={cn("flex items-start gap-3 px-3 py-3 transition-colors sm:px-4", checked && "bg-accent/[0.05]")}>
+      <span className={cn("mt-0.5 grid size-8 shrink-0 place-items-center rounded-xl transition-colors", checked ? "bg-brand-indigo text-brand-gold" : "bg-subtle text-muted")} aria-hidden>
+        <Icon className="size-4" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-medium text-fg">{title}</p>
+        <p className="mt-0.5 text-xs leading-relaxed text-muted">{hint}</p>
+        {children}
       </div>
-      {children}
+      <Switch checked={checked} onChange={onChange} label={label} className="mt-0.5" />
     </div>
   );
 }
@@ -349,12 +347,12 @@ function MemberRow({ member, me, canEdit, canRemove, ownerChange, now, onChange,
         </div>
       </div>
       {canEdit ? (
-        <section aria-label={`${a.title}: ${shown}`} className="mt-3 grid gap-2 sm:ml-14 sm:grid-cols-2 xl:grid-cols-3">
-          <AlertTile icon={Mail} title={t.emails} hint={t.emailsHint} checked={member.notify} onChange={(on) => onChange({ notify: on })} label={`${t.emails}: ${shown}`} />
-          <AlertTile icon={BellRing} title={a.urgent} hint={a.urgentHint} checked={member.urgentPush} onChange={(on) => onChange({ urgentPush: on })} label={`${a.urgent}: ${shown}`} />
+        <section aria-label={`${a.title}: ${shown}`} className="mt-3 divide-y divide-border/70 overflow-hidden rounded-2xl border border-border/80 bg-bg/40 sm:ml-14">
+          <AlertRow icon={Mail} title={t.emails} hint={t.emailsHint} checked={member.notify} onChange={(on) => onChange({ notify: on })} label={`${t.emails}: ${shown}`} />
+          <AlertRow icon={BellRing} title={a.urgent} hint={a.urgentHint} checked={member.urgentPush} onChange={(on) => onChange({ urgentPush: on })} label={`${a.urgent}: ${shown}`} />
           {member.isOwner ? (
-            <AlertTile icon={CalendarDays} title={a.weekly} hint={a.weeklyHint} checked={member.weeklyEmail} onChange={(on) => onChange({ weeklyEmail: on })} label={`${a.weekly}: ${shown}`}>
-              <div className="flex flex-wrap items-center gap-2 pl-[2.625rem]">
+            <AlertRow icon={CalendarDays} title={a.weekly} hint={a.weeklyHint} checked={member.weeklyEmail} onChange={(on) => onChange({ weeklyEmail: on })} label={`${a.weekly}: ${shown}`}>
+              <div className="mt-2.5 flex flex-wrap items-center gap-2">
                 <label htmlFor={languageId} className="text-xs text-muted">
                   {a.language}
                 </label>
@@ -373,7 +371,7 @@ function MemberRow({ member, me, canEdit, canRemove, ownerChange, now, onChange,
                 </select>
                 {me ? <TestButton /> : null}
               </div>
-            </AlertTile>
+            </AlertRow>
           ) : null}
         </section>
       ) : null}

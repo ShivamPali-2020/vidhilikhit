@@ -26,7 +26,9 @@ export const geoFrom = (header: string | undefined): { city: string | null; regi
  * on with the browser's user agent but never the address. Checked here
  * (`checkBeacon`: IDs, our own pages, known steps), then kept with
  * `record_visit_events()`: the visit, its WhatsApp ref, device and language,
- * and its link's tags (source, medium, campaign, content, saved link).
+ * and its link's tags (source, medium, campaign, content, saved link). A
+ * leave beacon (nothing new, the page hidden) only moves the visit's last
+ * moment (`visit_left()`), so its last page gets a time.
  * Always answers 204: the page never waits on it or learns anything.
  */
 export const eventRoutes = (db: Db, now: () => number = Date.now) => {
@@ -37,7 +39,13 @@ export const eventRoutes = (db: Db, now: () => number = Date.now) => {
       const userAgent = c.req.header("user-agent") ?? "";
       if (isBot(userAgent)) return c.body(null, 204);
       const beacon = checkBeacon(JSON.parse((await c.req.text()).slice(0, 8000)));
-      if (!beacon || (beacon.events.length === 0 && beacon.views === 0)) return c.body(null, 204);
+      if (!beacon) return c.body(null, 204);
+      // Left with nothing new: only when, for a visit already kept (`visit_left()`).
+      if (beacon.leaving) {
+        await db.rpc("visit_left", { p_visit: beacon.visit, p_visitor: beacon.visitor });
+        return c.body(null, 204);
+      }
+      if (beacon.events.length === 0 && beacon.views === 0) return c.body(null, 204);
       const geo = geoFrom(c.req.header("x-vl-geo"));
       await db.rpc("record_visit_events", {
         p_visit: beacon.visit,

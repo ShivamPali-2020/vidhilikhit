@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BOOKING_CHAT } from "./journey";
-import { withWebsiteRef } from "./tracker";
+import { leave, trackTool, withWebsiteRef } from "./tracker";
 
 const VISITOR = "7a3c9e10-1b2c-4d5e-8f90-123456789abc";
 const VISIT = "0f1e2d3c-4b5a-4968-8776-5a4b3c2d1e0f";
@@ -261,5 +261,58 @@ describe("a visit made while signed in", () => {
     await page.tracker.linkAccount();
     expect(page.rpc).toHaveBeenCalledTimes(2);
     expect(page.visit()?.u).toBeNull();
+  });
+});
+
+describe("when a page is hidden or left", () => {
+  const sent: Blob[] = [];
+  const bodies = async () => Promise.all(sent.map(async (blob) => JSON.parse(await blob.text()) as Record<string, unknown>));
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.parse("2026-12-17T10:00:00+05:30"));
+    sent.length = 0;
+    browser({ sendBeacon: (_url: string, blob: Blob) => sent.push(blob) > 0 });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("sends a leave beacon saying only when, once, so the last page gets a time", async () => {
+    vi.setSystemTime(Date.now() + 90_000);
+    leave();
+    leave();
+    const [body] = await bodies();
+    expect(sent).toHaveLength(1);
+    expect(body).toMatchObject({ v: VISITOR, s: VISIT, a: 90_000, e: [], l: 1 });
+    // Later, hidden again: another.
+    vi.setSystemTime(Date.now() + 60_000);
+    leave();
+    expect(sent).toHaveLength(2);
+  });
+
+  it("sends what's noted instead, when there is something (a tool's PDF)", async () => {
+    vi.setSystemTime(Date.now() + 10_000);
+    trackTool("kundli", "used");
+    trackTool("kundli", "pdf");
+    leave();
+    const [body] = await bodies();
+    expect(body!.l).toBeUndefined();
+    expect((body!.e as unknown[][]).map((event) => event.slice(1))).toEqual([
+      ["tool_used", "kundli"],
+      ["pdf", "kundli"],
+    ]);
+  });
+
+  it("says nothing for a visit already over, or a browser that isn't counted", () => {
+    vi.setSystemTime(Date.now() + 31 * 60_000);
+    leave();
+    expect(sent).toHaveLength(0);
+    vi.unstubAllGlobals();
+    browser({ doNotTrack: "1", sendBeacon: (_url: string, blob: Blob) => sent.push(blob) > 0 });
+    vi.setSystemTime(Date.now() + 60_000);
+    leave();
+    expect(sent).toHaveLength(0);
   });
 });

@@ -33,6 +33,7 @@ So "visitors" is a little more than the number of real people. `new_visitor` is 
 - It starts on the first page opened, and stays alive while anything happens (a page, a step, a tap).
 - After **30 minutes** of nothing, the next thing starts a **new visit**: a new row, same visitor. Coming back within 30 minutes carries on the same row (its `started_at` stays, and `steps`, `views` and `events` grow).
 - A visit belongs to the **India day it started** (`day`), even if it runs past midnight.
+- **Its end** (`last_at`) is when the browser last said anything, including a **leave beacon**: when the page is hidden or closed with nothing new to send, the browser says only when (`l: 1`, no events; not within 5 seconds of another beacon, nor for a visit already over). The backend's `visit_left()` moves `last_at` to now for a visit heard from in the last 35 minutes (at most a day after it started), never starting one. So the last page of a visit has a time: from its view to `last_at`. A leave doesn't keep the visit alive for the next page (only pages and steps do).
 - **A link with different tags starts a new visit at once**, without waiting 30 minutes: another source, campaign or saved link (`utm_id`) than the visit's. The same link again, another page, or a site sending them without tags carries on the same visit.
 - A tab left open and used again later is a new visit. If the only "referrer" is our own site, it keeps the last visit's source and medium rather than counting as `direct` (but not its campaign, content or link).
 
@@ -103,6 +104,10 @@ Each step has its own number (a power of two). The `steps` column is the **sum o
 | 16384 | `code_bad` | The code was refused (detail says why) | browser |
 | 32768 | `plan` | A plan's payment window opened | browser |
 | 65536 | `booked` | A booking sent (free, with a credit, or paid) | browser |
+| 131072 | `tool_used` | A free tool gave its result (detail: the tool): a kundli made, a match worked out, a Manglik answer, a Panchang for a date or place the visitor chose (opening on today doesn't count) | browser |
+| 262144 | `pdf` | A free tool's PDF downloaded (detail: the tool) | browser |
+
+The tools are `kundli`, `milan` (Kundli Milan), `manglik`, `panchang` and `rashifal` (`FREE_TOOLS`; `toolOfPath()` = SQL `tool_of_path()`). `tool_used` and `pdf` are kept only with one of the first four as their detail; what was typed (names, birth details, places) is never sent. **Rashifal** has no step of its own beyond `tool`: reading a sign's page (`/xx/horoscope/<today|tomorrow|weekly|monthly>/<rashi>/`, `rashiOfPath()` = `rashi_of_path()`) is its "used", read from the pages (`visit_tool_marks()`).
 
 "page" steps come from the pages viewed (`pageSteps()`); "browser" steps are said by the website's flows (`track()`). The list is `JOURNEY_STEPS` in `src/lib/insights/journey.ts` and `journey_steps()` in SQL; a test keeps them the same. **Add a step in both, never renumber one.**
 
@@ -132,7 +137,7 @@ Browser (tracker.ts) ──sendBeacon──► /e  (Cloudflare Worker, src/worke
                          backend POST /api/e (events.ts) ──► record_visit_events() ──► site_visits
 ```
 
-- The browser collects events and sends them in one small message: on the next page, **10 seconds** after a step, at 20 events, when the tab is hidden or closed, and straight away on a WhatsApp or phone tap. A page view is noted once the page is idle, so tracking never slows a page down.
+- The browser collects events and sends them in one small message: on the next page, **10 seconds** after a step, at 20 events, when the tab is hidden or closed, and straight away on a WhatsApp or phone tap. Hidden or closed with nothing new, it sends a leave beacon instead (When a visit starts and ends). A page view is noted once the page is idle, so tracking never slows a page down.
 - So a visit's row appears within seconds and is updated as more arrives.
 - On `npm run dev` the browser sends straight to the backend's `/api/e` (no Worker, so no city).
 
@@ -194,6 +199,8 @@ The sweep (every 5 minutes, `tidy_insights()`) adds each day up from its visits 
 | `pages` | Views per page (top 20) |
 | `services` | Visits that looked at each consultation (its page or booking page) |
 | `devices`, `langs`, `cities` | Visits per device, language and city (cities top 20) |
+| `tools` | For each free tool, visitors who opened it, got a result (Rashifal: read a sign) and downloaded the PDF: `{ "kundli": { "opened", "used", "pdf" } }`. Results and PDFs are counted from Insights Step 3.2 (December 2026); the days still kept visit by visit were filled in when it went out |
+| `rashis` | Visitors who read each Rashifal sign, by period: `{ "weekly|mesh": 4 }` |
 
 Adding days up over a period counts a person who came on three days three times ("visitor-days"). Numbers of different people over a period can only come from `site_visits` (the last 90 days), so Insights uses the daily totals only for periods that start earlier, and says so.
 

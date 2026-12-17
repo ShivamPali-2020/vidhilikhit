@@ -3,7 +3,7 @@ import { isTeamBrowser, meSnapshot, parseMe, sessionAccount, subscribeMe } from 
 import { fillTemplate } from "@/lib/format";
 import { keepLinkedCode, savedCode } from "@/lib/offers/link-code";
 import { getSupabase } from "@/lib/supabase/client";
-import { BOOKING_CHAT, cleanCampaign, cleanLinkId, refOf, VISIT_IDLE_MS, VISITOR_KEPT_MS, type JourneyBeacon, type JourneyEvent, type SaidStep } from "./journey";
+import { BOOKING_CHAT, cleanCampaign, cleanLinkId, refOf, VISIT_IDLE_MS, VISITOR_KEPT_MS, type FreeTool, type JourneyBeacon, type JourneyEvent, type SaidStep } from "./journey";
 import { arrival, cleanedAddress, cleanSource, cleanWord, JUMP_REFERRER_KEY, visitPath, type Arrival } from "./visits";
 
 /**
@@ -12,7 +12,8 @@ import { arrival, cleanedAddress, cleanSource, cleanWord, JUMP_REFERRER_KEY, vis
  * the current visit in `localStorage` (no cookie, no name), notes the pages
  * and steps of the journey, and sends them as text with `sendBeacon` to `/e`
  * on the site's own domain: when the page is hidden or left, on the next
- * page, or 10 seconds after a step. The Cloudflare Worker there adds the
+ * page, or 10 seconds after a step; with nothing new when the page hides, a
+ * leave beacon says only when (the last page's time). The Cloudflare Worker there adds the
  * city and passes it on without the address. Never throws, never waits.
  * Siddhesh and his team (noted on this device when they sign in), test
  * browsers and browsers asking not to be tracked aren't counted.
@@ -30,6 +31,8 @@ import { arrival, cleanedAddress, cleanSource, cleanWord, JUMP_REFERRER_KEY, vis
 
 const KEY = "vl-journey";
 const FLUSH_AFTER_MS = 10_000;
+/** A leave beacon isn't sent this soon after another beacon (hiding fires twice when a page is left). */
+const LEAVE_GAP_MS = 5_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 type Visit = {
@@ -57,6 +60,8 @@ let queue: JourneyEvent[] = [];
 let linking = false;
 let queued: Visit | null = null;
 let timer: number | undefined;
+/** When the last beacon went (ms). */
+let sentAt = 0;
 let started = false;
 /** Where this page load came from: undefined until read, null once a visit has taken it (or it's none). */
 let landed: Arrival | null | undefined;
@@ -193,6 +198,48 @@ const current = (): Visit | null => {
 
 const endpoint = (): string => (process.env.NODE_ENV === "development" ? `${getPublicEnv().apiUrl}/e` : "/e");
 
+const send = (body: JourneyBeacon): void => {
+  sentAt = Date.now();
+  const blob = new Blob([JSON.stringify(body)], { type: "text/plain" });
+  if (navigator.sendBeacon?.(endpoint(), blob)) return;
+  void fetch(endpoint(), { method: "POST", body: blob, keepalive: true }).catch(() => undefined);
+};
+
+/** The beacon's fields about the visit itself. */
+const visitFields = (visit: Visit) => ({
+  v: visit.v,
+  s: visit.s,
+  ...(visit.isNew ? { n: 1 as const } : {}),
+  a: Math.max(0, Date.now() - visit.start),
+  src: visit.src,
+  ...(visit.cmp ? { cmp: visit.cmp } : {}),
+  ...(visit.med ? { med: visit.med } : {}),
+  ...(visit.cnt ? { cnt: visit.cnt } : {}),
+  ...(visit.lnk ? { lnk: visit.lnk } : {}),
+  land: visit.land,
+});
+
+/**
+ * The page is hidden or left: what's noted goes, else a leave beacon saying
+ * only when (`l`), so the last page of a visit gets a time. Not for a visit
+ * already over (30 quiet minutes), nor just after another beacon. It doesn't
+ * make the visit last longer for the next page: only pages and steps do.
+ */
+export const leave = (): void => {
+  if (queued && queue.length > 0) {
+    flush();
+    return;
+  }
+  try {
+    if (skipped() || Date.now() - sentAt < LEAVE_GAP_MS) return;
+    const visit = read();
+    if (!visit || Date.now() - visit.at > VISIT_IDLE_MS) return;
+    send({ ...visitFields(visit), e: [], l: 1 });
+  } catch {
+    // Counting never gets in the way.
+  }
+};
+
 /** Sends what's been noted for the visit (one beacon). */
 export const flush = (): void => {
   window.clearTimeout(timer);
@@ -202,22 +249,7 @@ export const flush = (): void => {
   const events = queue;
   queue = [];
   try {
-    const body: JourneyBeacon = {
-      v: visit.v,
-      s: visit.s,
-      ...(visit.isNew ? { n: 1 as const } : {}),
-      a: Math.max(0, Date.now() - visit.start),
-      src: visit.src,
-      ...(visit.cmp ? { cmp: visit.cmp } : {}),
-      ...(visit.med ? { med: visit.med } : {}),
-      ...(visit.cnt ? { cnt: visit.cnt } : {}),
-      ...(visit.lnk ? { lnk: visit.lnk } : {}),
-      land: visit.land,
-      e: events,
-    };
-    const blob = new Blob([JSON.stringify(body)], { type: "text/plain" });
-    if (navigator.sendBeacon?.(endpoint(), blob)) return;
-    void fetch(endpoint(), { method: "POST", body: blob, keepalive: true }).catch(() => undefined);
+    send({ ...visitFields(visit), e: events });
   } catch {
     // Counting never gets in the way.
   }
@@ -238,6 +270,9 @@ const note = (name: JourneyEvent[1], detail?: string): void => {
 
 /** A step of the journey (a time chosen, the payment window opened, a code tried…), with what it was about. */
 export const track = (step: SaidStep, detail?: string): void => note(step, detail);
+
+/** A free tool gave its result (`used`) or its PDF was downloaded (`pdf`). Never what was typed: only which tool. */
+export const trackTool = (tool: FreeTool, what: "used" | "pdf"): void => note(what === "pdf" ? "pdf" : "tool_used", tool);
 
 /** A page viewed: the last page's steps go first (one beacon per page). */
 export const trackView = (pathname: string): void => {
@@ -345,9 +380,9 @@ export const startJourney = (words: { ref: string; source: string; code: string 
     { capture: true },
   );
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") flush();
+    if (document.visibilityState === "hidden") leave();
   });
-  window.addEventListener("pagehide", flush);
+  window.addEventListener("pagehide", leave);
   // Signing in on this page (a booking page, saving a kundli) links the visit at once.
   subscribeMe(() => void linkAccount());
 };

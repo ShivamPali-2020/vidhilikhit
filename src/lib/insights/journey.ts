@@ -35,13 +35,38 @@ export const JOURNEY_STEPS = {
   plan: 32768,
   /** A booking sent (free, with a credit, or paid). */
   booked: 65536,
+  /** A free tool gave its result, or its PDF was downloaded (the tool as the detail: `FREE_TOOLS`). */
+  tool_used: 131072,
+  pdf: 262144,
 } as const;
 
 export type JourneyStep = keyof typeof JOURNEY_STEPS;
 
 /** Steps the browser says; the others come from the pages viewed. */
-export const SAID_STEPS = ["time", "details", "contact", "pay", "paid", "failed", "whatsapp", "call", "code", "code_ok", "code_bad", "plan", "booked"] as const satisfies readonly JourneyStep[];
+export const SAID_STEPS = ["time", "details", "contact", "pay", "paid", "failed", "whatsapp", "call", "code", "code_ok", "code_bad", "plan", "booked", "tool_used", "pdf"] as const satisfies readonly JourneyStep[];
 export type SaidStep = (typeof SAID_STEPS)[number];
+
+/**
+ * The free tools, as Insights names them (docs/dashboard/SKILL.md → Insights →
+ * Free tools). Rashifal has no result or PDF: reading a sign's page is its
+ * "used". The same in SQL: `tool_of_path()` (a test checks).
+ */
+export const FREE_TOOLS = ["kundli", "milan", "manglik", "panchang", "rashifal"] as const;
+export type FreeTool = (typeof FREE_TOOLS)[number];
+
+const TOOL_PAGES: Record<string, FreeTool> = { kundli: "kundli", "kundli-matching": "milan", "manglik-dosha": "manglik", panchang: "panchang", horoscope: "rashifal" };
+
+/** The free tool a page belongs to, or null. */
+export const toolOfPath = (path: string): FreeTool | null => {
+  const page = /^\/(?:en|hi|mr)\/([a-z-]+)\//.exec(path)?.[1];
+  return page ? (TOOL_PAGES[page] ?? null) : null;
+};
+
+/** A Rashifal sign's page as "period|rashi" ("weekly|mesh"), or null (the same in SQL: `rashi_of_path()`). */
+export const rashiOfPath = (path: string): string | null => {
+  const match = /^\/(?:en|hi|mr)\/horoscope\/(today|tomorrow|weekly|monthly)\/([a-z]+)\/$/.exec(path);
+  return match ? `${match[1]}|${match[2]}` : null;
+};
 
 /** `[milliseconds since the visit started, a page view or a step, detail]`. */
 export type JourneyEvent = [number, "view" | SaidStep, string?];
@@ -68,6 +93,8 @@ export type JourneyBeacon = {
   /** The visit's first page. */
   land: string;
   e: JourneyEvent[];
+  /** The page was hidden or left with nothing new to say: only when (`a`) moves the visit's last moment. */
+  l?: 1;
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -141,6 +168,8 @@ export type CheckedBeacon = {
   steps: number;
   /** `[seconds since the start, step or "view", detail?]`. */
   events: [number, string, string?][];
+  /** A leave beacon (`l`): no events, only when they left. */
+  leaving: boolean;
 };
 
 /**
@@ -173,8 +202,10 @@ export const checkBeacon = (raw: unknown): CheckedBeacon | null => {
       steps |= pageSteps(path);
       events.push([seconds, "view", path]);
     } else if (typeof name === "string" && (SAID_STEPS as readonly string[]).includes(name)) {
-      steps |= JOURNEY_STEPS[name as SaidStep];
       const detail = cleanDetail(rawDetail);
+      // A tool's result or PDF says which tool; anything else isn't one.
+      if ((name === "tool_used" || name === "pdf") && !(FREE_TOOLS as readonly string[]).includes(detail ?? "")) continue;
+      steps |= JOURNEY_STEPS[name as SaidStep];
       events.push(detail ? [seconds, name, detail] : [seconds, name]);
     }
   }
@@ -192,5 +223,6 @@ export const checkBeacon = (raw: unknown): CheckedBeacon | null => {
     views,
     steps,
     events,
+    leaving: body.l === 1 && events.length === 0,
   };
 };

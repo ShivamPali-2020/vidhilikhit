@@ -2,6 +2,8 @@
 
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { clearHash, hashParams, readBirth, replaceHash, writeBirth } from "@/lib/astro/birth-link";
+import type { FreeTool } from "@/lib/insights/journey";
+import { trackTool } from "@/lib/insights/tracker";
 import type { BirthDetails, Kundli } from "@/types";
 import { completeBirth, type BirthDraft } from "./BirthFields";
 import { SAVED_KEYS, SELF, useSavedDrafts } from "./use-saved-drafts";
@@ -19,8 +21,9 @@ export const scrollBehavior = (): ScrollBehavior =>
  * shareable, and opening a shared link straight into its result. The form is
  * remembered on this device (one entry shared by Kundli, Manglik and the
  * Quick Kundli card), so a returning visitor finds their details filled in.
+ * Each result is noted for Insights as `tool` used (never the details).
  */
-export const useBirthTool = (errorMessage: string) => {
+export const useBirthTool = (errorMessage: string, tool: FreeTool) => {
   const saved = useSavedDrafts(SAVED_KEYS.self, SELF);
   const draft = saved.drafts.self;
   const setDraft = (value: BirthDraft) => saved.edit("self", value);
@@ -37,6 +40,7 @@ export const useBirthTool = (errorMessage: string) => {
     try {
       const { calculateKundli } = await import("@/lib/astro/kundli");
       setResult({ kundli: calculateKundli(birth), at: new Date() });
+      trackTool(tool, "used");
       const params = new URLSearchParams();
       writeBirth(params, birth);
       replaceHash(params);
