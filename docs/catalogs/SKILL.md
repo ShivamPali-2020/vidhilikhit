@@ -42,7 +42,7 @@ Siddhesh can add **his own questions to a single consultation**, asked after its
 ## Booking links (until online booking)
 
 `serviceBookingHref(service, locale, dict)` in `src/lib/booking.ts`:
-- Feature `booking` **off** (now): a `wa.me` link to Siddhesh with a message naming the consultation, length and price (`ui.json` → `booking.whatsappMessage`, placeholders `{service}`, `{duration}`, `{price}`). The Book button (`SaleBookLink`) carries `{...BOOKING_CHAT}`, so when tapped the message also ends with the visitor's website code ("Website code: VL-7K2Q"), with "Offer code: DIWALI" above it when the visit's link brought a code; other WhatsApp links end with "Source: website" (docs/dashboard/insights-tracking.md → The WhatsApp ref).
+- Feature `booking` **off** (now): a `wa.me` link to Siddhesh with a message naming the consultation, length and price (`ui.json` → `booking.whatsappMessage`, placeholders `{service}`, `{duration}`, `{price}`). The Book button (`SaleBookLink`) carries `{...BOOKING_CHAT}`, so when tapped the message also ends with the visitor's website code ("Website code: VL-7K2QM8"), with "Offer code: DIWALI" above it when the visit's link brought a code; other WhatsApp links end with "Source: website" (docs/dashboard/insights-tracking.md → The WhatsApp ref).
 - Feature `booking` **on** (Phase 4): `/book/<slug>/`.
 
 Prices: `formatInr()` (`src/lib/format.ts`) - `₹4,999`, Western digits in every language. Durations: `formatDuration()` - "25 min" / "25 मिनट" / "25 मिनिटे".

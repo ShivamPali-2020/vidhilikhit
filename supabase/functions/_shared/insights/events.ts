@@ -28,7 +28,9 @@ export const geoFrom = (header: string | undefined): { city: string | null; regi
  * `record_visit_events()`: the visit, its WhatsApp ref, device and language,
  * and its link's tags (source, medium, campaign, content, saved link). A
  * leave beacon (nothing new, the page hidden) only moves the visit's last
- * moment (`visit_left()`), so its last page gets a time.
+ * moment (`visit_left()`), so its last page gets a time, and drops them
+ * from Live now; a ping (the tab open and showing, once a minute) only marks
+ * the visit seen (`visit_seen()`).
  * Always answers 204: the page never waits on it or learns anything.
  */
 export const eventRoutes = (db: Db, now: () => number = Date.now) => {
@@ -43,6 +45,11 @@ export const eventRoutes = (db: Db, now: () => number = Date.now) => {
       // Left with nothing new: only when, for a visit already kept (`visit_left()`).
       if (beacon.leaving) {
         await db.rpc("visit_left", { p_visit: beacon.visit, p_visitor: beacon.visitor });
+        return c.body(null, 204);
+      }
+      // A ping (the tab open and showing): only seen now (`visit_seen()`), for Live now.
+      if (beacon.pinging) {
+        await db.rpc("visit_seen", { p_visit: beacon.visit, p_visitor: beacon.visitor });
         return c.body(null, 204);
       }
       if (beacon.events.length === 0 && beacon.views === 0) return c.body(null, 204);

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BOOKING_CHAT } from "./journey";
-import { leave, trackTool, withWebsiteRef } from "./tracker";
+import { leave, ping, trackTool, withWebsiteRef } from "./tracker";
 
 const VISITOR = "7a3c9e10-1b2c-4d5e-8f90-123456789abc";
 const VISIT = "0f1e2d3c-4b5a-4968-8776-5a4b3c2d1e0f";
@@ -27,7 +27,7 @@ describe("the last line of a WhatsApp message from the site", () => {
 
   it("ends a booking chat with the visitor's website code", () => {
     const href = withWebsiteRef(`${CHAT}?text=${encodeURIComponent("I would like to book the Career consultation.")}`, true);
-    expect(textOf(href)).toBe("I would like to book the Career consultation.\n\nWebsite code: VL-F8Y9");
+    expect(textOf(href)).toBe("I would like to book the Career consultation.\n\nWebsite code: VL-F8Y9W4");
   });
 
   it("ends any other chat with just where it came from", () => {
@@ -104,6 +104,7 @@ const loadPage = async ({ search = "", referrer = "", pathname = "/en/", stored 
     history: { state: { __NA: true }, replaceState: (_state: unknown, _unused: string, url: string) => void replaced.push(url) },
     setTimeout: () => 1,
     clearTimeout: () => undefined,
+    setInterval: () => 1,
   });
   vi.stubGlobal("document", { referrer, documentElement: { lang: "en" }, addEventListener: () => undefined });
   vi.stubGlobal("navigator", { webdriver: false, doNotTrack: null, sendBeacon: (_url: string, blob: Blob) => beacons.push(blob) > 0, ...navigatorFields });
@@ -190,7 +191,7 @@ describe("where a visit came from, in the browser", () => {
     const page = await loadPage({ search: "?code=diwali", stored: ongoing({ v: VISITOR }) });
     page.tracker.startJourney({ ref: "Website code: {ref}", source: "Source: website", code: "Offer code: {code}" });
     expect(page.tab.get("vl-offer-code")).toBe("DIWALI");
-    expect(textOf(page.tracker.withWebsiteRef(`${CHAT}?text=Book`, true))).toBe("Book\n\nOffer code: DIWALI\nWebsite code: VL-F8Y9");
+    expect(textOf(page.tracker.withWebsiteRef(`${CHAT}?text=Book`, true))).toBe("Book\n\nOffer code: DIWALI\nWebsite code: VL-F8Y9W4");
     expect(textOf(page.tracker.withWebsiteRef(`${CHAT}?text=Hello`))).toBe("Hello\n\nSource: website");
   });
 });
@@ -303,6 +304,38 @@ describe("when a page is hidden or left", () => {
       ["tool_used", "kundli"],
       ["pdf", "kundli"],
     ]);
+  });
+
+  it("pings once a minute while the tab shows, only marking them seen (Live now)", async () => {
+    vi.setSystemTime(Date.now() + 10 * 60_000);
+    ping();
+    // Another within 50 seconds of a beacon: not needed.
+    vi.setSystemTime(Date.now() + 30_000);
+    ping();
+    const [body] = await bodies();
+    expect(sent).toHaveLength(1);
+    expect(body).toMatchObject({ v: VISITOR, s: VISIT, e: [], p: 1 });
+    expect(body!.l).toBeUndefined();
+    // The tab showing again pings after 5 seconds.
+    vi.setSystemTime(Date.now() + 6_000);
+    ping(true);
+    expect(sent).toHaveLength(2);
+  });
+
+  it("never pings a hidden tab, a visit over (pings don't keep it going), or a browser that isn't counted", () => {
+    vi.stubGlobal("document", { referrer: "", documentElement: { lang: "en" }, visibilityState: "hidden" });
+    vi.setSystemTime(Date.now() + 2 * 60_000);
+    ping();
+    expect(sent).toHaveLength(0);
+    vi.stubGlobal("document", { referrer: "", documentElement: { lang: "en" }, visibilityState: "visible" });
+    vi.setSystemTime(Date.now() + 31 * 60_000);
+    ping();
+    expect(sent).toHaveLength(0);
+    vi.unstubAllGlobals();
+    browser({ doNotTrack: "1", sendBeacon: (_url: string, blob: Blob) => sent.push(blob) > 0 });
+    vi.setSystemTime(Date.now() + 60_000);
+    ping();
+    expect(sent).toHaveLength(0);
   });
 
   it("says nothing for a visit already over, or a browser that isn't counted", () => {

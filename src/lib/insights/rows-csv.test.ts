@@ -39,7 +39,7 @@ describe("Download CSV for each list", () => {
 
   it("writes recent visitors with their visits, pages, furthest step and the client when one signed in", () => {
     const row: RecentVisitorRowItem = {
-      visitor: "b1", visit: "v1", lastAt: "2026-12-16T08:00:00Z", visits: 3, views: 11, steps: 8, newVisitor: false, source: "google", device: "mobile", city: "Pune",
+      visitor: "b1", visit: "v1", lastAt: "2026-12-16T08:00:00Z", visits: 3, views: 11, steps: 8, newVisitor: false, source: "google", device: "mobile", city: "Pune", seenAt: null,
       person: { id: "p1", name: "Asha", email: "asha@example.com" },
     };
     expect(rowsCsv("recentVisitors", [row, { ...row, person: null, steps: 0 }], false, words)).toEqual({

@@ -109,8 +109,8 @@ const birthJson = (birth: BirthDetails): BirthJson => ({
   place: { name: birth.place.name, latitude: birth.place.latitude, longitude: birth.place.longitude, timeZone: birth.place.timeZone },
 });
 
-/** The website ref in what's typed: "VL-7K2Q" (any case) or just its 4 characters; null when there's none. */
-const refOf = (typed: string): string | null => findRef(/^[0-9a-z]{4}$/i.test(typed.trim()) ? `VL-${typed.trim()}` : typed);
+/** The website ref in what's typed: "VL-7K2QM8" (any case) or just its 6 characters (4 for an older one); null when there's none. */
+const refOf = (typed: string): string | null => findRef(/^(?:[0-9a-z]{6}|[0-9a-z]{4})$/i.test(typed.trim()) ? `VL-${typed.trim()}` : typed);
 
 /** A moment's date in IST, `YYYY-MM-DD` (the earliest a typed-in time can be on). */
 const istDate = (instant: number) => new Date(instant + 330 * MINUTE).toISOString().slice(0, 10);
@@ -246,7 +246,7 @@ export function NewBooking({ services, formLabels, comboLabels }: { services: Bo
   }, [search]);
   const results = found && found.search === search && query.trim().length >= 2 ? found.clients : null;
 
-  // The website ref from the end of the client's WhatsApp message ("Website code: VL-7K2Q"): links this booking
+  // The website ref from the end of the client's WhatsApp message ("Website code: VL-7K2QM8"): links this booking
   // to their visits. Pasting their message anywhere on the page fills it in; it's looked up as typing pauses.
   const [websiteRef, setWebsiteRef] = useState("");
   const refTyped = useDebounced(websiteRef.trim());
@@ -482,7 +482,7 @@ export function NewBooking({ services, formLabels, comboLabels }: { services: Bo
             <label htmlFor={ids.ref} className={labelClass}>
               {t.client.ref}
             </label>
-            <input id={ids.ref} value={websiteRef} onChange={(event) => setWebsiteRef(event.target.value)} maxLength={40} autoComplete="off" spellCheck={false} placeholder="VL-7K2Q" className={cn(fieldClass, "max-w-xs uppercase placeholder:normal-case")} />
+            <input id={ids.ref} value={websiteRef} onChange={(event) => setWebsiteRef(event.target.value)} maxLength={40} autoComplete="off" spellCheck={false} placeholder="VL-7K2QM8" className={cn(fieldClass, "max-w-xs uppercase placeholder:normal-case")} />
             <p aria-live="polite" className={cn(hintClass, refLine.bad && "text-amber-800 dark:text-amber-300")}>
               {refLine.text}
             </p>

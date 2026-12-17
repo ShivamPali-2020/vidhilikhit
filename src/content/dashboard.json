@@ -786,13 +786,13 @@
       "phone": "WhatsApp number (optional)",
       "language": "Their language",
       "ref": "Website ref (optional)",
-      "refHint": "From the end of the client's WhatsApp message, like VL-7K2Q: it links this booking to their visits on the website. Paste their message anywhere on this page and it's filled in.",
+      "refHint": "From the end of the client's WhatsApp message, like VL-7K2QM8: it links this booking to their visits on the website. Paste their message anywhere on this page and it's filled in.",
       "refChecking": "Looking it up…",
       "refFound": "{visits} on the website · came from {source} · last seen {when}",
       "refVisit": "1 visit",
       "refVisits": "{count} visits",
       "refNotFound": "No visit had this ref in the last 90 days. Check it, or leave it empty.",
-      "refBad": "A ref looks like VL-7K2Q."
+      "refBad": "A ref looks like VL-7K2QM8 (older ones, like VL-7K2Q, work too)."
     },
     "service": {
       "title": "Consultation",

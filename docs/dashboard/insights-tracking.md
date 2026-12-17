@@ -14,7 +14,7 @@ No cookies, no names, no IP addresses. A visitor is a random ID their browser ma
 | **Step** | Something reached during a visit: a page kind (the consultations list, a free tool…) or an action (chose a time, tapped WhatsApp, paid…). Stored together as one number (`steps`). |
 | **Event** | One thing that happened, in order, with its time: a page view or a step (`events`). |
 | **Journey** | What a visitor did up to a booking, copied onto the booking (`journeys`). |
-| **Ref** | The visitor's short code, like `VL-7K2Q`, added to WhatsApp messages from the site's booking buttons ("Website code: VL-7K2Q"). |
+| **Ref** | The visitor's website code, like `VL-7K2QM8`, added to WhatsApp messages from the site's booking buttons ("Website code: VL-7K2QM8"). |
 
 ## Who counts as a visitor
 
@@ -33,7 +33,8 @@ So "visitors" is a little more than the number of real people. `new_visitor` is 
 - It starts on the first page opened, and stays alive while anything happens (a page, a step, a tap).
 - After **30 minutes** of nothing, the next thing starts a **new visit**: a new row, same visitor. Coming back within 30 minutes carries on the same row (its `started_at` stays, and `steps`, `views` and `events` grow).
 - A visit belongs to the **India day it started** (`day`), even if it runs past midnight.
-- **Its end** (`last_at`) is when the browser last said anything, including a **leave beacon**: when the page is hidden or closed with nothing new to send, the browser says only when (`l: 1`, no events; not within 5 seconds of another beacon, nor for a visit already over). The backend's `visit_left()` moves `last_at` to now for a visit heard from in the last 35 minutes (at most a day after it started), never starting one. So the last page of a visit has a time: from its view to `last_at`. A leave doesn't keep the visit alive for the next page (only pages and steps do).
+- **Its end** (`last_at`) is when the browser last said anything, including a **leave beacon**: when the page is hidden or closed with nothing new to send, the browser says only when (`l: 1`, no events; not within 5 seconds of another beacon, nor for a visit already over). The backend's `visit_left()` moves `last_at` to now for a visit heard from in the last 35 minutes (at most a day after it started), never starting one. So the last page of a visit has a time: from its view to `last_at`. A leave doesn't keep the visit alive for the next page (only pages and steps do), and it takes them out of Live now at once (`seen_at` cleared).
+- **Seen** (`seen_at`, Live now; `20270104090000_live_now.sql`): when the browser last said anything about the visit. Every beacon with pages or steps sets it (a trigger on `site_visits`, `site_visit_seen()`); a leave beacon clears it. While the tab is **open and showing**, the browser also **pings once a minute** (`p: 1`, no events; `ping()` in `tracker.ts`, `PING_MS`; skipped within 50 seconds of another beacon; at once, after 5 seconds, when the tab shows again). A ping goes to `visit_seen()`, which sets only `seen_at`, for a visit with a page or step in the last 30 minutes: it **never moves `last_at`**, so pings don't make a visit longer, don't keep it going past 30 quiet minutes, and don't show in journeys or any number. A hidden tab (switched to WhatsApp, a locked phone) doesn't ping. **Live** = seen in the last 2 minutes.
 - **A link with different tags starts a new visit at once**, without waiting 30 minutes: another source, campaign or saved link (`utm_id`) than the visit's. The same link again, another page, or a site sending them without tags carries on the same visit.
 - A tab left open and used again later is a new visit. If the only "referrer" is our own site, it keeps the last visit's source and medium rather than counting as `direct` (but not its campaign, content or link).
 
@@ -157,13 +158,13 @@ From Cloudflare, worked out from the network at that moment; the IP address is n
 
 ## The WhatsApp ref
 
-- `VL-` plus 4 characters made from the visitor ID (`refOf()`; letters and digits without I, L, O, U). The same for every visit of that visitor.
-- Added at the end of WhatsApp messages from **booking buttons** only: a consultation's Book button, the booking page's WhatsApp link and a plan's Enquire ("Website code: VL-7K2Q", `ui.json` → `booking.whatsappRef`). They carry `{...BOOKING_CHAT}` (`data-wa="book"`, `src/lib/insights/journey.ts`), which the tracker reads when the link is tapped.
+- `VL-` plus **6 characters** made from the first 30 bits of the visitor ID (`refOf()` = SQL `website_code()`, a test keeps them equal; letters and digits without I, L, O, U). The same for every visit of that visitor. Codes had 4 characters (20 bits) before 2026-12-18 (`20270105090000_website_codes.sql`); an old code is the **first 4 characters of today's**, so one already sent in a WhatsApp message still finds its visitor.
+- Added at the end of WhatsApp messages from **booking buttons** only: a consultation's Book button, the booking page's WhatsApp link and a plan's Enquire ("Website code: VL-7K2QM8", `ui.json` → `booking.whatsappRef`). They carry `{...BOOKING_CHAT}` (`data-wa="book"`, `src/lib/insights/journey.ts`), which the tracker reads when the link is tapped.
 - Every other WhatsApp message from the site (the floating button, footer, menu, Contact page, the message composer, a booking's status page) ends with just "Source: website" (`booking.whatsappSource`), and so does a booking button's from a browser that isn't counted (staff signed in, Do Not Track). So a general chat that later turns into a booking can't be linked to its visits; its WhatsApp tap still counts in the numbers.
 - A booking button's message also says the **offer code** the visit's link brought (`?code=DIWALI`, kept for the visit by `keepLinkedCode()` in `src/lib/offers/link-code.ts`), on the line above: "Offer code: DIWALI" (`booking.whatsappCode`). Booking on WhatsApp has no pay step, so Siddhesh gives the offer price in the chat.
 - Nothing is added when the message has its last line already.
-- In the dashboard, **New booking → Website ref** links a booking made over WhatsApp to that visitor. The lookup (`visit_by_ref()`) picks the visit with that ref that tapped WhatsApp, latest first, within the last 90 days.
-- About a million codes exist, so two visitors can rarely share one; the preview (visits, where they came from, last seen) helps tell.
+- In the dashboard, **New booking → Website ref** links a booking made over WhatsApp to that visitor. The lookup (`visit_by_ref()`) picks the visit with that code (or, for a 4-character code, whose code starts with it) that tapped WhatsApp, latest first, within the last 90 days. `findRef()` reads either length from a pasted message; the field also takes just the 6 (or 4) characters.
+- **Codes don't run out and almost never clash:** they come from each browser's random ID, about a billion are possible, and only the visitors of the last 90 days matter. At 300 new visitors a day, two sharing a code is about 1 in 40,000 lookups (with 4 characters it was about 1 in 40). An old 4-character code can still match more than one visitor; the preview (visits, where they came from, last seen) helps tell.
 
 ## Bookings and their journey
 
@@ -192,6 +193,15 @@ Insights → any visit or person → **Journey** (and a client's page → See th
 - **Time on each page:** from one page view to the next; the last page runs to the visit's end (`last_at`), which the leave beacon sets (When a visit starts and ends), so every page has a time. Steps sit under the page they were taken on. Only the first 80 events of a visit are kept, and the sheet says so when a visit hit that.
 - **Nothing new is stored for it:** it reads `site_visits`, `visit_people` and `profiles`. An anonymous visitor shows only what the visits have (city from Cloudflare, device, pages); a name appears only for a signed-in client. Rules for the timeline (page times, gaps, what they did): `src/lib/insights/person.ts`, tested.
 - **Recent visitors** (Journey tab; `insights_recent_visitors()`): each browser once, newest first, with its latest visit (which opens the journey), its visits, pages and furthest step in the period, and the signed-in client when there is one. "On the site now" = heard from in the last 5 minutes (`onSiteNow()`).
+
+## Live now
+
+Who's on the website now (`20270104090000_live_now.sql`; the screens: docs/dashboard/SKILL.md → Live). Nothing new about a person is stored for it: only `seen_at` on the visit.
+
+- **Live:** a browser with a visit seen in the last 2 minutes (When a visit starts and ends → Seen), each browser once.
+- **`insights_live()`** (owners and the team): how many, today's visitors (the India day), and up to 100 of them, newest arrival first: the page they're on now (the visit's last page view; its landing page before any) and since when, pages seen, steps reached, where they came from (the saved link's name, else the source), device, city, new or returning, and the signed-in client. **`insights_live_count()`**: just how many (the menu's badge).
+- **Recent visitors** (`insights_recent_visitors()`): also signed-in clients only (`p_signed`) and a search (`p_search`): the signed-in client's name or email, or the website code ("VL-7K2QM8", "7k2qm8", or an older 4-character one); each row says when it was last seen.
+- **Cost:** a ping is one Worker request and one `api` call; at 500 visitors a day staying 3 minutes, about 45,000 calls a month, under a tenth of the free 500,000. The dashboard reads with ordinary calls (no Realtime connection).
 
 ## The daily summary (`site_days`)
 
@@ -227,6 +237,7 @@ Which store each part of the dashboard's Insights reads (docs/dashboard/SKILL.md
 | Bookings, sessions, consultations, how booked | `bookings` | A booking counts once it went through (waiting, confirmed, done or no-show); a session is held once done, or confirmed and over. |
 | Free tools (opened, got a result, PDF, booked), Rashifal's signs, Follow up | `site_visits` (events), then `site_days.tools` / `rashis` | Booked and Follow up only inside the last 90 days. Results and PDFs from Step 3.2 (December 2026); older days have only "opened". |
 | A person's journey, Recent visitors | `site_visits` and `visit_people` | The last 90 days only. |
+| Live now, the menu's badge | `site_visits.seen_at` | Seen in the last 2 minutes. |
 | Payment problems | `payment_failures` (13 months), then `payment_failure_months` | Each try once; the failure rate is failed tries over failed tries and payments that went through. |
 
 Everywhere, the team's own tests (an email on the team, `is_team_email()`) are left out and counted apart; bookings the team make for real clients count as usual. Each tab is one database call that adds up and returns a few KB, never the rows; the rows behind a number come a page at a time when it's tapped.
@@ -273,7 +284,7 @@ Every visit of the visitor with a ref:
 ```sql
 select started_at at time zone 'Asia/Kolkata' as started, source, landing, views, steps
   from site_visits
- where visitor = (select visitor from site_visits where ref = 'VL-7K2Q' order by last_at desc limit 1)
+ where visitor = (select visitor from site_visits where ref = 'VL-7K2QM8' order by last_at desc limit 1)
  order by started_at;
 ```
 
@@ -305,6 +316,8 @@ To test by hand: a **private window**, not signed in, Do Not Track off. Develope
 | `src/components/dashboard/clients/ClientVisits.tsx` | The client page's Website visits |
 | `src/lib/insights/person.ts`, `src/components/dashboard/insights/person/PersonJourney.tsx` | A person's journey: the timeline's rules, the sheet, its provider and Journey button |
 | `src/lib/insights/tools.ts`, `src/components/dashboard/insights/website/ToolsCard.tsx` | The Free tools card's rows, Rashifal's signs, the takeaway |
+| `supabase/migrations/20270105090000_website_codes.sql` | 6-character website codes: `website_code()`, existing visits' codes, `visit_by_ref()` / `website_ref()` taking both lengths |
+| `supabase/migrations/20270104090000_live_now.sql` | Live now: `seen_at` and its trigger, `visit_seen()`, `visit_left()` clearing it, `insights_live()`, `insights_live_count()`, Recent visitors' search |
 | `supabase/migrations/20270102090000_insights_tools_people.sql`, `20270103090000_insights_tool_visits.sql` | Step 3.2: `tool_used` / `pdf`, `visit_left()`, `site_days.tools` / `rashis`, `insights_tools()`, `insights_tool_people()`, `insights_tool_visits()`, `insights_person()`, `insights_recent_visitors()` |
 | `src/worker/index.ts` | The Cloudflare Worker at `/e` |
 | `supabase/functions/_shared/insights/events.ts` | `POST /api/e` |
@@ -314,4 +327,4 @@ To test by hand: a **private window**, not signed in, Do Not Track off. Develope
 | `supabase/functions/_shared/marketing/marketing-email.ts` | Campaign emails tag their links to the website |
 | `supabase/functions/_shared/emails/booking-emails.ts`, `welcome-email.ts` | Emails to clients tag their links to the website with which email they are |
 | `docs/dashboard/insights-queries.sql` | The SQL Editor report |
-| Tests | `src/lib/insights/journey.test.ts`, `src/lib/insights/insights-rules.test.ts`, `src/lib/insights/tracker.test.ts`, `src/lib/i18n/redirect-script.test.ts`, `src/lib/marketing/links.test.ts`, `src/worker/index.test.ts`, `src/lib/insights/client-visits.test.ts`, `supabase/tests/insights-tracking.test.ts`, `supabase/tests/utm-tracking.test.ts`, `supabase/tests/signed-in-visits.test.ts`, `supabase/tests/insights-queries.test.ts`, `supabase/functions/_shared/insights.test.ts`, `supabase/functions/_shared/marketing/marketing.test.ts`, `src/lib/insights/person.test.ts`, `src/lib/insights/tools.test.ts`, `supabase/tests/insights-tools-people.test.ts` |
+| Tests | `src/lib/insights/journey.test.ts`, `src/lib/insights/insights-rules.test.ts`, `src/lib/insights/tracker.test.ts`, `src/lib/i18n/redirect-script.test.ts`, `src/lib/marketing/links.test.ts`, `src/worker/index.test.ts`, `src/lib/insights/client-visits.test.ts`, `supabase/tests/insights-tracking.test.ts`, `supabase/tests/utm-tracking.test.ts`, `supabase/tests/signed-in-visits.test.ts`, `supabase/tests/insights-queries.test.ts`, `supabase/functions/_shared/insights.test.ts`, `supabase/functions/_shared/marketing/marketing.test.ts`, `src/lib/insights/person.test.ts`, `src/lib/insights/tools.test.ts`, `supabase/tests/insights-tools-people.test.ts`, `supabase/tests/live-now.test.ts`, `supabase/tests/website-codes.test.ts` |

@@ -449,8 +449,14 @@ export const createWorld = (now: () => number) => {
       tables.visits_left = [...(tables.visits_left ?? []), { ...args }];
       return json(true);
     }
+    if (name === "visit_seen") {
+      tables.visits_seen = [...(tables.visits_seen ?? []), { ...args }];
+      return json(true);
+    }
     if (name === "visit_by_ref") {
-      const visit = [...tables.site_visits!].reverse().find((row) => row.p_ref === String(args.p_ref ?? "").trim().toUpperCase());
+      // As in SQL: the whole code, or an older 4-character one as the start of today's.
+      const ref = String(args.p_ref ?? "").trim().toUpperCase();
+      const visit = [...tables.site_visits!].reverse().find((row) => row.p_ref === ref || (ref.length === 7 && String(row.p_ref).startsWith(ref)));
       return json(visit ? { visit: visit.p_visit, visitor: visit.p_visitor, ref: visit.p_ref, source: visit.p_source } : null);
     }
     if (name === "expire_stale_holds") {

@@ -95,7 +95,12 @@ export type JourneyBeacon = {
   e: JourneyEvent[];
   /** The page was hidden or left with nothing new to say: only when (`a`) moves the visit's last moment. */
   l?: 1;
+  /** A ping: the tab is open and showing (Live now). Only marks the visit seen; never makes it longer. */
+  p?: 1;
 };
+
+/** How often an open, showing tab pings (Live now: seen in the last 2 minutes). */
+export const PING_MS = 60_000;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
@@ -115,13 +120,24 @@ export const pageSteps = (path: string): number => {
 /** The steps in a bit set, by name. */
 export const stepsIn = (bits: number): JourneyStep[] => (Object.keys(JOURNEY_STEPS) as JourneyStep[]).filter((step) => (bits & JOURNEY_STEPS[step]) !== 0);
 
-/** A visitor's WhatsApp ref, "VL-7K2Q": the first 20 bits of their ID in Crockford's base 32 (no I, L, O or U). */
+/** How many characters a website code has: 6 (30 bits, about a billion codes), so two visitors kept at the same time almost never share one. Codes made before 2026-12-18 had 4 (20 bits): the first 4 of today's. */
+export const REF_LENGTH = 6;
+
+/**
+ * A visitor's website code, "VL-7K2QM8": the first 30 bits of their ID in
+ * Crockford's base 32 (no I, L, O or U). The same in SQL: `website_code()`.
+ * Its first 4 characters are the code a visitor had before 2026-12-18, so an
+ * old code still finds them (`visit_by_ref()` matches it as a prefix).
+ */
 export const refOf = (visitor: string): string => {
-  const bits = Number.parseInt(visitor.replace(/-/g, "").slice(0, 5), 16) || 0;
+  const bits = Math.floor((Number.parseInt(visitor.replace(/-/g, "").slice(0, 8), 16) || 0) / 4);
   let code = "";
-  for (let shift = 15; shift >= 0; shift -= 5) code += CROCKFORD[(bits >> shift) & 31];
+  for (let shift = 5 * (REF_LENGTH - 1); shift >= 0; shift -= 5) code += CROCKFORD[Math.floor(bits / 2 ** shift) % 32];
   return `VL-${code}`;
 };
+
+/** A website code as text: "VL-" and 6 characters (or 4, an older one). */
+export const REF_PATTERN = /^VL-(?:[0-9A-HJKMNP-TV-Z]{6}|[0-9A-HJKMNP-TV-Z]{4})$/;
 
 /**
  * On a WhatsApp link that books (a consultation's Book button, the booking
@@ -130,9 +146,9 @@ export const refOf = (visitor: string): string => {
  */
 export const BOOKING_CHAT = { "data-wa": "book" } as const;
 
-/** A ref in pasted text ("…Website code: VL-7K2Q", any case; O read as 0, I and L as 1); null when there's none. */
+/** A website code in pasted text ("…Website code: VL-7K2QM8", or an older "VL-7K2Q"; any case; O read as 0, I and L as 1); null when there's none. */
 export const findRef = (text: string): string | null => {
-  const match = /(?:^|[^A-Z0-9])VL[\s-]?([0-9A-Z]{4})(?![A-Z0-9])/i.exec(text);
+  const match = /(?:^|[^A-Z0-9])VL[\s-]?([0-9A-Z]{6}|[0-9A-Z]{4})(?![A-Z0-9])/i.exec(text);
   if (!match?.[1]) return null;
   const code = match[1].toUpperCase().replace(/O/g, "0").replace(/[IL]/g, "1");
   return [...code].every((char) => CROCKFORD.includes(char)) ? `VL-${code}` : null;
@@ -170,6 +186,8 @@ export type CheckedBeacon = {
   events: [number, string, string?][];
   /** A leave beacon (`l`): no events, only when they left. */
   leaving: boolean;
+  /** A ping (`p`): no events, the tab is open and showing. */
+  pinging: boolean;
 };
 
 /**
@@ -224,5 +242,6 @@ export const checkBeacon = (raw: unknown): CheckedBeacon | null => {
     steps,
     events,
     leaving: body.l === 1 && events.length === 0,
+    pinging: body.p === 1 && body.l !== 1 && events.length === 0,
   };
 };

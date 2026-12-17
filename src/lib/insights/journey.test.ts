@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkBeacon, cleanCampaign, findRef, JOURNEY_STEPS, pageSteps, rashiOfPath, refOf, stepsIn, toolOfPath } from "./journey";
+import { checkBeacon, cleanCampaign, findRef, JOURNEY_STEPS, pageSteps, rashiOfPath, REF_PATTERN, refOf, stepsIn, toolOfPath } from "./journey";
 
 const VISITOR = "7a3c9e10-1b2c-4d5e-8f90-123456789abc";
 const VISIT = "0f1e2d3c-4b5a-4968-8776-5a4b3c2d1e0f";
@@ -34,12 +34,24 @@ describe("the journey's rules", () => {
     expect(checkBeacon({ ...base, e: [], l: 1 })?.leaving).toBe(true);
     expect(checkBeacon({ ...base, e: [[1000, "view", "/en/services/"]], l: 1 })?.leaving).toBe(false);
     expect(checkBeacon({ ...base, e: [] })?.leaving).toBe(false);
+    // A ping (Live now): only with no events, and never a leave.
+    expect(checkBeacon({ ...base, e: [], p: 1 })).toMatchObject({ pinging: true, leaving: false });
+    expect(checkBeacon({ ...base, e: [[1000, "view", "/en/services/"]], p: 1 })?.pinging).toBe(false);
+    expect(checkBeacon({ ...base, e: [], p: 1, l: 1 })).toMatchObject({ pinging: false, leaving: true });
   });
 
   it("gives each visitor a short WhatsApp ref and finds it again in a pasted message", () => {
-    expect(refOf(VISITOR)).toBe("VL-F8Y9");
-    expect(refOf("00000000-0000-4000-8000-000000000000")).toBe("VL-0000");
-    expect(refOf("fffff000-0000-4000-8000-000000000000")).toBe("VL-ZZZZ");
+    // Six characters; the first four are the code made before 2026-12-18.
+    expect(refOf(VISITOR)).toBe("VL-F8Y9W4");
+    expect(refOf("00000000-0000-4000-8000-000000000000")).toBe("VL-000000");
+    expect(refOf("ffffffff-0000-4000-8000-000000000000")).toBe("VL-ZZZZZZ");
+    expect(refOf("fffff000-0000-4000-8000-000000000000")).toBe("VL-ZZZZ00");
+    expect(REF_PATTERN.test(refOf(VISITOR))).toBe(true);
+    expect(REF_PATTERN.test("VL-F8Y9")).toBe(true);
+    expect(REF_PATTERN.test("VL-F8Y9W")).toBe(false);
+    expect(findRef("Website code: VL-F8Y9W4")).toBe("VL-F8Y9W4");
+    expect(findRef("website code vl f8y9w4.")).toBe("VL-F8Y9W4");
+    expect(findRef("VL-F8Y9W")).toBeNull();
     expect(findRef("Hello, I'd like to book Career Consultation.\n\nRef VL-F8Y9")).toBe("VL-F8Y9");
     expect(findRef("Namaste Siddhesh, I would like to book the Career consultation.\n\nWebsite code: VL-F8Y9")).toBe("VL-F8Y9");
     expect(findRef("ref vl-f8y9 thanks")).toBe("VL-F8Y9");

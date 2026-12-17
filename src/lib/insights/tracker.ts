@@ -3,7 +3,7 @@ import { isTeamBrowser, meSnapshot, parseMe, sessionAccount, subscribeMe } from 
 import { fillTemplate } from "@/lib/format";
 import { keepLinkedCode, savedCode } from "@/lib/offers/link-code";
 import { getSupabase } from "@/lib/supabase/client";
-import { BOOKING_CHAT, cleanCampaign, cleanLinkId, refOf, VISIT_IDLE_MS, VISITOR_KEPT_MS, type FreeTool, type JourneyBeacon, type JourneyEvent, type SaidStep } from "./journey";
+import { BOOKING_CHAT, cleanCampaign, cleanLinkId, PING_MS, refOf, VISIT_IDLE_MS, VISITOR_KEPT_MS, type FreeTool, type JourneyBeacon, type JourneyEvent, type SaidStep } from "./journey";
 import { arrival, cleanedAddress, cleanSource, cleanWord, JUMP_REFERRER_KEY, visitPath, type Arrival } from "./visits";
 
 /**
@@ -13,7 +13,9 @@ import { arrival, cleanedAddress, cleanSource, cleanWord, JUMP_REFERRER_KEY, vis
  * and steps of the journey, and sends them as text with `sendBeacon` to `/e`
  * on the site's own domain: when the page is hidden or left, on the next
  * page, or 10 seconds after a step; with nothing new when the page hides, a
- * leave beacon says only when (the last page's time). The Cloudflare Worker there adds the
+ * leave beacon says only when (the last page's time). While the tab is open
+ * and showing, a ping once a minute says they're still here (Live now); it
+ * never makes the visit longer. The Cloudflare Worker there adds the
  * city and passes it on without the address. Never throws, never waits.
  * Siddhesh and his team (noted on this device when they sign in), test
  * browsers and browsers asking not to be tracked aren't counted.
@@ -240,6 +242,26 @@ export const leave = (): void => {
   }
 };
 
+/**
+ * Live now: the tab is open and showing, so say they're still here (`p`).
+ * Once a minute (`PING_MS`), skipped while another beacon went in the last
+ * 50 seconds (that one said so already); `soon` (the tab showing again)
+ * only waits 5 seconds. Never for a hidden tab, a visit already over (30
+ * quiet minutes: pings don't keep it going), or a browser that isn't
+ * counted; it doesn't mark the visit active.
+ */
+export const ping = (soon = false): void => {
+  try {
+    if (skipped() || document.visibilityState === "hidden") return;
+    if (Date.now() - sentAt < (soon ? LEAVE_GAP_MS : PING_MS - 10_000)) return;
+    const visit = read();
+    if (!visit || Date.now() - visit.at > VISIT_IDLE_MS) return;
+    send({ ...visitFields(visit), e: [], p: 1 });
+  } catch {
+    // Counting never gets in the way.
+  }
+};
+
 /** Sends what's been noted for the visit (one beacon). */
 export const flush = (): void => {
   window.clearTimeout(timer);
@@ -314,7 +336,7 @@ export const journeyFields = (): { visitor?: string; visit?: string; source?: st
   return visit ? { visitor: visit.v, visit: visit.s, source: visit.src } : {};
 };
 
-/** This visitor's WhatsApp ref ("VL-7K2Q"), or null when not counted. */
+/** This visitor's website code ("VL-7K2QM8"), or null when not counted. */
 export const websiteRef = (): string | null => {
   const visit = current();
   return visit ? refOf(visit.v) : null;
@@ -324,7 +346,7 @@ const WHATSAPP = /^https:\/\/(wa\.me|api\.whatsapp\.com|web\.whatsapp\.com)\//;
 
 /**
  * A WhatsApp link with a line at the end of its message: for a booking chat
- * (`booking`), the visitor's website code ("Website code: VL-7K2Q"),
+ * (`booking`), the visitor's website code ("Website code: VL-7K2QM8"),
  * so the team can link the booking made in that chat to their visits; for
  * any other chat, or a browser that isn't counted, just "Source: website".
  * A booking chat also says the offer code the visit's link brought
@@ -336,7 +358,7 @@ export const withWebsiteRef = (href: string, booking = false): string => {
   try {
     const url = new URL(href);
     const text = url.searchParams.get("text") ?? "";
-    if (/\bVL-[0-9A-Z]{4}\b/.test(text) || text.includes(sourceLine)) return href;
+    if (/\bVL-(?:[0-9A-Z]{6}|[0-9A-Z]{4})\b/.test(text) || text.includes(sourceLine)) return href;
     const ref = booking ? websiteRef() : null;
     const code = booking ? savedCode() : null;
     const lines = [...(code ? [fillTemplate(codeLine, { code })] : []), ref ? fillTemplate(refLine, { ref }) : sourceLine].join("\n");
@@ -381,8 +403,10 @@ export const startJourney = (words: { ref: string; source: string; code: string 
   );
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") leave();
+    else ping(true);
   });
   window.addEventListener("pagehide", leave);
+  window.setInterval(() => ping(), PING_MS);
   // Signing in on this page (a booking page, saving a kundli) links the visit at once.
   subscribeMe(() => void linkAccount());
 };

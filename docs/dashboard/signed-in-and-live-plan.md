@@ -1,6 +1,6 @@
 # Signed-in visits and Live now (plan)
 
-Status: **part A built** (2026-12-16, not deployed); **part B planned**. Once each part is built, its logic moves into [insights-tracking.md](insights-tracking.md); when both are, this page is removed.
+Status: **part A built and released** (Step 1.2); **part B (Live now) planned again 2026-12-17** after Step 3.2 (v1.4.0): it now has its own **Live** page in the menu (decisions below). **Part 1 (tracking and data) built** 2026-12-17: migration `20270104090000_live_now.sql` (not pushed), the ping, `POST /api/e` taking it (the `api` function not deployed). With it, `20270105090000_website_codes.sql`: website codes get 6 characters so they don't clash (asked 2026-12-17). Once each part is built, its logic moves into [insights-tracking.md](insights-tracking.md); when both are, this page is removed.
 
 Order of work:
 1. The production release: Step 1 + Step 1.1 + Marketing.
@@ -18,11 +18,16 @@ Built 2026-12-16, not deployed. How it works is in [insights-tracking.md](insigh
 
 ## B. Live now (agreed, after Step 2)
 
-### Where it shows
+### Where it shows (decided 2026-12-17)
 
-- **Inside Insights:** a Live now section at the top, with the full list.
-- **A card on the dashboard's Home:** "Live now · 3" with the first few rows. Tapping it opens Insights' Live now section.
-- No page or menu item of its own. Owners and the team see it; there's no money in it.
+- **A Live page** (`/dashboard/live/`) in the menu, right after Insights (under More on phones), owners and the team, no money in it. Off with Insights (`INSIGHTS_ON`).
+  1. **Live now** on top: everyone on the website now, refreshed every 15 seconds, rows fading in and out.
+  2. **Recent visitors** under it: Today / 7 days / 30 days, a "Signed-in clients only" switch, search by name or email, loading more as it's scrolled.
+  3. Every row opens that person's journey (the Step 3.2 sheet).
+- **A green badge on the menu item:** how many people are on the website now; nothing at 0. Read every 30 seconds while the dashboard tab is showing (one small database read, no Realtime connection). Green, so it isn't the gold request count; on phones a green dot on More.
+- **Insights:** a slim **Live strip** above Pulse: green pulse, "3 people on the website now" and the first 3 rows; **See all** opens the Live page.
+- **Home:** a **Live card**, always there: "No one on the website right now · 42 visitors today" when quiet, "Live now · 3" with the first rows when people are on. It opens the Live page.
+- **No push notifications** for Live now (decided 2026-12-17): it's something to look at, not an alert.
 
 ### What Siddhesh sees
 
@@ -58,11 +63,23 @@ Staff browsers aren't tracked. So with the dashboard signed in, you won't see yo
 
 Nothing new is stored beyond `seen_at`: it's the same anonymous visit (named only through part A). No policy change beyond part A's line.
 
+## Parts (Live now)
+
+1. **Tracking and data:** the 60-second ping in the tracker (only while the tab shows, never past 30 idle minutes, never moving `last_at`); `POST /api/e` takes a ping; a new migration: `site_visits.seen_at` (set by every beacon and ping, cleared by a leave beacon), `insights_live()` (the live rows, plus today's visitors for Home), `insights_live_count()` (the badge), and `insights_recent_visitors()` with search and signed-in only. Tests (unit, backend, PGlite).
+2. **The Live page:** Live now and Recent visitors, rows opening the journey; the menu item.
+3. **Everywhere else:** the green badge (sidebar, More), the Home card, Insights' Live strip; "On the site now" in Recent visitors and the journey sheet reads `seen_at` (2 minutes) instead of 5 minutes of `last_at`.
+4. **Clean up:** docs (insights-tracking, dashboard SKILL, backend SKILL), the privacy page if the ping needs a word, remove this file.
+
+The migration is pushed to test only with the user's go-ahead, then the `api` function deployed; the release is one pull request into `production`.
+
 ## Decisions
 
 1. ~~Store who a signed-in visitor is~~ → **yes, the account's ID on visits made while signed in**; never the email, never tied to the browser (agreed).
 2. ~~When~~ → **signed-in visits as Step 1.2, before Step 2; Live now after Step 2** (agreed).
-3. ~~Where Live now shows~~ → **inside Insights and as a card on the dashboard's Home**; no page of its own (agreed).
+3. ~~Where Live now shows~~ → **its own Live page in the menu with a green live-count badge**, plus a slim strip in Insights and a Home card that open it (2026-12-17; replaces "no page of its own").
+4. ~~Insights' placement~~ → **a slim strip above Pulse** with the first 3 rows and See all (2026-12-17).
+5. ~~A push when a client is close to booking~~ → **no push** (2026-12-17).
+6. ~~The Home card when nobody's on~~ → **a quiet line** with today's visitors (2026-12-17).
 
 ## Testing
 

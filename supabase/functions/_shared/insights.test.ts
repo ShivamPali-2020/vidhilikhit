@@ -252,7 +252,7 @@ describe("the journey's steps (/e)", () => {
       expect.objectContaining({
         p_visit: VISIT,
         p_visitor: VISITOR,
-        p_ref: "VL-F8Y9",
+        p_ref: "VL-F8Y9W4",
         p_started: new Date(clock - 90_000).toISOString(),
         p_new: true,
         p_source: "instagram",
@@ -324,6 +324,19 @@ describe("the journey's steps (/e)", () => {
     expect(visits()).toHaveLength(1);
     expect(world.tables.visits_left).toHaveLength(1);
   });
+
+  it("takes a ping as only seen now (Live now), never as a page or a leave", async () => {
+    await beacon({ v: VISITOR, s: VISIT, a: 400_000, src: "direct", land: "/en/", e: [], p: 1 });
+    expect(visits()).toHaveLength(0);
+    expect(world.tables.visits_left ?? []).toHaveLength(0);
+    expect(world.tables.visits_seen).toEqual([{ p_visit: VISIT, p_visitor: VISITOR }]);
+    // A ping mark with events is an ordinary beacon; with a leave mark, a leave.
+    await beacon({ v: VISITOR, s: VISIT, a: 410_000, src: "direct", land: "/en/", e: [[405_000, "view", "/en/services/"]], p: 1 });
+    await beacon({ v: VISITOR, s: VISIT, a: 420_000, src: "direct", land: "/en/", e: [], p: 1, l: 1 });
+    expect(visits()).toHaveLength(1);
+    expect(world.tables.visits_left).toHaveLength(1);
+    expect(world.tables.visits_seen).toHaveLength(1);
+  });
 });
 
 describe("where a booking came from", () => {
@@ -339,7 +352,7 @@ describe("where a booking came from", () => {
   });
 
   it("links a booking the team makes to the website visits behind the WhatsApp ref they pasted", async () => {
-    world.tables.site_visits!.push({ p_visit: "visit-1", p_visitor: "visitor-1", p_ref: "VL-F8Y9", p_source: "instagram" });
+    world.tables.site_visits!.push({ p_visit: "visit-1", p_visitor: "visitor-1", p_ref: "VL-F8Y9W4", p_source: "instagram" });
     const made = (overrides: object) =>
       post(
         "/admin/bookings",
@@ -355,9 +368,12 @@ describe("where a booking came from", () => {
         },
         "owner-token",
       );
-    const linked = (await (await made({ websiteRef: "Hello Siddhesh…\n\nRef vl-f8y9" })).json()) as { websiteRef?: string; booking: { id: string } };
+    const linked = (await (await made({ websiteRef: "Hello Siddhesh…\n\nWebsite code: vl-f8y9w4" })).json()) as { websiteRef?: string; booking: { id: string } };
     expect(linked.websiteRef).toBe("linked");
     expect(world.tables.bookings!.find((row) => row.id === linked.booking.id)).toMatchObject({ visitor_id: "visitor-1", visit_id: "visit-1" });
+    // A code sent before codes had 6 characters: its first 4 still find them.
+    const older = (await (await made({ websiteRef: "Hello Siddhesh…\n\nRef vl-f8y9", startsAt: "2026-11-03T10:30:00.000Z" })).json()) as { websiteRef?: string; booking: { id: string } };
+    expect(older.websiteRef).toBe("linked");
 
     const unknown = (await (await made({ websiteRef: "VL-ZZZZ", startsAt: "2026-11-03T06:30:00.000Z" })).json()) as { websiteRef?: string; booking: { id: string } };
     expect(unknown.websiteRef).toBe("not_found");
