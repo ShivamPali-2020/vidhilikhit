@@ -102,6 +102,7 @@ export const createWorld = (now: () => number) => {
     insights_alerts_sent: [],
     /** What `insights_weekly()` answers: the first row, else an empty week. */
     insights_weekly: [],
+    insights_urgent: [],
   };
   const emails: {
     to: string;
@@ -614,6 +615,16 @@ export const createWorld = (now: () => number) => {
     if (name === "release_insights_alert") {
       tables.insights_alerts_sent = tables.insights_alerts_sent!.filter((row) => !(row.kind === args.p_kind && row.key === args.p_key));
       return json(null);
+    }
+    if (name === "insights_urgent") {
+      return json(
+        tables.insights_urgent![0] ?? {
+          failing: [],
+          paid: 0,
+          expiring: [],
+          quiet: { lastId: null, lastAt: null, keptFrom: null, recent: 0, usualGapHours: null, visitsFrom: null, visitorsSince: 0, daysSince: null, usualVisitors: 0 },
+        },
+      );
     }
     if (name === "insights_weekly") {
       const zero = { bookings: 0, money: 0, visitors: 0, newClients: 0 };

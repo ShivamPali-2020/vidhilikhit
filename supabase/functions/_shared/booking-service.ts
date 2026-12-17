@@ -101,6 +101,7 @@ import { createMarketing } from "./marketing/marketing.ts";
 import { createOffers } from "./offers/offers.ts";
 import { createPush } from "./push/push.ts";
 import { createPaymentProblems } from "./insights/payment-problems.ts";
+import { createUrgent } from "./insights/urgent.ts";
 import { createWeekly } from "./insights/weekly.ts";
 import { cleanSource } from "../../../src/lib/insights/visits.ts";
 import { findRef } from "../../../src/lib/insights/journey.ts";
@@ -428,6 +429,19 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
   const offers = createOffers(db, { now });
   /** Insights' Monday email to owners (`insights/weekly.ts`). */
   const weekly = createWeekly(db, (to, email, key) => sendEmail(env, fetcher, to, email, key), env.siteUrl, now);
+  /** Insights' urgent pushes to everyone with Urgent alerts on (`insights/urgent.ts`). */
+  const urgent = createUrgent(
+    db,
+    push,
+    {
+      gateway: gatewayLabel,
+      service: async () => {
+        const names = await content.serviceNames();
+        return (slug: string) => serviceName(slug, "en", names);
+      },
+    },
+    now,
+  );
 
   /** The app's notifications, next to the emails (`push/push.ts`; nothing without VAPID keys). */
   const notifyClient = (booking: BookingRow, kind: ClientPushKind) => push.toClient(booking, kind, content.serviceNames);
@@ -3802,6 +3816,8 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       const paymentFollowups = await sendPaymentFollowups();
       // Insights' Monday email to owners (Monday from 8:00 IST, once a week each).
       const weeklyEmails = await weekly.sendDue();
+      // Insights' urgent pushes (failing payments, expiring requests, no bookings), each once.
+      const urgentPushes = await urgent.sendDue();
       // Clients saved before profiles held them get their accounts (until the retired table is dropped).
       const clientsMoved = await accounts.moveSaved().catch((error: unknown) => {
         console.error("saved clients not moved", error);
@@ -3811,7 +3827,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       await db.rpc("tidy_insights").catch((error: unknown) => console.error("insights not tidied", error));
       // For outside monitoring (`GET /api/health/deep`): the sweep finished. Never stops the sweep's answer.
       await db.upsert("job_heartbeats", { name: SWEEP_HEARTBEAT, ran_at: iso(now()) }).catch((error: unknown) => console.error("sweep heartbeat not written", error));
-      return { ok: true, expired, declined, completed, calendarFlags, meetLinks, reminded, reviewsAsked, campaignEmails, planNotices, paymentFollowups, weeklyEmails, clientsMoved };
+      return { ok: true, expired, declined, completed, calendarFlags, meetLinks, reminded, reviewsAsked, campaignEmails, planNotices, paymentFollowups, weeklyEmails, urgentPushes, clientsMoved };
     },
   };
 };

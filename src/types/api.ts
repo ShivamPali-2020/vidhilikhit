@@ -714,6 +714,8 @@ export type SweepResponse = {
   paymentFollowups: number;
   /** Insights' Monday emails sent to owners (Monday from 8:00 IST). */
   weeklyEmails: number;
+  /** Insights' urgent pushes sent (each alert once). */
+  urgentPushes: number;
   /** Clients saved before profiles held them, given their account (until the retired `clients` table is dropped). */
   clientsMoved: number;
 };
