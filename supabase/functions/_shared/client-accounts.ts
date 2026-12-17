@@ -1,6 +1,6 @@
 import type { BirthJson } from "../../../src/types/api.ts";
 import { bookingLocale } from "./emails/booking-emails.ts";
-import { AuthAdminError, DbError, type AuthAdmin, type Db } from "./supabase.ts";
+import { AuthAdminError, type AuthAdmin, type Db } from "./supabase.ts";
 
 const q = encodeURIComponent;
 
@@ -27,19 +27,6 @@ export type ClientProfile = {
 };
 
 const PROFILE = "id,email,full_name,phone,gender,birth_details,added_at,created_at";
-
-/** A row of the retired `clients` table, still waiting for its account (`moveSaved`). */
-type SavedClientRow = {
-  email: string;
-  name: string;
-  phone: string;
-  locale: string;
-  gender: "male" | "female" | null;
-  birth_details: BirthJson | null;
-  added_by: string | null;
-  added_by_name: string | null;
-  created_at: string;
-};
 
 /**
  * Clients live in their profile only (docs/supabase/SKILL.md → Profiles and
@@ -120,38 +107,7 @@ export const createClientAccounts = (db: Db, auth: AuthAdmin, adminName: (adminI
     await db.update(`profiles?id=eq.${q(id)}`, { full_name: details.name.trim().slice(0, 80), phone: details.phone.trim().slice(0, 20), locale: bookingLocale(details.locale) });
   };
 
-  /**
-   * Clients saved on the retired `clients` table before profiles held them
-   * (20261224090000_clients_in_profiles.sql moved those with an account):
-   * each gets its account and leaves the table, a few per sweep. Returns how
-   * many moved; once the table is gone, nothing.
-   */
-  const moveSaved = async (limit = 20): Promise<number> => {
-    let rows: SavedClientRow[];
-    try {
-      rows = await db.select<SavedClientRow>(`clients?select=*&order=created_at&limit=${limit}`);
-    } catch (error) {
-      if (error instanceof DbError && error.status === 404) return 0;
-      throw error;
-    }
-    let moved = 0;
-    for (const row of rows) {
-      try {
-        await ensure(
-          { email: row.email, name: row.name, phone: row.phone, locale: row.locale, gender: row.gender, birth: row.birth_details },
-          row.added_by,
-          { mark: "always", byName: row.added_by_name, at: row.created_at },
-        );
-        await db.remove(`clients?email=eq.${q(row.email)}`);
-        moved += 1;
-      } catch (error) {
-        console.error(`saved client ${row.email} not moved to an account`, error);
-      }
-    }
-    return moved;
-  };
-
-  return { profileOf, signedIn, ensure, moveTo, correct, moveSaved };
+  return { profileOf, signedIn, ensure, moveTo, correct };
 };
 
 export type ClientAccounts = ReturnType<typeof createClientAccounts>;

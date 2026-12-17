@@ -716,8 +716,6 @@ export type SweepResponse = {
   weeklyEmails: number;
   /** Insights' urgent pushes sent (each alert once). */
   urgentPushes: number;
-  /** Clients saved before profiles held them, given their account (until the retired `clients` table is dropped). */
-  clientsMoved: number;
 };
 
 /** After `POST /api/admin/insights/weekly-test` (owners): last week's Monday email went to the signed-in owner. */

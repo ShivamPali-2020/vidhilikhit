@@ -1475,40 +1475,6 @@ describe("the sweep", () => {
     expect(bookingRow(waiting).status).toBe("declined");
     expect(world.emails.at(-1)).toMatchObject({ to: "asha@example.com", key: `declined-${waiting}` });
   });
-
-  it("gives clients saved before profiles held them their accounts, keeping who added them and when", async () => {
-    const saved = (email: string, fields: object = {}) => ({
-      email,
-      name: "Meera Joshi",
-      phone: "+919800000001",
-      locale: "mr",
-      gender: "female",
-      birth_details: birth,
-      added_by: null,
-      added_by_name: "Priya",
-      created_at: "2026-10-05T10:00:00.000Z",
-      ...fields,
-    });
-    world.tables.clients!.push(saved("meera@example.com"), saved("ravi@example.com", { name: "Ravi", phone: "", gender: null, birth_details: null, added_by: "user-owner", added_by_name: null }));
-    const body = (await (await post("/cron/sweep", {}, undefined, { "x-cron-secret": "cron-secret" })).json()) as SweepResponse;
-    expect(body.clientsMoved).toBe(2);
-    expect(world.tables.clients).toEqual([]);
-    expect(world.authAccounts.map((account) => account.email)).toEqual(["meera@example.com", "ravi@example.com"]);
-    expect(world.tables.profiles!.find((row) => row.email === "meera@example.com")).toMatchObject({
-      full_name: "Meera Joshi",
-      phone: "+919800000001",
-      locale: "mr",
-      gender: "female",
-      birth_details: birth,
-      added_by: null,
-      added_by_name: "Priya",
-      added_at: "2026-10-05T10:00:00.000Z",
-    });
-    expect(world.tables.profiles!.find((row) => row.email === "ravi@example.com")).toMatchObject({ added_by: "user-owner", added_by_name: null });
-    // Nobody emailed; the next sweep has nothing to move.
-    expect(world.emails).toHaveLength(0);
-    expect(((await (await post("/cron/sweep", {}, undefined, { "x-cron-secret": "cron-secret" })).json()) as SweepResponse).clientsMoved).toBe(0);
-  });
 });
 
 describe("without a payment gateway's keys (booking on WhatsApp)", () => {

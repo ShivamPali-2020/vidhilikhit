@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createTestDatabase, type TestDatabase } from "./harness";
 
@@ -202,5 +203,32 @@ describe("clients", () => {
     expect((await t.db.query("select user_id from public.bookings where id = $1", [bookingId])).rows[0]).toEqual({ user_id: null });
     await t.db.query("update auth.users set email_confirmed_at = now() where id = $1", [id]);
     expect((await t.db.query("select user_id from public.bookings where id = $1", [bookingId])).rows[0]).toEqual({ user_id: id });
+  });
+
+  describe("the retired clients table (20270106090000_drop_clients.sql)", () => {
+    const dropClients = readFileSync(new URL("../migrations/20270106090000_drop_clients.sql", import.meta.url), "utf8");
+
+    it("is gone, and no database function reads it", async () => {
+      await t.asOwner();
+      expect((await t.db.query("select to_regclass('public.clients') as t")).rows[0]).toEqual({ t: null });
+      const readers = await t.db.query<{ name: string }>(
+        `select p.proname as name from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+          where n.nspname = 'public' and p.prosrc ~* '(public\\.clients\\M|\\m(from|join|into|update)\\s+clients\\M)'`,
+      );
+      expect(readers.rows).toEqual([]);
+    });
+
+    it("is dropped only once empty, so a client still waiting for an account is never lost", async () => {
+      await t.asOwner();
+      await t.db.query("create table public.clients (email text primary key)");
+      await t.db.query("insert into public.clients values ('waiting@example.com')");
+      await expect(t.db.exec(dropClients)).rejects.toThrow(/still has 1 saved client/);
+      expect((await t.db.query("select count(*)::int as n from public.clients")).rows[0]).toEqual({ n: 1 });
+      await t.db.query("delete from public.clients");
+      await t.db.exec(dropClients);
+      expect((await t.db.query("select to_regclass('public.clients') as t")).rows[0]).toEqual({ t: null });
+      // Run again (already gone): nothing to do.
+      await t.db.exec(dropClients);
+    });
   });
 });
