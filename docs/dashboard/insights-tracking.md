@@ -178,10 +178,20 @@ A visit made while a **client is signed in** is linked to their account, so thei
 - **What's stored:** one row in `visit_people` per linked visit: the visit's ID and the account's ID, **never the email**. The dashboard looks the name and email up from the profile, so a changed email or a deleted account leaves no copy in the analytics.
 - **How it's linked:** after a page view (or signing in on the page), the tracker calls `link_visit(visit)` through supabase-js, once a visit (`linkAccount()` in `tracker.ts`). supabase-js loads **only for signed-in visitors** (the session in `localStorage`, `sessionAccount()` in `src/lib/account/me.ts`); nobody else downloads it. The database takes the account from the session (`auth.uid()`), never from what the browser says, so nobody can put visits under someone else.
 - **Rules in the database:** staff are never linked (nor tracked); the first account to link a visit keeps it; an account links at most 30 visits a day; the link can arrive before the visit's first beacon (its own table, joined when read).
-- **One person per visit:** signing out, or in as someone else, starts a **new visit** at once (`u` on the stored visit). A family sharing a phone never has one person's browsing under another's name. Visits before signing in stay anonymous, except the one they sign in during (the same sitting).
+- **One person per visit:** signing out, or in as someone else, starts a **new visit** at once (`u` on the stored visit). A family sharing a phone never has one person's browsing under another's name. Visits before signing in aren't linked, except the one they sign in during (the same sitting); a person's journey still shows them with the account when that browser signed in as only that account (A person's journey).
 - **Shown:** a client's page → **Website visits** (`ClientVisits`, `client_visits(email)`: owners and the team, the 20 newest): when and how long, where it came from (the saved link's name, else the source), the pages in order, how far it got (`furthestStep()` in `src/lib/insights/client-visits.ts`), and the booking it led to.
 - **Kept** 90 days (`tidy_insights()`), like the visits; a deleted account takes its links with it and its visits stay, anonymous. The privacy policy says so (en/hi/mr).
 - Few visitors sign in (booking works without an account, and production books over WhatsApp), so it mostly covers existing clients.
+
+## A person's journey
+
+Insights → any visit or person → **Journey** (and a client's page → See their whole journey) shows everything kept about one person, visit by visit. Added in Step 3.2 (`insights_person()`, `20270102090000_insights_tools_people.sql`; the screen: docs/dashboard/SKILL.md → Insights → A person's journey).
+
+- **Who a person is:** the account a visit is linked to (signed in). Else, when its browser's visits were linked to **exactly one** account, that account. Else the browser alone (an anonymous visitor). A browser shared by two signed-in people stays a browser: nothing is guessed.
+- **Their visits:** for an account, every visit linked to it on any browser, plus the visits its browsers made while signed out; for a browser, its visits linked to nobody. The newest 100, inside the 90 days visits are kept.
+- **Time on each page:** from one page view to the next; the last page runs to the visit's end (`last_at`), which the leave beacon sets (When a visit starts and ends), so every page has a time. Steps sit under the page they were taken on. Only the first 80 events of a visit are kept, and the sheet says so when a visit hit that.
+- **Nothing new is stored for it:** it reads `site_visits`, `visit_people` and `profiles`. An anonymous visitor shows only what the visits have (city from Cloudflare, device, pages); a name appears only for a signed-in client. Rules for the timeline (page times, gaps, what they did): `src/lib/insights/person.ts`, tested.
+- **Recent visitors** (Journey tab; `insights_recent_visitors()`): each browser once, newest first, with its latest visit (which opens the journey), its visits, pages and furthest step in the period, and the signed-in client when there is one. "On the site now" = heard from in the last 5 minutes (`onSiteNow()`).
 
 ## The daily summary (`site_days`)
 
@@ -215,6 +225,8 @@ Which store each part of the dashboard's Insights reads (docs/dashboard/SKILL.md
 | Where a booking came from | The visit it was made in, else its copied journey (`journeys`), else `bookings.source` | Kept with the booking for good, so bookings by source work for any period. Bookings with none (added by the team, WhatsApp without a website code) are counted apart, not from the website. |
 | Money (Pulse, On pace for, Revenue, money by source and consultation) | `money_ledger` | Cash basis: by the day money moved (online on the day charged, direct on the day booked, plans on the day bought, refunds on the day given). |
 | Bookings, sessions, consultations, how booked | `bookings` | A booking counts once it went through (waiting, confirmed, done or no-show); a session is held once done, or confirmed and over. |
+| Free tools (opened, got a result, PDF, booked), Rashifal's signs, Follow up | `site_visits` (events), then `site_days.tools` / `rashis` | Booked and Follow up only inside the last 90 days. Results and PDFs from Step 3.2 (December 2026); older days have only "opened". |
+| A person's journey, Recent visitors | `site_visits` and `visit_people` | The last 90 days only. |
 | Payment problems | `payment_failures` (13 months), then `payment_failure_months` | Each try once; the failure rate is failed tries over failed tries and payments that went through. |
 
 Everywhere, the team's own tests (an email on the team, `is_team_email()`) are left out and counted apart; bookings the team make for real clients count as usual. Each tab is one database call that adds up and returns a few KB, never the rows; the rows behind a number come a page at a time when it's tapped.
@@ -291,6 +303,9 @@ To test by hand: a **private window**, not signed in, Do Not Track off. Develope
 | `src/lib/account/me.ts` | `sessionAccount()`: the signed-in account this browser holds (which visit is whose); the staff note and the lasting team mark (`isTeamBrowser()`) that keep the team's browsers out |
 | `src/lib/insights/client-visits.ts` | Reading a client's signed-in visits: pages in order, the furthest step, where it came from, source names |
 | `src/components/dashboard/clients/ClientVisits.tsx` | The client page's Website visits |
+| `src/lib/insights/person.ts`, `src/components/dashboard/insights/person/PersonJourney.tsx` | A person's journey: the timeline's rules, the sheet, its provider and Journey button |
+| `src/lib/insights/tools.ts`, `src/components/dashboard/insights/website/ToolsCard.tsx` | The Free tools card's rows, Rashifal's signs, the takeaway |
+| `supabase/migrations/20270102090000_insights_tools_people.sql`, `20270103090000_insights_tool_visits.sql` | Step 3.2: `tool_used` / `pdf`, `visit_left()`, `site_days.tools` / `rashis`, `insights_tools()`, `insights_tool_people()`, `insights_tool_visits()`, `insights_person()`, `insights_recent_visitors()` |
 | `src/worker/index.ts` | The Cloudflare Worker at `/e` |
 | `supabase/functions/_shared/insights/events.ts` | `POST /api/e` |
 | `supabase/migrations/20261220090000_insights_tracking.sql` | `site_visits`, `site_days`, `journeys`, `record_visit_events()`, `roll_site_day()`, `journey_of()`, `copy_journeys()`, `visit_by_ref()`, `website_ref()`, `tidy_insights()` |
@@ -299,4 +314,4 @@ To test by hand: a **private window**, not signed in, Do Not Track off. Develope
 | `supabase/functions/_shared/marketing/marketing-email.ts` | Campaign emails tag their links to the website |
 | `supabase/functions/_shared/emails/booking-emails.ts`, `welcome-email.ts` | Emails to clients tag their links to the website with which email they are |
 | `docs/dashboard/insights-queries.sql` | The SQL Editor report |
-| Tests | `src/lib/insights/journey.test.ts`, `src/lib/insights/insights-rules.test.ts`, `src/lib/insights/tracker.test.ts`, `src/lib/i18n/redirect-script.test.ts`, `src/lib/marketing/links.test.ts`, `src/worker/index.test.ts`, `src/lib/insights/client-visits.test.ts`, `supabase/tests/insights-tracking.test.ts`, `supabase/tests/utm-tracking.test.ts`, `supabase/tests/signed-in-visits.test.ts`, `supabase/tests/insights-queries.test.ts`, `supabase/functions/_shared/insights.test.ts`, `supabase/functions/_shared/marketing/marketing.test.ts` |
+| Tests | `src/lib/insights/journey.test.ts`, `src/lib/insights/insights-rules.test.ts`, `src/lib/insights/tracker.test.ts`, `src/lib/i18n/redirect-script.test.ts`, `src/lib/marketing/links.test.ts`, `src/worker/index.test.ts`, `src/lib/insights/client-visits.test.ts`, `supabase/tests/insights-tracking.test.ts`, `supabase/tests/utm-tracking.test.ts`, `supabase/tests/signed-in-visits.test.ts`, `supabase/tests/insights-queries.test.ts`, `supabase/functions/_shared/insights.test.ts`, `supabase/functions/_shared/marketing/marketing.test.ts`, `src/lib/insights/person.test.ts`, `src/lib/insights/tools.test.ts`, `supabase/tests/insights-tools-people.test.ts` |

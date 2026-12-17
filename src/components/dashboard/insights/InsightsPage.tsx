@@ -13,6 +13,7 @@ import { useDashboard } from "../DashboardShell";
 import { PageHeader } from "../ui/controls";
 import { Attention, type AttentionAction } from "./command/Attention";
 import { DrillPanel, type Drill } from "./command/DrillPanel";
+import { PersonJourneyProvider } from "./person/PersonJourney";
 import { PeriodBar } from "./command/PeriodBar";
 import { PulseBand, PulseSkeleton } from "./command/PulseBand";
 import { JourneyTab } from "./journey/JourneyTab";
@@ -44,7 +45,8 @@ const money = (paise: number) => formatPaise(paise, "en");
  * asked for again until ⟳. The tab and period stay in the address (`?tab=`,
  * `?period=`, `?from=&to=`); the "trouble paying" email and push add
  * `?problem=` (a booking or plan order), which Payments opens and
- * highlights. The team sees everything but money.
+ * highlights. Any visit or person in it opens their journey in a side sheet
+ * (`PersonJourneyProvider`). The team sees everything but money.
  */
 export function InsightsPage({ serviceNames }: { serviceNames: Record<string, string> }) {
   const { content, isOwner } = useDashboard();
@@ -216,51 +218,53 @@ export function InsightsPage({ serviceNames }: { serviceNames: Record<string, st
   };
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title={
-          <span className="flex items-center gap-2">
-            <ChartColumn className="size-7 text-accent-ink" aria-hidden />
-            {w.title}
-          </span>
-        }
-        text={w.text}
-      />
+    <PersonJourneyProvider serviceNames={serviceNames}>
+      <div className="space-y-6">
+        <PageHeader
+          title={
+            <span className="flex items-center gap-2">
+              <ChartColumn className="size-7 text-accent-ink" aria-hidden />
+              {w.title}
+            </span>
+          }
+          text={w.text}
+        />
 
-      <PeriodBar period={period} custom={custom} today={istDay(now)} busy={busy} onPeriod={choosePeriod} onDate={chooseDate} onRefresh={refresh} />
+        <PeriodBar period={period} custom={custom} today={istDay(now)} busy={busy} onPeriod={choosePeriod} onDate={chooseDate} onRefresh={refresh} />
 
-      {pulseView()}
+        {pulseView()}
 
-      <Attention items={attention.status === "ready" ? attention.items : []} loading={attention.status === "loading"} failed={attention.status === "error"} onAct={act} />
+        <Attention items={attention.status === "ready" ? attention.items : []} loading={attention.status === "loading"} failed={attention.status === "error"} onAct={act} />
 
-      <div ref={tabsRef} role="tablist" aria-label={w.tabsLabel} className="-mx-1 flex scroll-mt-36 gap-1 overflow-x-auto px-1 pb-1 lg:scroll-mt-24">
-        {tabs.map((item) => (
-          <button
-            key={item}
-            type="button"
-            role="tab"
-            aria-selected={item === tab}
-            onClick={() => chooseTab(item)}
-            className={cn(
-              "h-10 shrink-0 rounded-full px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
-              item === tab ? "bg-primary text-on-primary" : "text-muted hover:bg-subtle hover:text-fg",
-            )}
-          >
-            {w.tabs[item]}
-          </button>
-        ))}
+        <div ref={tabsRef} role="tablist" aria-label={w.tabsLabel} className="-mx-1 flex scroll-mt-36 gap-1 overflow-x-auto px-1 pb-1 lg:scroll-mt-24">
+          {tabs.map((item) => (
+            <button
+              key={item}
+              type="button"
+              role="tab"
+              aria-selected={item === tab}
+              onClick={() => chooseTab(item)}
+              className={cn(
+                "h-10 shrink-0 rounded-full px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+                item === tab ? "bg-primary text-on-primary" : "text-muted hover:bg-subtle hover:text-fg",
+              )}
+            >
+              {w.tabs[item]}
+            </button>
+          ))}
+        </div>
+
+        <div role="tabpanel" aria-label={w.tabs[tab]}>
+          {view()}
+        </div>
+
+        <details className="rounded-3xl border border-dashed border-border px-5 py-4 text-sm text-muted">
+          <summary className="cursor-pointer font-medium text-fg">{w.about}</summary>
+          <p className="mt-2 max-w-prose leading-relaxed">{w.aboutText}</p>
+        </details>
+
+        {drill ? <DrillPanel key={JSON.stringify(drill)} drill={drill} serviceNames={serviceNames} onClose={() => setDrill(null)} /> : null}
       </div>
-
-      <div role="tabpanel" aria-label={w.tabs[tab]}>
-        {view()}
-      </div>
-
-      <details className="rounded-3xl border border-dashed border-border px-5 py-4 text-sm text-muted">
-        <summary className="cursor-pointer font-medium text-fg">{w.about}</summary>
-        <p className="mt-2 max-w-prose leading-relaxed">{w.aboutText}</p>
-      </details>
-
-      {drill ? <DrillPanel key={JSON.stringify(drill)} drill={drill} serviceNames={serviceNames} onClose={() => setDrill(null)} /> : null}
-    </div>
+    </PersonJourneyProvider>
   );
 }

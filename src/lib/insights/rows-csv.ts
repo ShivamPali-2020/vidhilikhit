@@ -1,4 +1,4 @@
-import type { BookingRowItem, ClientRowItem, InterestedRowItem, MoneyRowItem, PersonRowItem, RowsList, ToolPersonRowItem, VisitRowItem } from "@/types";
+import type { BookingRowItem, ClientRowItem, InterestedRowItem, MoneyRowItem, PersonRowItem, RecentVisitorRowItem, RowsList, ToolPersonRowItem, VisitRowItem } from "@/types";
 import type { CsvCell } from "./csv";
 
 /**
@@ -28,7 +28,7 @@ export type CsvWords = {
 
 const rupees = (paise: number | null | undefined): CsvCell => (paise === null || paise === undefined ? null : paise / 100);
 
-export const rowsCsv = (list: RowsList | "clients" | "toolPeople" | "toolVisits", rows: readonly unknown[], owner: boolean, words: CsvWords): { head: string[]; rows: CsvCell[][] } => {
+export const rowsCsv = (list: RowsList | "clients" | "toolPeople" | "toolVisits" | "recentVisitors", rows: readonly unknown[], owner: boolean, words: CsvWords): { head: string[]; rows: CsvCell[][] } => {
   const c = words.columns;
   switch (list) {
     case "money": {
@@ -44,6 +44,13 @@ export const rowsCsv = (list: RowsList | "clients" | "toolPeople" | "toolVisits"
       return {
         head: [c.date, c.source, c.landing, c.device, c.city, c.views, c.reached, c.signedIn],
         rows: items.map((row) => [words.when(row.startedAt), row.source, row.landing, words.device(row.device), row.city, row.views, words.reached(row.steps), row.person?.email ?? null]),
+      };
+    }
+    case "recentVisitors": {
+      const items = rows as RecentVisitorRowItem[];
+      return {
+        head: [c.lastSeen, c.signedIn, c.source, c.device, c.city, c.visits, c.views, c.reached],
+        rows: items.map((row) => [words.when(row.lastAt), row.person?.email ?? null, row.source, words.device(row.device), row.city, row.visits, row.views, words.reached(row.steps)]),
       };
     }
     case "signedIn": {

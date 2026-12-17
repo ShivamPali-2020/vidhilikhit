@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { BookingRowItem, ClientRowItem, MoneyRowItem, ToolPersonRowItem, VisitRowItem } from "@/types";
+import type { BookingRowItem, ClientRowItem, MoneyRowItem, RecentVisitorRowItem, ToolPersonRowItem, VisitRowItem } from "@/types";
 import { rowsCsv, type CsvWords } from "./rows-csv";
 
 const words: CsvWords = {
@@ -34,6 +34,20 @@ describe("Download CSV for each list", () => {
     expect(rowsCsv("toolPeople", [row], false, words)).toEqual({
       head: ["Date", "Name", "Email", "Phone", "Free tool", "What they did"],
       rows: [["2026-12-15", "Asha", "asha@example.com", "+919876543210", "Kundli", "Downloaded the PDF"]],
+    });
+  });
+
+  it("writes recent visitors with their visits, pages, furthest step and the client when one signed in", () => {
+    const row: RecentVisitorRowItem = {
+      visitor: "b1", visit: "v1", lastAt: "2026-12-16T08:00:00Z", visits: 3, views: 11, steps: 8, newVisitor: false, source: "google", device: "mobile", city: "Pune",
+      person: { id: "p1", name: "Asha", email: "asha@example.com" },
+    };
+    expect(rowsCsv("recentVisitors", [row, { ...row, person: null, steps: 0 }], false, words)).toEqual({
+      head: ["Last seen", "Signed in", "Source", "Device", "City", "Visits", "Pages", "Got to"],
+      rows: [
+        ["2026-12-16", "asha@example.com", "google", "Phone", "Pune", 3, 11, "Chose a time"],
+        ["2026-12-16", null, "google", "Phone", "Pune", 3, 11, "Looked around"],
+      ],
     });
   });
 

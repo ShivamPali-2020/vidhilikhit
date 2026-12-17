@@ -3219,6 +3219,22 @@
         "none": "No one right now: everyone who got that far booked, or no signed-in client reached a booking page.",
         "older": "Signed-in visits are kept for 90 days, so only the last 90 days of this period are looked at."
       },
+      "recent": {
+        "title": "Recent visitors",
+        "text": "The latest people on the website in this period, each once. Tap one to see their whole journey.",
+        "seeAll": "See all {count}",
+        "none": "No visitors in this period yet.",
+        "older": "Visits are kept for 90 days, so only the last 90 days of this period are looked at.",
+        "visits": "{count} visits",
+        "visitsOne": "1 visit",
+        "now": "On the site now",
+        "ago": {
+          "now": "just now",
+          "minutes": "{count} min ago",
+          "hours": "{count} h ago",
+          "days": "{count} d ago"
+        }
+      },
       "how": {
         "path": "Each visit counts at every step it reached or went past, so a visit that booked counts at every step before it too. A visit is one browser's time on the site, ending after 30 quiet minutes. The team's own browsers aren't counted.",
         "flow": "Each visit once, by where it came from (the six biggest sources; the rest as Other) and the furthest it got: booked; else a WhatsApp chat or a call; else a booking page; else it looked around."
@@ -3380,7 +3396,8 @@
           "links": "Payment links waiting",
           "interested": "Interested, didn't book",
           "toolPeople": "Free tools: follow up",
-          "toolVisits": "Free tool visits"
+          "toolVisits": "Free tool visits",
+          "recentVisitors": "Recent visitors"
         },
         "visitsNote": "{visitors} visitors made {visits} visits.",
         "moneyNote": "{count} lines, {money} in all.",
@@ -3866,6 +3883,78 @@
       "since": "Counting since {date}.",
       "notYet": "The visitor counter hasn't counted anyone yet. It starts once this version of the website is live.",
       "privacy": "No cookies. Each day the backend keeps a scrambled code made from a visitor's internet address, browser and a secret that changes daily, only to count them once, and deletes it when the day ends. The address itself is never stored. Daily totals are kept for 13 months, then merged into monthly totals."
+    },
+    "person": {
+      "open": "Journey",
+      "openLabel": "See {name}'s journey",
+      "openVisitor": "See this visitor's journey",
+      "seeAll": "See their whole journey",
+      "visitor": "A visitor",
+      "visitorFrom": "A visitor from {city}",
+      "loading": "Loading their journey…",
+      "error": "Their journey couldn't be loaded.",
+      "empty": "No visits kept for them. Visits are kept for 90 days.",
+      "openClient": "Open client",
+      "firstSeen": "First seen {when}",
+      "firstFrom": "First came from {source}",
+      "firstDirect": "First came straight to the site",
+      "newVisitor": "New visitor",
+      "returning": "Came before",
+      "browsers": "On {count} browsers",
+      "ref": "Website code {ref}",
+      "stats": {
+        "visits": "Visits",
+        "pages": "Pages",
+        "time": "On the site",
+        "furthest": "Got as far as"
+      },
+      "furthestNone": "Looked around",
+      "didTitle": "What they did",
+      "did": {
+        "booked": "Booked",
+        "tool": "{tool}",
+        "toolPdf": "{tool} + PDF",
+        "rashi": "Read {rashi}",
+        "whatsapp": "Tapped WhatsApp",
+        "call": "Tapped Call",
+        "code": "Tried {code}"
+      },
+      "timelineTitle": "Every visit, newest first",
+      "visitCount": "Visit {count}",
+      "duration": {
+        "hours": "{count} h",
+        "minutes": "{count} min",
+        "seconds": "{count} s"
+      },
+      "under": "a moment",
+      "gap": {
+        "minutes": "{count} min between visits",
+        "hours": "{count} h between visits",
+        "day": "1 day between visits",
+        "days": "{count} days between visits"
+      },
+      "rashiPage": "Rashifal: {rashi} · {period}",
+      "booking": "Booking: {service}",
+      "capped": "Only the first 80 pages and steps of this visit were kept.",
+      "newest": "Showing their newest {count} visits.",
+      "events": {
+        "time": "Chose a time",
+        "details": "Filled in their details",
+        "contact": "Filled in contact details",
+        "pay": "Opened the payment",
+        "paid": "Paid",
+        "failed": "Payment didn't go through",
+        "whatsapp": "Tapped WhatsApp",
+        "call": "Tapped Call",
+        "code": "Typed the code {code}",
+        "code_ok": "The code {code} worked",
+        "code_bad": "The code {code} didn't work",
+        "plan": "Opened a plan's payment",
+        "booked": "Sent a booking",
+        "tool_used": "Got a {tool} result",
+        "pdf": "Downloaded the {tool} PDF"
+      },
+      "note": "A visitor is one browser until they sign in; then every browser they signed in on joins up. Visits are kept for 90 days."
     },
     "plans": {
       "title": "Offers",

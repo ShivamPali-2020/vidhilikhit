@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils/cn";
 import type { ClientVisit } from "@/types";
 import { useDashboard } from "../DashboardShell";
 import { IST } from "../parts";
+import { JourneyButton, PersonJourneyProvider } from "../insights/person/PersonJourney";
 import { Panel } from "../ui/controls";
 
 const DEVICE_ICON = { mobile: Smartphone, tablet: Tablet, desktop: Monitor } as const;
@@ -68,12 +69,20 @@ function VisitRow({ visit, words, origin, pageName }: { visit: ClientVisit; word
   );
 }
 
+/** The button under the visits that opens their whole journey. */
+function SeeJourney({ email }: { email: string }) {
+  const { content } = useDashboard();
+  return <JourneyButton who={{ email }} name={email} className="h-10 px-4">{content.insights.person.seeAll}</JourneyButton>;
+}
+
 /**
  * The Website visits panel on a client's page: visits they made while
  * signed in (`client_visits()`, the 20 newest of the last 90 days), newest
  * first, each with when and how long, where it came from (the saved link's
  * name, else the source), the pages in order, how far it got and the
- * booking it led to. Owners and the team; loaded straight from Supabase.
+ * booking it led to. See their whole journey opens every visit kept for
+ * them, signed in or not, page by page (`PersonJourneyProvider`). Owners and
+ * the team; loaded straight from Supabase.
  */
 export function ClientVisits({ email, serviceNames }: { email: string; serviceNames: Record<string, string> }) {
   const { content } = useDashboard();
@@ -116,11 +125,16 @@ export function ClientVisits({ email, serviceNames }: { email: string; serviceNa
               <VisitRow key={visit.id} visit={visit} words={w} origin={visitOrigin(visit, sourceWords)} pageName={pageName} />
             ))}
           </ol>
-          {!all && visits.length > SHOWN ? (
-            <Button variant="ghost" className="mt-2" onClick={() => setAll(true)}>
-              {fillTemplate(w.showMore, { count: visits.length - SHOWN })}
-            </Button>
-          ) : null}
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {!all && visits.length > SHOWN ? (
+              <Button variant="ghost" onClick={() => setAll(true)}>
+                {fillTemplate(w.showMore, { count: visits.length - SHOWN })}
+              </Button>
+            ) : null}
+            <PersonJourneyProvider serviceNames={serviceNames} onClient>
+              <SeeJourney email={email} />
+            </PersonJourneyProvider>
+          </div>
         </>
       )}
     </Panel>

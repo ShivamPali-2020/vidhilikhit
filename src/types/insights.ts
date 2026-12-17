@@ -280,6 +280,50 @@ export type ToolsInsights = {
   follow: RowsPage<ToolPersonRowItem>;
 };
 
+/** One visit in a person's journey (`insights_person`): where it came from, its pages and steps in order, and the booking it led to. */
+export type PersonVisit = Omit<ClientVisit, "booking"> & {
+  newVisitor: boolean;
+  lang: "en" | "hi" | "mr";
+  booking: { id: string; service: string; status: string } | null;
+};
+
+/** A person's journey (`insights_person`): who (a signed-in client, else null), their totals, where they first came from, and every visit kept (newest first, up to 100). */
+export type PersonJourney = {
+  person: { id: string; name: string | null; email: string; phone: string | null } | null;
+  ref: string;
+  browsers: number;
+  visits: number;
+  views: number;
+  /** Time on the site over all their visits. */
+  seconds: number;
+  firstAt: string;
+  lastAt: string;
+  newVisitor: boolean;
+  steps: number;
+  first: { source: string; medium: string | null; campaign: string | null; link: string | null; linkName: string | null; landing: string };
+  device: "mobile" | "tablet" | "desktop";
+  city: string | null;
+  rows: PersonVisit[];
+};
+
+/** A recent visitor (`insights_recent_visitors`): one browser, each once, with its latest visit (opens their journey), its visits, pages and furthest step in the period, and the client when one signed in. */
+export type RecentVisitorRowItem = {
+  visitor: string;
+  visit: string;
+  lastAt: string;
+  visits: number;
+  views: number;
+  steps: number;
+  newVisitor: boolean;
+  source: string;
+  device: "mobile" | "tablet" | "desktop";
+  city: string | null;
+  person: { id: string; name: string | null; email: string } | null;
+};
+
+/** Who a journey is about: a visit tapped in a list, or a client by email. */
+export type PersonKey = { visit: string } | { email: string };
+
 /** The lists every number opens (`insights_rows`). */
 export type RowsList = "bookings" | "fromVisits" | "sessions" | "tests" | "money" | "visits" | "signedIn" | "requests" | "links" | "interested";
 

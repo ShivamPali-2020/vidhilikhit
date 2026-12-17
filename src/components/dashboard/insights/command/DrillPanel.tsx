@@ -1,23 +1,26 @@
 "use client";
 
-import { LoaderCircle, Mail, MessageCircle, RotateCw, UserRound } from "lucide-react";
+import { LoaderCircle, Mail, MessageCircle, Monitor, RotateCw, Smartphone, Tablet, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/common/Button";
-import { loadClientRows, loadOriginRows, loadRows, loadToolPeople, loadToolVisits, loadVisitRows } from "@/lib/dashboard/insights-data";
+import { loadClientRows, loadOriginRows, loadRecentVisitors, loadRows, loadToolPeople, loadToolVisits, loadVisitRows } from "@/lib/dashboard/insights-data";
 import { furthestStep, sourceName, STRONG_STEPS } from "@/lib/insights/client-visits";
 import { listFoot } from "@/lib/insights/paging";
+import { onSiteNow, visitorName } from "@/lib/insights/person";
+import { agoText } from "@/lib/marketing/cards";
 import { istDay, type InsightsRange } from "@/lib/insights/periods";
 import { rowsCsv, type CsvWords } from "@/lib/insights/rows-csv";
 import { whatsappLink } from "@/lib/insights/view";
 import { fillTemplate, formatDate, formatDateTime, formatPaise } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
-import type { BookingRowItem, BookingStatus, ClientList, ClientRowItem, FreeToolKey, InterestedRowItem, MoneyRowItem, OriginFilter, PersonRowItem, RashiPeriod, RowsList, RowsPage, ToolPersonRowItem, ToolStep, VisitFilter, VisitRowItem } from "@/types";
+import type { BookingRowItem, BookingStatus, ClientList, ClientRowItem, FreeToolKey, InterestedRowItem, MoneyRowItem, OriginFilter, PersonRowItem, RashiPeriod, RecentVisitorRowItem, RowsList, RowsPage, ToolPersonRowItem, ToolStep, VisitFilter, VisitRowItem } from "@/types";
 import { useDashboard } from "../../DashboardShell";
 import { dotted, IST, StatusPill } from "../../parts";
 import { DrillSheet } from "../kit/DrillSheet";
 import { Shimmer } from "../kit/parts";
 import { useLoadOnView } from "../kit/useLoadOnView";
+import { JourneyButton, useOpenJourney } from "../person/PersonJourney";
 import { ClientActions } from "./ClientActions";
 
 /**
@@ -37,14 +40,14 @@ export type Drill = {
   tool?: { tool: FreeToolKey; step: ToolStep };
   title?: string;
 };
-/** Every list a number opens: `insights_rows`' lists, clients, and the free tools' (who to follow up with, a step's visits). */
-export type DrillList = RowsList | "clients" | "toolPeople" | "toolVisits";
+/** Every list a number opens: `insights_rows`' lists, clients, the free tools' (who to follow up with, a step's visits) and recent visitors (narrowed by `filter`'s source and device). */
+export type DrillList = RowsList | "clients" | "toolPeople" | "toolVisits" | "recentVisitors";
 
 const PAGE = 50;
 /** The most rows a download asks for (the database's own limit). */
 const FILE_ROWS = 2_000;
 
-type Row = BookingRowItem | MoneyRowItem | VisitRowItem | PersonRowItem | InterestedRowItem | ClientRowItem | ToolPersonRowItem;
+type Row = BookingRowItem | MoneyRowItem | VisitRowItem | PersonRowItem | InterestedRowItem | ClientRowItem | ToolPersonRowItem | RecentVisitorRowItem;
 
 /** One page of a drill's rows: clients from `insights_client_rows`, Website's from `insights_origin_rows`, narrowed visits from `insights_visit_rows`, everything else from `insights_rows`. */
 const pageOf = (drill: Drill, limit: number, offset = 0): Promise<RowsPage<Row>> =>
@@ -52,6 +55,8 @@ const pageOf = (drill: Drill, limit: number, offset = 0): Promise<RowsPage<Row>>
     ? loadClientRows(drill.range, drill.clients ?? { list: "new" }, limit, offset)
     : drill.list === "toolPeople"
     ? loadToolPeople(drill.range, limit, offset)
+    : drill.list === "recentVisitors"
+    ? loadRecentVisitors(drill.range, { source: drill.filter?.source ?? null, device: drill.filter?.device ?? null }, limit, offset)
     : drill.list === "toolVisits"
     ? loadToolVisits(drill.range, drill.tool ?? { tool: "kundli", step: "opened" }, limit, offset)
     : drill.origin
@@ -82,7 +87,7 @@ export function Line({ children, className }: { children: ReactNode; className?:
   return <li className={cn("flex flex-col gap-1.5 py-3.5 first:pt-0 last:pb-0", className)}>{children}</li>;
 }
 
-function StepChip({ steps }: { steps: number }) {
+export function StepChip({ steps }: { steps: number }) {
   const { stepOf } = useWords();
   const step = stepOf(steps);
   if (!step) return null;
@@ -158,6 +163,7 @@ function VisitLine({ row }: { row: VisitRowItem }) {
             {fillTemplate(lists.signedInAs, { name: row.person.name || row.person.email })}
           </Link>
         ) : null}
+        <JourneyButton who={{ visit: row.id }} name={row.person?.name || null} className="ml-auto h-7 px-2.5 text-xs" />
       </div>
     </Line>
   );
@@ -178,6 +184,7 @@ function PersonLine({ row }: { row: PersonRowItem }) {
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
         <span>{fillTemplate(lists.lastSeen, { when: when(row.lastAt) })}</span>
         <StepChip steps={row.steps} />
+        <JourneyButton who={{ email: row.email }} name={row.name || row.email} className="ml-auto h-7 px-2.5 text-xs" />
       </div>
     </Line>
   );
@@ -214,8 +221,71 @@ export function InterestedLine({ row, serviceNames }: { row: InterestedRowItem; 
           <Mail className="size-4 text-accent-ink" aria-hidden />
           {lists.email}
         </a>
+        <JourneyButton who={{ visit: row.visit }} name={row.name || row.email} />
       </div>
     </Line>
+  );
+}
+
+const DEVICE_ICON = { mobile: Smartphone, tablet: Tablet, desktop: Monitor } as const;
+
+/**
+ * A recent visitor (also on the Journey tab): the client's name or "A visitor
+ * from Pune", with a green dot while on the site now; where they came from,
+ * visits and pages; how far they got; when last seen. The whole row opens
+ * their journey (a plain row outside a `PersonJourneyProvider`).
+ */
+export function RecentVisitorLine({ row }: { row: RecentVisitorRowItem }) {
+  const { content, w, visits: visitWords, source } = useWords();
+  const r = content.insights.journey.recent;
+  const lists = w.command.lists;
+  const open = useOpenJourney();
+  const [now] = useState(() => Date.now());
+  const Icon = DEVICE_ICON[row.device] ?? Monitor;
+  const name = visitorName(row.person, row.city, w.person);
+  const live = onSiteNow(row.lastAt, now);
+  const body = (
+    <>
+      <span className={cn("relative grid size-10 shrink-0 place-items-center rounded-full", row.person ? "bg-primary font-display text-base font-semibold text-on-primary" : "bg-subtle text-muted")}>
+        {row.person ? (name.trim().charAt(0).toUpperCase() || "?") : <Icon className="size-[18px]" aria-hidden />}
+        {live ? (
+          <span className="absolute -right-0.5 -top-0.5 flex size-3">
+            <span aria-hidden className="absolute inline-flex size-full rounded-full bg-emerald-400 opacity-75 motion-safe:animate-ping" />
+            <span className="relative inline-flex size-3 rounded-full border-2 border-surface bg-emerald-500" />
+            <span className="sr-only">{r.now}</span>
+          </span>
+        ) : null}
+      </span>
+      <span className="min-w-0 flex-1 space-y-1">
+        <span className="flex items-center justify-between gap-3">
+          <span className="min-w-0 truncate font-semibold text-fg">{name}</span>
+          <span className={cn("shrink-0 text-xs tabular-nums", live ? "font-medium text-emerald-700 dark:text-emerald-300" : "text-muted")}>{live ? r.now : agoText(row.lastAt, now, r.ago)}</span>
+        </span>
+        <span className="block truncate text-sm text-muted">
+          {dotted(source(row.source), visitWords.devices[row.device], row.visits === 1 ? r.visitsOne : fillTemplate(r.visits, { count: row.visits }), row.views === 1 ? lists.pagesOne : fillTemplate(lists.pages, { count: row.views }))}
+        </span>
+        <span className="flex flex-wrap items-center gap-2 text-xs">
+          {row.newVisitor ? <span className="rounded-full bg-subtle px-2 py-0.5 font-medium text-muted">{lists.newVisitor}</span> : null}
+          <StepChip steps={row.steps} />
+        </span>
+      </span>
+    </>
+  );
+  return (
+    <li className="py-1 first:pt-0 last:pb-0">
+      {open ? (
+        <button
+          type="button"
+          onClick={() => open({ visit: row.visit })}
+          aria-label={fillTemplate(w.person.openLabel, { name })}
+          className="-mx-2 flex w-[calc(100%+1rem)] items-start gap-3 rounded-2xl px-2 py-2.5 text-left transition-colors hover:bg-subtle/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          {body}
+        </button>
+      ) : (
+        <div className="flex items-start gap-3 py-2.5">{body}</div>
+      )}
+    </li>
   );
 }
 
@@ -265,6 +335,7 @@ export function ToolPersonLine({ row }: { row: ToolPersonRowItem }) {
           <Mail className="size-4 text-accent-ink" aria-hidden />
           {lists.email}
         </a>
+        <JourneyButton who={{ visit: row.visit }} name={row.name || row.email} />
       </div>
     </Line>
   );
@@ -337,6 +408,8 @@ function LineFor({ list, row, serviceNames, clients }: { list: DrillList; row: R
       return <VisitLine row={row as VisitRowItem} />;
     case "toolPeople":
       return <ToolPersonLine row={row as ToolPersonRowItem} />;
+    case "recentVisitors":
+      return <RecentVisitorLine row={row as RecentVisitorRowItem} />;
     case "signedIn":
       return <PersonLine row={row as PersonRowItem} />;
     case "interested":
@@ -351,7 +424,7 @@ function LineFor({ list, row, serviceNames, clients }: { list: DrillList; row: R
  * more, the total (and for money the sum, for visits the visitors) on top,
  * and Download CSV for the whole list. Each row opens the booking or the
  * client; the interested have WhatsApp and email buttons with a message
- * ready. Mount it with a new `key` for each drill so a new list starts
+ * ready, and visits and people a Journey button (their journey's sheet). Mount it with a new `key` for each drill so a new list starts
  * fresh.
  */
 export function DrillPanel({ drill, serviceNames, onClose }: { drill: Drill; serviceNames: Record<string, string>; onClose: () => void }) {
@@ -458,7 +531,7 @@ export function DrillPanel({ drill, serviceNames, onClose }: { drill: Drill; ser
           ) : null}
           <ul className="divide-y divide-border/70">
             {state.page.rows.map((row, at) => (
-              <LineFor key={"id" in row && row.id ? `${row.id}-${at}` : "email" in row ? row.email : at} list={list} row={row} serviceNames={serviceNames} clients={drill.clients?.list} />
+              <LineFor key={"id" in row && row.id ? `${row.id}-${at}` : "visitor" in row ? row.visitor : "email" in row ? row.email : at} list={list} row={row} serviceNames={serviceNames} clients={drill.clients?.list} />
             ))}
           </ul>
           {foot === "auto" || foot === "busy" || foot === "failed" ? (
