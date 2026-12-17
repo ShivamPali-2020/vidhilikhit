@@ -17,3 +17,12 @@ export const horoscopePageConfig = {
 export const horoscopeRashiPageConfig = {
   sections: [{ id: "ask", type: "final-cta", enabled: true }],
 } as const satisfies PageConfig;
+
+/**
+ * One rashi's year (`/horoscope/<year>/<rashi>/`, the year in
+ * `rashifalYears` in `src/lib/astro/rashifal-years.ts`): the year is rendered by the page;
+ * these sections follow it. Content: `horoscope-year.json`.
+ */
+export const horoscopeYearPageConfig = {
+  sections: [{ id: "ask", type: "final-cta", enabled: true }],
+} as const satisfies PageConfig;

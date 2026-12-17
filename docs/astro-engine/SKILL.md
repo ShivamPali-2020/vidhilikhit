@@ -56,6 +56,17 @@ Meters run 2–5 (never a frightening 1). Lucky colour and number come from the 
 
 Pages bake the build day's readings; `useLiveRashifal` recalculates in the browser when the visitor's IST date is past the baked period. A daily rebuild (planned with the Supabase cron, Phase 3/4) keeps the HTML itself current for search engines.
 
+### The year (`rashifal-year.ts`)
+
+`/horoscope/<year>/<rashi>/` for this year and next (`rashifal-years.ts`; docs/seo/SKILL.md → Rashifal of the year). `rashifalYearSky(year, tz, nodeType)` samples Jupiter, Saturn and Rahu at noon each day of the year: their stays (sign, from, to; clipped to the year), Jupiter's and Saturn's stations, and the Sun's sign on each month's 15th. `composeYear(sky, rashi, words)`:
+- **Stays:** each stay's text is the monthly reading's sentence for that house (`templates.monthly.jupiter` / `saturn` / `rahu`); Ketu is the sign opposite Rahu. Stations use `templates.events`.
+- **Saturn:** Sade Sati rising / peak / setting (houses 12, 1, 2), Kantaka (4) and Ashtama (8) Dhaiya, with dates.
+- **Tone** good / mixed / hard: Jupiter's and Saturn's houses weighted by days.
+- **Areas:** Jupiter and Saturn only (Venus and Mars average out over a year), `clampScore(3 + 2·lean/12)`.
+- **Months:** the Sun's house per month plus the slow planets' nudges; best = top 3, careful = the lowest 2 among months with the Sun in a hard house.
+- Lucky colour and number from the rashi lord. Deterministic; reference tests in `rashifal-year.test.ts` (2027's transit dates ±2 days, the stations, Sade Sati per rashi; Saturn into Mesh 23 Feb 2028; every year 2026–2035 covered day by day with every text filled).
+`buildRashifalYear(year, locale)` (`rashifal-year-build.ts`) caches all twelve per build. 2027 (Lahiri, mean node): Jupiter Simha → Kark 25 Jan → Simha 26 Jun → Kanya 27 Nov (direct 13 Apr); Saturn Meen → Mesh 3 Jun → Meen 20 Oct; Rahu Makar all year.
+
 **Changing the words:** the readings are calculated only (the dashboard's Rashifal page and his own readings were removed on 2026-11-05). To change a sentence, edit `src/content/<lang>/rashifal.json`; placeholders must stay as in the English file (the content tests check).
 
 ## Birth places

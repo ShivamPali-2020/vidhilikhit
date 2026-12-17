@@ -4,6 +4,7 @@ import { legalSchema } from "@/components/section/legal/legal.schema";
 import { getPublicEnv } from "@/config/env";
 import { isFeatureOn } from "@/config/features.config";
 import { rashiSlugs } from "@/config/horoscope.config";
+import { rashifalYears } from "@/lib/astro/rashifal-years";
 import { siteConfig } from "@/config/site.config";
 import rawWords from "@/content/llms.json";
 import { getSingleServices } from "@/lib/catalog/get-catalog";
@@ -36,7 +37,7 @@ const wordsSchema = z.object({
   }),
   consultation: z.string().min(1),
   booking: z.object({ online: z.string().min(1), whatsapp: z.string().min(1) }),
-  rashifal: z.object({ pattern: z.string().min(1), fresh: z.string().min(1) }),
+  rashifal: z.object({ pattern: z.string().min(1), fresh: z.string().min(1), year: z.string().min(1) }),
   contact: z.object({ phone: z.string().min(1), email: z.string().min(1), address: z.string().min(1), profiles: z.string().min(1) }),
   includes: z.string().min(1),
   full: z.string().min(1),
@@ -130,6 +131,7 @@ export const buildLlmsTxt = async (full: boolean): Promise<string> => {
         `- [${hub.meta.title}](${url("/horoscope/")}): ${hub.meta.description}`,
         `- ${fillTemplate(words.rashifal.pattern, { url: url("/horoscope/{period}/{rashi}/"), rashis })}`,
         `- ${words.rashifal.fresh}`,
+        ...rashifalYears.map((year) => `- ${fillTemplate(words.rashifal.year, { year, url: url(`/horoscope/${year}/{rashi}/`) })}`),
       ]),
     );
   }

@@ -90,7 +90,7 @@ In `src/app/(language-redirect)/layout.tsx`:
 
 - The jump keeps everything after `?` and `#`: `/?utm_source=instagram` → `/en/?utm_source=instagram`.
 - The real referring site (Google, Instagram…) is saved for one page in `sessionStorage`. When the next page's referrer is our own home page, the tracker uses the saved one instead.
-- Check on test whether the Cloudflare 301s for the old Wix addresses (`public/_redirects`) keep the tags. If they don't, fix them the same way.
+- Check on test whether the Cloudflare 301s for the old Wix addresses (`src/config/redirects.txt`, served as `/_redirects`) keep the tags. If they don't, fix them the same way.
 
 ### 3. Send and store
 

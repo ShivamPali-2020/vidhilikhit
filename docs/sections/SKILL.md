@@ -75,5 +75,6 @@ Pages are built by `createSectionPage({ page, path, config, jsonLd? })` (`src/co
 | *(page part)* service detail | `docs/sections/service-detail/SKILL.md` | `/services/<slug>/` |
 | *(page part)* booking | `docs/sections/booking/SKILL.md` | `/book/<slug>/`, `/book/status/` |
 | *(page part)* Rashifal reading | `docs/sections/rashifal-detail/SKILL.md` | `/horoscope/<period>/<rashi>/` |
+| *(page part)* Rashifal of the year | `docs/sections/rashifal-detail/SKILL.md` → The year page | `/horoscope/<year>/<rashi>/` |
 
 The tools share building blocks in `src/components/common/astro/` (birth form, place search, charts, PDF report frame, actions); see `docs/astro-engine/SKILL.md` → "Tool building blocks".

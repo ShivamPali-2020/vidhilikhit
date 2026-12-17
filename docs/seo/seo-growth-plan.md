@@ -1,6 +1,6 @@
 # SEO growth plan: more visitors from Google and ChatGPT (plan)
 
-Status: **planned 2026-12-17; batch 1 (parts 1, 2, 3, 4 and 6) built 2026-12-17, not released** - its rules are in [SKILL.md](SKILL.md). Left: part 5 (Rashifal 2027), part 7 (measuring), and the off-site steps under decision 4. Asked: "make the SEO more powerful so that I should get more visitors both on Google & ChatGPT". Decisions are taken one at a time (below); when a part is built, its rules move into [SKILL.md](SKILL.md) and this page is removed.
+Status: **planned 2026-12-17; batch 1 (parts 1, 2, 3, 4 and 6) built 2026-12-17 and released (v1.7.0); part 5 (Rashifal 2027, engine only) built 2026-12-17, not released** - their rules are in [SKILL.md](SKILL.md). Left: part 7 (measuring), and the off-site steps under decision 4. Asked: "make the SEO more powerful so that I should get more visitors both on Google & ChatGPT". Decisions are taken one at a time (below); when a part is built, its rules move into [SKILL.md](SKILL.md) and this page is removed.
 
 ## What the data says (Search Console, last 28 days, 2026-12-17)
 
@@ -43,10 +43,10 @@ Each part: no new paid services; tests where there's logic (titles, dates, llms.
 
 1. ~~Which parts, and in what order~~ → **Rashifal first, in the order above** (2026-12-17): daily rebuild, titles, answer-first + FAQs, AI search, 2027, tools and Home.
 2. ~~Title style (part 2)~~ → **mixed + date** (2026-12-17): the Latin-letter name first, then Devanagari, the English sign and the date ("Tula Rashi Today in Marathi | आजचे तूळ राशी भविष्य, 17 डिसेंबर 2026"); the page heading stays in its language with the date (and "Tula (Libra)") under it. Tomorrow, weekly and monthly pages the same way with their own words and dates.
-3. ~~Yearly 2027 pages (part 5)~~ → **engine + Siddhesh's note** (2026-12-17): the engine writes each sign's 2027 reading from the year's transits (Jupiter, Saturn, Rahu/Ketu sign changes with dates; career, money, love, health; best months); Siddhesh can add a short note per sign from the dashboard, shown as "Siddhesh's view". 36 pages (12 signs × en/hi/mr).
+3. ~~Yearly 2027 pages (part 5)~~ → **engine only** (2026-12-18; first agreed 2026-12-17 as engine + Siddhesh's note, then the note was dropped): the engine writes each sign's 2027 reading from the year's transits (Jupiter, Saturn, Rahu/Ketu sign changes with dates; career, money, love, health; best months). 36 pages (12 signs × en/hi/mr).
 4. ~~Siddhesh's public profiles for `sameAs`~~ → **he has them; the user adds them in Dashboard → Settings → social profiles and publishes** (2026-12-17). They flow into `sameAs` on the business and `Person` JSON-LD and into `llms.txt` (part 4). If there's no Google Business Profile yet, make a free one for Nakshatra Astrology, Pusad (Maps and "astrologer near me"). Check after publishing: the Home page's JSON-LD `sameAs` isn't empty.
 
-All decisions are taken. **Built (batch 1):** parts 1, 2, 3, 4 and 6. Differences from the text above: the daily rebuild runs from the 5-minute sweep (not a separate cron job); the Rashifal heading's date is the reading's live date line right under the heading, with "Tula (Libra)" under the `<h1>`; the `Article` JSON-LD's author is the practice, since the engine writes the readings. **Next: part 5** (Rashifal 2027, batch 2).
+All decisions are taken. **Built (batch 1):** parts 1, 2, 3, 4 and 6. Differences from the text above: the daily rebuild runs from the 5-minute sweep (not a separate cron job); the Rashifal heading's date is the reading's live date line right under the heading, with "Tula (Libra)" under the `<h1>`; the `Article` JSON-LD's author is the practice, since the engine writes the readings. **Part 5 built 2026-12-17 (batch 2, not released):** the yearly pages, engine only (2026-12-18 the user dropped Siddhesh's note: nothing from the dashboard), for this year and next, moving on by themselves each 1 January, retired years redirecting to the current one (2026-12-18); rules in [SKILL.md](SKILL.md) → Rashifal of the year. Left: part 7 (measuring).
 
 ## Not doing
 

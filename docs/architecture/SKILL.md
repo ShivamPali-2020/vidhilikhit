@@ -47,7 +47,7 @@ Not available with `output: "export"`: Server Actions, Proxy (`proxy.ts`), ISR, 
 
 So:
 - Server work → the backend (`supabase/functions`).
-- Redirects → `public/_redirects` (Cloudflare). Headers → `public/_headers`.
+- Redirects → `src/config/redirects.txt`, served as Cloudflare's `/_redirects` by `src/app/%5Fredirects/route.ts` (which adds the retired Rashifal years; docs/seo/SKILL.md). Headers → `public/_headers`.
 - Records with unknown IDs → query strings (`/account/bookings?id=…`), not `[id]` segments.
 - Images → pre-optimised files, `images.unoptimized: true`.
 - Metadata routes (`robots.ts`, `sitemap.ts`) need `export const dynamic = "force-static"`.

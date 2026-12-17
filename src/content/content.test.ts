@@ -4,11 +4,12 @@ import { i18nConfig } from "@/config/i18n.config";
 import { getDashboardContent } from "@/components/dashboard/dashboard.schema";
 import { bookingSchema } from "@/components/section/booking/booking.schema";
 import { rashifalDetailSchema } from "@/components/section/rashifal-detail/rashifal-detail.schema";
+import { rashifalYearSchema } from "@/components/section/rashifal-year/rashifal-year.schema";
 import { aboutPageConfig } from "@/config/pages/about.config";
 import { accountPageConfig } from "@/config/pages/account.config";
 import { contactPageConfig } from "@/config/pages/contact.config";
 import { homePageConfig } from "@/config/pages/home.config";
-import { horoscopePageConfig, horoscopeRashiPageConfig } from "@/config/pages/horoscope.config";
+import { horoscopePageConfig, horoscopeRashiPageConfig, horoscopeYearPageConfig } from "@/config/pages/horoscope.config";
 import { kundliMatchingPageConfig } from "@/config/pages/kundli-matching.config";
 import { kundliPageConfig } from "@/config/pages/kundli.config";
 import { legalPageConfig } from "@/config/pages/legal.config";
@@ -57,6 +58,7 @@ const pages: [PageKey, PageConfig][] = [
   ["panchang", panchangPageConfig],
   ["horoscope", horoscopePageConfig],
   ["horoscopeRashi", horoscopeRashiPageConfig],
+  ["horoscopeYear", horoscopeYearPageConfig],
 ];
 
 const slugs = new Set<string>(servicesConfig.map((service) => service.slug));
@@ -84,6 +86,14 @@ describe("content files", () => {
       const { sections } = await getPageContent("horoscopeRashi", locale);
       const result = rashifalDetailSchema.safeParse(sections.reading);
       expect(result.success, `horoscope-rashi (${locale}): ${result.error?.message ?? ""}`).toBe(true);
+    }
+  });
+
+  it("has valid words around each Rashifal year in every language", async () => {
+    for (const locale of i18nConfig.locales) {
+      const { sections } = await getPageContent("horoscopeYear", locale);
+      const result = rashifalYearSchema.safeParse(sections.reading);
+      expect(result.success, `horoscope-year (${locale}): ${result.error?.message ?? ""}`).toBe(true);
     }
   });
 

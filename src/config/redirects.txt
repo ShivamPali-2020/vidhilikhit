@@ -1,5 +1,6 @@
 # Old Wix addresses → new pages (301 = moved for good, so search rankings carry over).
-# Cloudflare reads this file; the first matching line wins. See docs/seo/SKILL.md.
+# Served as /_redirects (src/app/%5Fredirects/route.ts), with the Rashifal years that dropped out added at the end.
+# Cloudflare reads it; the first matching line wins. See docs/seo/SKILL.md.
 
 # Consultations
 /service-page/gemstone-suggetions      /en/services/gemstone-suggestions/          301

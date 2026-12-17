@@ -23,7 +23,7 @@ description: SEO and AI-agent readiness for Vidhilikhit - page metadata, canonic
   - About: `Person` (Siddhesh). Consultation pages: `Service` + `Offer` (₹).
   - Every inner page: `BreadcrumbList` (from `createSectionPage`). FAQ sections: `FAQPage` from the same items shown.
 - **Share image**: `public/og/vidhilikhit.jpg` (1200×630, from the logo) on every page via `buildSiteMetadata`/`buildPageMetadata`, plus `summary_large_image` for X.
-- **Old Wix URLs**: `public/_redirects` sends every known old address (consultations, readings, testimonials, policies, shop, members) to its new page with a 301.
+- **Old Wix URLs**: `src/config/redirects.txt` (Cloudflare's `_redirects` format, served as `/_redirects` by `src/app/%5Fredirects/route.ts` with the retired Rashifal years added at the end) sends every known old address (consultations, readings, testimonials, policies, shop, members) to its new page with a 301.
 - **Sitemap** is generated from `src/config/pages/index.ts` + every consultation (+ Rashifal pages from Phase 2), skipping features that are off.
 - Lighthouse (mobile, production settings): SEO 100, accessibility 100, best practices 100 on all page types.
 
@@ -59,6 +59,17 @@ Search engines and AI assistants read the HTML, so the daily pages must be rebui
 - **Questions** (`reading.faq`, `rashifalFaq()` in `src/lib/astro/rashifal-faq.ts`): lucky colour and number, the four areas with their scores, how the reading is written, and whether it's personal, answered from the reading itself. The page shows them (live, inside `LiveReading`) and gives the build day's as `FAQPage`.
 - **JSON-LD:** `BreadcrumbList`, `FAQPage` and `Article` (`rashifalArticleJsonLd`): headline, description, `about`, `inLanguage`, `datePublished` (the build day, the week's Monday or the month's 1st) and `dateModified` (the build). The author and publisher are the practice (`Organization`, the business's `@id`), not Siddhesh: the engine writes the readings.
 
+## Rashifal of the year (2026-12-17)
+
+`/horoscope/<year>/<rashi>/` in en/hi/mr for **this year and the next** (72 pages), searched all year and most from October to January ("rashi bhavishya 2027" / "rashifal 2027").
+- **Years move on by themselves** (the user's choice, 2026-12-18): `rashifalYears` in `src/lib/astro/rashifal-years.ts` is the year in India when the site is built, and the next (2026 + 2027 until 31 December 2026, then 2027 + 2028…). The daily rebuild at 00:05 IST switches them on 1 January; nothing to change by hand. The engine works for any year (tested 2026–2035).
+- **A year that drops out** redirects (301) to the same rashi's page of the current year, in any language, with or without the last slash (`yearRedirects()`; never a chain). Years before `FIRST_RASHIFAL_YEAR` (2026) never had pages.
+- **Route:** the rashi route's `[period]` segment also takes the year (`generateStaticParams` adds both years; `isRashifalYear()` sends them to `year-page.tsx` beside `page.tsx`, with the year). Words: `src/content/<lang>/horoscope-year.json` (page key `horoscopeYear`, schema `rashifal-year.schema.ts`; `{rashi}`, `{latin}`, `{western}`, `{year}`).
+- **Titles:** en "Tula Rashi 2027: Libra Yearly Horoscope and Rashifal", hi "Tula Rashifal 2027 | तुला राशिफल 2027 - वार्षिक राशिफल (Libra)", mr "Tula Rashi Bhavishya 2027 in Marathi | तूळ राशी भविष्य 2027". The `<h1>` is in the page's language.
+- **Answer-first:** the bold `lead` ("2027 मध्ये तूळ राशी:") and the year's overview. **Engine only** (the user's choice, 2026-12-18): nothing on these pages comes from the dashboard; don't add a note or editor for them unasked.
+- **Questions** (`yearFaq()` in `src/lib/astro/rashifal-year-words.ts`): how the year is, Sade Sati / Dhaiya, the best and careful months, when Jupiter changes sign; answered from the reading and given as `FAQPage`. Also `BreadcrumbList` and `Article` (author the practice).
+- **Links:** a chip per year in each sign page's period nav (`PeriodNav`), a card per year with the 12 rashis on the hub (`ui.json` → `horoscope.yearHub`), the other rashis' years on each page, the sitemap (no `lastmod`: they don't change during the year) and llms.txt (`llms.json` → `rashifal.year`, a line per year).
+
 ## AI search (2026-12-17)
 
 - **`/llms.txt`** and **`/llms-full.txt`** (`src/app/llms.txt/route.ts`, `src/app/llms-full.txt/route.ts`, force-static; built by `buildLlmsTxt()` in `src/lib/seo/llms.ts`): in English, from the same config and content as the pages: who Siddhesh is, every consultation with its price and length, how to book (online or WhatsApp, as the build books), the free tools, Rashifal and its URL pattern, About / Reviews / Remedies, the policies and contact (plus profiles once set). The full version adds each consultation's description, every page's questions (each once) and the policies in full. The framing words are in `src/content/llms.json` (English only).
@@ -71,7 +82,6 @@ hi/mr tool titles lead with the Latin words people type, then the Devanagari ("K
 
 ## Planned
 
-- Rashifal 2027 (yearly pages, engine + Siddhesh's note): `seo-growth-plan.md` part 5.
 - Per-page share images, if useful.
 
 ## Rules

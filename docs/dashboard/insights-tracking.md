@@ -70,7 +70,7 @@ Our own site sending them with nothing in the link isn't a new arrival (null): t
 - `referral` for any other site that sent them;
 - empty for `direct`, and for a tagged source it doesn't know (`?utm_source=poster`).
 
-**The home address** (`vidhilikhit.in/`) picks a language and jumps to `/en/` (or `/hi/`, `/mr/`): `languageRedirectScript()` in `src/lib/i18n/redirect-script.ts`. The jump keeps everything after `?` and `#`, and keeps the site that sent them in `sessionStorage` (`vl-jump-referrer`, "" when none) for one page, because the next page's referrer is our own home page. The tracker uses it instead and removes it. The old Wix addresses' 301s (`public/_redirects`) keep the link's words already (checked on test).
+**The home address** (`vidhilikhit.in/`) picks a language and jumps to `/en/` (or `/hi/`, `/mr/`): `languageRedirectScript()` in `src/lib/i18n/redirect-script.ts`. The jump keeps everything after `?` and `#`, and keeps the site that sent them in `sessionStorage` (`vl-jump-referrer`, "" when none) for one page, because the next page's referrer is our own home page. The tracker uses it instead and removes it. The old Wix addresses' 301s (`src/config/redirects.txt`, served as `/_redirects`) keep the link's words already (checked on test).
 
 **The address bar is cleaned** right after reading (`cleanedAddress()`, `history.replaceState`): the `utm_*` words and the click IDs go, so a copied address doesn't pass the visitor's source on to a friend. Everything else stays, including an offer code (`?code=DIWALI`). This happens in browsers that aren't counted too.
 

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { rashifalYears } from "@/lib/astro/rashifal-years";
 import { siteConfig } from "@/config/site.config";
 import { getSingleServices } from "@/lib/catalog/get-catalog";
 import { formatInr } from "@/lib/format";
@@ -20,6 +21,7 @@ describe("llms.txt", () => {
       expect(text).toContain(`(https://vidhilikhit.in${path})`);
     }
     expect(text).toContain("https://vidhilikhit.in/en/horoscope/{period}/{rashi}/");
+    for (const year of rashifalYears) expect(text).toContain(`https://vidhilikhit.in/en/horoscope/${year}/{rashi}/`);
     expect(text).toContain("tula (Libra)");
     expect(text).toContain(siteConfig.contact.phoneDisplay);
     expect(text).toContain("https://vidhilikhit.in/llms-full.txt");

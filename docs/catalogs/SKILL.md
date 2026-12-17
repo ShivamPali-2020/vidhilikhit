@@ -55,7 +55,7 @@ Prices: `formatInr()` (`src/lib/format.ts`) - `₹4,999`, Western digits in ever
 1. Add `{ slug, durationMinutes, priceInr, categories, icon }` to `services.config.ts` (new icon → `ServiceIconName` + `components/common/ServiceIcon.tsx`).
 2. Add its text under `items.<slug>` in all three `services.json` files.
 3. `npm test`. Its page `/services/<slug>/`, sitemap entry and footer link appear automatically.
-4. If it replaces an old Wix URL, add a 301 to `public/_redirects`.
+4. If it replaces an old Wix URL, add a 301 to `src/config/redirects.txt` (served as `/_redirects`).
 
 **Add a review**: in the dashboard (Reviews → Add a review, with the client's permission), then Publish. Before any review is managed there, they're appended to `src/content/reviews.json` with the client's permission (`id`, `name`, `text`, `lang`; optional `service` slug, `place`, and `highlights` - phrases copied exactly from `text`, shown in gold; a single legacy `highlight` string still works and is folded into the list). Replace the `sample-*` placeholders (`"sample": true`: badge on preview builds, left out of production) as real reviews arrive. Never invent or edit reviews to sound better. Reviews show in file order: the first six on the home and About pages, all of them on `/reviews/`.
 
