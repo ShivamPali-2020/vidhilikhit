@@ -734,15 +734,15 @@ export function NewBooking({ services, formLabels, comboLabels }: { services: Bo
           <dl className="divide-y divide-border text-sm">
             <div className="flex items-start justify-between gap-3 py-2.5 first:pt-0">
               <dt className="text-muted">{t.client.title}</dt>
-              <dd className="min-w-0 text-right font-medium text-fg [overflow-wrap:anywhere]">{draft.name.trim() || "—"}</dd>
+              <dd className="min-w-0 text-right font-medium text-fg [overflow-wrap:anywhere]">{draft.name.trim() || "-"}</dd>
             </div>
             <div className="flex items-start justify-between gap-3 py-2.5">
               <dt className="text-muted">{t.service.title}</dt>
-              <dd className="min-w-0 text-right font-medium text-fg">{service?.name || "—"}</dd>
+              <dd className="min-w-0 text-right font-medium text-fg">{service?.name || "-"}</dd>
             </div>
             <div className="flex items-start justify-between gap-3 py-2.5">
               <dt className="text-muted">{t.time.title}</dt>
-              <dd className="min-w-0 text-right font-medium text-fg">{startsAt && !Number.isNaN(start) ? formatWeekdayDateTime(startsAt, "en", IST) : "—"}</dd>
+              <dd className="min-w-0 text-right font-medium text-fg">{startsAt && !Number.isNaN(start) ? formatWeekdayDateTime(startsAt, "en", IST) : "-"}</dd>
             </div>
             <div className="flex items-start justify-between gap-3 py-2.5 last:pb-0">
               <dt className="text-muted">{t.payment.title}</dt>

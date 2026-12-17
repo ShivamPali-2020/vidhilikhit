@@ -263,8 +263,8 @@ const refundChanges = (
   if (before.amountPaise !== after.amountPaise) parts.push(`${formatAmount(before.amountPaise, "en")} → ${formatAmount(after.amountPaise, "en")}`);
   else parts.push(formatAmount(after.amountPaise, "en"));
   if (before.day !== after.day) parts.push(`sent ${historyDay(before.day)} → ${historyDay(after.day)}`);
-  if (before.via !== after.via) parts.push(`${before.via ? VIA_WORDS[before.via] : "—"} → ${after.via ? VIA_WORDS[after.via] : "—"}`);
-  if (before.reference !== after.reference) parts.push(`ref ${before.reference ?? "—"} → ${after.reference ?? "—"}`);
+  if (before.via !== after.via) parts.push(`${before.via ? VIA_WORDS[before.via] : "-"} → ${after.via ? VIA_WORDS[after.via] : "-"}`);
+  if (before.reference !== after.reference) parts.push(`ref ${before.reference ?? "-"} → ${after.reference ?? "-"}`);
   if (before.note !== after.note) parts.push("note changed");
   if (byName) parts.push(`by ${byName}`);
   return parts.join(" · ").slice(0, 500);
