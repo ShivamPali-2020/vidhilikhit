@@ -1,4 +1,5 @@
 import type { PaymentCategory, PaymentProblemKind } from "@/lib/insights/payment-problems";
+import type { PlanWords } from "./subscription";
 
 /**
  * What the Insights functions return (`20261218090000_insights.sql`;
@@ -99,6 +100,8 @@ export type PaymentsInsights = {
   /** Failed tries by method (`count`) and payments that went through with it (`paid`), lower-case. */
   methods: (Keyed & { paid: number })[];
   outcomes: { recovered: number; other: number; open: number; lost: number };
+  /** Of each outcome, how many came back to the website after their last failed try. */
+  cameBack: { recovered: number; other: number; open: number; lost: number };
   tries: { one: number; two: number; more: number };
   /** Problems older than 13 months, kept only as monthly totals. */
   older: number;
@@ -106,6 +109,24 @@ export type PaymentsInsights = {
 
 /** Paid in the end (or booked the same consultation again), booked something else, can still pay, or never paid. */
 export type PaymentOutcome = "recovered" | "other" | "open" | "lost";
+
+/** "Who had trouble paying" narrowed by how it ended, or to those who came back to the website ("back"). */
+export type PaymentProblemFilter = PaymentOutcome | "all" | "back";
+
+/**
+ * Website visits by someone who had trouble paying, after their last failed try
+ * (`payment_comeback()`): when the first started and where it came from, how
+ * many, and the latest (their journey, and whether they're on the site now).
+ */
+export type PaymentComeback = {
+  at: string;
+  visits: number;
+  source: string;
+  campaign: string | null;
+  linkName: string | null;
+  visit: string;
+  seenAt: string | null;
+};
 
 /** A reminder the team sent someone who couldn't pay: an email, or a WhatsApp chat opened. */
 export type PaymentReminder = { kind: "email" | "whatsapp"; at: string; by: string | null };
@@ -129,6 +150,8 @@ export type PaymentProblemRow = {
   what: "booking" | "plan" | "credits";
   service: string | null;
   plan: string | null;
+  /** The plan's name in each language (null for older orders), for the WhatsApp message in the client's language. */
+  planWords: PlanWords | null;
   startsAt: string | null;
   email: string;
   name: string;
@@ -139,6 +162,8 @@ export type PaymentProblemRow = {
   lastAt: string;
   /** When the automatic "Having trouble paying?" email went. */
   followedUp: string | null;
+  /** Came back to the website after the last failed try (null: not seen since). */
+  cameBack: PaymentComeback | null;
   reminders: PaymentReminder[];
   tries: PaymentTry[];
 };

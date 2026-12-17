@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PaymentProblemRow, PaymentsInsights } from "@/types";
 import { chartTheme } from "./chart-theme";
-import { failureRate, gatewayRows, methodRows, pagesUntil, paymentsTakeaway, problemId, problemsOption } from "./payments";
+import { comebackOrigin, failureRate, gatewayRows, methodRows, pagesUntil, paidForIn, paymentsTakeaway, problemId, problemsOption } from "./payments";
 
 const names = { gateway: (key: string) => key.toUpperCase(), category: (key: string) => `“${key}”` };
 
@@ -14,6 +14,7 @@ const insights = (over: Partial<PaymentsInsights> = {}): PaymentsInsights => ({
   gateways: [],
   methods: [],
   outcomes: { recovered: 0, other: 0, open: 0, lost: 0 },
+  cameBack: { recovered: 0, other: 0, open: 0, lost: 0 },
   tries: { one: 0, two: 0, more: 0 },
   older: 0,
   ...over,
@@ -121,5 +122,37 @@ describe("finding a pay alert's problem", () => {
     const capped = loader();
     await pagesUntil(capped.load, "gone", 2);
     expect(capped.offsets).toEqual([0, 20]);
+  });
+});
+
+describe("coming back after a failed payment", () => {
+  const words = { reminder: "the reminder email", direct: "Direct", other: "Other", unknown: "Not known" };
+
+  it("names the reminder email, a saved link, or the source; nothing when they came straight back", () => {
+    expect(comebackOrigin({ source: "email", campaign: "payment-trouble", linkName: null }, words)).toBe("the reminder email");
+    expect(comebackOrigin({ source: "instagram", campaign: "bio", linkName: "Instagram bio" }, words)).toBe("Instagram bio");
+    expect(comebackOrigin({ source: "google", campaign: null, linkName: null }, words)).toBe("Google");
+    expect(comebackOrigin({ source: "email", campaign: "session-reminder", linkName: null }, words)).toBe("Email");
+    expect(comebackOrigin({ source: "direct", campaign: null, linkName: null }, words)).toBeNull();
+  });
+});
+
+describe("the WhatsApp message in the client's language", () => {
+  const names = { en: { "birth-chart": "Basic Birth Chart Reading" }, mr: { "birth-chart": "मूलभूत जन्मकुंडली वाचन" } };
+  const fallback = { booking: "Booking", plan: "Plan", credits: "Credits" };
+  const row = { what: "booking" as const, service: "birth-chart", plan: null, planWords: null };
+
+  it("names the consultation in that language, else in English, else by its slug", () => {
+    expect(paidForIn(row, "mr", names, fallback)).toBe("मूलभूत जन्मकुंडली वाचन");
+    expect(paidForIn(row, "hi", names, fallback)).toBe("Basic Birth Chart Reading");
+    expect(paidForIn({ ...row, service: "gone" }, "en", names, fallback)).toBe("gone");
+    expect(paidForIn({ ...row, service: null }, "en", names, fallback)).toBe("Booking");
+  });
+
+  it("names a plan in that language when it has words in it, else in English", () => {
+    const plan = { what: "plan" as const, service: null, plan: "Yearly guidance", planWords: { en: "Yearly guidance", hi: "वार्षिक मार्गदर्शन" } };
+    expect(paidForIn(plan, "hi", names, fallback)).toBe("वार्षिक मार्गदर्शन");
+    expect(paidForIn(plan, "mr", names, fallback)).toBe("Yearly guidance");
+    expect(paidForIn({ ...plan, plan: null, planWords: null, what: "credits" }, "mr", names, fallback)).toBe("Credits");
   });
 });

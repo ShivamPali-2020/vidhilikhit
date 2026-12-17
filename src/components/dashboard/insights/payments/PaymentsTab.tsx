@@ -9,7 +9,7 @@ import { bucketLabel, bucketsOf, type InsightsRange } from "@/lib/insights/perio
 import { seriesValues } from "@/lib/insights/website";
 import { fillTemplate } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
-import type { PaymentOutcome } from "@/types";
+import type { Locale, PaymentOutcome } from "@/types";
 import { useDashboard } from "../../DashboardShell";
 import { Panel } from "../../ui/controls";
 import { BarList, Card, count, How, TrendChip } from "../charts";
@@ -92,7 +92,21 @@ function RateList({ rows, name }: { rows: readonly RateRow[]; name: (key: string
  * itself. The team's own tests aren't counted. `problem` (a pay alert's
  * booking or plan order) is found in the list, opened and highlighted.
  */
-export function PaymentsTab({ range, serviceNames, cache, attempt, problem = null }: { range: InsightsRange; serviceNames: Record<string, string>; cache: TabCache; attempt: number; problem?: string | null }) {
+export function PaymentsTab({
+  range,
+  serviceNames,
+  localNames,
+  cache,
+  attempt,
+  problem = null,
+}: {
+  range: InsightsRange;
+  serviceNames: Record<string, string>;
+  localNames: Partial<Record<Locale, Record<string, string>>>;
+  cache: TabCache;
+  attempt: number;
+  problem?: string | null;
+}) {
   const { content } = useDashboard();
   const words = content.insights;
   const p = words.payments;
@@ -227,6 +241,9 @@ export function PaymentsTab({ range, serviceNames, cache, attempt, problem = nul
                       >
                         <span aria-hidden className={cn("size-2.5 shrink-0 rounded-sm", seriesBg(outcome.slot))} />
                         <span className="min-w-0 flex-1 truncate">{p.outcomes[outcome.key]}</span>
+                        {data.cameBack?.[outcome.key] ? (
+                          <span className="shrink-0 text-xs font-medium text-emerald-700 dark:text-emerald-300">{fillTemplate(p.cameBackCount, { count: count(data.cameBack[outcome.key]) })}</span>
+                        ) : null}
                         <span className="font-semibold tabular-nums">{count(data.outcomes[outcome.key])}</span>
                         <ChevronRight className="size-4 text-muted" aria-hidden />
                       </button>
@@ -260,7 +277,7 @@ export function PaymentsTab({ range, serviceNames, cache, attempt, problem = nul
         </Card>
       </div>
 
-      <ProblemList ref={listRef} range={range} filter={filter} onFilter={setFilter} older={data.older} serviceNames={serviceNames} highlight={problem} />
+      <ProblemList ref={listRef} range={range} filter={filter} onFilter={setFilter} older={data.older} serviceNames={serviceNames} localNames={localNames} highlight={problem} />
     </div>
   );
 }

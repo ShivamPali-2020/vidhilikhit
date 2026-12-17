@@ -10,24 +10,83 @@
       "subtitle": "The simple rules that apply when you use this site or book a consultation."
     },
     "policy": {
-      "updated": "2026-11-27",
+      "updated": "2026-12-17",
       "updatedLabel": "Last updated",
       "contentsLabel": "On this page",
       "intro": "This website and its consultations are provided by Nakshatra Astrology (astrologer: Siddhesh Sharad Joshi), Pusad, Maharashtra. By using this website or booking a consultation, you agree to these terms. Please read them together with our Privacy Policy, Refund & Cancellation Policy and Disclaimer.",
       "sections": [
         {
+          "heading": "Using this website",
+          "list": [
+            "You may use this website and its free tools for your own personal purposes.",
+            "Please don't misuse it: don't try to break its security, copy its content in bulk or make false bookings.",
+            "We may change, pause or stop any part of the website, including the free tools, at any time."
+          ]
+        },
+        {
+          "heading": "Your account",
+          "list": [
+            "You sign in with a one-time code sent to your email, or with Google. Keep your email safe: anyone who can read it can sign in as you.",
+            "Keep the details in your account accurate.",
+            "If Siddhesh's team books a consultation or a plan for you, an account is made with your email, so you can see it when you sign in.",
+            "To close your account and delete its details, write to support@vidhilikhit.in.",
+            "We may suspend an account that is misused."
+          ]
+        },
+        {
           "heading": "Consultations",
           "list": [
             "Consultations are one-to-one sessions with Siddhesh, held online on Google Meet at a confirmed time in Indian Standard Time (IST).",
             "Each consultation has a fixed length and price, shown on its page. Prices are in Indian rupees (₹).",
-            "A booking is confirmed only when Siddhesh confirms the time.",
+            "Some consultations are combinations: several consultations in one sitting, for the price and length shown on their page.",
+            "The questions on the booking form help Siddhesh prepare for your session.",
             "Please join on time; sessions end at the scheduled time."
+          ]
+        },
+        {
+          "heading": "Booking and confirmation",
+          "list": [
+            "A booking is a request for a time. It is confirmed only when Siddhesh confirms it; he may offer you another time instead.",
+            "When you pay online, you are charged when you book. If Siddhesh can't take the booking, all your money comes back to you, as our Refund & Cancellation Policy explains.",
+            "When online booking is switched off, you book on WhatsApp and Siddhesh arranges the time and payment with you.",
+            "Cancelling and rescheduling follow our Refund & Cancellation Policy."
+          ]
+        },
+        {
+          "heading": "Prices and payments",
+          "list": [
+            "Prices are shown on each consultation's page. The price shown when you pay is the price you pay; later price changes don't affect bookings already made.",
+            "Online payments are processed securely by PhonePe, Razorpay or Cashfree Payments. We never see or store your card or UPI details.",
+            "Siddhesh may also accept payment directly, for example by UPI or bank transfer, and record it against your booking.",
+            "Refunds follow our Refund & Cancellation Policy."
+          ]
+        },
+        {
+          "heading": "Offers and discount codes",
+          "list": [
+            "Sales apply by themselves and show the reduced price. Codes are entered when you pay, or filled in by a link.",
+            "One offer applies per booking.",
+            "An offer or code may be limited to certain consultations or plans, certain clients, a number of uses or certain dates. It has no cash value and can't be exchanged.",
+            "Offers can end or change at any time; a booking already made keeps its price.",
+            "A booking made free by an offer still needs Siddhesh's confirmation."
+          ]
+        },
+        {
+          "heading": "Subscription plans and credits",
+          "list": [
+            "A plan gives you credits for named consultations, to use between its start date and its last day. A credit pack works the same way.",
+            "You book a covered consultation with a credit, without paying again. It still needs Siddhesh's confirmation, and the credit is set aside while your request waits.",
+            "To cancel or move a session booked with a credit, message Siddhesh. If it is cancelled, the credit returns to your plan. A missed session uses its credit.",
+            "Unused credits end on the plan's last day; they aren't refunded or carried over.",
+            "A plan is personal: it belongs to the email it was bought or given for, and can't be transferred. It stays as it was when you got it, even if the plan changes later.",
+            "You can get a full refund within 7 days of buying a plan or credit pack, if no credit has been used. After that, or once a credit is used, it isn't refundable. Plans given free aren't refundable."
           ]
         },
         {
           "heading": "Your responsibilities",
           "list": [
             "Give accurate birth details - readings depend on them.",
+            "Share someone else's birth details, for example for match making, only with their permission.",
             "Be respectful during sessions.",
             "Use the guidance for your own personal purposes."
           ]
@@ -39,9 +98,27 @@
           ]
         },
         {
-          "heading": "Payments",
-          "paragraphs": [
-            "Payment is due when you book. Online payments, when available, are processed securely by PhonePe, Razorpay or Cashfree Payments. Refunds follow our Refund & Cancellation Policy."
+          "heading": "Free tools, horoscopes and reports",
+          "list": [
+            "The free Kundli, Kundli Milan, Manglik, Panchang and Rashifal are calculated automatically. They give general information, not a personal reading by Siddhesh.",
+            "Results depend on the details you enter, so please check them. We take care over accuracy but can't promise that every result is free of errors.",
+            "Reports and PDFs from the free tools are for your personal use."
+          ]
+        },
+        {
+          "heading": "Reviews",
+          "list": [
+            "A review should be your own honest experience of a consultation.",
+            "Siddhesh reads each review before it appears. He may choose not to show it, hide it later, or make small edits such as fixing spelling, without changing its meaning.",
+            "By sending a review, you allow us to show it on this website with your name, and with your social media handle only if you choose to show it."
+          ]
+        },
+        {
+          "heading": "Emails and messages",
+          "list": [
+            "We email you about your bookings and plans: confirmations, changes, reminders and, after a session, a request for a review.",
+            "We email offers and news only if you subscribed; every such email has a link to unsubscribe.",
+            "Messages sent to WhatsApp from the website's booking buttons include a short website code; our Privacy Policy explains it."
           ]
         },
         {
@@ -53,7 +130,14 @@
         {
           "heading": "Limitation of liability",
           "paragraphs": [
-            "To the extent permitted by law, our liability for any consultation is limited to the amount you paid for it."
+            "To the extent permitted by law, our liability for any consultation is limited to the amount you paid for it.",
+            "The website and its free tools are provided as they are. We aim to keep them available and accurate, but can't guarantee that they always will be."
+          ]
+        },
+        {
+          "heading": "Changes to these terms",
+          "paragraphs": [
+            "We may update these terms. The date at the top shows when they last changed. Bookings and plans already made follow the terms in place when they were made, unless a change is in your favour."
           ]
         },
         {

@@ -1,4 +1,6 @@
-import type { PaymentOutcome, PaymentProblemRow, PaymentProblemsPage, PaymentsInsights } from "@/types";
+import type { Locale, PaymentComeback, PaymentOutcome, PaymentProblemRow, PaymentProblemsPage, PaymentsInsights } from "@/types";
+import { planWordsIn } from "../subscriptions/plans";
+import { visitOrigin } from "./client-visits";
 import { barStyle, categoryAxis, ghostLine, tooltipHtml, valueAxis, type ChartOption, type TooltipRow } from "./chart-options";
 import { compactCount, type ChartTheme } from "./chart-theme";
 import type { Sentence } from "./pulse";
@@ -133,4 +135,28 @@ export const pagesUntil = async (load: (offset: number) => Promise<PaymentProble
     rows = [...rows, ...page.rows];
   }
   return { total: page.total, rows };
+};
+
+/** The campaign on the links in the "Having trouble paying?" email (and its reminders): `clientEmailTags("payment-trouble")`. */
+export const TROUBLE_CAMPAIGN = "payment-trouble";
+
+/** Where someone who had trouble paying came back from: the reminder email, a saved link, a source; null when they came straight to the site. */
+export const comebackOrigin = (
+  back: Pick<PaymentComeback, "source" | "campaign" | "linkName">,
+  words: { reminder: string; direct: string; other: string; unknown: string },
+): string | null => (back.campaign === TROUBLE_CAMPAIGN ? words.reminder : visitOrigin({ source: back.source, linkName: back.linkName }, words));
+
+/**
+ * What they were paying for, in `locale` (for the WhatsApp message in their
+ * language): the consultation's name in it (else English, else its slug), or
+ * the plan's (its words in that language, else English), else a plain word.
+ */
+export const paidForIn = (
+  row: Pick<PaymentProblemRow, "what" | "service" | "plan" | "planWords">,
+  locale: Locale,
+  names: Partial<Record<Locale, Record<string, string>>>,
+  fallback: { booking: string; plan: string; credits: string },
+): string => {
+  if (row.what === "booking") return row.service ? (names[locale]?.[row.service] ?? names.en?.[row.service] ?? row.service) : fallback.booking;
+  return planWordsIn(row.planWords, locale) || row.plan || fallback[row.what];
 };

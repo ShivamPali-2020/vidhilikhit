@@ -8,7 +8,7 @@ import { loadAttention, loadPulse, saveMoneyGoal } from "@/lib/dashboard/insight
 import { istDay, PERIODS, periodRange, type PeriodKey } from "@/lib/insights/periods";
 import { formatPaise } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
-import type { AttentionItem, InsightsTab, PulseInsights, RowsList } from "@/types";
+import type { AttentionItem, InsightsTab, Locale, PulseInsights, RowsList } from "@/types";
 import { useDashboard } from "../DashboardShell";
 import { PageHeader } from "../ui/controls";
 import { Attention, type AttentionAction } from "./command/Attention";
@@ -49,7 +49,7 @@ const money = (paise: number) => formatPaise(paise, "en");
  * highlights. Any visit or person in it opens their journey in a side sheet
  * (`PersonJourneyProvider`). The team sees everything but money.
  */
-export function InsightsPage({ serviceNames }: { serviceNames: Record<string, string> }) {
+export function InsightsPage({ serviceNames, localNames }: { serviceNames: Record<string, string>; localNames: Partial<Record<Locale, Record<string, string>>> }) {
   const { content, isOwner } = useDashboard();
   const w = content.insights;
   const tabs = TABS.filter((tab) => isOwner || tab !== "revenue");
@@ -213,7 +213,7 @@ export function InsightsPage({ serviceNames }: { serviceNames: Record<string, st
     if (tab === "website") return <WebsiteTab range={range} cache={cache} attempt={attempt} money={money} onDrill={setDrill} />;
     if (tab === "revenue") return <RevenueTab range={range} serviceNames={serviceNames} cache={cache} attempt={attempt} money={money} onDrill={setDrill} />;
     if (tab === "consultations") return <ConsultationsTab range={range} serviceNames={serviceNames} cache={cache} attempt={attempt} money={money} onDrill={setDrill} />;
-    if (tab === "payments") return <PaymentsTab range={range} serviceNames={serviceNames} cache={cache} attempt={attempt} problem={problem} />;
+    if (tab === "payments") return <PaymentsTab range={range} serviceNames={serviceNames} localNames={localNames} cache={cache} attempt={attempt} problem={problem} />;
     if (tab === "clients") return <ClientsTab range={range} cache={cache} attempt={attempt} money={money} onDrill={setDrill} />;
     return <OffersTab range={range} cache={cache} attempt={attempt} money={money} onDrill={setDrill} />;
   };
