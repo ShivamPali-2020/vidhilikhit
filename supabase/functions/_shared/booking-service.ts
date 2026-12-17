@@ -3818,16 +3818,11 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       const weeklyEmails = await weekly.sendDue();
       // Insights' urgent pushes (failing payments, expiring requests, no bookings), each once.
       const urgentPushes = await urgent.sendDue();
-      // Clients saved before profiles held them get their accounts (until the retired table is dropped).
-      const clientsMoved = await accounts.moveSaved().catch((error: unknown) => {
-        console.error("saved clients not moved", error);
-        return 0;
-      });
       // Insights: yesterday's visitor hashes go, old days become months (docs/dashboard/SKILL.md → Insights).
       await db.rpc("tidy_insights").catch((error: unknown) => console.error("insights not tidied", error));
       // For outside monitoring (`GET /api/health/deep`): the sweep finished. Never stops the sweep's answer.
       await db.upsert("job_heartbeats", { name: SWEEP_HEARTBEAT, ran_at: iso(now()) }).catch((error: unknown) => console.error("sweep heartbeat not written", error));
-      return { ok: true, expired, declined, completed, calendarFlags, meetLinks, reminded, reviewsAsked, campaignEmails, planNotices, paymentFollowups, weeklyEmails, urgentPushes, clientsMoved };
+      return { ok: true, expired, declined, completed, calendarFlags, meetLinks, reminded, reviewsAsked, campaignEmails, planNotices, paymentFollowups, weeklyEmails, urgentPushes };
     },
   };
 };
