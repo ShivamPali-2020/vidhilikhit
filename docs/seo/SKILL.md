@@ -59,6 +59,13 @@ Search engines and AI assistants read the HTML, so the daily pages must be rebui
 - **Questions** (`reading.faq`, `rashifalFaq()` in `src/lib/astro/rashifal-faq.ts`): lucky colour and number, the four areas with their scores, how the reading is written, and whether it's personal, answered from the reading itself. The page shows them (live, inside `LiveReading`) and gives the build day's as `FAQPage`.
 - **JSON-LD:** `BreadcrumbList`, `FAQPage` and `Article` (`rashifalArticleJsonLd`): headline, description, `about`, `inLanguage`, `datePublished` (the build day, the week's Monday or the month's 1st) and `dateModified` (the build). The author and publisher are the practice (`Organization`, the business's `@id`), not Siddhesh: the engine writes the readings.
 
+## Descriptions (2026-12-18)
+
+Bing Webmaster Tools flags descriptions that are too short; it asks for 150–160 characters (`DESCRIPTION_MAX` = 160 in `src/lib/seo/metadata.ts`).
+- **Rashifal** (`horoscope-rashi.json` → `metaDescriptions`): 140–160 characters once the rashi, sign and date are filled in, for every rashi, period and language (tested; a week across two months or years may run to 175).
+- **Consultation pages:** the card's `summary`, then `service-page.json` → `meta.descriptionMore` ("A {duration} online consultation.") when both fit in 160 (`extendDescription()`); otherwise the summary alone. Every consultation's is 120–160 in each language (tested). A summary under about 100 characters should be lengthened in `services.json`.
+- Pages hidden from search (booking status, unsubscribe, plan payment, review form) don't count.
+
 ## Rashifal of the year (2026-12-17)
 
 `/horoscope/<year>/<rashi>/` in en/hi/mr for **this year and the next** (72 pages), searched all year and most from October to January ("rashi bhavishya 2027" / "rashifal 2027").

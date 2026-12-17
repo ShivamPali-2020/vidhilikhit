@@ -16,6 +16,9 @@ import { getPageContent } from "@/lib/content/get-page-content";
 import { fillTemplate } from "@/lib/format";
 import { getDictionary } from "@/lib/i18n/dictionary";
 import type { Locale, RashifalPeriod, RashifalReading } from "@/types";
+import { formatDuration } from "@/lib/booking";
+import { getSingleServices } from "@/lib/catalog/get-catalog";
+import { DESCRIPTION_MAX, extendDescription } from "./metadata";
 import { dailyRebuildDue, freshLastModified, freshUrls, istDay, sitemapUrls } from "./fresh-pages";
 
 /** SEO rules with logic (docs/seo/SKILL.md): fresh pages, Rashifal titles and questions, IndexNow's key. */
@@ -60,7 +63,11 @@ describe("Rashifal titles", () => {
           for (const text of [content.metaTitles[period], content.metaDescriptions[period], content.lead[period], content.subtitle]) {
             expect(fillTemplate(text, values), `${locale} ${period} ${rashi}`).not.toMatch(/[{}]/);
           }
-          expect(fillTemplate(content.metaDescriptions[period], values).length).toBeLessThanOrEqual(200);
+          // Bing asks for 150–160 characters; a week across two months or years runs a little longer.
+          expect(fillTemplate(content.metaDescriptions[period], values).length, `${locale} ${period} ${rashi}`).toBeGreaterThanOrEqual(140);
+          expect(fillTemplate(content.metaDescriptions[period], values).length, `${locale} ${period} ${rashi}`).toBeLessThanOrEqual(160);
+          const yearEnd = rashifalValues(namesOf(rashi), { period, ...periodRange(period, "2026-12-30") }, locale);
+          expect(fillTemplate(content.metaDescriptions[period], yearEnd).length, `${locale} ${period} ${rashi} year end`).toBeLessThanOrEqual(175);
         }
       }
     }
@@ -101,6 +108,23 @@ describe("Rashifal questions", () => {
       question: "What is Tula rashi's lucky colour and number today?",
       answer: "The lucky colour is Pink and the lucky number is 3 (17 December 2026).",
     });
+  });
+});
+
+describe("consultation descriptions", () => {
+  it("add the session's length to the summary when it still fits in 160 characters", async () => {
+    expect(extendDescription("Short summary.", "A 60 min online consultation.")).toBe("Short summary. A 60 min online consultation.");
+    expect(extendDescription("x".repeat(150), "A 60 min online consultation.")).toBe("x".repeat(150));
+    expect(extendDescription("Only this.", undefined)).toBe("Only this.");
+    for (const locale of i18nConfig.locales) {
+      const [{ meta }, dict] = await Promise.all([getPageContent("service", locale), getDictionary(locale)]);
+      for (const service of getSingleServices(locale)) {
+        const more = fillTemplate(meta.descriptionMore ?? "", { duration: formatDuration(service.durationMinutes, dict) });
+        const description = extendDescription(service.summary, more);
+        expect(description.length, `${locale} ${service.slug}`).toBeLessThanOrEqual(DESCRIPTION_MAX);
+        expect(description.length, `${locale} ${service.slug}`).toBeGreaterThanOrEqual(120);
+      }
+    }
   });
 });
 

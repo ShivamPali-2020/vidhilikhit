@@ -10,7 +10,8 @@ import { getPageContent } from "@/lib/content/get-page-content";
 import { fillTemplate } from "@/lib/format";
 import { getDictionary } from "@/lib/i18n/dictionary";
 import { breadcrumbJsonLd, serviceJsonLd } from "@/lib/seo/json-ld";
-import { buildPageMetadata } from "@/lib/seo/metadata";
+import { buildPageMetadata, extendDescription } from "@/lib/seo/metadata";
+import { formatDuration } from "@/lib/booking";
 import type { Breadcrumbs, Locale, Service } from "@/types";
 
 /** Only the consultations on the site exist (hidden ones are left out). */
@@ -45,10 +46,12 @@ const relatedTo = (service: Service, all: Service[]): Service[] =>
 export async function generateMetadata({ params }: PageProps<"/[lang]/services/[slug]">): Promise<Metadata> {
   const { lang, slug } = await params;
   const { locale, service } = load(lang, slug);
-  const { meta } = await getPageContent("service", locale);
+  const [{ meta }, dict] = await Promise.all([getPageContent("service", locale), getDictionary(locale)]);
+  const more = meta.descriptionMore ? fillTemplate(meta.descriptionMore, { duration: formatDuration(service.durationMinutes, dict) }) : undefined;
   return buildPageMetadata(locale, `/services/${slug}/`, {
     title: fillTemplate(meta.title, { service: service.name }),
-    description: service.summary,
+    // The card's summary, with the session's length after it when that still fits (docs/seo/SKILL.md → Descriptions).
+    description: extendDescription(service.summary, more),
   });
 }
 

@@ -19,10 +19,10 @@
         "monthly": "{latin} Rashi This Month: {western} Monthly Horoscope, {date}"
       },
       "metaDescriptions": {
-        "today": "{rashi} rashi today, {date} ({western}): love, career, health and money, lucky colour and number, from the Moon's real transit.",
-        "tomorrow": "{rashi} rashi tomorrow, {date} ({western}): love, career, health and money, lucky colour and number.",
-        "weekly": "{rashi} ({western}) rashifal for {date}: best days, planets changing sign, and love, career, health and money.",
-        "monthly": "{rashi} ({western}) rashifal for {date}: the Sun, Jupiter, Saturn and Rahu through your houses, with love, career, health and money."
+        "today": "{rashi} rashi today, {date} ({western}): love, career, health and money, your lucky colour and number, worked out from the Moon's real transit.",
+        "tomorrow": "{rashi} rashi tomorrow, {date} ({western}): love, career, health and money, your lucky colour and number, worked out from the Moon's real transit.",
+        "weekly": "{rashi} ({western}) weekly rashifal for {date}: the best days, planets changing sign, and love, career, health and money, from the real sky.",
+        "monthly": "{rashi} ({western}) monthly rashifal for {date}: the Sun, Jupiter, Saturn and Rahu through your houses, with love, career, health and money ahead."
       },
       "subtitle": "{western}",
       "lead": {
