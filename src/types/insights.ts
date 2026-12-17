@@ -247,6 +247,39 @@ export type AttentionItem = {
 
 export type AttentionInsights = { owner: boolean; items: AttentionItem[] };
 
+/** The free tools as Insights names them (`FREE_TOOLS` in src/lib/insights/journey.ts; a test keeps them equal). */
+export type FreeToolKey = "kundli" | "milan" | "manglik" | "panchang" | "rashifal";
+/** A free tool's steps on the Free tools card: opened, got a result (Rashifal: read a sign), took the PDF, went on to book. */
+export type ToolStep = "opened" | "used" | "pdf" | "booked";
+/** Rashifal's periods, as its pages name them. */
+export type RashiPeriod = "today" | "tomorrow" | "weekly" | "monthly";
+
+/** One tool's visitors at each step (`booked`: null for periods older than the visits). */
+export type ToolFunnel = { key: FreeToolKey; opened: number; used: number; pdf: number; booked: number | null };
+
+/** A signed-in client who used a free tool and hasn't booked since (`did`: a result, or the PDF; `detail`: the Rashifal sign read, "weekly|mesh"). */
+export type ToolPersonRowItem = {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  locale: "en" | "hi" | "mr";
+  visit: string;
+  startedAt: string;
+  tool: FreeToolKey;
+  did: "used" | "pdf";
+  detail: string | null;
+};
+
+/** The Free tools card (`insights_tools`): each tool's steps, Rashifal's signs read ("period|rashi"), the period before, and who to follow up with. */
+export type ToolsInsights = {
+  exact: boolean;
+  tools: ToolFunnel[];
+  rashis: { key: string; visitors: number }[];
+  before: ToolFunnel[] | null;
+  follow: RowsPage<ToolPersonRowItem>;
+};
+
 /** The lists every number opens (`insights_rows`). */
 export type RowsList = "bookings" | "fromVisits" | "sessions" | "tests" | "money" | "visits" | "signedIn" | "requests" | "links" | "interested";
 
@@ -333,7 +366,7 @@ export type JourneyInsights = {
   path: { step: JourneyPathStep; visits: number }[];
   /** The period before, the same filters (null when it isn't exact). */
   before: { step: JourneyPathStep; visits: number }[] | null;
-  side: { whatsapp: number; call: number; tool: number; toolBooked: number | null; plan: number };
+  side: { whatsapp: number; call: number; tool: number; toolBooked: number | null; toolUsed: number; toolPdf: number; plan: number };
   /** The sources to filter by (top 8 with visits) and the devices (null when not exact). */
   sources: { key: string; visits: number }[];
   devices: Record<"mobile" | "tablet" | "desktop", number> | null;

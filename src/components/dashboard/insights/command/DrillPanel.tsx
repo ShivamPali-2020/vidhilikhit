@@ -4,7 +4,7 @@ import { LoaderCircle, Mail, MessageCircle, RotateCw, UserRound } from "lucide-r
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/common/Button";
-import { loadClientRows, loadOriginRows, loadRows, loadVisitRows } from "@/lib/dashboard/insights-data";
+import { loadClientRows, loadOriginRows, loadRows, loadToolPeople, loadToolVisits, loadVisitRows } from "@/lib/dashboard/insights-data";
 import { furthestStep, sourceName, STRONG_STEPS } from "@/lib/insights/client-visits";
 import { listFoot } from "@/lib/insights/paging";
 import { istDay, type InsightsRange } from "@/lib/insights/periods";
@@ -12,7 +12,7 @@ import { rowsCsv, type CsvWords } from "@/lib/insights/rows-csv";
 import { whatsappLink } from "@/lib/insights/view";
 import { fillTemplate, formatDate, formatDateTime, formatPaise } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
-import type { BookingRowItem, BookingStatus, ClientList, ClientRowItem, InterestedRowItem, MoneyRowItem, OriginFilter, PersonRowItem, RowsList, RowsPage, VisitFilter, VisitRowItem } from "@/types";
+import type { BookingRowItem, BookingStatus, ClientList, ClientRowItem, FreeToolKey, InterestedRowItem, MoneyRowItem, OriginFilter, PersonRowItem, RashiPeriod, RowsList, RowsPage, ToolPersonRowItem, ToolStep, VisitFilter, VisitRowItem } from "@/types";
 import { useDashboard } from "../../DashboardShell";
 import { dotted, IST, StatusPill } from "../../parts";
 import { DrillSheet } from "../kit/DrillSheet";
@@ -33,21 +33,27 @@ export type Drill = {
   origin?: OriginFilter;
   /** The Clients tab's lists (`list: "clients"`): a stage, a badge or a month's new clients. */
   clients?: { list: ClientList; month?: string };
+  /** A free tool's step (`list: "toolVisits"`): its visits. */
+  tool?: { tool: FreeToolKey; step: ToolStep };
   title?: string;
 };
-/** Every list a number opens: `insights_rows`' lists, and clients. */
-export type DrillList = RowsList | "clients";
+/** Every list a number opens: `insights_rows`' lists, clients, and the free tools' (who to follow up with, a step's visits). */
+export type DrillList = RowsList | "clients" | "toolPeople" | "toolVisits";
 
 const PAGE = 50;
 /** The most rows a download asks for (the database's own limit). */
 const FILE_ROWS = 2_000;
 
-type Row = BookingRowItem | MoneyRowItem | VisitRowItem | PersonRowItem | InterestedRowItem | ClientRowItem;
+type Row = BookingRowItem | MoneyRowItem | VisitRowItem | PersonRowItem | InterestedRowItem | ClientRowItem | ToolPersonRowItem;
 
 /** One page of a drill's rows: clients from `insights_client_rows`, Website's from `insights_origin_rows`, narrowed visits from `insights_visit_rows`, everything else from `insights_rows`. */
 const pageOf = (drill: Drill, limit: number, offset = 0): Promise<RowsPage<Row>> =>
   drill.list === "clients"
     ? loadClientRows(drill.range, drill.clients ?? { list: "new" }, limit, offset)
+    : drill.list === "toolPeople"
+    ? loadToolPeople(drill.range, limit, offset)
+    : drill.list === "toolVisits"
+    ? loadToolVisits(drill.range, drill.tool ?? { tool: "kundli", step: "opened" }, limit, offset)
     : drill.origin
     ? loadOriginRows(drill.range, drill.origin, limit, offset)
     : drill.list === "visits" && drill.filter
@@ -213,6 +219,57 @@ export function InterestedLine({ row, serviceNames }: { row: InterestedRowItem; 
   );
 }
 
+/** What a client did with a free tool, in words: "Downloaded the PDF", or the Rashifal sign they read ("Read Mesh · Weekly"). */
+export function useToolDid() {
+  const { content } = useDashboard();
+  const t = content.insights.website.tools;
+  return (row: Pick<ToolPersonRowItem, "tool" | "did" | "detail">): string => {
+    if (row.tool === "rashifal" && row.detail) {
+      const [period, rashi] = row.detail.split("|") as [RashiPeriod, keyof typeof t.rashis];
+      return fillTemplate(t.did.read, { rashi: t.rashis[rashi] ?? rashi, period: t.periods[period] ?? period });
+    }
+    return t.did[row.did];
+  };
+}
+
+/** A client who used a free tool and hasn't booked since: who, which tool and what they did, with WhatsApp and email ready (also on the Free tools card). */
+export function ToolPersonLine({ row }: { row: ToolPersonRowItem }) {
+  const { content, w } = useWords();
+  const t = content.insights.website.tools;
+  const lists = w.command.lists;
+  const did = useToolDid();
+  const tool = t.names[row.tool];
+  const firstName = (row.name || "").split(" ")[0] ?? "";
+  const chat = whatsappLink(row.phone, fillTemplate(t.message, { name: firstName, tool }));
+  const mail = `mailto:${row.email}?subject=${encodeURIComponent(fillTemplate(t.subject, { tool }))}`;
+  return (
+    <Line className="gap-2">
+      <div className="flex items-center justify-between gap-3">
+        <Link href={clientHref(row.email)} className={nameLink}>
+          {row.name || row.email}
+        </Link>
+        <span className="shrink-0 text-xs text-muted">{when(row.startedAt)}</span>
+      </div>
+      <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
+        <span className="font-medium text-fg">{tool}</span>
+        <span className={cn("rounded-full px-2 py-0.5 text-xs font-medium", row.did === "pdf" ? "bg-accent/15 text-accent-ink" : "bg-subtle text-muted")}>{did(row)}</span>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {chat ? (
+          <a href={chat} target="_blank" rel="noopener noreferrer" className={pill}>
+            <MessageCircle className="size-4 text-emerald-700 dark:text-emerald-300" aria-hidden />
+            {lists.whatsapp}
+          </a>
+        ) : null}
+        <a href={mail} className={pill}>
+          <Mail className="size-4 text-accent-ink" aria-hidden />
+          {lists.email}
+        </a>
+      </div>
+    </Line>
+  );
+}
+
 /** A client: last seen, sessions, booked ahead or when they came back (a month's list), money (owners), with WhatsApp and email ready. */
 function ClientLine({ row, list }: { row: ClientRowItem; list: ClientList }) {
   const { w } = useWords();
@@ -276,7 +333,10 @@ function LineFor({ list, row, serviceNames, clients }: { list: DrillList; row: R
     case "money":
       return <MoneyLine row={row as MoneyRowItem} serviceNames={serviceNames} />;
     case "visits":
+    case "toolVisits":
       return <VisitLine row={row as VisitRowItem} />;
+    case "toolPeople":
+      return <ToolPersonLine row={row as ToolPersonRowItem} />;
     case "signedIn":
       return <PersonLine row={row as PersonRowItem} />;
     case "interested":
@@ -298,6 +358,8 @@ export function DrillPanel({ drill, serviceNames, onClose }: { drill: Drill; ser
   const { content, isOwner } = useDashboard();
   const { w, visits, stepOf } = useWords();
   const lists = w.command.lists;
+  const tools = w.website.tools;
+  const did = useToolDid();
   const { list } = drill;
   const [state, setState] = useState<State>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -338,6 +400,8 @@ export function DrillPanel({ drill, serviceNames, onClose }: { drill: Drill; ser
     kind: (kind) => lists.kinds[kind as MoneyRowItem["kind"]] ?? kind,
     device: (device) => visits.devices[device as VisitRowItem["device"]] ?? device,
     reached: (steps) => stepOf(steps)?.label ?? "",
+    tool: (tool) => tools.names[tool as FreeToolKey] ?? tool,
+    did,
     when,
     day: (instant) => formatDate(istDay(Date.parse(instant)), "en"),
   };
@@ -354,7 +418,7 @@ export function DrillPanel({ drill, serviceNames, onClose }: { drill: Drill; ser
       ? fillTemplate(lists.moneyNote, { count: page.total.toLocaleString("en-IN"), money: formatPaise(page.paise, "en") })
       : list === "bookings" && typeof page.paise === "number"
         ? fillTemplate(lists.broughtNote, { count: page.total.toLocaleString("en-IN"), money: formatPaise(page.paise, "en") })
-      : list === "visits" && page.visitors !== undefined
+      : (list === "visits" || list === "toolVisits") && page.visitors !== undefined
         ? fillTemplate(lists.visitsNote, { visitors: page.visitors.toLocaleString("en-IN"), visits: page.total.toLocaleString("en-IN") })
         : list === "clients" && page.subscribed !== undefined
           ? fillTemplate(w.clients.list.note, { count: page.total.toLocaleString("en-IN"), subscribed: page.subscribed.toLocaleString("en-IN") })

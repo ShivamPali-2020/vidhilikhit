@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { BookingRowItem, ClientRowItem, MoneyRowItem, VisitRowItem } from "@/types";
+import type { BookingRowItem, ClientRowItem, MoneyRowItem, ToolPersonRowItem, VisitRowItem } from "@/types";
 import { rowsCsv, type CsvWords } from "./rows-csv";
 
 const words: CsvWords = {
@@ -7,7 +7,7 @@ const words: CsvWords = {
     date: "Date", session: "Session", name: "Name", email: "Email", phone: "Phone", consultation: "Consultation", status: "Status", how: "How booked", source: "Source",
     amount: "Amount (₹)", kind: "Kind", way: "Way", gateway: "Gateway", offer: "Offer", landing: "Landing page", device: "Device", city: "City", views: "Pages", visits: "Visits",
     reached: "Got to", signedIn: "Signed in", firstBooked: "First booked", lastSeen: "Last seen", sessions: "Sessions", ahead: "Booked for", cameBack: "Came back",
-    subscribed: "Gets marketing emails",
+    subscribed: "Gets marketing emails", tool: "Free tool", did: "What they did",
   },
   service: (slug) => (slug === "career-consultation" ? "Career" : (slug ?? "")),
   status: (status) => (status === "confirmed" ? "Confirmed" : status),
@@ -17,6 +17,8 @@ const words: CsvWords = {
   reached: (steps) => (steps & 8 ? "Chose a time" : "Looked around"),
   when: (instant) => instant.slice(0, 10),
   day: (instant) => `day ${instant.slice(0, 10)}`,
+  tool: (tool) => (tool === "kundli" ? "Kundli" : tool),
+  did: (row) => (row.did === "pdf" ? "Downloaded the PDF" : "Got a result"),
 };
 
 const booking: BookingRowItem = {
@@ -25,6 +27,16 @@ const booking: BookingRowItem = {
 };
 
 describe("Download CSV for each list", () => {
+  it("writes the free tools' follow-up list with the tool and what they did", () => {
+    const row: ToolPersonRowItem = {
+      id: "p1", name: "Asha", email: "asha@example.com", phone: "+919876543210", locale: "en", visit: "v1", startedAt: "2026-12-15T10:00:00Z", tool: "kundli", did: "pdf", detail: null,
+    };
+    expect(rowsCsv("toolPeople", [row], false, words)).toEqual({
+      head: ["Date", "Name", "Email", "Phone", "Free tool", "What they did"],
+      rows: [["2026-12-15", "Asha", "asha@example.com", "+919876543210", "Kundli", "Downloaded the PDF"]],
+    });
+  });
+
   it("writes bookings in the dashboard's words, with rupees for owners only", () => {
     const owner = rowsCsv("bookings", [booking], true, words);
     expect(owner.head.at(-1)).toBe("Amount (₹)");

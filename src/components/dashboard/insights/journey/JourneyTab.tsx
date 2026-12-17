@@ -48,7 +48,13 @@ function OtherWays({ side, canOpen, onOpen }: { side: JourneyInsights["side"]; c
       key: "tool",
       icon: WandSparkles,
       value: side.tool,
-      sub: side.toolBooked ? fillTemplate(w.toolBooked, { count: count(side.toolBooked) }) : undefined,
+      sub:
+        [
+          side.toolUsed || side.toolPdf ? fillTemplate(w.toolResults, { used: count(side.toolUsed), pdf: count(side.toolPdf) }) : null,
+          side.toolBooked ? fillTemplate(w.toolBooked, { count: count(side.toolBooked) }) : null,
+        ]
+          .filter(Boolean)
+          .join(" · ") || undefined,
       tone: "bg-accent/15 text-accent-ink",
     },
     { key: "plan", icon: Layers, value: side.plan, tone: "bg-primary/10 text-primary dark:text-brand-lavender" },

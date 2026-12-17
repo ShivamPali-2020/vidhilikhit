@@ -894,6 +894,8 @@ export type Database = {
       insights_tools: { Args: { p_from: string; p_to: string; p_prev_from?: string | null; p_prev_to?: string | null }; Returns: Json };
       insights_tool_people: { Args: { p_from: string; p_to: string; p_limit?: number; p_offset?: number }; Returns: Json };
       insights_person: { Args: { p_visit?: string | null; p_email?: string | null }; Returns: Json };
+      // 20270103090000_insights_tool_visits.sql: the visits behind one tool's step.
+      insights_tool_visits: { Args: { p_from: string; p_to: string; p_tool: string; p_step: string; p_limit?: number; p_offset?: number }; Returns: Json };
       insights_recent_visitors: {
         Args: { p_from: string; p_to: string; p_source?: string | null; p_device?: string | null; p_limit?: number; p_offset?: number };
         Returns: Json;

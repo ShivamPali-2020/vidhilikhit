@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { rashiOfPath, toolOfPath } from "../../src/lib/insights/journey";
+import { JOURNEY_STEPS as S, pageSteps, rashiOfPath, toolOfPath } from "../../src/lib/insights/journey";
 import { createTestDatabase, type TestDatabase } from "./harness";
 
 /**
@@ -21,6 +21,10 @@ const uuid = () => {
 
 type Event = [number, string, string?];
 
+/** The step bits the backend works out from a visit's events (`checkBeacon`). */
+const stepsOf = (events: Event[]) =>
+  events.reduce((bits, [, name, detail]) => bits | (name === "view" ? pageSteps(detail ?? "") : name in S ? S[name as keyof typeof S] : 0), 0);
+
 /** A website visit as the backend keeps it; `ago` in minutes. Returns its ID. */
 const visit = async (options: { visitor: string; events: Event[]; steps?: number; ago?: number; source?: string; person?: string; length?: number }) => {
   const id = uuid();
@@ -30,7 +34,7 @@ const visit = async (options: { visitor: string; events: Event[]; steps?: number
     `insert into public.site_visits (id, visitor, ref, day, started_at, last_at, source, device, landing, views, steps, events)
      values ($1, $2, 'VL-0000', (now() - make_interval(mins => $3)) at time zone 'Asia/Kolkata', now() - make_interval(mins => $3),
              now() - make_interval(mins => $3) + make_interval(secs => $8), $4, 'mobile', $5, $6, $7, $9)`,
-    [id, options.visitor, ago, options.source ?? "google", options.events.find((e) => e[1] === "view")?.[2] ?? "/en/", options.events.filter((e) => e[1] === "view").length, options.steps ?? 0, options.length ?? 120, JSON.stringify(options.events)],
+    [id, options.visitor, ago, options.source ?? "google", options.events.find((e) => e[1] === "view")?.[2] ?? "/en/", options.events.filter((e) => e[1] === "view").length, (options.steps ?? 0) | stepsOf(options.events), options.length ?? 120, JSON.stringify(options.events)],
   );
   if (options.person) await t.db.query("insert into public.visit_people (visit, person) values ($1, $2)", [id, options.person]);
   return id;
@@ -252,5 +256,34 @@ describe("recent visitors", () => {
     expect(out.rows.find((row) => row.visitor === D)!.person).toMatchObject({ name: "Ravi Kumar" });
     const { rows: insta } = await t.db.query<{ out: { rows: { visitor: string }[] } }>(`select public.insights_recent_visitors(${PERIOD}, 'instagram', null, 20, 0) as out`);
     expect(insta[0]!.out.rows.map((row) => row.visitor)).toEqual([E]);
+  });
+});
+
+describe("a tool's steps open their visits (20270103090000_insights_tool_visits.sql)", () => {
+  const toolVisits = async (tool: string, step: string) => {
+    await t.asUser(helper);
+    const { rows } = await t.db.query<{ out: { total: number; visitors: number; rows: { landing: string }[] } }>(
+      `select public.insights_tool_visits(${PERIOD}, $1, $2, 50, 0) as out`,
+      [tool, step],
+    );
+    return rows[0]!.out;
+  };
+
+  it("lists the visits that opened a tool, got a result, took its PDF or went on to book", async () => {
+    expect((await toolVisits("kundli", "opened")).visitors).toBe(2);
+    expect((await toolVisits("kundli", "used")).rows.map((row) => row.landing)).toEqual(["/en/kundli/"]);
+    expect((await toolVisits("kundli", "pdf")).total).toBe(1);
+    expect((await toolVisits("kundli", "booked")).rows.map((row) => row.landing)).toEqual(["/en/kundli/"]);
+    expect((await toolVisits("rashifal", "used")).visitors).toBe(2);
+    await expect(toolVisits("tarot", "opened")).rejects.toThrow(/unknown tool/);
+    await expect(toolVisits("kundli", "liked")).rejects.toThrow(/unknown step/);
+  });
+
+  it("gives Journey's Other ways in the results and PDFs, and opens them", async () => {
+    await t.asUser(helper);
+    const { rows } = await t.db.query<{ out: { side: { tool: number; toolUsed: number; toolPdf: number } } }>(`select public.insights_journey(${PERIOD}, ${BEFORE}, null, null) as out`);
+    expect(rows[0]!.out.side).toMatchObject({ toolUsed: 3, toolPdf: 2 });
+    const { rows: pdfs } = await t.db.query<{ out: { total: number } }>(`select public.insights_visit_rows(${PERIOD}, 'pdf', null, null, null, 50, 0) as out`);
+    expect(pdfs[0]!.out.total).toBe(2);
   });
 });
