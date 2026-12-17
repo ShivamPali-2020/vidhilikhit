@@ -716,6 +716,10 @@ export type SweepResponse = {
   weeklyEmails: number;
   /** Insights' urgent pushes sent (each alert once). */
   urgentPushes: number;
+  /** The daily website rebuild started (from 00:05 IST, once a day; docs/seo/SKILL.md → Fresh every day). */
+  siteRebuilt: boolean;
+  /** Fresh page URLs sent to IndexNow (after a new production build, once each). */
+  indexNow: number;
 };
 
 /** After `POST /api/admin/insights/weekly-test` (owners): last week's Monday email went to the signed-in owner. */

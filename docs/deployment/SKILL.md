@@ -142,7 +142,7 @@ Cloudflare → Workers & Pages → the Worker → Settings → Builds → Connec
 
 The dashboard's **Publish** makes saved drafts live and rebuilds the site with them (about two minutes; the dashboard follows `/build-info.json` until the new content is there). Per environment:
 1. Cloudflare → Workers & Pages → the Worker → Settings → Builds → **Deploy Hooks** → name "Dashboard publish", its branch (`master` / `live`) → Create, and copy the URL.
-2. That project's Supabase → Edge Functions → Secrets: `DEPLOY_HOOK_URL` = that URL (it's a secret: anyone with it can start builds).
+2. That project's Supabase → Edge Functions → Secrets: `DEPLOY_HOOK_URL` = that URL (it's a secret: anyone with it can start builds). The sweep also uses it for the daily rebuild at 00:05 IST (docs/seo/SKILL.md → Fresh every day).
 
 Without it, Publish still makes the content live for the backend (prices), and the dashboard says the site can't rebuild by itself; the next push to the branch picks the content up.
 
@@ -215,4 +215,4 @@ Launched 2026-11-11 on vidhilikhit.in with WhatsApp booking (`NEXT_PUBLIC_ONLINE
 - [ ] Google Search Console (domain property, verified by DNS) + Bing Webmaster Tools: submit `/sitemap.xml`, request indexing of `/en/`, `/hi/`, `/mr/`.
 - [ ] Google Business Profile "Vidhilikhit by Nakshatra Astrology" (Pusad) with the site link; social profiles in `siteConfig.social`.
 - [ ] Marketing emails: optionally `MARKETING_FROM` and `MARKETING_DAILY_LIMIT` (default 200, under Brevo's 300 a day, which sign-in and booking emails share).
-- [ ] Daily rebuild at 00:05 IST (Supabase `pg_cron` → the deploy hook) so Rashifal and Panchang HTML match the day; readings already refresh in the browser without it.
+- [x] Daily rebuild at 00:05 IST: the sweep calls the deploy hook once a day (`DEPLOY_HOOK_URL` must be set in each environment), and IndexNow is told about each production build (docs/seo/SKILL.md → Fresh every day).

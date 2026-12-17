@@ -139,6 +139,30 @@ export const formatPeriod = (
 };
 
 /**
+ * A Rashifal period's dates for titles and headings, with the year and Western
+ * digits: "17 December 2026", "14–20 December 2026", "December 2026". The comma
+ * Marathi puts before the year ("17 डिसेंबर, 2026") is dropped, as people write it.
+ */
+export const formatPeriodTitle = (
+  period: "today" | "tomorrow" | "weekly" | "monthly",
+  start: string,
+  end: string,
+  locale: Locale,
+): string => {
+  if (period === "monthly") return formatMonthYear(start, locale);
+  const format = new Intl.DateTimeFormat(intl(locale), {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    numberingSystem: "latn",
+    timeZone: "UTC",
+  });
+  const day = (date: string) => new Date(`${date}T12:00:00Z`);
+  const text = period === "weekly" ? format.formatRange(day(start), day(end)) : format.format(day(start));
+  return text.replace(/,\s(?=\d{4})/g, " ");
+};
+
+/**
  * A 24-hour birth time `"20:30"` → `"8:30 PM"`, with the AM/PM words of the
  * page language, so a wrong AM/PM in the form is easy to spot in the result.
  */

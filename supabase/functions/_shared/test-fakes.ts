@@ -124,6 +124,8 @@ export const createWorld = (now: () => number) => {
   const storage = new Map<string, Uint8Array>();
   const google: { url: string; body: unknown }[] = [];
   const deployHooks: string[] = [];
+  /** IndexNow pings (`api.indexnow.org`), as sent. */
+  const indexNow: { host: string; key: string; keyLocation: string; urlList: string[] }[] = [];
   /** Notifications sent to push services (`https://push.example/...`), still encrypted. */
   const pushes: { endpoint: string; headers: Record<string, string>; body: Uint8Array }[] = [];
   const users: Record<string, { id: string; email: string; admin: boolean; owner?: boolean }> = {
@@ -144,6 +146,10 @@ export const createWorld = (now: () => number) => {
     razorpayDown: false,
     refundStatus: "processed",
     deployHookStatus: 200,
+    /** The website (`https://vidhilikhit.example`): its files by path (`/build-info.json`, `/sitemap.xml`); others are 404. */
+    siteFiles: {} as Record<string, string>,
+    /** What IndexNow answers (200 or 202 = taken). */
+    indexNowStatus: 200,
     emailDown: false,
     /** What the push service answers (410 = the device is gone). */
     pushStatus: 201,
@@ -809,6 +815,16 @@ export const createWorld = (now: () => number) => {
       return json({ success: settings.deployHookStatus === 200 }, settings.deployHookStatus);
     }
 
+    if (url.origin === "https://vidhilikhit.example" && method === "GET") {
+      const file = settings.siteFiles[url.pathname];
+      return file === undefined ? new Response("Not found", { status: 404 }) : new Response(file, { status: 200 });
+    }
+
+    if (url.origin === "https://api.indexnow.org") {
+      indexNow.push(JSON.parse(rawBody ?? "{}") as (typeof indexNow)[number]);
+      return new Response(null, { status: settings.indexNowStatus });
+    }
+
     if (url.origin === "https://api.brevo.com") {
       if (method === "GET" && url.pathname === "/v3/smtp/statistics/events") {
         const id = url.searchParams.get("messageId");
@@ -926,5 +942,5 @@ export const createWorld = (now: () => number) => {
     throw new Error(`unexpected fetch ${method} ${url}`);
   };
 
-  return { tables, emails, razorpay, cashfree, phonepe, phonepeOrders, google, deployHooks, pushes, users, settings, storage, authAccounts, fetcher: fetcher as typeof fetch };
+  return { tables, emails, razorpay, cashfree, phonepe, phonepeOrders, google, deployHooks, indexNow, pushes, users, settings, storage, authAccounts, fetcher: fetcher as typeof fetch };
 };

@@ -5,6 +5,7 @@ import { LocalizedLink } from "@/components/common/LocalizedLink";
 import { RashiGlyph } from "@/components/common/astro/RashiGlyph";
 import { StarField } from "@/components/common/StarField";
 import { rashifalPeriods, rashiSlugs } from "@/config/horoscope.config";
+import type { RashiNames } from "@/lib/astro/rashifal-faq";
 import { fillTemplate } from "@/lib/format";
 import { at } from "@/lib/utils/at";
 import { cn } from "@/lib/utils/cn";
@@ -25,15 +26,17 @@ type RashifalDetailProps = {
   reading: RashifalReading;
   content: RashifalDetailContent;
   names: AstroNames;
+  /** This rashi's names for the words' `{rashi}`, `{latin}` and `{western}`. */
+  rashiNames: RashiNames;
   dict: UiDictionary;
   breadcrumbs: BreadcrumbTrail;
   locale: Locale;
 };
 
 /**
- * One rashi's horoscope page: glyph and title, links to the other periods and
- * rashis, the reading (with meters and lucky colour), and an invitation to a
- * personal reading.
+ * One rashi's horoscope page: glyph and title (its other names under it),
+ * links to the other periods and rashis, the reading (answer-first, with
+ * meters, lucky colour and questions), and an invitation to a personal reading.
  */
 export function RashifalDetail({
   rashi,
@@ -41,12 +44,12 @@ export function RashifalDetail({
   reading,
   content,
   names,
+  rashiNames,
   dict,
   breadcrumbs,
   locale,
 }: RashifalDetailProps) {
-  const name = at(names.rashis, rashi);
-  const fill = (text: string) => fillTemplate(text, { rashi: name.name, western: name.western });
+  const fill = (text: string) => fillTemplate(text, rashiNames);
   const slug = at(rashiSlugs, rashi);
   const labels = dict.horoscope;
 
@@ -72,7 +75,7 @@ export function RashifalDetail({
               <h1 className="text-balance font-display text-4xl font-semibold leading-tight text-fg motion-safe:animate-settle sm:text-5xl">
                 {fill(content.titles[period])}
               </h1>
-              <p className="mt-1 text-muted">{name.western}</p>
+              <p className="mt-1 text-muted">{fill(content.subtitle)}</p>
             </div>
           </div>
           <nav aria-label={labels.periodNav} className="mt-8 flex flex-wrap gap-2">
@@ -99,8 +102,14 @@ export function RashifalDetail({
       <section className="py-12 md:py-16">
         <Container className="grid gap-10 lg:grid-cols-[1.5fr_1fr]">
           <div>
-            <LiveReading period={period} initial={reading} locale={locale} labels={labels} />
-            <p className="mt-8 text-sm text-muted">{fill(content.basedOn)}</p>
+            <LiveReading
+              period={period}
+              initial={reading}
+              locale={locale}
+              labels={labels}
+              names={rashiNames}
+              content={content}
+            />
           </div>
           <aside className="space-y-6 lg:sticky lg:top-28 lg:self-start">
             <div className="rounded-[2rem] bg-brand-indigo p-6 text-brand-ivory">

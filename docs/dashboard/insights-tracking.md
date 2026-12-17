@@ -112,7 +112,7 @@ The tools are `kundli`, `milan` (Kundli Milan), `manglik`, `panchang` and `rashi
 
 "page" steps come from the pages viewed (`pageSteps()`); "browser" steps are said by the website's flows (`track()`). The list is `JOURNEY_STEPS` in `src/lib/insights/journey.ts` and `journey_steps()` in SQL; a test keeps them the same. **Add a step in both, never renumber one.**
 
-**Reading the number** — take away the biggest step that fits, again and again:
+**Reading the number** - take away the biggest step that fits, again and again:
 - `513` = 512 + 1 → opened the consultations list, tapped WhatsApp.
 - `2561` = 2048 + 512 + 1 → the same, and opened a free tool.
 - `65791` = 65536 + 128 + 64 + 32 + 16 + 8 + 4 + 2 + 1 → the whole way: consultations list, a consultation, its booking page, a time, details, contact, the payment window, paid, booked.

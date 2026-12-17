@@ -38,7 +38,7 @@ function Step({ tool, row, onOpen }: { tool: FreeToolKey; row: ToolStepRow; onOp
         {onOpen ? <ChevronRight className="size-3.5 shrink-0 opacity-0 transition-opacity group-hover:opacity-100" aria-hidden /> : null}
       </span>
       <span className="mt-0.5 flex items-baseline gap-1.5">
-        <span className="font-display text-xl font-semibold tabular-nums text-fg">{row.value === null ? "—" : count(row.value)}</span>
+        <span className="font-display text-xl font-semibold tabular-nums text-fg">{row.value === null ? "-" : count(row.value)}</span>
         {row.step !== "opened" && row.value !== null ? <span className="text-xs tabular-nums text-muted">{row.share}%</span> : null}
       </span>
       <span className="relative mt-2 block h-1.5 rounded-full bg-subtle">
