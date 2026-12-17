@@ -64,6 +64,10 @@ export const formatMonthYear = (isoDate: string, locale: Locale): string =>
     timeZone: "UTC",
   }).format(new Date(`${isoDate.slice(0, 7)}-15T12:00:00Z`));
 
+/** `"2027-03"` → "March" (the month's name only, in the page's language). */
+export const formatMonthName = (month: string, locale: Locale): string =>
+  new Intl.DateTimeFormat(intl(locale), { month: "long", timeZone: "UTC" }).format(new Date(`${month.slice(0, 7)}-15T12:00:00Z`));
+
 /** `"1990-05-12"` → "12 May 1990" (a local date, no time zone shift). */
 export const formatLongDate = (isoDate: string, locale: Locale): string =>
   new Intl.DateTimeFormat(intl(locale), {

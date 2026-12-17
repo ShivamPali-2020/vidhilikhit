@@ -498,6 +498,11 @@
       "weekly": "This week",
       "monthly": "This month"
     },
+    "year": "Year {year}",
+    "yearHub": {
+      "title": "Rashifal {year} for every rashi",
+      "text": "The whole year: Jupiter, Saturn and Rahu with their dates, Sade Sati, and the best months."
+    },
     "areas": {
       "love": "Love",
       "career": "Career",

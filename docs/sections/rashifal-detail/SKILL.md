@@ -20,4 +20,8 @@ Route: `src/app/[lang]/horoscope/[period]/[rashi]/page.tsx` - 4 periods × 12 ra
 
 ## Behaviour
 
-Hero with glyph, period links (`aria-current`), the reading (paragraphs, meters with lines, lucky colour and number), and a sidebar with the booking card, links to the other rashis and "Don't know your rashi?", which opens Find my rashi on the hub (`/horoscope/#find-rashi`). Baked at build; `LiveReading` recalculates when the build is older than the period.
+Hero with glyph, period links (`PeriodNav.tsx`: the four periods plus a chip for this year and next ("Year 2026", "Year 2027") to the yearly pages; `aria-current`), the reading (paragraphs, meters with lines, lucky colour and number), and a sidebar with the booking card, links to the other rashis and "Don't know your rashi?", which opens Find my rashi on the hub (`/horoscope/#find-rashi`). Baked at build; `LiveReading` recalculates when the build is older than the period.
+
+## The year pages (`/horoscope/<year>/<rashi>/`, this year and next)
+
+The same route: when `[period]` is the year (`isRashifalYear()`), `year-page.tsx` renders `src/components/section/rashifal-year/RashifalYear.tsx` (server only; words `horoscope-year.json` → `sections.reading`, `rashifal-year.schema.ts`; `sections.ask` after it, `horoscopeYearPageConfig`). Hero and `PeriodNav current="year"`; the bold lead and overview (engine only, nothing from the dashboard); the year's big transits (Jupiter, Saturn, Rahu and Ketu, each stay with dates and its house's sentence), stations, Sade Sati / Dhaiya, the four areas (`AreaMeters`), best and careful months, lucky colour and number, how it's made, the questions; aside: the booking card and the other rashis' years. No live refresh (the year doesn't change). Engine: docs/astro-engine/SKILL.md → The year; SEO: docs/seo/SKILL.md → Rashifal of the year.

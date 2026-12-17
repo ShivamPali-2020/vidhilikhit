@@ -33,7 +33,7 @@ const EVENT_GRAHAS = GRAHAS.filter((id) => id !== "moon" && id !== "ketu");
 const STATION_GRAHAS: readonly GrahaId[] = ["mars", "mercury", "jupiter", "venus", "saturn"];
 
 /** Narrows the moment a sign or direction changes between two noons to its local date. */
-const changeDate = (from: Date, to: Date, changed: (at: Date) => boolean, timeZone: string): string => {
+export const changeDate = (from: Date, to: Date, changed: (at: Date) => boolean, timeZone: string): string => {
   let low = from.getTime();
   let high = to.getTime();
   for (let i = 0; i < 16; i++) {
@@ -123,26 +123,26 @@ const hash = (text: string): number => {
   return value >>> 0;
 };
 
-const pick = <T>(options: readonly T[], seed: string): T => at(options, hash(seed) % options.length);
+export const pick = <T>(options: readonly T[], seed: string): T => at(options, hash(seed) % options.length);
 
 /** Moon (or Sun) transit houses that are good, mixed or hard (classical gochar). */
 const GOOD_HOUSES = [1, 3, 6, 7, 10, 11];
-const HARD_HOUSES = [4, 8, 12];
+export const HARD_HOUSES = [4, 8, 12];
 /** Good Moon houses from best to merely good, for picking a week's best days. */
 const BEST_DAY_RANK = [11, 10, 3, 6, 1, 7];
 
 /** Houses that lift (+1) or lower (−1) each life area. */
-const AREA_HOUSES: Record<LifeArea, { up: number[]; down: number[] }> = {
+export const AREA_HOUSES: Record<LifeArea, { up: number[]; down: number[] }> = {
   love: { up: [5, 7, 11], down: [6, 8, 12] },
   career: { up: [3, 6, 10, 11], down: [4, 8, 12] },
   health: { up: [1, 3, 6, 11], down: [8, 12] },
   money: { up: [2, 10, 11], down: [8, 12] },
 };
 
-const AREAS: readonly LifeArea[] = ["love", "career", "health", "money"];
+export const AREAS: readonly LifeArea[] = ["love", "career", "health", "money"];
 
 /** Score of a transit house for an area, before the slow planets (a hard house is not counted down twice). */
-const houseScore = (house: number, area: LifeArea): number => {
+export const houseScore = (house: number, area: LifeArea): number => {
   const { up, down } = AREA_HOUSES[area];
   if (HARD_HOUSES.includes(house)) return 2;
   const base = GOOD_HOUSES.includes(house) ? 4 : 3;
@@ -150,7 +150,7 @@ const houseScore = (house: number, area: LifeArea): number => {
 };
 
 /** Half-point nudges from slow transits: Jupiter, Saturn, Venus and Mars houses from the rashi. */
-const slowNudges = (houses: Record<"jupiter" | "saturn" | "venus" | "mars", number>): Record<LifeArea, number> => {
+export const slowNudges = (houses: Record<"jupiter" | "saturn" | "venus" | "mars", number>): Record<LifeArea, number> => {
   const jupiterGood = [2, 5, 7, 9, 11].includes(houses.jupiter) ? 0.5 : 0;
   const saturn = [3, 6, 11].includes(houses.saturn) ? 0.5 : [1, 2, 4, 8, 12].includes(houses.saturn) ? -0.5 : 0;
   const venus = [1, 2, 3, 4, 5, 8, 9, 11, 12].includes(houses.venus) ? 0.5 : 0;
@@ -159,10 +159,10 @@ const slowNudges = (houses: Record<"jupiter" | "saturn" | "venus" | "mars", numb
 };
 
 /** Meters run 2–5: a hard day reads "take care", never a frightening 1 in every area. */
-const clampScore = (value: number): number => Math.min(5, Math.max(2, Math.round(value)));
+export const clampScore = (value: number): number => Math.min(5, Math.max(2, Math.round(value)));
 
 /** Turns a score into its band of text. */
-const band = (score: number): "high" | "mid" | "low" => (score >= 4 ? "high" : score === 3 ? "mid" : "low");
+export const band = (score: number): "high" | "mid" | "low" => (score >= 4 ? "high" : score === 3 ? "mid" : "low");
 
 /** What a reading needs to put words to the numbers. */
 export type RashifalWords = {

@@ -2,11 +2,15 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { rashifalDetailSchema } from "@/components/section/rashifal-detail/rashifal-detail.schema";
+import { rashifalYearSchema } from "@/components/section/rashifal-year/rashifal-year.schema";
 import { rashifalPeriods, rashiSlugs } from "@/config/horoscope.config";
 import { i18nConfig } from "@/config/i18n.config";
 import { seoConfig } from "@/config/seo.config";
 import { rashifalFaq, rashifalValues, type RashiNames } from "@/lib/astro/rashifal-faq";
 import { periodRange } from "@/lib/astro/rashifal-periods";
+import { buildRashifalYear } from "@/lib/astro/rashifal-year-build";
+import { rashifalYears } from "@/lib/astro/rashifal-years";
+import { saturnSummary, yearFaq, yearOverview, yearValues } from "@/lib/astro/rashifal-year-words";
 import { getAstroNames } from "@/lib/content/get-astro-content";
 import { getPageContent } from "@/lib/content/get-page-content";
 import { fillTemplate } from "@/lib/format";
@@ -97,6 +101,54 @@ describe("Rashifal questions", () => {
       question: "What is Tula rashi's lucky colour and number today?",
       answer: "The lucky colour is Pink and the lucky number is 3 (17 December 2026).",
     });
+  });
+});
+
+describe("Rashifal of the year", () => {
+  const yearWords = async (locale: Locale, year = 2027) => {
+    const [page, names, latin, readings] = await Promise.all([
+      getPageContent("horoscopeYear", locale),
+      getAstroNames(locale),
+      getAstroNames("en"),
+      buildRashifalYear(year, locale),
+    ]);
+    const content = rashifalYearSchema.parse(page.sections.reading);
+    const namesOf = (rashi: number): RashiNames => ({ rashi: names.rashis[rashi]!.name, latin: latin.rashis[rashi]!.name, western: names.rashis[rashi]!.western });
+    return { content, names, namesOf, readings };
+  };
+  const TULA = rashiSlugs.indexOf("tula");
+
+  it("has titles in the searched style, with the year", async () => {
+    const title = async (locale: Locale) => {
+      const { content, namesOf } = await yearWords(locale);
+      return fillTemplate(content.metaTitle, yearValues(namesOf(TULA), 2027));
+    };
+    expect(await title("en")).toBe("Tula Rashi 2027: Libra Yearly Horoscope and Rashifal");
+    expect(await title("mr")).toBe("Tula Rashi Bhavishya 2027 in Marathi | तूळ राशी भविष्य 2027");
+    expect(await title("hi")).toContain("Tula Rashifal 2027 | तुला राशिफल 2027");
+  });
+
+  it("leaves no placeholder unfilled and answers its questions from the reading, in every language, rashi and year shown", async () => {
+    for (const locale of i18nConfig.locales) for (const year of rashifalYears) {
+      const { content, names, namesOf, readings } = await yearWords(locale, year);
+      for (const rashi of rashiSlugs.keys()) {
+        const reading = readings[rashi]!;
+        const values = yearValues(namesOf(rashi), year);
+        const texts = [
+          fillTemplate(content.metaTitle, values),
+          fillTemplate(content.metaDescription, values),
+          fillTemplate(content.lead, values),
+          fillTemplate(content.subtitle, values),
+          yearOverview(content, namesOf(rashi), reading),
+          saturnSummary(content, namesOf(rashi), reading, locale),
+        ];
+        for (const text of texts) expect(text, `${locale} ${rashi}`).not.toMatch(/[{}]/);
+        expect(texts[1]!.length, `${locale} ${rashi}`).toBeLessThanOrEqual(200);
+        const faq = yearFaq(content, namesOf(rashi), reading, names, locale);
+        expect(faq).toHaveLength(4);
+        for (const item of faq) expect(`${item.question} ${item.answer}`, `${locale} ${rashi}`).not.toMatch(/[{}]/);
+      }
+    }
   });
 });
 

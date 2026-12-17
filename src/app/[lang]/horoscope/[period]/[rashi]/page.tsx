@@ -7,6 +7,7 @@ import { RashifalDetail } from "@/components/section/rashifal-detail/RashifalDet
 import { rashifalDetailSchema } from "@/components/section/rashifal-detail/rashifal-detail.schema";
 import { isFeatureOn } from "@/config/features.config";
 import { rashifalPeriods, rashiSlugs } from "@/config/horoscope.config";
+import { rashifalYears } from "@/lib/astro/rashifal-years";
 import { isLocale } from "@/config/i18n.config";
 import { horoscopeRashiPageConfig } from "@/config/pages/horoscope.config";
 import { buildRashifal } from "@/lib/astro/rashifal-build";
@@ -20,13 +21,18 @@ import { breadcrumbJsonLd, faqJsonLd, rashifalArticleJsonLd } from "@/lib/seo/js
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import { at } from "@/lib/utils/at";
 import type { Breadcrumbs, Locale, RashifalPeriod } from "@/types";
+import { isRashifalYear } from "@/lib/astro/rashifal-years";
+import { YearPage, yearMetadata } from "./year-page";
 
-/** Only the four periods × twelve rashis exist. */
+/** Only the four periods and the year × twelve rashis exist. */
 export const dynamicParams = false;
 
-/** 48 pages per language: `/horoscope/today/mesh/` … `/horoscope/monthly/meen/`. */
+/**
+ * 60 pages per language: `/horoscope/today/mesh/` … `/horoscope/monthly/meen/`,
+ * and the year's `/horoscope/2027/mesh/` … (`year-page.tsx`).
+ */
 export function generateStaticParams() {
-  return rashifalPeriods.flatMap((period) => rashiSlugs.map((rashi) => ({ period, rashi })));
+  return [...rashifalPeriods, ...rashifalYears.map(String)].flatMap((period) => rashiSlugs.map((rashi) => ({ period, rashi })));
 }
 
 type Params = PageProps<"/[lang]/horoscope/[period]/[rashi]">["params"];
@@ -59,6 +65,8 @@ const load = async (params: Params) => {
 };
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+  const { lang, period: segment, rashi } = await params;
+  if (isRashifalYear(segment)) return yearMetadata(lang, Number(segment), rashi);
   const { locale, slug, period, reading, fill } = await load(params);
   return buildPageMetadata(locale, `/horoscope/${period}/${slug}/`, {
     title: fill(reading.metaTitles[period]),
@@ -68,6 +76,8 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 
 /** One rashi's Rashifal for one period, baked at build time and refreshed in the browser. */
 export default async function RashifalPage({ params }: { params: Params }) {
+  const { lang, period: segment, rashi: rashiSlug } = await params;
+  if (isRashifalYear(segment)) return <YearPage lang={lang} year={Number(segment)} slug={rashiSlug} />;
   const { locale, rashi, slug, period, page, reading, names, rashiNames, builtReading, fill } = await load(params);
   const dict = await getDictionary(locale);
   const path = `/horoscope/${period}/${slug}/`;

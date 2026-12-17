@@ -19,7 +19,8 @@
   },
   "rashifal": {
     "pattern": "One page per rashi and period: {url}, where period is today, tomorrow, weekly or monthly, and rashi is {rashis}.",
-    "fresh": "The readings are written from the real positions of the Moon and planets and remade every morning (India time)."
+    "fresh": "The readings are written from the real positions of the Moon and planets and remade every morning (India time).",
+    "year": "Rashifal {year} for each rashi, with Jupiter, Saturn and Rahu's sign changes and their dates, Sade Sati and the best months: {url}."
   },
   "contact": {
     "phone": "Phone and WhatsApp: {phone}",

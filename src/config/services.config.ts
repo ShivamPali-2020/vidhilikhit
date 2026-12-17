@@ -33,7 +33,7 @@ export const servicesConfig = [
   },
   { slug: "basic-birth-chart-readings", durationMinutes: 20, priceInr: 2199, categories: ["life"], icon: "scroll", asks: "birth" },
   { slug: "match-making", durationMinutes: 30, priceInr: 2199, categories: ["marriage", "love"], icon: "rings", asks: "couple" },
-  // The old site's slug was misspelt ("suggetions"); public/_redirects sends the old URL here.
+  // The old site's slug was misspelt ("suggetions"); src/config/redirects.txt (/_redirects) sends the old URL here.
   { slug: "gemstone-suggestions", durationMinutes: 15, priceInr: 1999, categories: ["wealth", "quick"], icon: "gem", asks: "birth" },
   { slug: "prasna-analysis", durationMinutes: 15, priceInr: 1599, categories: ["quick"], icon: "question", asks: "question" },
   { slug: "business-astrology", durationMinutes: 20, priceInr: 1299, categories: ["career", "wealth"], icon: "store", asks: "birth" },

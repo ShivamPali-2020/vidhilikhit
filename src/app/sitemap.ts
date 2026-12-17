@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import { getPublicEnv } from "@/config/env";
 import { isFeatureOn } from "@/config/features.config";
 import { rashifalPeriods, rashiSlugs } from "@/config/horoscope.config";
+import { rashifalYears } from "@/lib/astro/rashifal-years";
 import { i18nConfig } from "@/config/i18n.config";
 import { sitePages } from "@/config/pages";
 import { getSingleServices } from "@/lib/catalog/get-catalog";
@@ -10,12 +11,12 @@ import { freshLastModified, istDay } from "@/lib/seo/fresh-pages";
 
 export const dynamic = "force-static";
 
-/** Language-free paths of every live public page, including each consultation and Rashifal page. */
+/** Language-free paths of every live public page, including each consultation and Rashifal page (the year's too). */
 const livePaths = (): string[] => [
   ...sitePages.filter((page) => isFeatureOn(page.feature)).map((page) => page.path),
   ...(isFeatureOn("services") ? getSingleServices("en").map((service) => `/services/${service.slug}/`) : []),
   ...(isFeatureOn("horoscope")
-    ? rashifalPeriods.flatMap((period) => rashiSlugs.map((rashi) => `/horoscope/${period}/${rashi}/`))
+    ? [...rashifalPeriods, ...rashifalYears.map(String)].flatMap((period) => rashiSlugs.map((rashi) => `/horoscope/${period}/${rashi}/`))
     : []),
 ];
 

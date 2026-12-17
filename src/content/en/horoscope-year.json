@@ -1,0 +1,88 @@
+{
+  "meta": {
+    "title": "{rashi} Rashifal {year}",
+    "description": "{rashi} ({western}) Rashifal {year}: Jupiter, Saturn and Rahu with dates, Sade Sati, love, career, health and money, and the best months.",
+    "breadcrumb": "{rashi} {year}"
+  },
+  "sections": {
+    "reading": {
+      "title": "{rashi} Rashifal {year}",
+      "subtitle": "{western}",
+      "metaTitle": "{latin} Rashi {year}: {western} Yearly Horoscope and Rashifal",
+      "metaDescription": "{rashi} ({western}) in {year}: Jupiter, Saturn and Rahu's moves with dates, Sade Sati, love, career, health and money, and the best months.",
+      "lead": "{rashi} rashi in {year}:",
+      "overview": {
+        "good": [
+          "{year} looks supportive for {rashi}: Jupiter and Saturn sit in helpful houses for much of the year, so steady effort is rewarded and plans you start now can grow.",
+          "For {rashi}, {year} is a year of progress: the slow planets favour you for much of it, so go after the goals you have been putting off."
+        ],
+        "mixed": [
+          "{year} is a year of balance for {rashi}: some stretches move easily and others ask for patience, so use the good months to move ahead and the slower ones to prepare.",
+          "For {rashi}, {year} brings both openings and tests: choose your moments well and the year can end on a high."
+        ],
+        "hard": [
+          "{year} asks for patience from {rashi}: Saturn and Jupiter test you for much of the year, so build slowly, look after your health and avoid big risks.",
+          "For {rashi}, {year} is a year to consolidate rather than rush: steady routines, careful money decisions and faith carry you through."
+        ]
+      },
+      "planets": {
+        "title": "The year's big movements",
+        "jupiter": "Jupiter",
+        "saturn": "Saturn",
+        "rahu": "Rahu and Ketu",
+        "stay": "{graha} in {sign}",
+        "dates": "{from} – {to}",
+        "ketu": "Ketu is opposite, in {sign}.",
+        "stations": "Retrograde and direct"
+      },
+      "saturn": {
+        "title": "Sade Sati and Saturn's dhaiya",
+        "phases": {
+          "rising": "Sade Sati, first phase",
+          "peak": "Sade Sati, peak phase",
+          "setting": "Sade Sati, last phase",
+          "kantaka": "Kantaka Shani (Saturn in the 4th)",
+          "ashtama": "Ashtama Shani (Saturn in the 8th)"
+        },
+        "none": "No Sade Sati or dhaiya for {rashi} in {year}: Saturn stays out of your 12th, 1st, 2nd, 4th and 8th houses."
+      },
+      "areasTitle": "Love, career, health and money in {year}",
+      "months": {
+        "title": "Months to use, months to go gently",
+        "best": "Best months",
+        "careful": "Go carefully"
+      },
+      "luckyTitle": "Lucky colour and number for {year}",
+      "other": "Other rashis in {year}",
+      "basedOn": "Written from the real sky: the dates Jupiter, Saturn and Rahu change sign in {year}, read from {rashi}, with the Sun's path through the months.",
+      "personal": {
+        "title": "Your own {year}",
+        "text": "Your birth chart and running dasha say far more than your Moon sign. Siddhesh reads them personally.",
+        "label": "Book a consultation",
+        "href": "/services/"
+      },
+      "faq": {
+        "title": "Questions about {rashi} in {year}",
+        "year": "How is {year} for {rashi} rashi?",
+        "sadeSati": "Is there Sade Sati for {rashi} rashi in {year}?",
+        "phase": "{phase}: {from} – {to}",
+        "months": "Which months of {year} are best for {rashi} rashi?",
+        "monthsBest": "{months} are the best months.",
+        "monthsCareful": "Go carefully in {months}.",
+        "jupiter": "When does Jupiter change sign in {year}?",
+        "jupiterStay": "{sign} from {from} to {to}",
+        "jupiterAnswer": "In {year} Jupiter is in {list}."
+      }
+    },
+    "ask": {
+      "eyebrow": "Ask the stars",
+      "title": "Ask about your own chart",
+      "subtitle": "Rashifal is the weather for your Moon sign. A consultation looks at your whole birth chart.",
+      "primaryCta": {
+        "label": "Book a consultation",
+        "href": "/services/"
+      },
+      "whatsappLabel": "Message on WhatsApp"
+    }
+  }
+}

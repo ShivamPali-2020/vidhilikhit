@@ -81,3 +81,44 @@ export type RashifalSummary = Omit<RashifalReading, "paragraphs" | "areas"> & {
 };
 
 export type { AstroNames, RashifalTemplates };
+
+/** The slow grahas a year's Rashifal follows (Ketu is always opposite Rahu). */
+export type YearGraha = "jupiter" | "saturn" | "rahu";
+
+/** One stay of a slow graha in a sign during the year, clipped to the year (local dates, inclusive). */
+export type YearStay = { graha: YearGraha; rashi: number; start: string; end: string };
+
+/** Each month's signs at its 15th, noon (for the months' and areas' scores). */
+export type YearMonthSky = { month: string; sun: number; jupiter: number; saturn: number; venus: number; mars: number };
+
+/** Sky facts for a year, shared by all twelve rashis. */
+export type RashifalYearSky = {
+  year: number;
+  stays: YearStay[];
+  /** Jupiter's and Saturn's stations (turning retrograde or direct) in the year. */
+  stations: SkyEvent[];
+  months: YearMonthSky[];
+};
+
+/** Saturn's hard stretches from a Moon sign: Sade Sati's three phases, Kantaka (4th) and Ashtama (8th) Shani. */
+export type SaturnPhase = "rising" | "peak" | "setting" | "kantaka" | "ashtama";
+
+/** One stay as seen from a rashi: its house and the passage for it. */
+export type YearStayReading = YearStay & { house: number; text: string };
+
+/** A rashi's year: the overview's tone, each slow graha's stays, Saturn's phases, the four areas and the months. */
+export type RashifalYearReading = {
+  rashi: number;
+  year: number;
+  tone: "good" | "mixed" | "hard";
+  stays: YearStayReading[];
+  /** Jupiter's and Saturn's stations, as sentences. */
+  stations: string[];
+  saturnPhases: { phase: SaturnPhase; start: string; end: string }[];
+  areas: Record<LifeArea, AreaReading>;
+  /** `YYYY-MM`, in calendar order. */
+  bestMonths: string[];
+  carefulMonths: string[];
+  luckyColor: LuckyColor;
+  luckyNumber: number;
+};

@@ -4,11 +4,10 @@ import { Container } from "@/components/common/Container";
 import { LocalizedLink } from "@/components/common/LocalizedLink";
 import { RashiGlyph } from "@/components/common/astro/RashiGlyph";
 import { StarField } from "@/components/common/StarField";
-import { rashifalPeriods, rashiSlugs } from "@/config/horoscope.config";
+import { rashiSlugs } from "@/config/horoscope.config";
 import type { RashiNames } from "@/lib/astro/rashifal-faq";
 import { fillTemplate } from "@/lib/format";
 import { at } from "@/lib/utils/at";
-import { cn } from "@/lib/utils/cn";
 import type {
   AstroNames,
   Breadcrumbs as BreadcrumbTrail,
@@ -18,6 +17,7 @@ import type {
   UiDictionary,
 } from "@/types";
 import { LiveReading } from "./LiveReading";
+import { PeriodNav } from "./PeriodNav";
 import type { RashifalDetailContent } from "./rashifal-detail.schema";
 
 type RashifalDetailProps = {
@@ -78,24 +78,7 @@ export function RashifalDetail({
               <p className="mt-1 text-muted">{fill(content.subtitle)}</p>
             </div>
           </div>
-          <nav aria-label={labels.periodNav} className="mt-8 flex flex-wrap gap-2">
-            {rashifalPeriods.map((option) => (
-              <LocalizedLink
-                key={option}
-                href={`/horoscope/${option}/${slug}/`}
-                locale={locale}
-                aria-current={option === period ? "page" : undefined}
-                className={cn(
-                  "rounded-full border px-4 py-2 text-sm font-medium transition-colors",
-                  option === period
-                    ? "border-primary bg-primary text-on-primary"
-                    : "border-border bg-surface/70 text-muted hover:text-fg",
-                )}
-              >
-                {labels.periods[option]}
-              </LocalizedLink>
-            ))}
-          </nav>
+          <PeriodNav slug={slug} current={period} labels={labels} locale={locale} />
         </Container>
       </section>
 
