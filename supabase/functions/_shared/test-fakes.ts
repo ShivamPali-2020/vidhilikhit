@@ -67,7 +67,8 @@ export const createWorld = (now: () => number) => {
     payments: [],
     refunds: [],
     booking_events: [],
-    admin_emails: [{ email: "owner@example.com", is_owner: true, notify: null }],
+    // The Monday email is off here (most tests' clocks are a Monday morning); the weekly tests turn it on.
+    admin_emails: [{ email: "owner@example.com", is_owner: true, notify: null, weekly_email: false, weekly_locale: "en", urgent_push: true }],
     profiles: [],
     google_connection: [],
     availability: [],
@@ -98,6 +99,9 @@ export const createWorld = (now: () => number) => {
     site_visits: [],
     payment_reminders: [],
     job_heartbeats: [],
+    insights_alerts_sent: [],
+    /** What `insights_weekly()` answers: the first row, else an empty week. */
+    insights_weekly: [],
   };
   const emails: {
     to: string;
@@ -600,6 +604,32 @@ export const createWorld = (now: () => number) => {
       const sub = tables.client_subscriptions!.find((row) => row.id === args.p_id);
       if (sub) sub.notices_sent = ((sub.notices_sent as string[] | undefined) ?? []).filter((item) => item !== args.p_notice);
       return json(null);
+    }
+    // Insights' alerts (`20270101090000_insights_alerts.sql`): each claimed once; the week as seeded.
+    if (name === "claim_insights_alert") {
+      const taken = tables.insights_alerts_sent!.some((row) => row.kind === args.p_kind && row.key === args.p_key);
+      if (!taken) tables.insights_alerts_sent!.push({ kind: args.p_kind, key: args.p_key, sent_at: new Date(now()).toISOString() });
+      return json(!taken);
+    }
+    if (name === "release_insights_alert") {
+      tables.insights_alerts_sent = tables.insights_alerts_sent!.filter((row) => !(row.kind === args.p_kind && row.key === args.p_key));
+      return json(null);
+    }
+    if (name === "insights_weekly") {
+      const zero = { bookings: 0, money: 0, visitors: 0, newClients: 0 };
+      return json(
+        tables.insights_weekly![0] ?? {
+          exact: true,
+          now: zero,
+          before: zero,
+          best: { bookings: false, money: false },
+          sources: [],
+          offers: [],
+          failures: { week: 0, usual: 0 },
+          drifting: { now: 0, before: 0 },
+          todo: { requests: 0, refunds: 0, interested: 0, ending: 0, drifting: 0 },
+        },
+      );
     }
     if (name === "subscription_line_table") {
       const ids = args.p_ids as string[];

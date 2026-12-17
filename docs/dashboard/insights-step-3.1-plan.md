@@ -1,6 +1,6 @@
 # Insights Step 3.1: the Monday email and urgent pushes
 
-Status: planned 2026-12-17, decisions agreed. Part 1 (data) built 2026-12-17: migration `20270101090000_insights_alerts.sql`, not pushed yet. When it's built, its rules move into
+Status: planned 2026-12-17, decisions agreed. Part 1 (data) built 2026-12-17: migration `20270101090000_insights_alerts.sql`, pushed to test 2026-12-17. Part 2 (Team page) and Part 3 (Monday email, with Send me a test) built 2026-12-17. When it's built, its rules move into
 [SKILL.md](SKILL.md) → Insights and Team, and this file is removed (as Steps 2 and 3's were).
 
 Insights (Steps 1–3) is in production and switched on (v1.2.0). Step 3.1 adds the two alerts
@@ -98,12 +98,12 @@ Each person's card gets:
    - The service-role functions the sweep calls: `insights_weekly(from, to)` (the numbers,
      candidates and to-dos) and `insights_urgent()` (the problems now).
    - DB tests. *Built.*
-2. **Team page:** the switches, the language and Send me a test.
+2. **Team page:** the switches and the language. *Built.* (Send me a test moved to Part 3, with its route.)
 3. **Monday email:**
    - the rules (`weekly.ts`, tested)
    - the email in three languages
    - the sweep's Monday job and the test route
-   - backend tests
+   - backend tests *Built.*
 4. **Urgent pushes:** the three rules, night hours, once per problem, and the push words. Plus
    backend tests.
 5. **Clean up:** docs and skills (dashboard, backend, app), and remove this file.

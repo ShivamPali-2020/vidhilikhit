@@ -9,6 +9,7 @@ import type { CalendarFlag } from "./calendar";
 import type { BookingPaidBy, BookingStatus, DirectPaymentDetails, PaymentStatus, RefundState, RefundVia, ReviewStatus } from "./database";
 import type { Locale } from "./i18n";
 import type { BookedOffer, GatewayOfferDetails } from "./offers";
+import type { WeeklyLocale } from "./weekly";
 import type { BookingAsks, ComboFormItem } from "./service";
 
 /** A booking as the dashboard shows it: the time, everything the client gave, and its payment. */
@@ -165,6 +166,12 @@ export type TeamMember = {
   isOwner: boolean;
   /** Gets booking emails (new requests, cancellations). */
   notify: boolean;
+  /** Gets the Monday Insights email (only ever true for owners). */
+  weeklyEmail: boolean;
+  /** The Monday email's language. */
+  weeklyLocale: WeeklyLocale;
+  /** Gets urgent Insights pushes. */
+  urgentPush: boolean;
   addedAt: string;
   /** Null until they first sign in. */
   lastSignInAt: string | null;

@@ -1,10 +1,11 @@
 import { getSupabase } from "@/lib/supabase/client";
-import type { TeamMember } from "@/types";
+import type { TeamMember, WeeklyLocale } from "@/types";
 
 /**
  * The Team page's reads and writes, straight to Supabase. Row-level security
  * decides who may do what: an owner adds, renames and removes admins, picks
- * who gets booking emails and who the owners are (`set_owner()`, never none);
+ * who gets booking emails and alerts (urgent pushes; the Monday email, owners
+ * only, and its language) and who the owners are (`set_owner()`, never none);
  * an admin can change only their own booking emails and name. Every function
  * throws on an error.
  */
@@ -19,6 +20,9 @@ export const loadTeam = async (): Promise<TeamMember[]> => {
     name: row.name,
     isOwner: row.is_owner,
     notify: row.notify,
+    weeklyEmail: row.weekly_email,
+    weeklyLocale: row.weekly_locale,
+    urgentPush: row.urgent_push,
     addedAt: row.added_at,
     lastSignInAt: row.last_sign_in_at,
   }));
@@ -31,12 +35,24 @@ export const addMember = async (email: string, name: string): Promise<void> => {
   if (error) throw error;
 };
 
-/** Changes someone's name or booking emails. Resolves false when nothing changed (not allowed). */
-export const updateMember = async (email: string, change: { name?: string; notify?: boolean }): Promise<boolean> => {
+/** What the Team page changes about someone: their name, booking emails and alerts. */
+export type MemberChange = { name?: string; notify?: boolean; weeklyEmail?: boolean; weeklyLocale?: WeeklyLocale; urgentPush?: boolean };
+
+/** A change as `admin_emails` columns (only those given). */
+export const memberColumns = (change: MemberChange) => ({
+  ...(change.name === undefined ? {} : { name: change.name.trim() }),
+  ...(change.notify === undefined ? {} : { notify: change.notify }),
+  ...(change.weeklyEmail === undefined ? {} : { weekly_email: change.weeklyEmail }),
+  ...(change.weeklyLocale === undefined ? {} : { weekly_locale: change.weeklyLocale }),
+  ...(change.urgentPush === undefined ? {} : { urgent_push: change.urgentPush }),
+});
+
+/** Changes someone's name, booking emails or alerts. Resolves false when nothing changed (not allowed). */
+export const updateMember = async (email: string, change: MemberChange): Promise<boolean> => {
   const supabase = await getSupabase();
   const { data, error } = await supabase
     .from("admin_emails")
-    .update({ ...change, ...(change.name === undefined ? {} : { name: change.name.trim() }) })
+    .update(memberColumns(change))
     .eq("email", email)
     .select("email");
   if (error) throw error;

@@ -2073,6 +2073,26 @@ export const dashboardSchema = z.object({
     /** "{name}" in these and below. */
     emailsOn: text,
     emailsOff: text,
+    /** Each person's alerts: urgent pushes for everyone, the Monday Insights email (owners only) in a language. */
+    alerts: z.object({
+      title: text,
+      urgent: text,
+      urgentHint: text,
+      urgentOn: text,
+      urgentOff: text,
+      weekly: text,
+      weeklyHint: text,
+      weeklyOn: text,
+      weeklyOff: text,
+      language: text,
+      languages: z.object({ en: text, hi: text, mr: text }),
+      languageSet: text,
+      /** Team → Send me a test (the signed-in owner's own card). */
+      test: text,
+      testing: text,
+      testSent: text,
+      testFailed: text,
+    }),
     rename: text,
     namePlaceholder: text,
     saveName: text,

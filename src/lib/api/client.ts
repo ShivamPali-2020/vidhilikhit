@@ -44,6 +44,7 @@ import type {
   PaymentProviderId,
   PaymentReminderRequest,
   PaymentReminderResponse,
+  WeeklyTestResponse,
   PaymentsHealthResponse,
   PlanOrderRequest,
   PlanOrderResponse,
@@ -214,6 +215,8 @@ export const api = {
   refundNotOwed: (id: string, body: NotOwedRequest, token: string) => post<{ ok: true }>(`/admin/refunds/${encodeURIComponent(id)}/not-owed`, body, token),
   /** Owners and the team: "Having trouble paying?" emailed again (Insights → Payments); `nothing_to_pay` once paid or booked since. */
   remindPayment: (body: PaymentReminderRequest, token: string) => post<PaymentReminderResponse>("/admin/payments/remind", body, token),
+  /** Owners: last week's Monday Insights email to themselves now (Team → Send me a test). */
+  weeklyTest: (token: string) => post<WeeklyTestResponse>("/admin/insights/weekly-test", {}, token),
   /** Owners: a client's contact details on all their bookings (a new email moves them). */
   updateClient: (body: UpdateClientRequest, token: string) => post<UpdateClientResponse>("/admin/clients", body, token),
   addClient: (body: AddClientRequest, token: string) => post<AddClientResponse>("/admin/clients/new", body, token),

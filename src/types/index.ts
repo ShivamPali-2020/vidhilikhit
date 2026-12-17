@@ -21,3 +21,4 @@ export type * from "./rashifal";
 export type * from "./section";
 export type * from "./service";
 export type * from "./subscription";
+export type * from "./weekly";

@@ -101,6 +101,7 @@ import { createMarketing } from "./marketing/marketing.ts";
 import { createOffers } from "./offers/offers.ts";
 import { createPush } from "./push/push.ts";
 import { createPaymentProblems } from "./insights/payment-problems.ts";
+import { createWeekly } from "./insights/weekly.ts";
 import { cleanSource } from "../../../src/lib/insights/visits.ts";
 import { findRef } from "../../../src/lib/insights/journey.ts";
 import { SWEEP_HEARTBEAT } from "./health.ts";
@@ -425,6 +426,8 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
   const errorWords = (error: unknown): string | null => (error instanceof Error ? error.message.slice(0, 300) : null);
   const marketing = createMarketing(env, fetcher, db, now);
   const offers = createOffers(db, { now });
+  /** Insights' Monday email to owners (`insights/weekly.ts`). */
+  const weekly = createWeekly(db, (to, email, key) => sendEmail(env, fetcher, to, email, key), env.siteUrl, now);
 
   /** The app's notifications, next to the emails (`push/push.ts`; nothing without VAPID keys). */
   const notifyClient = (booking: BookingRow, kind: ClientPushKind) => push.toClient(booking, kind, content.serviceNames);
@@ -2659,6 +2662,9 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
      */
     remindPayment,
 
+    /** Team → Send me a test: last week's Monday email to this owner now. Resolves false when it couldn't go. */
+    sendWeeklyTest: (email: string) => weekly.sendTest(email),
+
     reportPaymentProblem: async (input: PaymentProblemRequest): Promise<void> => {
       const reason = input.reason?.trim().slice(0, 200) || null;
       const attempt = `web-${input.attempt}`;
@@ -3769,8 +3775,9 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
      * reads Google Calendar's changes (flags sessions moved or deleted there,
      * keeps the requests' grey events), gives sessions without a meeting link
      * a Google Meet (the client is emailed it), then emails reminders and review
-     * requests, and the next batch of any campaign going out. Clients saved
-     * before profiles held them get their accounts.
+     * requests, and the next batch of any campaign going out, and on Monday
+     * mornings Insights' email to owners. Clients saved before profiles held
+     * them get their accounts.
      */
     sweep: async (): Promise<SweepResponse> => {
       const expired = await db.rpc<number>("expire_stale_holds");
@@ -3793,6 +3800,8 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       const campaignEmails = await marketing.sendDue();
       const planNotices = await sendPlanNotices();
       const paymentFollowups = await sendPaymentFollowups();
+      // Insights' Monday email to owners (Monday from 8:00 IST, once a week each).
+      const weeklyEmails = await weekly.sendDue();
       // Clients saved before profiles held them get their accounts (until the retired table is dropped).
       const clientsMoved = await accounts.moveSaved().catch((error: unknown) => {
         console.error("saved clients not moved", error);
@@ -3802,7 +3811,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       await db.rpc("tidy_insights").catch((error: unknown) => console.error("insights not tidied", error));
       // For outside monitoring (`GET /api/health/deep`): the sweep finished. Never stops the sweep's answer.
       await db.upsert("job_heartbeats", { name: SWEEP_HEARTBEAT, ran_at: iso(now()) }).catch((error: unknown) => console.error("sweep heartbeat not written", error));
-      return { ok: true, expired, declined, completed, calendarFlags, meetLinks, reminded, reviewsAsked, campaignEmails, planNotices, paymentFollowups, clientsMoved };
+      return { ok: true, expired, declined, completed, calendarFlags, meetLinks, reminded, reviewsAsked, campaignEmails, planNotices, paymentFollowups, weeklyEmails, clientsMoved };
     },
   };
 };
