@@ -302,6 +302,9 @@ export type Subscriber = {
 };
 
 /** Someone a campaign or offer could be picked for (`dashboard_people()`): their name and answer about emails, and whether they're in the tag asked about. */
+/** Clients handed from an Insights list to New offer (`client-handover.ts`): their emails, the list's name, and when. */
+export type ClientHandover = { emails: string[]; list: string; at: number };
+
 export type PickablePerson = { email: string; name: string; answer: "yes" | "no" | "notAsked"; inTag: boolean };
 
 /** Who a campaign would go to (`campaign_audience_summary()`): counts, the first who get it, and (everyone, Loyal) the first never asked. */

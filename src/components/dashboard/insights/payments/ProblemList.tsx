@@ -2,10 +2,11 @@
 
 import { ChevronDown, Loader2, Mail, MessageCircle, RotateCw } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState, type Ref } from "react";
+import { useEffect, useRef, useState, type Ref } from "react";
 import { Button } from "@/components/common/Button";
 import { ApiError, api } from "@/lib/api/client";
 import { loadPaymentProblems, noteWhatsAppReminder } from "@/lib/dashboard/insights-data";
+import { pagesUntil, problemId } from "@/lib/insights/payments";
 import type { InsightsRange } from "@/lib/insights/periods";
 import { whatsappLink } from "@/lib/insights/view";
 import { fillTemplate, formatDateTime } from "@/lib/format";
@@ -37,7 +38,8 @@ type List = { key: string; status: "ready" | "error"; rows: PaymentProblemRow[];
  * the end?"), a page at a time. Each opens to every try (when, how, the
  * gateway's code and words), Send reminder (the email again), a WhatsApp
  * message (noted when opened), every reminder with who and when, and their
- * booking.
+ * booking. `highlight` (a pay alert's problem) is read on for, a few pages at
+ * most, then opened, ringed and scrolled to.
  */
 export function ProblemList({
   range,
@@ -45,6 +47,7 @@ export function ProblemList({
   onFilter,
   older,
   serviceNames,
+  highlight = null,
   ref,
 }: {
   range: InsightsRange;
@@ -52,6 +55,7 @@ export function ProblemList({
   onFilter: (filter: ProblemFilter) => void;
   older: number;
   serviceNames: Record<string, string>;
+  highlight?: string | null;
   ref?: Ref<HTMLDivElement>;
 }) {
   const { content } = useDashboard();
@@ -64,14 +68,14 @@ export function ProblemList({
 
   useEffect(() => {
     let active = true;
-    loadPaymentProblems(range, filter, PAGE, 0).then(
+    pagesUntil((offset) => loadPaymentProblems(range, filter, PAGE, offset), highlight).then(
       (page) => active && setList({ key, status: "ready", rows: page.rows, total: page.total }),
       () => active && setList({ key, status: "error", rows: [], total: 0 }),
     );
     return () => {
       active = false;
     };
-  }, [key, range, filter, attempt]);
+  }, [key, range, filter, attempt, highlight]);
 
   const more = () => {
     setLoadingMore(true);
@@ -109,7 +113,7 @@ export function ProblemList({
           <>
             <ul className="space-y-3">
               {current.rows.map((row) => (
-                <ProblemRow key={row.bookingId ?? row.orderId} row={row} serviceNames={serviceNames} />
+                <ProblemRow key={problemId(row)} row={row} serviceNames={serviceNames} highlighted={highlight !== null && problemId(row) === highlight} />
               ))}
             </ul>
             <LoadMore shown={current.rows.length} total={current.total} more={current.rows.length < current.total} loading={loadingMore} onMore={more} />
@@ -122,11 +126,18 @@ export function ProblemList({
 }
 
 /** One person who had trouble paying: who, for what, how it ended, the reminders sent, and every try underneath. */
-function ProblemRow({ row, serviceNames }: { row: PaymentProblemRow; serviceNames: Record<string, string> }) {
+function ProblemRow({ row, serviceNames, highlighted }: { row: PaymentProblemRow; serviceNames: Record<string, string>; highlighted: boolean }) {
   const { content, token, firstName } = useDashboard();
   const toast = useToast();
   const p = content.insights.payments;
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(highlighted);
+  const item = useRef<HTMLLIElement>(null);
+  // A pay alert's problem: brought into view once it's in the list.
+  useEffect(() => {
+    if (!highlighted) return;
+    const frame = requestAnimationFrame(() => item.current?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" }));
+    return () => cancelAnimationFrame(frame);
+  }, [highlighted]);
   const [reminders, setReminders] = useState<PaymentReminder[]>(row.reminders ?? []);
   const [sending, setSending] = useState(false);
   const target = { bookingId: row.bookingId, orderId: row.orderId };
@@ -159,7 +170,7 @@ function ProblemRow({ row, serviceNames }: { row: PaymentProblemRow; serviceName
   const last = row.tries.at(-1);
 
   return (
-    <li className="rounded-2xl border border-border/80 bg-bg/60">
+    <li ref={item} aria-current={highlighted ? "true" : undefined} className={cn("scroll-mt-36 rounded-2xl border bg-bg/60 lg:scroll-mt-24", highlighted ? "border-accent-ink/60 ring-2 ring-accent/50" : "border-border/80")}>
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}

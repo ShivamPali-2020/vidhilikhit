@@ -89,9 +89,10 @@ function RateList({ rows, name }: { rows: readonly RateRow[]; name: (key: string
  * the list), tries before paying, each gateway's and method's own failure
  * rate, what went wrong, and who had trouble paying. One call per period
  * (`insights_payments`), kept in the page's cache until ⟳; the list pages
- * itself. The team's own tests aren't counted.
+ * itself. The team's own tests aren't counted. `problem` (a pay alert's
+ * booking or plan order) is found in the list, opened and highlighted.
  */
-export function PaymentsTab({ range, serviceNames, cache, attempt }: { range: InsightsRange; serviceNames: Record<string, string>; cache: TabCache; attempt: number }) {
+export function PaymentsTab({ range, serviceNames, cache, attempt, problem = null }: { range: InsightsRange; serviceNames: Record<string, string>; cache: TabCache; attempt: number; problem?: string | null }) {
   const { content } = useDashboard();
   const words = content.insights;
   const p = words.payments;
@@ -259,7 +260,7 @@ export function PaymentsTab({ range, serviceNames, cache, attempt }: { range: In
         </Card>
       </div>
 
-      <ProblemList ref={listRef} range={range} filter={filter} onFilter={setFilter} older={data.older} serviceNames={serviceNames} />
+      <ProblemList ref={listRef} range={range} filter={filter} onFilter={setFilter} older={data.older} serviceNames={serviceNames} highlight={problem} />
     </div>
   );
 }

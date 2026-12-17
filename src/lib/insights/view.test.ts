@@ -1,16 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { fillSeries, heatGrid, hourLabel, percentOf, rankCounts, trendOf, whatsappLink } from "./view";
+import { heatGrid, hourLabel, percentOf, rankCounts, trendOf, whatsappLink } from "./view";
 
 describe("Insights view helpers", () => {
-  it("fills every bucket, empty ones as zero, in order", () => {
-    const rows = [{ bucket: "2026-12-03", made: 2, held: 1 }];
-    expect(fillSeries(rows, ["2026-12-01", "2026-12-02", "2026-12-03"], ["made", "held"])).toEqual([
-      { bucket: "2026-12-01", values: [0, 0] },
-      { bucket: "2026-12-02", values: [0, 0] },
-      { bucket: "2026-12-03", values: [2, 1] },
-    ]);
-  });
-
   it("ranks counts with the rest folded into other, last", () => {
     expect(rankCounts({ google: 4, other: 1, direct: 9, instagram: 4, x: 1 }, 2)).toEqual([
       { key: "direct", count: 9 },

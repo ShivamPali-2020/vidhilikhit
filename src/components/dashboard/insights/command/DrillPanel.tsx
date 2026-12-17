@@ -18,6 +18,7 @@ import { dotted, IST, StatusPill } from "../../parts";
 import { DrillSheet } from "../kit/DrillSheet";
 import { Shimmer } from "../kit/parts";
 import { useLoadOnView } from "../kit/useLoadOnView";
+import { ClientActions } from "./ClientActions";
 
 /**
  * A list a number opens, for a stretch of days (India dates). Visits can be
@@ -343,6 +344,7 @@ export function DrillPanel({ drill, serviceNames, onClose }: { drill: Drill; ser
   const download = async () => rowsCsv(list, (await pageOf(drill, FILE_ROWS)).rows, isOwner, words);
 
   const page = state.status === "ready" ? state.page : null;
+  const title = drill.title ?? (list === "clients" ? w.clients.title : lists.titles[list]);
   const foot = state.status === "ready" ? listFoot(state.page.rows.length, state.page.total, state.more, PAGE) : "none";
   // Infinite scrolling: the next page loads as the list's foot comes near.
   const footRef = useLoadOnView(foot === "auto", page?.rows.length ?? 0, () => void showMore());
@@ -359,7 +361,7 @@ export function DrillPanel({ drill, serviceNames, onClose }: { drill: Drill; ser
           : fillTemplate(lists.total, { count: page.total.toLocaleString("en-IN") });
 
   return (
-    <DrillSheet title={drill.title ?? (list === "clients" ? w.clients.title : lists.titles[list])} text={text} download={page && page.total > 0 ? download : null} onClose={onClose}>
+    <DrillSheet title={title} text={text} download={page && page.total > 0 ? download : null} onClose={onClose}>
       {state.status === "loading" ? (
         <div role="status" aria-label={lists.loading} className="space-y-4">
           {[0, 1, 2, 3, 4].map((at) => (
@@ -381,6 +383,15 @@ export function DrillPanel({ drill, serviceNames, onClose }: { drill: Drill; ser
         <p className="rounded-2xl border border-dashed border-border p-6 text-center text-sm text-muted">{lists.empty}</p>
       ) : (
         <div className="space-y-4">
+          {isOwner && list === "clients" ? (
+            <ClientActions
+              title={title}
+              total={state.page.total}
+              subscribed={state.page.subscribed ?? 0}
+              cap={FILE_ROWS}
+              load={async () => (await pageOf(drill, FILE_ROWS)).rows as ClientRowItem[]}
+            />
+          ) : null}
           <ul className="divide-y divide-border/70">
             {state.page.rows.map((row, at) => (
               <LineFor key={"id" in row && row.id ? `${row.id}-${at}` : "email" in row ? row.email : at} list={list} row={row} serviceNames={serviceNames} clients={drill.clients?.list} />

@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, Copy, Gem, HandHeart, HeartHandshake, Info, Layers, Loader2, Megaphone, MessageCircle, PartyPopper, RotateCw, Sparkles, Trash2, TriangleAlert } from "lucide-react";
+import { Archive, Copy, Gem, HandHeart, HeartHandshake, Info, Layers, Loader2, Megaphone, MessageCircle, PartyPopper, RotateCw, Sparkles, Trash2, TriangleAlert, Users } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useId, useState, type MouseEvent } from "react";
@@ -10,13 +10,14 @@ import { ConsultationCard } from "@/components/section/consultations/Consultatio
 import type { ConsultationCardData, ConsultationLabels } from "@/components/section/consultations/types";
 import { getPublicEnv } from "@/config/env";
 import { isFeatureOn } from "@/config/features.config";
+import { takeClientHandover } from "@/lib/dashboard/client-handover";
 import { loadClientTypes, loadLoyalCount } from "@/lib/dashboard/client-types-data";
 import { istDate, istInstant, istTime } from "@/lib/dashboard/hours";
 import { archiveOffer, deleteOffer, fieldsOf, isTakenCode, loadOffer, loadOffers, loadOfferUses, saveOffer, type OfferFields, type OfferUse } from "@/lib/dashboard/offers-data";
 import { fillTemplate, formatDateTime, formatPaise } from "@/lib/format";
 import { coversService, discountFor, OFFER_CODE } from "@/lib/offers/pricing";
 import { cn } from "@/lib/utils/cn";
-import type { ClientTypes, Offer, OfferAudience, OfferDiscount } from "@/types";
+import type { ClientHandover, ClientTypes, Offer, OfferAudience, OfferDiscount } from "@/types";
 import { ClientPicker } from "../campaigns/ClientPicker";
 import type { DashboardContent } from "../dashboard.schema";
 import { useDashboard } from "../DashboardShell";
@@ -180,14 +181,18 @@ export function OfferEditor({ cards, cardLabels }: { cards: ConsultationCardData
   const [now, setNow] = useState(0);
   /** A new offer: an idea was picked, or "Start blank". */
   const [started, setStarted] = useState(false);
+  /** A new offer for the clients of an Insights list (`?clients=1`, "Make an offer for them"). */
+  const [handed, setHanded] = useState<ClientHandover | null>(null);
 
   const readAddress = useEffectEvent(() => {
     const params = new URLSearchParams(window.location.search);
     const value = params.get("id");
     setNow(Date.now());
     if (value) setId(value);
-    else if (params.get("new")) setId(null);
-    else setLoad({ status: "missing" });
+    else if (params.get("new")) {
+      setHanded(params.get("clients") ? takeClientHandover(window.sessionStorage, Date.now()) : null);
+      setId(null);
+    } else setLoad({ status: "missing" });
   });
   useEffect(() => {
     const frame = requestAnimationFrame(() => readAddress());
@@ -201,7 +206,9 @@ export function OfferEditor({ cards, cardLabels }: { cards: ConsultationCardData
       ([offer, uses, types, loyal, offers]) => {
         if (!active) return;
         if (id && !offer) return setLoad({ status: "missing" });
-        const fields = offer ? fieldsOf(offer) : blankOffer(Date.now());
+        const blank = blankOffer(Date.now());
+        const fields = offer ? fieldsOf(offer) : handed ? { ...blank, audience: "chosen" as const, chosen: handed.emails } : blank;
+        if (handed && !offer) setStarted(true);
         setLoad({
           status: "ready",
           offer,
@@ -211,14 +218,15 @@ export function OfferEditor({ cards, cardLabels }: { cards: ConsultationCardData
           others: offers.filter((item) => item.id !== offer?.id),
         });
         setDraft(fields);
-        setSaved(fields);
+        // Handed-over clients count as a change, so the save bar shows straight away.
+        setSaved(offer ? fields : blank);
       },
       () => active && setLoad({ status: "error" }),
     );
     return () => {
       active = false;
     };
-  }, [id, attempt]);
+  }, [id, attempt, handed]);
 
   const back = <BackLink href="/dashboard/offers/" label={e.back} />;
 
@@ -384,6 +392,12 @@ export function OfferEditor({ cards, cardLabels }: { cards: ConsultationCardData
         <h1 className="min-w-0 font-display text-3xl font-semibold text-fg">{offer?.name || draft.name.trim() || e.newTitle}</h1>
         {offer && state ? <OfferStatus offer={offer} state={state} labels={o} /> : null}
       </header>
+      {handed && !offer ? (
+        <p role="status" className="flex items-start gap-2.5 rounded-2xl border border-accent-ink/25 bg-accent/10 px-4 py-3 text-sm leading-relaxed text-fg">
+          <Users className="mt-0.5 size-4 shrink-0 text-accent-ink" aria-hidden />
+          {fillTemplate(e.handed, { count: handed.emails.length.toLocaleString("en-IN"), list: handed.list })}
+        </p>
+      ) : null}
       {draft.name.trim() || offer ? (
         <p aria-live="polite" className="flex items-start gap-2.5 rounded-2xl border border-accent-ink/25 bg-accent/10 px-4 py-3 text-sm leading-relaxed text-fg">
           <Sparkles className="mt-0.5 size-4 shrink-0 text-accent-ink" aria-hidden />

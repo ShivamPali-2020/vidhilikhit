@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { PaymentsInsights } from "@/types";
+import type { PaymentProblemRow, PaymentsInsights } from "@/types";
 import { chartTheme } from "./chart-theme";
-import { failureRate, gatewayRows, methodRows, paymentsTakeaway, problemsOption } from "./payments";
+import { failureRate, gatewayRows, methodRows, pagesUntil, paymentsTakeaway, problemId, problemsOption } from "./payments";
 
 const names = { gateway: (key: string) => key.toUpperCase(), category: (key: string) => `“${key}”` };
 
@@ -87,5 +87,39 @@ describe("problems over time", () => {
     expect(series[0]!.data).toEqual([1, 0]);
     expect(series[3]!.type).toBe("line");
     expect(series[3]!.data).toEqual([2, null]);
+  });
+});
+
+describe("finding a pay alert's problem", () => {
+  const row = (id: string) => ({ bookingId: id, orderId: null }) as unknown as PaymentProblemRow;
+  const list = Array.from({ length: 45 }, (_, at) => row(`b${at}`));
+  const loader = () => {
+    const offsets: number[] = [];
+    return { offsets, load: async (offset: number) => (offsets.push(offset), { total: list.length, rows: list.slice(offset, offset + 20) }) };
+  };
+
+  it("names a problem by its booking, else its plan order", () => {
+    expect(problemId({ bookingId: "b", orderId: "o" })).toBe("b");
+    expect(problemId({ bookingId: null, orderId: "o" })).toBe("o");
+  });
+
+  it("reads on until the problem is in the list", async () => {
+    const { offsets, load } = loader();
+    const page = await pagesUntil(load, "b30");
+    expect(offsets).toEqual([0, 20]);
+    expect(page.rows).toHaveLength(40);
+    expect(page.total).toBe(45);
+  });
+
+  it("reads one page with nothing to find, and stops at the end or the limit", async () => {
+    const first = loader();
+    expect((await pagesUntil(first.load, null)).rows).toHaveLength(20);
+    expect(first.offsets).toEqual([0]);
+    const missing = loader();
+    expect((await pagesUntil(missing.load, "gone")).rows).toHaveLength(45);
+    expect(missing.offsets).toEqual([0, 20, 40]);
+    const capped = loader();
+    await pagesUntil(capped.load, "gone", 2);
+    expect(capped.offsets).toEqual([0, 20]);
   });
 });

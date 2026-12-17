@@ -15,12 +15,11 @@ export const DEFAULT_BOOKING_MODE: BookingMode = (
   : "whatsapp";
 
 /**
- * Insights in the dashboard (its menu item and page): the `NEXT_PUBLIC_INSIGHTS`
- * build variable ("on" / "off"), else on in preview builds and off in
- * production until its new dashboard is ready. The website's tracking runs
- * either way, so the numbers are there when it's switched on.
+ * Insights in the dashboard (its menu item and page): on, unless the
+ * `NEXT_PUBLIC_INSIGHTS` build variable is "off" (a way to hide it again
+ * without a code change). The website's tracking runs either way.
  */
-export const INSIGHTS_ON: boolean = process.env.NEXT_PUBLIC_INSIGHTS ? process.env.NEXT_PUBLIC_INSIGHTS === "on" : process.env.NEXT_PUBLIC_SITE_ENV !== "production";
+export const INSIGHTS_ON: boolean = process.env.NEXT_PUBLIC_INSIGHTS !== "off";
 
 /** How clients book on this build: the published choice (Settings → How clients book), else the default. */
 export const BOOKING_MODE: BookingMode = bookingModeOf(bookingDocument) ?? DEFAULT_BOOKING_MODE;

@@ -3,19 +3,10 @@ import type { CountMap, Keyed } from "@/types";
 
 /**
  * How the Insights page lays its numbers out (docs/dashboard/SKILL.md →
- * Insights): series with every bucket (empty ones as zero), ranked lists with
- * "other" last, the change since before, and the busy-hours grid. Pure, so
- * it's tested; the database does the adding up.
+ * Insights): ranked lists with "other" last, the change since before, the
+ * busy-hours grid and WhatsApp links. Pure, so it's tested; the database
+ * does the adding up.
  */
-
-/** A series with one row per bucket, in order: buckets the database didn't return (nothing in them) are zeros. */
-export const fillSeries = <K extends string>(rows: readonly ({ bucket: string } & Record<K, number>)[], buckets: readonly string[], keys: readonly K[]) => {
-  const byBucket = new Map(rows.map((row) => [row.bucket.slice(0, 10), row]));
-  return buckets.map((bucket) => {
-    const row = byBucket.get(bucket);
-    return { bucket, values: keys.map((key) => (row ? Number(row[key]) || 0 : 0)) };
-  });
-};
 
 /** A `{ key: count }` map as a list, biggest first, at most `limit` (the rest folded into "other", which stays last). */
 export const rankCounts = (map: CountMap | null | undefined, limit = 8): Keyed[] => {

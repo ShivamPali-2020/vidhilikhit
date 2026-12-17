@@ -11,10 +11,10 @@ import { Panel } from "../ui/controls";
 import { InfoTip } from "./kit/InfoTip";
 
 /**
- * Insights' charts, drawn by hand (SVG and Tailwind, no chart library, so the
- * dashboard stays light): number tiles with their change, bars over time,
- * ranked lists and the busy-hours grid. Every number carries a "How this is
- * counted" note.
+ * Insights' small pieces, drawn by hand (SVG and Tailwind): cards with their
+ * "How this is counted" note, the change since before, ranked bars, facts and
+ * the busy-hours grid, plus the bars over time Marketing's link story uses.
+ * The bigger charts are ECharts (`kit/Chart.tsx`).
  */
 
 export const count = (value: number): string => value.toLocaleString("en-IN");
@@ -76,39 +76,6 @@ export function TrendChip({ now, before, upIsGood, money }: { now: number; befor
       {trend.tone === "fresh" ? null : <span className="tabular-nums text-muted">{fillTemplate(w.before, { value: money ? money(before) : count(before) })}</span>}
     </span>
   );
-}
-
-type StatProps = {
-  label: string;
-  value: number;
-  /** The same number for the period before (no change shown without it). */
-  before?: number;
-  how: string;
-  /** Shows the value as money (paise). */
-  money?: (paise: number) => string;
-  /** Shown instead of the number (a percentage, "3 days"). */
-  display?: string;
-  /** For problems: fewer is better. */
-  upIsGood?: boolean;
-  sub?: string;
-};
-
-/** One number, big, with its change since before and how it's counted. */
-export function Stat({ label, value, before, how, money, display, upIsGood = true, sub }: StatProps) {
-  return (
-    <div className="flex flex-col gap-2 rounded-3xl border border-border/85 bg-surface p-4 shadow-[0_1px_2px_rgb(var(--c-fg)/0.04)] sm:p-5">
-      <p className="text-sm font-medium text-muted">{label}</p>
-      <p className="font-display text-2xl font-semibold tabular-nums text-fg sm:text-3xl">{display ?? (money ? money(value) : count(value))}</p>
-      {sub ? <p className="text-xs text-muted">{sub}</p> : null}
-      {before !== undefined ? <TrendChip now={value} before={before} upIsGood={upIsGood} money={money} /> : null}
-      <How text={how} className="mt-auto" />
-    </div>
-  );
-}
-
-/** A row of number tiles: two across on phones, up to four on laptops. */
-export function StatGrid({ children }: { children: ReactNode }) {
-  return <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">{children}</div>;
 }
 
 type SeriesProps = {

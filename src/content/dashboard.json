@@ -1605,6 +1605,7 @@
       "preview": "On the website",
       "previewHint": "A consultation card while it runs.",
       "noPreview": "Choose a consultation to see it.",
+      "handed": "Made for the {count} clients in {list}. Choose the discount and save.",
       "ideas": {
         "title": "Start from an idea",
         "text": "Pick one and change anything, or start blank.",
@@ -3530,7 +3531,16 @@
         "paid": "Paid in all",
         "message": "Namaste {name}, this is Siddhesh from Vidhilikhit. I hope you're doing well.",
         "missYou": "Namaste {name}, this is Siddhesh from Vidhilikhit. It's been a while since we spoke, and I hope all is well. If you'd like guidance again, I'm here.",
-        "subject": "Greetings from Vidhilikhit"
+        "subject": "Greetings from Vidhilikhit",
+        "actions": {
+          "title": "Reach them all",
+          "offer": "Make an offer for them",
+          "email": "Email the {count} who get emails",
+          "emailNone": "None of them get marketing emails",
+          "left": "{count} don't get marketing emails, so the email leaves them out.",
+          "capped": "Only the first {count} in the list are used.",
+          "failed": "That didn't work. Check your connection and try again."
+        }
       }
     },
     "revenue": {

@@ -1430,6 +1430,8 @@ export const dashboardSchema = z.object({
       previewHint: text,
       noPreview: text,
       previewCode: text,
+      /** A new offer filled in from an Insights list ("Make an offer for them"). */
+      handed: text,
       /** Ready-made offers to start a new one from. */
       ideas: z.object({
         title: text,
@@ -2853,6 +2855,8 @@ export const dashboardSchema = z.object({
         message: text,
         missYou: text,
         subject: text,
+        /** Owners: do something with everyone in the list (Make an offer, Email them). */
+        actions: z.object({ title: text, offer: text, email: text, emailNone: text, left: text, capped: text, failed: text }),
       }),
     }),
     revenue: z.object({

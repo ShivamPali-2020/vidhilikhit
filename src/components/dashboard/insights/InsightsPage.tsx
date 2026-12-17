@@ -42,8 +42,9 @@ const money = (paise: number) => formatPaise(paise, "en");
  * sheet. Then one tab at a time, each one database call that returns the
  * totals (never the rows); a tab or Pulse already seen for a period isn't
  * asked for again until ⟳. The tab and period stay in the address (`?tab=`,
- * `?period=`, `?from=&to=`), so the owners' "trouble paying" email opens
- * Payment problems. The team sees everything but money.
+ * `?period=`, `?from=&to=`); the "trouble paying" email and push add
+ * `?problem=` (a booking or plan order), which Payments opens and
+ * highlights. The team sees everything but money.
  */
 export function InsightsPage({ serviceNames }: { serviceNames: Record<string, string> }) {
   const { content, isOwner } = useDashboard();
@@ -61,6 +62,8 @@ export function InsightsPage({ serviceNames }: { serviceNames: Record<string, st
   const [attention, setAttention] = useState<AttentionLoad>({ status: "loading" });
   const [attentionAttempt, setAttentionAttempt] = useState(0);
   const [drill, setDrill] = useState<Drill | null>(null);
+  /** A pay alert's problem (`?problem=`), highlighted in Payments' list. */
+  const [problem, setProblem] = useState<string | null>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
   const still = useReducedMotion();
 
@@ -71,6 +74,7 @@ export function InsightsPage({ serviceNames }: { serviceNames: Record<string, st
     const params = new URLSearchParams(window.location.search);
     const wantedTab = tabs.find((item) => item === params.get("tab"));
     if (wantedTab) setTab(wantedTab);
+    setProblem(params.get("problem"));
     const wantedPeriod = PERIODS.find((item) => item === params.get("period"));
     if (wantedPeriod) setPeriod(wantedPeriod);
     const from = params.get("from") ?? "";
@@ -87,6 +91,8 @@ export function InsightsPage({ serviceNames }: { serviceNames: Record<string, st
     const nextPeriod = next.period ?? period;
     const nextCustom = next.custom ?? custom;
     url.searchParams.set("tab", next.tab ?? tab);
+    // The pay alert's highlight is for when it opens, not after a change.
+    url.searchParams.delete("problem");
     url.searchParams.set("period", nextPeriod);
     if (nextPeriod === "custom") {
       url.searchParams.set("from", nextCustom.from);
@@ -204,7 +210,7 @@ export function InsightsPage({ serviceNames }: { serviceNames: Record<string, st
     if (tab === "website") return <WebsiteTab range={range} cache={cache} attempt={attempt} money={money} onDrill={setDrill} />;
     if (tab === "revenue") return <RevenueTab range={range} serviceNames={serviceNames} cache={cache} attempt={attempt} money={money} onDrill={setDrill} />;
     if (tab === "consultations") return <ConsultationsTab range={range} serviceNames={serviceNames} cache={cache} attempt={attempt} money={money} onDrill={setDrill} />;
-    if (tab === "payments") return <PaymentsTab range={range} serviceNames={serviceNames} cache={cache} attempt={attempt} />;
+    if (tab === "payments") return <PaymentsTab range={range} serviceNames={serviceNames} cache={cache} attempt={attempt} problem={problem} />;
     if (tab === "clients") return <ClientsTab range={range} cache={cache} attempt={attempt} money={money} onDrill={setDrill} />;
     return <OffersTab range={range} cache={cache} attempt={attempt} money={money} onDrill={setDrill} />;
   };
