@@ -319,7 +319,33 @@ export type RecentVisitorRowItem = {
   device: "mobile" | "tablet" | "desktop";
   city: string | null;
   person: { id: string; name: string | null; email: string } | null;
+  /** When the browser last said anything about that visit, pings included; null once it left. */
+  seenAt: string | null;
 };
+
+/** Recent visitors' narrowing: the Journey tab's chips, signed-in clients only, a name, email or website code. */
+export type RecentVisitorFilter = { source: string | null; device: "mobile" | "tablet" | "desktop" | null; signed?: boolean; search?: string | null };
+
+/** One person on the website now (`insights_live`): their live visit, the page they're on and since when, where they came from, how far they've got, the signed-in client. */
+export type LiveRowItem = {
+  visitor: string;
+  visit: string;
+  startedAt: string;
+  seenAt: string;
+  page: string;
+  pageAt: string;
+  views: number;
+  steps: number;
+  newVisitor: boolean;
+  source: string;
+  linkName: string | null;
+  device: "mobile" | "tablet" | "desktop";
+  city: string | null;
+  person: { id: string; name: string | null; email: string } | null;
+};
+
+/** Live now (`insights_live`): how many are on the website now, today's visitors (Home's quiet line), and the people, newest arrival first (100 at most). */
+export type LiveInsights = { count: number; today: number; rows: LiveRowItem[] };
 
 /** Who a journey is about: a visit tapped in a list, or a client by email. */
 export type PersonKey = { visit: string } | { email: string };

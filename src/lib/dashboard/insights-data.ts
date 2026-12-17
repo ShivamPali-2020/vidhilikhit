@@ -10,12 +10,14 @@ import type {
   InsightsTab,
   JourneyFilter,
   JourneyInsights,
+  LiveInsights,
   OriginFilter,
   PaymentOutcome,
   PersonJourney,
   PersonKey,
   PaymentProblemsPage,
   PulseInsights,
+  RecentVisitorFilter,
   RecentVisitorRowItem,
   RowsList,
   RowsPage,
@@ -206,12 +208,37 @@ export const loadToolPeople = async (range: Pick<InsightsRange, "from" | "to">, 
   return data as unknown as RowsPage<ToolPersonRowItem>;
 };
 
-/** The latest visitors in a stretch (each browser once, newest first), narrowed like the Journey tab: one page. */
-export const loadRecentVisitors = async (range: Pick<InsightsRange, "from" | "to">, filter: JourneyFilter, limit = 50, offset = 0): Promise<RowsPage<RecentVisitorRowItem>> => {
+/** The latest visitors in a stretch (each browser once, newest first), narrowed like the Journey tab, to signed-in clients or by a search: one page. */
+export const loadRecentVisitors = async (range: Pick<InsightsRange, "from" | "to">, filter: RecentVisitorFilter, limit = 50, offset = 0): Promise<RowsPage<RecentVisitorRowItem>> => {
   const supabase = await getSupabase();
-  const { data, error } = await supabase.rpc("insights_recent_visitors", { p_from: range.from, p_to: range.to, p_source: filter.source, p_device: filter.device, p_limit: limit, p_offset: offset });
+  const { data, error } = await supabase.rpc("insights_recent_visitors", {
+    p_from: range.from,
+    p_to: range.to,
+    p_source: filter.source,
+    p_device: filter.device,
+    p_limit: limit,
+    p_offset: offset,
+    ...(filter.signed ? { p_signed: true } : {}),
+    ...(filter.search?.trim() ? { p_search: filter.search.trim() } : {}),
+  });
   if (error) throw error;
   return data as unknown as RowsPage<RecentVisitorRowItem>;
+};
+
+/** Everyone on the website now (Live now). */
+export const loadLive = async (): Promise<LiveInsights> => {
+  const supabase = await getSupabase();
+  const { data, error } = await supabase.rpc("insights_live");
+  if (error) throw error;
+  return data as unknown as LiveInsights;
+};
+
+/** How many people are on the website now (the menu's badge). */
+export const loadLiveCount = async (): Promise<number> => {
+  const supabase = await getSupabase();
+  const { data, error } = await supabase.rpc("insights_live_count");
+  if (error) throw error;
+  return Number(data) || 0;
 };
 
 /** The visits behind one free tool's step: one page. */

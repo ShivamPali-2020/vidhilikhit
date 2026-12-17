@@ -897,9 +897,12 @@ export type Database = {
       // 20270103090000_insights_tool_visits.sql: the visits behind one tool's step.
       insights_tool_visits: { Args: { p_from: string; p_to: string; p_tool: string; p_step: string; p_limit?: number; p_offset?: number }; Returns: Json };
       insights_recent_visitors: {
-        Args: { p_from: string; p_to: string; p_source?: string | null; p_device?: string | null; p_limit?: number; p_offset?: number };
+        Args: { p_from: string; p_to: string; p_source?: string | null; p_device?: string | null; p_limit?: number; p_offset?: number; p_signed?: boolean; p_search?: string | null };
         Returns: Json;
       };
+      // Live now (20270104090000_live_now.sql): who's on the website now, and how many (the menu's badge).
+      insights_live: { Args: Record<string, never>; Returns: Json };
+      insights_live_count: { Args: Record<string, never>; Returns: number };
       // Insights' Revenue (owners) and Consultations (20261228090000_insights_revenue_consultations.sql).
       insights_revenue: { Args: InsightsArgs; Returns: Json };
       insights_consultations: { Args: InsightsArgs; Returns: Json };

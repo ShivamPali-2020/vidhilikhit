@@ -518,7 +518,7 @@ export type CreateOwnerBookingRequest = {
   note?: string;
   /** Email the client: the confirmation, or the payment link. */
   notify: boolean;
-  /** The WhatsApp ref from the client's message ("VL-7K2Q"): links the booking to their website visits (Insights → Tracking). */
+  /** The WhatsApp ref from the client's message ("VL-7K2QM8"; an older "VL-7K2Q" works too): links the booking to their website visits (Insights → Tracking). */
   websiteRef?: string;
 };
 

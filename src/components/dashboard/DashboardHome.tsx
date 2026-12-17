@@ -14,6 +14,9 @@ import { cn } from "@/lib/utils/cn";
 import type { DashboardBooking, OwedRefund } from "@/types";
 import type { ActionResult } from "./BookingActions";
 import { CalendarCard } from "./CalendarCard";
+import { INSIGHTS_ON } from "@/config/features.config";
+import { PersonJourneyProvider } from "./insights/person/PersonJourney";
+import { LiveSummary } from "./live/LiveSummary";
 import { useDashboard } from "./DashboardShell";
 import { ComboMark, IST, Notice } from "./parts";
 import { RequestCard } from "./RequestCard";
@@ -249,6 +252,11 @@ export function DashboardHome({ serviceNames }: { serviceNames: Record<string, s
                     ))}
                   </ul>
                 </section>
+              ) : null}
+              {INSIGHTS_ON ? (
+                <PersonJourneyProvider serviceNames={serviceNames}>
+                  <LiveSummary variant="card" serviceNames={serviceNames} />
+                </PersonJourneyProvider>
               ) : null}
               <section id="sessions" aria-labelledby="sessions-title" className="scroll-mt-32 rounded-3xl border border-border bg-surface p-5">
                 <h2 id="sessions-title" className="font-display text-xl font-semibold text-fg">

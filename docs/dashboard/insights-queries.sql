@@ -357,10 +357,11 @@ order by 1 desc;
 
 
 -- B16. Look up a WhatsApp "Website code": every visit of the visitor behind it.
--- Put the code from the end of the WhatsApp message between the quotes.
+-- Put the code from the end of the WhatsApp message between the quotes, keeping
+-- the % after it (an older 4-character code then finds the 6-character one it starts).
 with who as (
   select visitor from public.site_visits
-  where ref = 'VL-7K2Q'                                      -- ← the code
+  where ref like 'VL-7K2QM8%'                                -- ← the code
   order by last_at desc
   limit 1
 )

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PersonVisit } from "@/types";
-import { durationText, gapText, onSiteNow, personDid, rashiPage, visitorName, visitTimeline } from "./person";
+import { durationText, gapText, personDid, rashiPage, visitorName, visitTimeline } from "./person";
 
 const visit = (events: PersonVisit["events"], seconds: number, more: Partial<PersonVisit> = {}): PersonVisit => ({
   id: "v1",
@@ -67,15 +67,12 @@ describe("a person's journey", () => {
     expect(gapText("2026-12-15T10:00:00Z", "2026-12-20T11:00:00Z", gaps)).toBe("5 days later");
   });
 
-  it("names a visitor by the client, else the city, and knows who is on the site now", () => {
+  it("names a visitor by the client, else the city", () => {
     const words = { visitor: "A visitor", visitorFrom: "A visitor from {city}" };
     expect(visitorName({ name: "Asha", email: "asha@example.com" }, "Pune", words)).toBe("Asha");
     expect(visitorName({ name: null, email: "asha@example.com" }, "Pune", words)).toBe("asha@example.com");
     expect(visitorName(null, "Pune", words)).toBe("A visitor from Pune");
     expect(visitorName(null, null, words)).toBe("A visitor");
-    const now = Date.parse("2026-12-15T10:10:00Z");
-    expect(onSiteNow("2026-12-15T10:06:00Z", now)).toBe(true);
-    expect(onSiteNow("2026-12-15T10:04:00Z", now)).toBe(false);
   });
 
   it("reads a Rashifal sign's page", () => {

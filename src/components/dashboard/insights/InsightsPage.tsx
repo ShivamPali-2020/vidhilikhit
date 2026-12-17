@@ -14,6 +14,7 @@ import { PageHeader } from "../ui/controls";
 import { Attention, type AttentionAction } from "./command/Attention";
 import { DrillPanel, type Drill } from "./command/DrillPanel";
 import { PersonJourneyProvider } from "./person/PersonJourney";
+import { LiveSummary } from "../live/LiveSummary";
 import { PeriodBar } from "./command/PeriodBar";
 import { PulseBand, PulseSkeleton } from "./command/PulseBand";
 import { JourneyTab } from "./journey/JourneyTab";
@@ -231,6 +232,8 @@ export function InsightsPage({ serviceNames }: { serviceNames: Record<string, st
         />
 
         <PeriodBar period={period} custom={custom} today={istDay(now)} busy={busy} onPeriod={choosePeriod} onDate={chooseDate} onRefresh={refresh} />
+
+        <LiveSummary variant="strip" serviceNames={serviceNames} />
 
         {pulseView()}
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { BadgePercent, CalendarDays, ChartColumn, CalendarRange, Clock3, Contact, Crown, ExternalLink, FileText, House, LayoutGrid, Link2, LogOut, Megaphone, MessageSquareQuote, Settings2, Sparkles, Users, X, type LucideIcon } from "lucide-react";
+import { BadgePercent, CalendarDays, ChartColumn, CalendarRange, Clock3, Contact, Crown, ExternalLink, FileText, House, LayoutGrid, Link2, LogOut, Megaphone, MessageSquareQuote, Radio, Settings2, Sparkles, Users, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
@@ -13,10 +13,10 @@ import { fillTemplate } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
 import type { DashboardContent } from "./dashboard.schema";
 
-type NavKey = "home" | "calendar" | "bookings" | "clients" | "campaigns" | "offers" | "plans" | "marketing" | "insights" | "availability" | "services" | "pages" | "reviews" | "team" | "settings";
+type NavKey = "home" | "calendar" | "bookings" | "clients" | "campaigns" | "offers" | "plans" | "marketing" | "insights" | "live" | "availability" | "services" | "pages" | "reviews" | "team" | "settings";
 
-/** What the navigation counts: requests to confirm (on Bookings) and reviews waiting (on Reviews). */
-export type NavCounts = { bookings: number; reviews: number };
+/** What the navigation counts: requests to confirm (on Bookings), reviews waiting (on Reviews), people on the website now (on Live, green). */
+export type NavCounts = { bookings: number; reviews: number; live: number };
 
 type NavItem = {
   key: NavKey;
@@ -47,6 +47,8 @@ const NAV: readonly NavItem[] = [
   { key: "marketing", href: "/dashboard/marketing/", icon: Link2, group: "work", matches: (path) => path.startsWith("/dashboard/marketing") },
   // Everyone sees Insights; the database leaves money out for the team.
   { key: "insights", href: "/dashboard/insights/", icon: ChartColumn, group: "work", off: !INSIGHTS_ON, matches: (path) => path.startsWith("/dashboard/insights") },
+  // Who's on the website now and recent visitors (with Insights); everyone sees it, there's no money in it.
+  { key: "live", href: "/dashboard/live/", icon: Radio, group: "work", badge: "live", off: !INSIGHTS_ON, matches: (path) => path.startsWith("/dashboard/live") },
   { key: "availability", href: "/dashboard/availability/", icon: Clock3, group: "setup", matches: (path) => path.startsWith("/dashboard/availability") },
   { key: "services", href: "/dashboard/services/", icon: Sparkles, group: "website", matches: (path) => path.startsWith("/dashboard/service") || path.startsWith("/dashboard/combo") },
   { key: "pages", href: "/dashboard/pages/", icon: FileText, group: "website", matches: (path) => path.startsWith("/dashboard/page") },
@@ -60,9 +62,11 @@ const TAB_COUNT = 3;
 /** The pages this person may open: everything for owners, no owners-only pages for team members. */
 const navFor = (isOwner: boolean) => NAV.filter((item) => !item.off && (isOwner || !item.ownerOnly));
 
-/** A badge's spoken label: "2 to confirm", "1 waiting". */
+/** A badge's spoken label: "2 to confirm", "1 waiting", "3 on the website now". */
 const badgeLabel = (badge: keyof NavCounts, counts: NavCounts, content: DashboardContent) =>
-  fillTemplate(badge === "bookings" ? content.nav.requestsBadge : content.nav.reviewsBadge, { count: counts[badge] });
+  fillTemplate(badge === "bookings" ? content.nav.requestsBadge : badge === "live" ? content.nav.liveBadge : content.nav.reviewsBadge, { count: counts[badge] });
+/** A badge's colour: gold for something to do, green for people on the website now (Live). */
+const badgeTone = (badge: keyof NavCounts) => (badge === "live" ? "bg-emerald-600 text-white" : "bg-accent text-on-accent");
 const siteHome = `/${i18nConfig.defaultLocale}/`;
 
 type NavProps = {
@@ -74,11 +78,11 @@ type NavProps = {
   isOwner: boolean;
 };
 
-/** The gold count on Bookings. */
-function Badge({ count, label }: { count: number; label: string }) {
+/** The gold count on Bookings and Reviews, the green one on Live. */
+function Badge({ count, label, tone }: { count: number; label: string; tone: string }) {
   if (count <= 0) return null;
   return (
-    <span className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1.5 text-[11px] font-bold tabular-nums text-on-accent">
+    <span className={cn("ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold tabular-nums", tone)}>
       <span aria-hidden>{count}</span>
       <span className="sr-only">{label}</span>
     </span>
@@ -122,7 +126,7 @@ export function DashboardSidebar({ content, counts, person, signingOut, onSignOu
                     <Link href={item.href} aria-current={current ? "page" : undefined} className={itemClass(current)}>
                       <Icon className={cn("size-[1.1rem] shrink-0", current ? "" : "text-accent-ink")} aria-hidden />
                       {content.nav[item.key]}
-                      {item.badge ? <Badge count={counts[item.badge]} label={badgeLabel(item.badge, counts, content)} /> : null}
+                      {item.badge ? <Badge count={counts[item.badge]} label={badgeLabel(item.badge, counts, content)} tone={badgeTone(item.badge)} /> : null}
                     </Link>
                   </li>
                 );
@@ -212,7 +216,7 @@ export function DashboardTabBar({ content, counts, person, signingOut, onSignOut
                   <span className="relative">
                     <Icon className="size-5" aria-hidden />
                     {item.badge && counts[item.badge] > 0 ? (
-                      <span className="absolute -right-2.5 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold tabular-nums text-on-accent">
+                      <span className={cn("absolute -right-2.5 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold tabular-nums", badgeTone(item.badge))}>
                         <span aria-hidden>{counts[item.badge]}</span>
                         <span className="sr-only">{badgeLabel(item.badge, counts, content)}</span>
                       </span>
@@ -234,7 +238,11 @@ export function DashboardTabBar({ content, counts, person, signingOut, onSignOut
             >
               <span className="relative">
                 <LayoutGrid className="size-5" aria-hidden />
-                {rest.some((item) => item.badge && counts[item.badge] > 0) ? <span aria-hidden className="absolute -right-1 -top-1 size-2 rounded-full bg-accent" /> : null}
+                {rest.some((item) => item.badge && item.badge !== "live" && counts[item.badge] > 0) ? (
+                  <span aria-hidden className="absolute -right-1 -top-1 size-2 rounded-full bg-accent" />
+                ) : rest.some((item) => item.badge === "live") && counts.live > 0 ? (
+                  <span aria-hidden className="absolute -right-1 -top-1 size-2 rounded-full bg-emerald-500" />
+                ) : null}
               </span>
               {content.nav.more}
               {moreCurrent ? <span aria-hidden className="absolute inset-x-6 top-0 h-0.5 rounded-full bg-accent" /> : null}
@@ -287,7 +295,7 @@ export function DashboardTabBar({ content, counts, person, signingOut, onSignOut
                     <span className="relative grid size-10 place-items-center rounded-xl bg-brand-indigo text-brand-gold">
                       <Icon className="size-5" aria-hidden />
                       {item.badge && counts[item.badge] > 0 ? (
-                        <span className="absolute -right-1.5 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold tabular-nums text-on-accent">
+                        <span className={cn("absolute -right-1.5 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold tabular-nums", badgeTone(item.badge))}>
                           <span aria-hidden>{counts[item.badge]}</span>
                           <span className="sr-only">{badgeLabel(item.badge, counts, content)}</span>
                         </span>

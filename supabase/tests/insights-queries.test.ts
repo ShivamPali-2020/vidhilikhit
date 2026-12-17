@@ -30,7 +30,7 @@ describe("the SQL Editor's insights queries", () => {
     const visit = crypto.randomUUID();
     await t.db.query(
       `select public.record_visit_events(
-         p_visit => $1, p_visitor => $2, p_ref => 'VL-7K2Q', p_started => now() - interval '3 minutes', p_new => true,
+         p_visit => $1, p_visitor => $2, p_ref => 'VL-7K2QM8', p_started => now() - interval '3 minutes', p_new => true,
          p_source => 'instagram', p_campaign => 'diwali-2026', p_landing => '/en/', p_lang => 'en', p_device => 'mobile', p_city => 'Pune', p_region => null,
          p_country => 'IN', p_views => 3, p_steps => 518, p_events => $3::jsonb, p_medium => 'social', p_content => 'bio', p_link => $4)`,
       [visit, visitor, JSON.stringify([[0, "view", "/en/"], [20, "view", "/en/services/career/"], [60, "view", "/en/book/career/"], [90, "whatsapp", "/en/book/career/"]]), rows[0]!.id],

@@ -602,7 +602,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
   const visitColumns = (input: { visitor?: string; visit?: string }) =>
     input.visitor && input.visit ? { visitor_id: input.visitor.toLowerCase(), visit_id: input.visit.toLowerCase() } : {};
 
-  /** The visit behind a WhatsApp ref the team pasted ("Ref VL-7K2Q"): its IDs, or null when no visit had it. Never throws. */
+  /** The visit behind a WhatsApp ref the team pasted ("Website code: VL-7K2QM8", or an older "VL-7K2Q"): its IDs, or null when no visit had it. Never throws. */
   const visitByRef = async (text: string | undefined): Promise<{ visitor_id: string; visit_id: string } | null> => {
     const ref = text ? findRef(text) : null;
     if (!ref) return null;
