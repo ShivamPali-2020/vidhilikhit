@@ -1,7 +1,8 @@
 {
   "meta": {
     "title": "{service} - Vedic Astrology with Siddhesh",
-    "description": "A one-to-one Vedic astrology consultation with Siddhesh, online, in English, Hindi or Marathi."
+    "description": "A one-to-one Vedic astrology consultation with Siddhesh, online, in English, Hindi or Marathi.",
+    "descriptionMore": "A {duration} online consultation."
   },
   "sections": {
     "journey": {

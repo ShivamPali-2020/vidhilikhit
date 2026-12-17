@@ -15,6 +15,8 @@ export type PageMeta = {
   /** Whole title for search results and the browser tab, without the " · Vidhilikhit" suffix (the home page leads with the brand). */
   fullTitle?: string;
   description: string;
+  /** Added after a page's own description when it still fits in 160 characters (consultation pages: `{duration}`; docs/seo/SKILL.md → Descriptions). */
+  descriptionMore?: string;
   /** Short name for breadcrumbs ("Consultations"); defaults to `title`. */
   breadcrumb?: string;
 };

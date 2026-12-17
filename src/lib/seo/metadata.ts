@@ -54,6 +54,15 @@ export const buildSiteMetadata = (locale: Locale, tagline: string): Metadata => 
  *
  * @param path Language-free path of the page, e.g. "/" or "/kundli/".
  */
+/** The longest description search engines show whole (Bing asks for 150–160 characters). */
+export const DESCRIPTION_MAX = 160;
+
+/** A description with more after it when both fit in `DESCRIPTION_MAX`, else the description alone. */
+export const extendDescription = (text: string, more: string | undefined): string => {
+  const longer = more ? `${text.trim()} ${more.trim()}` : text;
+  return longer.length <= DESCRIPTION_MAX ? longer : text;
+};
+
 export const buildPageMetadata = (locale: Locale, path: string, meta: PageMeta): Metadata => ({
   title: meta.fullTitle ? { absolute: meta.fullTitle } : meta.title,
   description: meta.description,
