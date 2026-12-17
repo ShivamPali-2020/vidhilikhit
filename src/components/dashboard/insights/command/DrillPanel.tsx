@@ -7,7 +7,8 @@ import { Button } from "@/components/common/Button";
 import { loadClientRows, loadOriginRows, loadRecentVisitors, loadRows, loadToolPeople, loadToolVisits, loadVisitRows } from "@/lib/dashboard/insights-data";
 import { furthestStep, sourceName, STRONG_STEPS } from "@/lib/insights/client-visits";
 import { listFoot } from "@/lib/insights/paging";
-import { onSiteNow, visitorName } from "@/lib/insights/person";
+import { isLive } from "@/lib/insights/live";
+import { visitorName } from "@/lib/insights/person";
 import { agoText } from "@/lib/marketing/cards";
 import { istDay, type InsightsRange } from "@/lib/insights/periods";
 import { rowsCsv, type CsvWords } from "@/lib/insights/rows-csv";
@@ -231,7 +232,8 @@ const DEVICE_ICON = { mobile: Smartphone, tablet: Tablet, desktop: Monitor } as 
 
 /**
  * A recent visitor (also on the Journey tab): the client's name or "A visitor
- * from Pune", with a green dot while on the site now; where they came from,
+ * from Pune", with a green dot while on the site now (seen in the last 2
+ * minutes: `isLive()`); where they came from,
  * visits and pages; how far they got; when last seen. The whole row opens
  * their journey (a plain row outside a `PersonJourneyProvider`).
  */
@@ -243,7 +245,7 @@ export function RecentVisitorLine({ row }: { row: RecentVisitorRowItem }) {
   const [now] = useState(() => Date.now());
   const Icon = DEVICE_ICON[row.device] ?? Monitor;
   const name = visitorName(row.person, row.city, w.person);
-  const live = onSiteNow(row.lastAt, now);
+  const live = isLive(row.seenAt, now);
   const body = (
     <>
       <span className={cn("relative grid size-10 shrink-0 place-items-center rounded-full", row.person ? "bg-primary font-display text-base font-semibold text-on-primary" : "bg-subtle text-muted")}>

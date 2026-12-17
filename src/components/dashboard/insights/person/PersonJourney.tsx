@@ -81,12 +81,13 @@ export function JourneyButton({ who, name, className, children }: { who: PersonK
 
 type Load = { status: "loading" } | { status: "error" } | { status: "ready"; journey: PersonJourney | null };
 
-function useWords(serviceNames: Record<string, string>) {
+/** A website page's name in the dashboard's words: Home, a consultation, a free tool, a Rashifal sign and period ("Rashifal: Mesh · Weekly"). Also the Live page's. */
+export function usePageName(serviceNames: Record<string, string>) {
   const { content } = useDashboard();
   const w = content.insights.person;
   const visits = content.clients.detail.visits;
   const tools = content.insights.website.tools;
-  const pageName = (path: string): string => {
+  return (path: string): string => {
     const sign = rashiPage(path);
     if (sign) {
       return fillTemplate(w.rashiPage, {
@@ -96,6 +97,14 @@ function useWords(serviceNames: Record<string, string>) {
     }
     return pageNameOf(path, { home: visits.pageNames.home, services: visits.pageNames.services, other: content.insights.other, tools: content.marketing.sheet.page.tools }, serviceNames);
   };
+}
+
+function useWords(serviceNames: Record<string, string>) {
+  const { content } = useDashboard();
+  const w = content.insights.person;
+  const visits = content.clients.detail.visits;
+  const tools = content.insights.website.tools;
+  const pageName = usePageName(serviceNames);
   const duration = (seconds: number) => (seconds < 1 ? w.under : durationText(seconds, w.duration));
   const sources = { direct: content.insights.direct, other: content.insights.other, unknown: content.insights.unknown };
   const toolName = (tool: string) => tools.names[tool as FreeToolKey] ?? tool;

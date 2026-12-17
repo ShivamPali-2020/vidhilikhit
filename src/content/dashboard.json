@@ -31,7 +31,59 @@
     "reviewsBadge": "{count} waiting",
     "plans": "Plans",
     "insights": "Insights",
-    "marketing": "Marketing"
+    "marketing": "Marketing",
+    "live": "Live",
+    "liveBadge": "{count} on the website now"
+  },
+  "live": {
+    "title": "Live",
+    "text": "Who's on the website right now, and everyone who visited lately. Tap anyone to see their whole journey.",
+    "nowTitle": "Live now",
+    "count": "{count} people on the website now",
+    "countOne": "1 person on the website now",
+    "none": "No one on the website right now",
+    "today": "{count} visitors today",
+    "todayOne": "1 visitor today",
+    "refresh": "Refreshes every 15 seconds while this page is open.",
+    "loading": "Checking who's on the website…",
+    "error": "Live now couldn't load. It tries again in 15 seconds.",
+    "noneText": "When someone opens the website, they show up here within a minute. You aren't counted while you're signed in to the dashboard: to try it, open the website in a private window.",
+    "more": "+{count} more on the website",
+    "onPage": "On {page}",
+    "pageFor": "for {time}",
+    "onSite": "{time} on the site",
+    "justArrived": "just arrived",
+    "from": "From {source}",
+    "direct": "Came straight to the site",
+    "returning": "Came before",
+    "close": {
+      "booked": "Booked",
+      "booking": "Close to booking",
+      "chat": "Tapped WhatsApp or Call"
+    },
+    "card": {
+      "title": "Live now · {count}",
+      "open": "Open Live",
+      "seeAll": "See all {count}"
+    },
+    "recent": {
+      "title": "Recent visitors",
+      "text": "Everyone who visited, newest first, each once. Tap one to see their whole journey.",
+      "spansLabel": "Period",
+      "spans": {
+        "today": "Today",
+        "7d": "7 days",
+        "30d": "30 days"
+      },
+      "signed": "Signed-in clients only",
+      "search": "Name, email or website code",
+      "searchLabel": "Search visitors",
+      "total": "{count} visitors",
+      "totalOne": "1 visitor",
+      "none": "No visitors in this period yet.",
+      "noMatch": "No one matches “{search}” in this period.",
+      "clear": "Clear search"
+    }
   },
   "app": {
     "get": "Get the app",

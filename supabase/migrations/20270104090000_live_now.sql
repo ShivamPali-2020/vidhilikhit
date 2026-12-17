@@ -1,5 +1,5 @@
--- Live now (docs/dashboard/signed-in-and-live-plan.md → B; the tracking:
--- docs/dashboard/insights-tracking.md → Live now).
+-- Live now (docs/dashboard/insights-tracking.md → Live now; the screens:
+-- docs/dashboard/SKILL.md → Live).
 --
 -- `site_visits.seen_at`: when the browser last said anything about the visit,
 -- pings included (null once it left). Every beacon sets it (a trigger, so

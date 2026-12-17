@@ -192,7 +192,7 @@ Insights → any visit or person → **Journey** (and a client's page → See th
 - **Their visits:** for an account, every visit linked to it on any browser, plus the visits its browsers made while signed out; for a browser, its visits linked to nobody. The newest 100, inside the 90 days visits are kept.
 - **Time on each page:** from one page view to the next; the last page runs to the visit's end (`last_at`), which the leave beacon sets (When a visit starts and ends), so every page has a time. Steps sit under the page they were taken on. Only the first 80 events of a visit are kept, and the sheet says so when a visit hit that.
 - **Nothing new is stored for it:** it reads `site_visits`, `visit_people` and `profiles`. An anonymous visitor shows only what the visits have (city from Cloudflare, device, pages); a name appears only for a signed-in client. Rules for the timeline (page times, gaps, what they did): `src/lib/insights/person.ts`, tested.
-- **Recent visitors** (Journey tab; `insights_recent_visitors()`): each browser once, newest first, with its latest visit (which opens the journey), its visits, pages and furthest step in the period, and the signed-in client when there is one. "On the site now" = heard from in the last 5 minutes (`onSiteNow()`).
+- **Recent visitors** (Journey tab; `insights_recent_visitors()`): each browser once, newest first, with its latest visit (which opens the journey), its visits, pages and furthest step in the period, and the signed-in client when there is one. "On the site now" = seen in the last 2 minutes (`isLive()` on `seenAt`, as Live now).
 
 ## Live now
 
@@ -201,6 +201,8 @@ Who's on the website now (`20270104090000_live_now.sql`; the screens: docs/dashb
 - **Live:** a browser with a visit seen in the last 2 minutes (When a visit starts and ends → Seen), each browser once.
 - **`insights_live()`** (owners and the team): how many, today's visitors (the India day), and up to 100 of them, newest arrival first: the page they're on now (the visit's last page view; its landing page before any) and since when, pages seen, steps reached, where they came from (the saved link's name, else the source), device, city, new or returning, and the signed-in client. **`insights_live_count()`**: just how many (the menu's badge).
 - **Recent visitors** (`insights_recent_visitors()`): also signed-in clients only (`p_signed`) and a search (`p_search`): the signed-in client's name or email, or the website code ("VL-7K2QM8", "7k2qm8", or an older 4-character one); each row says when it was last seen.
+- **Seeing yourself:** staff browsers aren't tracked (Who isn't counted), so with the dashboard signed in you won't see yourself. To try it: a private window or a phone that isn't signed in; it shows within a minute, and drops off at once when the window closes (or within 2 minutes if it can't say so).
+- **No push** for Live now (decided 2026-12-17): it's something to look at, not an alert. A client close to booking shows as **Close to booking** on Live; the urgent pushes stay as they are (docs/dashboard/SKILL.md → Urgent pushes).
 - **Cost:** a ping is one Worker request and one `api` call; at 500 visitors a day staying 3 minutes, about 45,000 calls a month, under a tenth of the free 500,000. The dashboard reads with ordinary calls (no Realtime connection).
 
 ## The daily summary (`site_days`)
@@ -298,7 +300,7 @@ A booking's journey (a day after it was made):
 select journey from journeys where booking_id = '<booking id>';
 ```
 
-To test by hand: a **private window**, not signed in, Do Not Track off. Developer tools → Network shows `POST /e` → **204** a few seconds after each page or step.
+To test by hand: a **private window**, not signed in, Do Not Track off. Developer tools → Network shows `POST /e` → **204** a few seconds after each page or step, and a ping (`{"p":1,…}`) once a minute while the tab shows. The dashboard's Live page shows the window within a minute; closing it takes it off at the next refresh; signed in as a client, the row shows their name.
 
 ## Where the code is
 

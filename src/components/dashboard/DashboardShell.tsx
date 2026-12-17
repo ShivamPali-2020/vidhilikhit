@@ -13,6 +13,9 @@ import { useSession } from "@/hooks/use-session";
 import { signOut } from "@/lib/account/auth";
 import { firstNameOf, rememberStaff } from "@/lib/account/me";
 import { countRequests, loadRole } from "@/lib/dashboard/dashboard-data";
+import { loadLiveCount } from "@/lib/dashboard/insights-data";
+import { LIVE_BADGE_MS } from "@/lib/insights/live";
+import { INSIGHTS_ON } from "@/config/features.config";
 import { countPendingReviews } from "@/lib/dashboard/reviews-data";
 import { fillTemplate } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
@@ -93,7 +96,7 @@ export function DashboardShell({ content, children }: { content: DashboardConten
   const [access, setAccess] = useState<Access>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [signingOut, setSigningOut] = useState(false);
-  const [counts, setCounts] = useState<NavCounts>({ bookings: 0, reviews: 0 });
+  const [counts, setCounts] = useState<NavCounts>({ bookings: 0, reviews: 0, live: 0 });
   const userId = session.status === "signed-in" ? session.session.user.id : null;
 
   useEffect(() => {
@@ -130,6 +133,28 @@ export function DashboardShell({ content, children }: { content: DashboardConten
       window.removeEventListener("focus", refreshRequests);
     };
   }, [allowed, pathname, refreshRequests]);
+
+  // Live's green badge: how many are on the website now, every 30 seconds while the tab shows (one small read, no Realtime).
+  useEffect(() => {
+    if (!allowed || !INSIGHTS_ON) return;
+    let active = true;
+    const read = () => {
+      if (document.visibilityState === "hidden") return;
+      loadLiveCount().then((live) => active && setCounts((current) => (current.live === live ? current : { ...current, live })), () => undefined);
+    };
+    const onShow = () => {
+      if (document.visibilityState === "visible") read();
+    };
+    const frame = requestAnimationFrame(read);
+    const timer = window.setInterval(read, LIVE_BADGE_MS);
+    document.addEventListener("visibilitychange", onShow);
+    return () => {
+      active = false;
+      cancelAnimationFrame(frame);
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onShow);
+    };
+  }, [allowed]);
 
   const meta = session.status === "signed-in" ? (session.session.user.user_metadata as { full_name?: string; name?: string }) : {};
   const fullName = (meta.full_name ?? meta.name ?? "").trim();

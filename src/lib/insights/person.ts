@@ -99,9 +99,6 @@ export const visitorName = (
   words: { visitor: string; visitorFrom: string },
 ): string => (person ? person.name || person.email : city ? words.visitorFrom.replace("{city}", city) : words.visitor);
 
-/** Still on the site: heard from in the last 5 minutes (a visit ends after 30 quiet minutes; most leave a leave beacon). */
-export const onSiteNow = (lastAt: string, now: number): boolean => now - Date.parse(lastAt) < 5 * 60_000;
-
 /** What a person did over all their visits, for the chips on top: booked, each free tool (with its PDF), Rashifal signs read, chats, calls and codes. */
 export type PersonDid = {
   booked: boolean;
