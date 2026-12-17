@@ -12,7 +12,7 @@ import type {
   JourneyInsights,
   LiveInsights,
   OriginFilter,
-  PaymentOutcome,
+  PaymentProblemFilter,
   PersonJourney,
   PersonKey,
   PaymentProblemsPage,
@@ -51,7 +51,7 @@ export const loadInsights = async <T extends Exclude<InsightsTab, "journey" | "w
 };
 
 /** One page of who had trouble paying in a period, newest first, each with every try. */
-export const loadPaymentProblems = async (range: InsightsRange, outcome: PaymentOutcome | "all", limit: number, offset: number): Promise<PaymentProblemsPage> => {
+export const loadPaymentProblems = async (range: InsightsRange, outcome: PaymentProblemFilter, limit: number, offset: number): Promise<PaymentProblemsPage> => {
   const supabase = await getSupabase();
   const { data, error } = await supabase.rpc("insights_payment_problems", { p_from: range.from, p_to: range.to, p_outcome: outcome, p_limit: limit, p_offset: offset });
   if (error) throw error;

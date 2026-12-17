@@ -6,21 +6,25 @@ import { useEffect, useRef, useState, type Ref } from "react";
 import { Button } from "@/components/common/Button";
 import { ApiError, api } from "@/lib/api/client";
 import { loadPaymentProblems, noteWhatsAppReminder } from "@/lib/dashboard/insights-data";
-import { pagesUntil, problemId } from "@/lib/insights/payments";
+import { isLive } from "@/lib/insights/live";
+import { comebackOrigin, pagesUntil, paidForIn, problemId } from "@/lib/insights/payments";
 import type { InsightsRange } from "@/lib/insights/periods";
 import { whatsappLink } from "@/lib/insights/view";
 import { fillTemplate, formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
-import type { PaymentOutcome, PaymentProblemRow, PaymentReminder } from "@/types";
+import type { Locale, PaymentComeback, PaymentOutcome, PaymentProblemRow, PaymentReminder } from "@/types";
 import { useDashboard } from "../../DashboardShell";
 import { IST } from "../../parts";
 import { ChoiceChips } from "../../ui/controls";
 import { LoadMore } from "../../ui/LoadMore";
 import { useToast } from "../../ui/Toaster";
+import { LiveDot } from "../../live/LiveLine";
 import { Card, count } from "../charts";
+import { useOpenJourney } from "../person/PersonJourney";
 
 const PAGE = 20;
-export const FILTERS = ["all", "lost", "open", "recovered", "other"] as const;
+export const FILTERS = ["all", "lost", "open", "recovered", "other", "back"] as const;
+const LANGUAGES: readonly Locale[] = ["en", "hi", "mr"];
 export type ProblemFilter = (typeof FILTERS)[number];
 
 const OUTCOME_CLASS: Record<PaymentOutcome, string> = {
@@ -37,8 +41,9 @@ type List = { key: string; status: "ready" | "error"; rows: PaymentProblemRow[];
  * first, filtered by how it ended (`filter`, also set from "Did they pay in
  * the end?"), a page at a time. Each opens to every try (when, how, the
  * gateway's code and words), Send reminder (the email again), a WhatsApp
- * message (noted when opened), every reminder with who and when, and their
- * booking. `highlight` (a pay alert's problem) is read on for, a few pages at
+ * message in their language (noted when opened), every reminder with who and
+ * when, and their booking. A row whose person came back to the website after
+ * their last failed try says when and from where, and opens their journey. `highlight` (a pay alert's problem) is read on for, a few pages at
  * most, then opened, ringed and scrolled to.
  */
 export function ProblemList({
@@ -47,6 +52,7 @@ export function ProblemList({
   onFilter,
   older,
   serviceNames,
+  localNames,
   highlight = null,
   ref,
 }: {
@@ -55,6 +61,8 @@ export function ProblemList({
   onFilter: (filter: ProblemFilter) => void;
   older: number;
   serviceNames: Record<string, string>;
+  /** Consultation names in Hindi and Marathi, for the WhatsApp message in the client's language. */
+  localNames: Partial<Record<Locale, Record<string, string>>>;
   highlight?: string | null;
   ref?: Ref<HTMLDivElement>;
 }) {
@@ -113,7 +121,7 @@ export function ProblemList({
           <>
             <ul className="space-y-3">
               {current.rows.map((row) => (
-                <ProblemRow key={problemId(row)} row={row} serviceNames={serviceNames} highlighted={highlight !== null && problemId(row) === highlight} />
+                <ProblemRow key={problemId(row)} row={row} serviceNames={serviceNames} localNames={localNames} highlighted={highlight !== null && problemId(row) === highlight} />
               ))}
             </ul>
             <LoadMore shown={current.rows.length} total={current.total} more={current.rows.length < current.total} loading={loadingMore} onMore={more} />
@@ -125,8 +133,18 @@ export function ProblemList({
   );
 }
 
-/** One person who had trouble paying: who, for what, how it ended, the reminders sent, and every try underneath. */
-function ProblemRow({ row, serviceNames, highlighted }: { row: PaymentProblemRow; serviceNames: Record<string, string>; highlighted: boolean }) {
+/** One person who had trouble paying: who (and their language), for what, how it ended, whether they came back, the reminders sent, and every try underneath. */
+function ProblemRow({
+  row,
+  serviceNames,
+  localNames,
+  highlighted,
+}: {
+  row: PaymentProblemRow;
+  serviceNames: Record<string, string>;
+  localNames: Partial<Record<Locale, Record<string, string>>>;
+  highlighted: boolean;
+}) {
   const { content, token, firstName } = useDashboard();
   const toast = useToast();
   const p = content.insights.payments;
@@ -140,6 +158,8 @@ function ProblemRow({ row, serviceNames, highlighted }: { row: PaymentProblemRow
   }, [highlighted]);
   const [reminders, setReminders] = useState<PaymentReminder[]>(row.reminders ?? []);
   const [sending, setSending] = useState(false);
+  // The WhatsApp message's language: theirs, unless the team picks another.
+  const [chatLanguage, setChatLanguage] = useState<Locale>(row.locale);
   const target = { bookingId: row.bookingId, orderId: row.orderId };
   const canRemind = row.outcome === "open" || row.outcome === "lost";
 
@@ -166,7 +186,8 @@ function ProblemRow({ row, serviceNames, highlighted }: { row: PaymentProblemRow
   };
   const what = row.what === "booking" ? (row.service ? (serviceNames[row.service] ?? row.service) : p.what.booking) : row.what === "plan" ? (row.plan ?? p.what.plan) : (row.plan ?? p.what.credits);
   const name = row.name || row.email;
-  const chat = whatsappLink(row.phone, fillTemplate(p.whatsappText, { name: row.name || "", what }));
+  const chatWhat = paidForIn(row, chatLanguage, { ...localNames, en: serviceNames }, p.what);
+  const chat = whatsappLink(row.phone, fillTemplate(p.whatsappTexts[chatLanguage], { name: row.name || "", what: chatWhat }));
   const last = row.tries.at(-1);
 
   return (
@@ -178,7 +199,12 @@ function ProblemRow({ row, serviceNames, highlighted }: { row: PaymentProblemRow
         className="flex w-full flex-wrap items-start justify-between gap-x-3 gap-y-1 rounded-2xl px-4 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
       >
         <span className="min-w-0 flex-1 basis-56">
-          <span className="block truncate font-semibold text-fg">{name}</span>
+          <span className="flex min-w-0 items-center gap-2">
+            <span className="truncate font-semibold text-fg">{name}</span>
+            <span lang={row.locale} className="shrink-0 rounded-full bg-subtle px-2 py-0.5 text-[11px] font-medium text-muted">
+              {p.languages[row.locale]}
+            </span>
+          </span>
           <span className="block truncate text-sm text-muted">
             {[what, row.startsAt ? formatDateTime(row.startsAt, "en", IST) : null].filter(Boolean).join(" · ")}
           </span>
@@ -194,6 +220,7 @@ function ProblemRow({ row, serviceNames, highlighted }: { row: PaymentProblemRow
           <ChevronDown className={cn("size-4 text-muted transition-transform", open && "rotate-180")} aria-hidden />
         </span>
       </button>
+      {row.cameBack ? <CameBack back={row.cameBack} name={name} /> : null}
       {open ? (
         <div className="space-y-3 border-t border-border/70 px-4 py-3">
           {row.followedUp || reminders.length > 0 ? (
@@ -255,6 +282,27 @@ function ProblemRow({ row, serviceNames, highlighted }: { row: PaymentProblemRow
                 {p.whatsapp}
               </a>
             ) : null}
+            {chat ? (
+              <div role="group" aria-label={p.chatLanguage} className="inline-flex h-9 items-center rounded-full border border-border bg-surface p-0.5">
+                {LANGUAGES.map((language) => (
+                  <button
+                    key={language}
+                    type="button"
+                    lang={language}
+                    aria-pressed={chatLanguage === language}
+                    aria-label={p.languages[language]}
+                    title={p.languages[language]}
+                    onClick={() => setChatLanguage(language)}
+                    className={cn(
+                      "h-full min-w-9 rounded-full px-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+                      chatLanguage === language ? "bg-brand-whatsapp text-white" : "text-muted hover:text-fg",
+                    )}
+                  >
+                    {p.languageShort[language]}
+                  </button>
+                ))}
+              </div>
+            ) : null}
             {row.bookingId ? (
               <Link href={`/dashboard/booking/?id=${row.bookingId}`} className="inline-flex h-9 items-center rounded-full border border-border bg-surface px-3.5 text-sm font-medium text-fg hover:border-accent-ink/50">
                 {p.openBooking}
@@ -270,5 +318,46 @@ function ProblemRow({ row, serviceNames, highlighted }: { row: PaymentProblemRow
         </div>
       ) : null}
     </li>
+  );
+}
+
+/**
+ * "Came back 17 Dec, 3:10 pm · 2 visits since · from the reminder email · on
+ * the site now": they opened the website again after their last failed try.
+ * Opens their journey (inside Insights' provider).
+ */
+function CameBack({ back, name }: { back: PaymentComeback; name: string }) {
+  const { content } = useDashboard();
+  const p = content.insights.payments;
+  const openJourney = useOpenJourney();
+  const [now] = useState(() => Date.now());
+  const live = isLive(back.seenAt, now);
+  const origin = comebackOrigin(back, { reminder: p.fromReminder, direct: content.insights.direct, other: content.insights.other, unknown: content.insights.unknown });
+  const text = [
+    fillTemplate(p.cameBack, { when: formatDateTime(back.at, "en", IST) }),
+    back.visits === 1 ? p.visitSince : fillTemplate(p.visitsSince, { count: count(back.visits) }),
+    origin ? fillTemplate(p.fromWhere, { where: origin }) : null,
+    live ? p.onSiteNow : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const body = (
+    <>
+      {live ? <LiveDot className="size-2.5" /> : <span aria-hidden className="size-2 shrink-0 rounded-full bg-emerald-500" />}
+      <span className="min-w-0">{text}</span>
+    </>
+  );
+  const style = "mx-4 mb-3 flex items-center gap-2 text-left text-xs font-medium text-emerald-700 dark:text-emerald-300";
+  return openJourney ? (
+    <button
+      type="button"
+      onClick={() => openJourney({ visit: back.visit })}
+      aria-label={`${text}. ${fillTemplate(p.cameBackLabel, { name })}`}
+      className={cn(style, "rounded-md hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent")}
+    >
+      {body}
+    </button>
+  ) : (
+    <p className={style}>{body}</p>
   );
 }

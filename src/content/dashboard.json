@@ -4141,7 +4141,8 @@
         "unknown": "Not known"
       },
       "outcomesTitle": "Did they pay in the end?",
-      "outcomesHow": "Everyone with a problem in this period. Paid later: they paid for it in the end, or booked the same consultation (or bought the same plan) afterwards. Booked something else: they booked or bought something different instead. Can still pay: their time is still held or their link hasn't run out. Never paid: the rest.",
+      "outcomesHow": "Everyone with a problem in this period. Paid later: they paid for it in the end, or booked the same consultation (or bought the same plan) afterwards. Booked something else: they booked or bought something different instead. Can still pay: their time is still held or their link hasn't run out. Never paid: the rest. Under each, how many came back to the website after their last failed try.",
+      "cameBackCount": "{count} came back",
       "outcomes": {
         "recovered": "Paid later",
         "other": "Booked something else",
@@ -4156,15 +4157,34 @@
         "more": "Third or later"
       },
       "listTitle": "Who had trouble paying",
-      "listHow": "Newest first, each try with when, how and what the gateway said. An hour after the last try, one still unpaid gets one \"Having trouble paying?\" email with a way to try again (another time, if theirs has gone), and you get one too. Send reminder emails them that again now, and WhatsApp opens a chat: each is noted here with who and when, and after a reminder the automatic email isn't sent.",
+      "listHow": "Newest first, each try with when, how and what the gateway said. An hour after the last try, one still unpaid gets one \"Having trouble paying?\" email with a way to try again (another time, if theirs has gone), and you get one too. Send reminder emails them that again now, and WhatsApp opens a chat in their language (switch it beside the button): each is noted here with who and when, and after a reminder the automatic email isn't sent. Came back: they opened the website again after their last failed try (a new visit, on the same browser or one they've signed in on); it opens their journey.",
       "filter": "Show",
       "filters": {
         "all": "Everyone",
         "lost": "Never paid",
         "open": "Can still pay",
         "recovered": "Paid later",
-        "other": "Booked something else"
+        "other": "Booked something else",
+        "back": "Came back"
       },
+      "cameBack": "Came back {when}",
+      "visitsSince": "{count} visits since",
+      "visitSince": "1 visit since",
+      "fromWhere": "from {where}",
+      "fromReminder": "the reminder email",
+      "onSiteNow": "on the site now",
+      "cameBackLabel": "See {name}'s journey since",
+      "languages": {
+        "en": "English",
+        "hi": "हिन्दी",
+        "mr": "मराठी"
+      },
+      "languageShort": {
+        "en": "EN",
+        "hi": "हि",
+        "mr": "म"
+      },
+      "chatLanguage": "Language of the WhatsApp message",
       "what": {
         "booking": "Booking",
         "plan": "Plan",
@@ -4186,7 +4206,11 @@
       "openBooking": "Open booking",
       "openClient": "Open client",
       "whatsapp": "WhatsApp",
-      "whatsappText": "Hello {name}, this is Siddhesh's team. We saw your payment for {what} didn't go through. Can we help?",
+      "whatsappTexts": {
+        "en": "Hello {name}, this is Siddhesh's team. We saw your payment for {what} didn't go through. Can we help?",
+        "hi": "नमस्ते {name}, यह सिद्धेश जी की टीम है। हमने देखा कि {what} के लिए आपका भुगतान पूरा नहीं हो पाया। क्या हम आपकी मदद कर सकते हैं?",
+        "mr": "नमस्कार {name}, हा सिद्धेश जी यांच्या टीमकडून संदेश आहे. {what} साठी तुमचे पेमेंट पूर्ण झाले नाही असे आम्हाला दिसले. आम्ही तुम्हाला मदत करू शकतो का?"
+      },
       "kinds": {
         "error": "Failed",
         "dropped": "Closed",

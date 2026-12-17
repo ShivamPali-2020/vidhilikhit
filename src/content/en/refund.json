@@ -10,7 +10,7 @@
       "subtitle": "Clear rules for cancelling, rescheduling and refunds."
     },
     "policy": {
-      "updated": "2026-10-31",
+      "updated": "2026-12-17",
       "updatedLabel": "Last updated",
       "contentsLabel": "On this page",
       "intro": "We want every consultation to be worthwhile. This policy explains how bookings are confirmed, when you can cancel or reschedule, and when you receive a refund.",
@@ -54,6 +54,16 @@
           "heading": "Completed consultations",
           "paragraphs": [
             "A consultation is a personal service delivered in full during the session, so completed sessions are not refundable."
+          ]
+        },
+        {
+          "heading": "Subscription plans and credit packs",
+          "list": [
+            "Asked within 7 days of buying, with no credit used: full refund.",
+            "After 7 days, or once a credit has been used: plans and credit packs aren't refundable.",
+            "Unused credits end on the plan's last day; they aren't refunded or carried over.",
+            "Plans given free aren't refundable.",
+            "If a session booked with a credit is cancelled, the credit returns to your plan; a missed session uses its credit."
           ]
         },
         {
