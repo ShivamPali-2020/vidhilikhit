@@ -205,6 +205,12 @@ type AdminEmailRow = {
   name: string;
   /** Gets booking emails; null = the default (owners yes, admins no). */
   notify: boolean | null;
+  /** Gets the Monday Insights email (owners only); null = the default (on). */
+  weekly_email: boolean | null;
+  /** The Monday email's language. */
+  weekly_locale: "en" | "hi" | "mr";
+  /** Gets urgent Insights pushes. */
+  urgent_push: boolean;
   created_at: string;
 };
 
@@ -415,6 +421,11 @@ type TeamRow = {
   is_owner: boolean;
   /** Gets booking emails (the default already applied). */
   notify: boolean;
+  /** Gets the Monday Insights email (on only for owners, the default already applied). */
+  weekly_email: boolean;
+  weekly_locale: "en" | "hi" | "mr";
+  /** Gets urgent Insights pushes. */
+  urgent_push: boolean;
   added_at: string;
   /** Null until they have signed in. */
   last_sign_in_at: string | null;
@@ -525,7 +536,7 @@ export type Database = {
       admin_emails: {
         Row: AdminEmailRow;
         Insert: Pick<AdminEmailRow, "email"> & Partial<Pick<AdminEmailRow, "is_owner" | "name" | "notify">>;
-        Update: Partial<Pick<AdminEmailRow, "name" | "notify">>;
+        Update: Partial<Pick<AdminEmailRow, "name" | "notify" | "weekly_email" | "weekly_locale" | "urgent_push">>;
         Relationships: [];
       };
       availability: {

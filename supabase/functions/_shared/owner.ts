@@ -35,6 +35,7 @@ import type {
   PaymentGatewaysResponse,
   PaymentsHealthResponse,
   PaymentReminderResponse,
+  WeeklyTestResponse,
   TeamDetailsRequest,
   TestCampaignResponse,
   UpdateClientRequest,
@@ -207,6 +208,7 @@ const allowedReturn = (env: BackendEnv, returnTo: string): string | null => {
  * - `PATCH`/`DELETE /admin/refunds/:id` (owners only; `RefundByHandEdit`): a refund sent by hand corrected or removed
  * - `POST /admin/refunds/:id/not-owed` (owners only; `NotOwedRequest`): a refund still to send by hand that isn't owed after all
  * - `POST /admin/payments/remind` (`PaymentReminderRequest`): "Having trouble paying?" emailed again from Insights → Payments (`nothing_to_pay` once paid or booked since)
+ * - `POST /admin/insights/weekly-test` (owners; `WeeklyTestResponse`): last week's Monday Insights email to the signed-in owner now (Team → Send me a test; `email_failed` when it couldn't go)
  * - `POST /admin/clients` (owners only; `UpdateClientRequest`): a client's contact details on all their bookings and their record
  * - `POST /admin/clients/new` (`AddClientRequest`): a client added by hand (`already_client` when the email is one), welcomed by email when asked
  * - `POST /admin/bookings/:id/meet` (optionally `{ url }`): a meeting link for a confirmed session without one
@@ -382,6 +384,14 @@ export const ownerRoutes = (env: BackendEnv, fetcher: Fetch, service: BookingSer
     if (!body.success) return c.json(failure("bad_request", "Say which booking or order."), 400);
     const at = await service.remindPayment(body.data, c.get("userId"));
     return c.json({ ok: true, at } satisfies PaymentReminderResponse);
+  });
+
+  // Team → Send me a test: last week's Monday email to this owner, now.
+  app.post("/insights/weekly-test", async (c) => {
+    if (!c.get("owner")) return c.json(ownersOnly(), 403);
+    const to = c.get("email").toLowerCase();
+    if (!(await service.sendWeeklyTest(to))) return c.json(failure("email_failed", "The email couldn't be sent. Try again in a minute."), 502);
+    return c.json({ ok: true, to } satisfies WeeklyTestResponse);
   });
 
   // A refund still to send by hand that isn't owed after all (the client took another time or a credit instead).

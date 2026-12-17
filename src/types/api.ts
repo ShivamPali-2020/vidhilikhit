@@ -712,9 +712,16 @@ export type SweepResponse = {
   planNotices: number;
   /** "Having trouble paying?" follow-ups sent (Insights → Payments). */
   paymentFollowups: number;
+  /** Insights' Monday emails sent to owners (Monday from 8:00 IST). */
+  weeklyEmails: number;
+  /** Insights' urgent pushes sent (each alert once). */
+  urgentPushes: number;
   /** Clients saved before profiles held them, given their account (until the retired `clients` table is dropped). */
   clientsMoved: number;
 };
+
+/** After `POST /api/admin/insights/weekly-test` (owners): last week's Monday email went to the signed-in owner. */
+export type WeeklyTestResponse = { ok: true; to: string };
 
 /** Body of `POST /api/admin/campaigns/:id/send` (owners): when to send it; now when left out. */
 export type SendCampaignRequest = { at?: string };

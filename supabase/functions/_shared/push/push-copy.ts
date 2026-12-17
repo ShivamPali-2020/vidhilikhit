@@ -63,3 +63,15 @@ export const ownerByHandCopy: Words = {
   title: "Refund {name} by hand",
   body: "{amount} · {gateway} didn't take the refund. Send it, then mark it as refunded in the booking.",
 };
+
+/**
+ * Insights' urgent pushes, to everyone on the team with Urgent alerts on
+ * (docs/dashboard/SKILL.md → Insights → Urgent pushes). No amounts.
+ * failing: `{gateway}`, `{failed}`, `{people}`; expiring: `{name}`,
+ * `{service}`, `{when}`, `{deadline}`; quiet: `{days}`, `{since}`.
+ */
+export const urgentPushCopy: Record<"failing" | "expiring" | "quiet", Words> = {
+  failing: { title: "Payments are failing at {gateway}", body: "{failed} tries from {people} people failed in the last hour, and none went through. Check Insights → Payments." },
+  expiring: { title: "Confirm {name}'s request soon", body: "{service} · {when}. If it isn't confirmed by {deadline}, it's declined and refunded." },
+  quiet: { title: "No bookings for {days} days", body: "Visitors keep coming, but nobody has booked since {since}. Check that booking works." },
+};

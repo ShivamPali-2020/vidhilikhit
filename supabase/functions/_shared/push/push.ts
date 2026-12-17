@@ -58,23 +58,20 @@ export const createPush = (env: BackendEnv, fetcher: Fetch, db: Db, now: () => n
     }
   };
 
-  /** Every device of everyone on the team who turned notifications on. */
-  const toTeam = async (message: PushMessage) => {
-    const team = await db.select<{ email: string }>("admin_emails?select=email");
+  /** Every device of the people in `admin_emails` matching `where` (a PostgREST filter, or none) who turned notifications on. */
+  const toAdmins = async (where: string, message: PushMessage) => {
+    const team = await db.select<{ email: string }>(`admin_emails?select=email${where}`);
     if (team.length === 0) return;
     const list = team.map((row) => `"${row.email.toLowerCase()}"`).join(",");
     const rows = await db.select<SubscriptionRow>(`push_subscriptions?select=*&email=in.(${q(list)})`);
     for (const row of rows) await deliver(row, message);
   };
 
+  /** Every device of everyone on the team who turned notifications on. */
+  const toTeam = (message: PushMessage) => toAdmins("", message);
+
   /** Every device of the owners who turned notifications on (money: never the rest of the team). */
-  const toOwners = async (message: PushMessage) => {
-    const owners = await db.select<{ email: string }>("admin_emails?select=email&is_owner=eq.true");
-    if (owners.length === 0) return;
-    const list = owners.map((row) => `"${row.email.toLowerCase()}"`).join(",");
-    const rows = await db.select<SubscriptionRow>(`push_subscriptions?select=*&email=in.(${q(list)})`);
-    for (const row of rows) await deliver(row, message);
-  };
+  const toOwners = (message: PushMessage) => toAdmins("&is_owner=eq.true", message);
 
   const words = async (booking: PushBooking, locale: BookingLocale, names: () => Promise<ServiceNames>) => ({
     service: serviceName(booking.service_slug, locale, await names()),
@@ -159,6 +156,16 @@ export const createPush = (env: BackendEnv, fetcher: Fetch, db: Db, now: () => n
         await toOwners(message);
       } catch (error) {
         console.error("owners push failed", error);
+      }
+    },
+
+    /** An urgent Insights alert, to the devices of everyone on the team with Urgent alerts on (Team page). */
+    toUrgentMessage: async (message: PushMessage) => {
+      if (!configured) return;
+      try {
+        await toAdmins("&urgent_push=eq.true", message);
+      } catch (error) {
+        console.error("urgent push failed", error);
       }
     },
 

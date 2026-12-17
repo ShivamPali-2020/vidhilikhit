@@ -1,16 +1,17 @@
 "use client";
 
-import { Check, Copy, Crown, Loader2, MessageCircle, Pencil, RotateCw, Trash2, UserPlus, X } from "lucide-react";
+import { BellRing, CalendarDays, Check, Copy, Crown, Loader2, Mail, MessageCircle, Pencil, RotateCw, Send, Trash2, UserPlus, X, type LucideIcon } from "lucide-react";
 import { AnimatePresence, m } from "motion/react";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/common/Button";
 import { fieldClass, labelClass } from "@/components/common/form/styles";
 import { EASE_OUT_SOFT } from "@/components/common/motion/presets";
 import { i18nConfig } from "@/config/i18n.config";
-import { addMember, loadTeam, removeMember, setOwner, updateMember } from "@/lib/dashboard/team-data";
+import { api } from "@/lib/api/client";
+import { addMember, loadTeam, removeMember, setOwner, updateMember, type MemberChange } from "@/lib/dashboard/team-data";
 import { fillTemplate } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
-import type { TeamMember } from "@/types";
+import type { TeamMember, WeeklyLocale } from "@/types";
 import { useDashboard } from "../DashboardShell";
 import { PageHeader, Panel, Switch } from "../ui/controls";
 import { useToast } from "../ui/Toaster";
@@ -36,6 +37,58 @@ const ago = (instant: string, now: number) => {
 };
 
 const nameOf = (member: TeamMember) => member.name || member.email;
+const LOCALES: readonly WeeklyLocale[] = ["en", "hi", "mr"];
+/** A change to someone's alerts (the same names as on `TeamMember`). */
+type AlertChange = Omit<MemberChange, "name">;
+
+/** Team → Send me a test (the signed-in owner's own card): last week's Monday email to them now, in their language. */
+function TestButton() {
+  const { content, token, email } = useDashboard();
+  const a = content.team.alerts;
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const test = async () => {
+    setBusy(true);
+    try {
+      await api.weeklyTest(token);
+      toast({ text: fillTemplate(a.testSent, { email }) });
+    } catch {
+      toast({ text: a.testFailed, tone: "error" });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <button
+      type="button"
+      onClick={() => void test()}
+      disabled={busy}
+      className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-xs font-semibold text-fg transition-colors hover:border-accent-ink/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60"
+    >
+      {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Send className="size-3.5 text-accent-ink" aria-hidden />}
+      {busy ? a.testing : a.test}
+    </button>
+  );
+}
+
+/** One of a person's alerts: what it is, a line on what it sends, its switch, and (the Monday email) its language. */
+function AlertTile({ icon: Icon, title, hint, checked, onChange, label, children }: { icon: LucideIcon; title: string; hint: string; checked: boolean; onChange: (on: boolean) => void; label: string; children?: ReactNode }) {
+  return (
+    <div className={cn("flex flex-col gap-2 rounded-2xl border p-3 transition-colors", checked ? "border-accent-ink/30 bg-accent/[0.06]" : "border-border/80 bg-bg/40")}>
+      <div className="flex items-start gap-2.5">
+        <span className={cn("grid size-8 shrink-0 place-items-center rounded-xl transition-colors", checked ? "bg-brand-indigo text-brand-gold" : "bg-subtle text-muted")} aria-hidden>
+          <Icon className="size-4" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-medium text-fg">{title}</span>
+          <span className="block text-xs leading-snug text-muted">{hint}</span>
+        </span>
+        <Switch checked={checked} onChange={onChange} label={label} />
+      </div>
+      {children}
+    </div>
+  );
+}
 
 /** After adding someone: the sign-in link to send them, by copy or WhatsApp. */
 function ShareCard({ email, onClose }: { email: string; onClose: () => void }) {
@@ -167,16 +220,22 @@ type RowProps = {
   /** Offered to owners (never for the last owner). */
   ownerChange: OwnerChange | null;
   now: number;
-  onNotify: (notify: boolean) => void;
+  onChange: (change: AlertChange) => void;
   onRename: (name: string) => Promise<boolean>;
   onRemove: () => void;
   onOwnerChange: () => void;
 };
 
-/** One person: who they are, when they last signed in, booking emails, and (for owners) rename, remove and owner or admin. */
-function MemberRow({ member, me, canEdit, canRemove, ownerChange, now, onNotify, onRename, onRemove, onOwnerChange }: RowProps) {
+/**
+ * One person: who they are, when they last signed in, and (for owners)
+ * rename, remove and owner or admin; under it their alerts: booking emails,
+ * urgent pushes and (owners) the Monday email in a language.
+ */
+function MemberRow({ member, me, canEdit, canRemove, ownerChange, now, onChange, onRename, onRemove, onOwnerChange }: RowProps) {
   const { content } = useDashboard();
   const t = content.team;
+  const a = t.alerts;
+  const languageId = useId();
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState(member.name);
   const [confirming, setConfirming] = useState<null | "remove" | "owner">(null);
@@ -275,14 +334,7 @@ function MemberRow({ member, me, canEdit, canRemove, ownerChange, now, onNotify,
             </button>
           ) : null}
         </div>
-        <div className="flex w-full items-center gap-3 border-t border-border/60 pt-3 sm:w-auto sm:border-0 sm:pt-0">
-          <label className="flex min-w-0 flex-1 items-center justify-between gap-3 sm:flex-none sm:justify-end">
-            <span className="min-w-0 sm:text-right">
-              <span className="block text-sm font-medium text-fg">{t.emails}</span>
-              <span className="block text-xs text-muted">{t.emailsHint}</span>
-            </span>
-            <Switch checked={member.notify} onChange={onNotify} disabled={!canEdit} label={`${t.emails}: ${shown}`} />
-          </label>
+        <div className="flex items-center">
           {canRemove ? (
             <button
               type="button"
@@ -296,6 +348,35 @@ function MemberRow({ member, me, canEdit, canRemove, ownerChange, now, onNotify,
           ) : null}
         </div>
       </div>
+      {canEdit ? (
+        <section aria-label={`${a.title}: ${shown}`} className="mt-3 grid gap-2 sm:ml-14 sm:grid-cols-2 xl:grid-cols-3">
+          <AlertTile icon={Mail} title={t.emails} hint={t.emailsHint} checked={member.notify} onChange={(on) => onChange({ notify: on })} label={`${t.emails}: ${shown}`} />
+          <AlertTile icon={BellRing} title={a.urgent} hint={a.urgentHint} checked={member.urgentPush} onChange={(on) => onChange({ urgentPush: on })} label={`${a.urgent}: ${shown}`} />
+          {member.isOwner ? (
+            <AlertTile icon={CalendarDays} title={a.weekly} hint={a.weeklyHint} checked={member.weeklyEmail} onChange={(on) => onChange({ weeklyEmail: on })} label={`${a.weekly}: ${shown}`}>
+              <div className="flex flex-wrap items-center gap-2 pl-[2.625rem]">
+                <label htmlFor={languageId} className="text-xs text-muted">
+                  {a.language}
+                </label>
+                <select
+                  id={languageId}
+                  value={member.weeklyLocale}
+                  disabled={!member.weeklyEmail}
+                  onChange={(event) => onChange({ weeklyLocale: event.target.value as WeeklyLocale })}
+                  className="h-8 min-w-0 rounded-lg border border-border bg-bg px-2 text-sm text-fg focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent/40 disabled:opacity-50"
+                >
+                  {LOCALES.map((locale) => (
+                    <option key={locale} value={locale}>
+                      {a.languages[locale]}
+                    </option>
+                  ))}
+                </select>
+                {me ? <TestButton /> : null}
+              </div>
+            </AlertTile>
+          ) : null}
+        </section>
+      ) : null}
       <AnimatePresence>
         {confirming === "owner" ? (
           <m.div
@@ -351,8 +432,9 @@ function MemberRow({ member, me, canEdit, canRemove, ownerChange, now, onNotify,
 }
 
 /**
- * Team (`/dashboard/team/`): who can open the dashboard and who gets booking
- * emails. An owner adds people (then sends them the sign-in link), renames
+ * Team (`/dashboard/team/`): who can open the dashboard, and each person's
+ * alerts (booking emails, urgent pushes, and for owners the Monday Insights
+ * email in their language). An owner adds people (then sends them the sign-in link), renames
  * and removes them, and makes others owners or admins (stepping back
  * themselves too, while another owner remains); an admin can change only
  * their own name and emails. The database enforces the same, so this only
@@ -396,13 +478,25 @@ export function TeamPage() {
     }
   };
 
-  const notify = async (member: TeamMember, value: boolean) => {
-    setTeam((team) => team.map((item) => (item.email === member.email ? { ...item, notify: value } : item)));
+  /** Booking emails, urgent alerts, the Monday email and its language: shown at once, put back if it doesn't save. */
+  const change = async (member: TeamMember, patch: AlertChange) => {
+    const a = t.alerts;
+    const name = nameOf(member);
+    const next = { ...member, ...patch };
+    setTeam((team) => team.map((item) => (item.email === member.email ? next : item)));
     try {
-      if (!(await updateMember(member.email, { notify: value }))) throw new Error("not allowed");
-      toast({ text: fillTemplate(value ? t.emailsOn : t.emailsOff, { name: nameOf(member) }) });
+      if (!(await updateMember(member.email, patch))) throw new Error("not allowed");
+      const text =
+        patch.notify !== undefined
+          ? fillTemplate(patch.notify ? t.emailsOn : t.emailsOff, { name })
+          : patch.urgentPush !== undefined
+            ? fillTemplate(patch.urgentPush ? a.urgentOn : a.urgentOff, { name })
+            : patch.weeklyEmail !== undefined
+              ? fillTemplate(patch.weeklyEmail ? a.weeklyOn : a.weeklyOff, { name })
+              : fillTemplate(a.languageSet, { name, language: a.languages[next.weeklyLocale] });
+      toast({ text });
     } catch {
-      setTeam((team) => team.map((item) => (item.email === member.email ? { ...item, notify: !value } : item)));
+      setTeam((team) => team.map((item) => (item.email === member.email ? member : item)));
       failed();
     }
   };
@@ -487,7 +581,7 @@ export function TeamPage() {
                     canRemove={isOwner && !member.isOwner}
                     ownerChange={!isOwner ? null : !member.isOwner ? "makeOwner" : owners < 2 ? null : member.email === myEmail ? "stepBack" : "makeAdmin"}
                     now={now}
-                    onNotify={(value) => notify(member, value)}
+                    onChange={(patch) => change(member, patch)}
                     onRename={(name) => rename(member, name)}
                     onRemove={() => remove(member)}
                     onOwnerChange={() => changeOwner(member)}
