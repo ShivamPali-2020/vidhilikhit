@@ -16,13 +16,17 @@
 /source-of-wealth                      /en/services/                               301
 
 # Pages
-/readings                              /en/remedies/                               301
+/readings                              /en/services/                               301
 /testimonials                          /en/reviews/                                301
 /team-1                                /en/#journey                                301
 /privacy-policy                        /en/privacy/                                301
 /terms-and-conditions                  /en/terms/                                  301
 
 /weekly-horoscope                      /en/horoscope/                              301
+
+# Remedies page retired (2026-12): its addresses go to the consultations, where remedies are prescribed.
+/:lang/remedies                        /:lang/services/                            301
+/:lang/remedies/                       /:lang/services/                            301
 
 # Removed (shop, members, blog).
 /category/*                            /en/                                        301

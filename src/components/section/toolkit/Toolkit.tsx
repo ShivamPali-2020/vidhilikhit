@@ -10,21 +10,22 @@ import { TiltCard } from "./TiltCard";
 import { ToolArt } from "./ToolArt";
 import type { ToolKey } from "./toolkit.schema";
 
-/** Each tile's feature switch (hidden while its page is off) and its place in the bento grid. */
-const TILES: Record<ToolKey, { feature: FeatureKey; layout: string }> = {
-  kundli: { feature: "kundli", layout: "col-span-2 lg:row-span-2" },
-  kundliMatching: { feature: "kundliMatching", layout: "" },
-  manglik: { feature: "manglik", layout: "" },
-  panchang: { feature: "panchang", layout: "" },
-  horoscope: { feature: "horoscope", layout: "" },
+/** Each tile's feature switch: a tile is hidden while its page is off. */
+const FEATURES: Record<ToolKey, FeatureKey> = {
+  kundli: "kundli",
+  kundliMatching: "kundliMatching",
+  manglik: "manglik",
+  panchang: "panchang",
+  horoscope: "horoscope",
 };
 
 /**
- * "Cosmic Toolkit": the free tools as an asymmetric bento grid. The Kundli
- * tile is the big one; every tile is marked "Free · PDF".
+ * "Cosmic Toolkit": the free tools as an asymmetric bento grid. The first
+ * tile in the content (Kundli Milan on the home page) is the big one; every
+ * tile is marked "Free · PDF".
  */
 export function Toolkit({ id, content, locale }: SectionProps<ToolkitContent>) {
-  const tiles = content.tiles.filter((tile) => isFeatureOn(TILES[tile.tool].feature));
+  const tiles = content.tiles.filter((tile) => isFeatureOn(FEATURES[tile.tool]));
   if (tiles.length === 0) return null;
 
   return (
@@ -38,9 +39,9 @@ export function Toolkit({ id, content, locale }: SectionProps<ToolkitContent>) {
         />
         <StaggerGroup className="mt-10 grid grid-cols-2 gap-3 sm:mt-12 sm:gap-4 lg:grid-cols-4 lg:grid-rows-2">
           {tiles.map((tile, index) => {
-            const big = index === 0 && tile.tool === "kundli";
+            const big = index === 0;
             return (
-              <StaggerItem key={tile.tool} className={TILES[tile.tool].layout}>
+              <StaggerItem key={tile.tool} className={big ? "col-span-2 lg:row-span-2" : undefined}>
                 <TiltCard>
                   <LocalizedLink
                     href={tile.href}

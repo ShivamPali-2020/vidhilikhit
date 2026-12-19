@@ -14,7 +14,6 @@ export const sitePages: { path: string; feature?: FeatureKey }[] = [
   { path: "/panchang/", feature: "panchang" },
   { path: "/horoscope/", feature: "horoscope" },
   { path: "/about/", feature: "about" },
-  { path: "/remedies/", feature: "remedies" },
   { path: "/reviews/", feature: "reviews" },
   { path: "/contact/", feature: "contact" },
   { path: "/privacy/" },

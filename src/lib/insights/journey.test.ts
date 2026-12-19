@@ -115,6 +115,44 @@ describe("the journey's rules", () => {
     expect(checkBeacon(null)).toBeNull();
   });
 
+  it("keeps a free tool's nudge (asked) only when it names a tool", () => {
+    const beacon = checkBeacon({
+      v: VISITOR,
+      s: VISIT,
+      a: 60_000,
+      land: "/en/kundli/",
+      e: [
+        [0, "view", "/en/kundli/"],
+        [20_000, "asked", "kundli"],
+        [30_000, "asked", "tarot"],
+        [40_000, "asked"],
+      ],
+    });
+    expect(beacon?.events).toEqual([
+      [0, "view", "/en/kundli/"],
+      [20, "asked", "kundli"],
+    ]);
+    expect(beacon?.steps).toBe(JOURNEY_STEPS.tool | JOURNEY_STEPS.asked);
+  });
+
+  it("keeps the nudge card's steps only when they name a tool", () => {
+    const beacon = checkBeacon({
+      v: VISITOR,
+      s: VISIT,
+      a: 60_000,
+      land: "/en/kundli/",
+      e: [
+        [0, "view", "/en/kundli/"],
+        [20_000, "nudged", "kundli"],
+        [25_000, "nudge_ask", "kundli"],
+        [26_000, "nudge_book", "tarot"],
+        [27_000, "nudge_book"],
+      ],
+    });
+    expect(beacon?.events.map((event) => event[1])).toEqual(["view", "nudged", "nudge_ask"]);
+    expect(beacon?.steps).toBe(JOURNEY_STEPS.tool | JOURNEY_STEPS.nudged | JOURNEY_STEPS.nudge_ask);
+  });
+
   it("keeps the link's medium, content and saved link, cleaned, and takes a beacon without them", () => {
     const tagged = checkBeacon({ v: VISITOR, s: VISIT, a: 10, src: "yt", med: "Paid Ads", cnt: "Reel 14 Dec", lnk: "K7M2QD", land: "/en/", e: [] });
     expect(tagged).toMatchObject({ source: "youtube", medium: "paid-ads", content: "reel-14-dec", link: "k7m2qd" });

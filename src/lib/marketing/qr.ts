@@ -9,10 +9,14 @@
 /** A QR's modules: `size` × `size`, dark or light. */
 export type QrMatrix = { size: number; dark: (row: number, col: number) => boolean };
 
-/** The QR for `text`, with high error correction. */
-export const qrMatrix = async (text: string): Promise<QrMatrix> => {
+/**
+ * The QR for `text`, with high error correction by default (room for the
+ * logo); `M` (about 15%) keeps a code without a logo less dense, as on a
+ * PDF's last page.
+ */
+export const qrMatrix = async (text: string, level: "M" | "H" = "H"): Promise<QrMatrix> => {
   const { default: qrcode } = await import("qrcode-generator");
-  const qr = qrcode(0, "H");
+  const qr = qrcode(0, level);
   qr.addData(text);
   qr.make();
   return { size: qr.getModuleCount(), dark: (row, col) => qr.isDark(row, col) };

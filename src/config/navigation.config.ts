@@ -8,8 +8,10 @@ import type { NavigationConfig } from "@/types";
 export const navigationConfig = {
   header: [
     { label: "services", href: "/services/", feature: "services" },
+    // The two tools most visitors come for, also on their own (they stay in "Free tools" too).
+    { label: "horoscope", href: "/horoscope/", feature: "horoscope" },
+    { label: "kundliMatching", href: "/kundli-matching/", feature: "kundliMatching" },
     "tools",
-    { label: "remedies", href: "/remedies/", feature: "remedies" },
     { label: "about", href: "/about/", feature: "about" },
   ],
   tools: [
@@ -21,7 +23,6 @@ export const navigationConfig = {
   ],
   mobileMenuExtras: [
     { label: "services", href: "/services/", feature: "services" },
-    { label: "remedies", href: "/remedies/", feature: "remedies" },
     { label: "reviews", href: "/reviews/", feature: "reviews" },
     { label: "about", href: "/about/", feature: "about" },
     { label: "contact", href: "/contact/", feature: "contact" },
@@ -51,7 +52,6 @@ export const navigationConfig = {
         title: "company",
         links: [
           { label: "about", href: "/about/", feature: "about" },
-          { label: "remedies", href: "/remedies/", feature: "remedies" },
           { label: "reviews", href: "/reviews/", feature: "reviews" },
           { label: "contact", href: "/contact/", feature: "contact" },
         ],

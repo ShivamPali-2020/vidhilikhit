@@ -13,7 +13,7 @@ Files: `src/components/section/panchang-tool/` - `PanchangToolSection.tsx` (serv
 |---|---|---|
 | `title` | string | "Panchang for {date}, {place}" |
 | `note` | string | How it's calculated (under the results) |
-| `cta` | `{ title, text, label, href }` | Muhurta card |
+| `cta` | `{ title, text, label, href }` | Muhurta card (`ToolBookCard`, books the consultation `href` names) |
 
 ## Behaviour
 
@@ -24,3 +24,4 @@ Files: `src/components/section/panchang-tool/` - `PanchangToolSection.tsx` (serv
 - Limbs show every value between sunrise and the next sunrise with end times ("until 11:56 am · Purnima"); times after midnight include the date.
 - The day bar marks Abhijit (green) and Rahu Kaal, Yamaganda, Gulika (red) between sunrise and sunset.
 - `print` mode uses fixed columns, never screen breakpoints, so the PDF looks the same from a phone.
+- Nudges (`docs/sections/kundli-tool/SKILL.md` → Nudges): "Ask Siddhesh for a muhurta" under the results (WhatsApp with the day and place), the booking card, the PDF's last-page QR and the corner card.

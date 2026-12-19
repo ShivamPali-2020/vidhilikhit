@@ -1,22 +1,18 @@
 import { z } from "zod";
-import remediesEn from "@/content/en/remedies.json";
 import servicesEn from "@/content/en/services.json";
-import remediesHi from "@/content/hi/remedies.json";
 import servicesHi from "@/content/hi/services.json";
-import remediesMr from "@/content/mr/remedies.json";
 import servicesMr from "@/content/mr/services.json";
 import reviewsFile from "@/content/reviews.json";
-import { remediesConfig } from "@/config/remedies.config";
 import { servicesConfig } from "@/config/services.config";
 import { withComboWorth } from "@/lib/combos/combo";
 import { mergePatch } from "@/lib/content/patch";
 import { publishedChanges } from "@/lib/content/published";
-import type { Locale, Remedy, Review, Service, ServicesCatalog } from "@/types";
+import type { Locale, Review, Service, ServicesCatalog } from "@/types";
 import { applyServiceChanges, type LiveService } from "./service-overrides";
-import { remediesCatalogSchema, reviewsFileSchema, servicesCatalogSchema } from "./schemas";
+import { reviewsFileSchema, servicesCatalogSchema } from "./schemas";
 
 /**
- * Reads the shared catalogs (consultations, remedies, reviews) for one
+ * Reads the shared catalogs (consultations, reviews) for one
  * language. Used by Server Components only - the JSON for all languages is
  * imported here, so never import this module into a client component.
  *
@@ -26,7 +22,6 @@ import { remediesCatalogSchema, reviewsFileSchema, servicesCatalogSchema } from 
  */
 
 const servicesFiles: Record<Locale, unknown> = { en: servicesEn, hi: servicesHi, mr: servicesMr };
-const remediesFiles: Record<Locale, unknown> = { en: remediesEn, hi: remediesHi, mr: remediesMr };
 
 /** Validates a file once and remembers the result. */
 const parseOnce = <T>(schema: z.ZodType<T>, label: string) => {
@@ -42,7 +37,6 @@ const parseOnce = <T>(schema: z.ZodType<T>, label: string) => {
 };
 
 const parseServices = parseOnce(servicesCatalogSchema, "services.json");
-const parseRemedies = parseOnce(remediesCatalogSchema, "remedies.json");
 const parseReviews = parseOnce(reviewsFileSchema, "src/content/reviews.json");
 
 /** Text for `key`, or a build-failing error naming the file to fix. */
@@ -86,15 +80,6 @@ export const getSingleServices = (locale: Locale): Service[] => getServices(loca
 /** One consultation, or `undefined` for an unknown slug. */
 export const getService = (locale: Locale, slug: string): Service | undefined =>
   getServices(locale).find((service) => service.slug === slug);
-
-/** Every remedy, in display order, with its text in `locale`. */
-export const getRemedies = (locale: Locale): Remedy[] => {
-  const { items } = parseRemedies(remediesFiles[locale]);
-  return remediesConfig.map((config) => ({
-    ...config,
-    ...requireText(items, config.id, `${locale}/remedies.json`),
-  }));
-};
 
 /** Reviews approved in the dashboard (fetched before the build), or null while there are none. */
 const approvedReviews = (): Review[] | null => {

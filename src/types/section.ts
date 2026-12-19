@@ -25,7 +25,6 @@ import type { SkyTodayContent } from "@/components/section/sky-today/sky-today.s
 import type { ToolkitContent } from "@/components/section/toolkit/toolkit.schema";
 import type { MeetSiddheshContent } from "@/components/section/meet-siddhesh/meet-siddhesh.schema";
 import type { PageHeroContent } from "@/components/section/page-hero/page-hero.schema";
-import type { RemediesContent } from "@/components/section/remedies/remedies.schema";
 import type { ReviewFormContent } from "@/components/section/review-form/review-form.schema";
 import type { ReviewsContent } from "@/components/section/reviews/reviews.schema";
 import type { Locale } from "./i18n";
@@ -42,7 +41,6 @@ export type SectionContentMap = {
   journey: JourneyContent;
   reviews: ReviewsContent;
   "review-form": ReviewFormContent;
-  remedies: RemediesContent;
   faq: FaqContent;
   "final-cta": FinalCtaContent;
   contact: ContactContent;
@@ -118,7 +116,6 @@ export type {
   PanchangToolContent,
   RashifalHubContent,
   RashifalWheelContent,
-  RemediesContent,
   ReviewFormContent,
   ReviewsContent,
   SkyTodayContent,

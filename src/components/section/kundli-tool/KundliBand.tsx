@@ -2,6 +2,7 @@
 
 import { Hourglass, Star } from "lucide-react";
 import { m } from "motion/react";
+import type { ReactNode } from "react";
 import { keyFacts, type ToolLabels } from "@/components/common/astro/kundli-view";
 import { BirthChips, NightBand } from "@/components/common/astro/NightBand";
 import { RashiGlyph } from "@/components/common/astro/RashiGlyph";
@@ -15,6 +16,8 @@ type KundliBandProps = {
   names: AstroNames;
   labels: ToolLabels;
   locale: Locale;
+  /** A quiet "Ask Siddhesh" nudge under the running dasha (`AskLink`, dark tone). */
+  ask?: ReactNode;
   /** When the chart was calculated (picks the running dasha). */
   now: Date;
 };
@@ -25,7 +28,7 @@ type KundliBandProps = {
  * birth star, Sun sign) with their glyphs, and the dasha running now with
  * how far through it the person is.
  */
-export function KundliBand({ kundli, names, labels, locale, now }: KundliBandProps) {
+export function KundliBand({ kundli, names, labels, locale, ask, now }: KundliBandProps) {
   const k = labels.kundli;
   const maha = activePeriod(kundli.dasha, now);
   const antar = maha ? activePeriod(maha.antardashas, now) : undefined;
@@ -91,6 +94,7 @@ export function KundliBand({ kundli, names, labels, locale, now }: KundliBandPro
             <p className="mt-2 text-xs text-brand-lavender">
               {fillTemplate(k.period, { from: formatMonthYearOf(maha.start, locale), to: formatMonthYearOf(maha.end, locale) })}
             </p>
+            {ask ? <div className="mt-3">{ask}</div> : null}
           </div>
         </div>
       ) : null}

@@ -12,7 +12,6 @@ const PAGE_FEATURES: [string, FeatureKey][] = [
   ["/manglik-dosha/", "manglik"],
   ["/horoscope/", "horoscope"],
   ["/panchang/", "panchang"],
-  ["/remedies/", "remedies"],
   ["/reviews/", "reviews"],
   ["/review/", "reviews"],
   ["/contact/", "contact"],

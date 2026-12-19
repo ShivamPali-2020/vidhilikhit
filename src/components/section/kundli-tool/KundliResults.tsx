@@ -2,7 +2,6 @@
 
 import { ArrowRight, Info } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { ButtonLink } from "@/components/common/Button";
 import { Chart, ChartStyleToggle, type ChartStyle } from "@/components/common/astro/ChartView";
 import { DashaList } from "@/components/common/astro/DashaList";
 import { FactList } from "@/components/common/astro/FactList";
@@ -32,6 +31,8 @@ type KundliResultsProps = {
   manglikHref: string;
   /** When the chart was calculated (marks the running dasha). */
   now: Date;
+  /** The booking card beside the Manglik summary (`ToolBookCard`). */
+  card: ReactNode;
 };
 
 /** A titled block of the results. */
@@ -55,6 +56,7 @@ export function KundliResults({
   onChartStyle,
   manglikHref,
   now,
+  card,
 }: KundliResultsProps) {
   const [chart, setChart] = useState<ChartKind>("d1");
   const k = labels.kundli;
@@ -135,17 +137,7 @@ export function KundliResults({
             <ArrowRight className="size-4" aria-hidden />
           </LocalizedLink>
         </div>
-        <div className="rounded-[2rem] bg-brand-indigo p-6 text-brand-ivory md:p-8">
-          <h3 className="font-display text-2xl font-semibold">{content.cta.title}</h3>
-          <p className="mt-3 text-brand-lavender">{content.cta.text}</p>
-          <ButtonLink
-            href={content.cta.href}
-            locale={locale}
-            className="mt-6 bg-brand-gold text-brand-indigo shadow-none"
-          >
-            {content.cta.label}
-          </ButtonLink>
-        </div>
+        {card}
       </div>
     </div>
   );

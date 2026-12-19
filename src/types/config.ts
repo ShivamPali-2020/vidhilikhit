@@ -64,7 +64,6 @@ export type FeatureKey =
   | "manglik"
   | "panchang"
   | "horoscope"
-  | "remedies"
   | "about"
   | "reviews"
   | "contact"
@@ -74,7 +73,7 @@ export type FeatureKey =
 export type FeatureFlags = Record<FeatureKey, boolean>;
 
 /** Pages Siddhesh can switch off from the dashboard (the free tools and the marketing pages). */
-export type HideableFeature = Extract<FeatureKey, "kundli" | "kundliMatching" | "manglik" | "panchang" | "horoscope" | "remedies" | "about" | "reviews" | "contact">;
+export type HideableFeature = Extract<FeatureKey, "kundli" | "kundliMatching" | "manglik" | "panchang" | "horoscope" | "about" | "reviews" | "contact">;
 
 /** The `pages` document in the content store: the pages switched off on the website. */
 export type PagesDocument = { hidden?: HideableFeature[] };

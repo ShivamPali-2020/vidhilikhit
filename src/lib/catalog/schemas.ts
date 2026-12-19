@@ -44,21 +44,6 @@ export const servicesCatalogSchema = z.object({
   items: z.record(z.string(), z.union([serviceTextSchema, comboTextSchema])),
 });
 
-/** Text of one remedy in one language (`remedies.json` → `items.<id>`). */
-export const remedyTextSchema = z.object({
-  name: z.string().min(1),
-  /** Short line on the front of the card. */
-  tagline: z.string().min(1).max(90),
-  description: z.string().min(1),
-  /** Concrete forms the remedy takes. */
-  practices: z.array(z.string().min(1)).min(1).max(5),
-});
-
-/** One `src/content/<lang>/remedies.json` file. */
-export const remediesCatalogSchema = z.object({
-  items: z.record(z.string(), remedyTextSchema),
-});
-
 /** One client review, in the words (and language) the client wrote it. */
 export const reviewSchema = z
   .object({
@@ -99,5 +84,4 @@ export const reviewsFileSchema = z.object({ reviews: z.array(reviewSchema) });
 
 export type ServiceText = z.infer<typeof serviceTextSchema>;
 export type ServicesCatalog = z.infer<typeof servicesCatalogSchema>;
-export type RemedyText = z.infer<typeof remedyTextSchema>;
 export type Review = z.infer<typeof reviewSchema>;

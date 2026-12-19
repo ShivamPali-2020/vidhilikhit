@@ -2,20 +2,23 @@
 
 import { CalendarDays } from "lucide-react";
 import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
+import { AskLink } from "@/components/common/astro/AskLink";
+import { NudgeCard } from "@/components/common/astro/NudgeCard";
 import { PlaceSearch } from "@/components/common/astro/PlaceSearch";
 import { ReportPage, ReportSheet } from "@/components/common/astro/report/ReportPage";
 import { usePdfDownload } from "@/components/common/astro/report/use-pdf-download";
 import { ToolActions } from "@/components/common/astro/ToolActions";
-import { ButtonLink } from "@/components/common/Button";
+import { ToolBookCard } from "@/components/common/astro/ToolBookCard";
 import { DatePicker } from "@/components/common/form/DatePicker";
 import { labelClass } from "@/components/common/form/styles";
 import { hashParams, replaceHash } from "@/lib/astro/birth-link";
 import { isValidTimeZone, localDateKey } from "@/lib/astro/time";
 import { fillTemplate, formatLongDate } from "@/lib/format";
 import { trackTool } from "@/lib/insights/tracker";
+import { NUDGE_DELAY_MS } from "@/lib/nudges";
 import { fileSlug } from "@/lib/pdf/download-pdf";
 import { cn } from "@/lib/utils/cn";
-import type { AstroNames, GeoPlace, Locale, Panchang, PanchangToolContent, UiDictionary } from "@/types";
+import type { AstroNames, GeoPlace, Locale, Panchang, PanchangToolContent, ToolBooking, UiDictionary } from "@/types";
 import { PanchangBand } from "./PanchangBand";
 import { PanchangView } from "./PanchangView";
 
@@ -26,6 +29,8 @@ type PanchangToolProps = {
   names: AstroNames;
   labels: UiDictionary["tools"];
   locale: Locale;
+  /** The consultation the card books (`toolBooking()`), or null for its plain link. */
+  booking: ToolBooking | null;
 };
 
 /** Reads a place from the hash (`p`, `la`, `lo`, `z`), as the share link writes it. */
@@ -41,9 +46,12 @@ const placeFromHash = (params: URLSearchParams): GeoPlace | null => {
 /**
  * Panchang for any date and place. Starts from the build-time panchang for
  * Pusad, switches to today's date when the page is opened on a later day,
- * and recalculates whenever the date or place changes.
+ * and recalculates whenever the date or place changes. Its nudge
+ * (docs/sections/kundli-tool/SKILL.md → Nudges): "Ask Siddhesh for a
+ * muhurta" for the day and place shown, and the corner card once they've
+ * read the day.
  */
-export function PanchangTool({ content, initial, names, labels, locale }: PanchangToolProps) {
+export function PanchangTool({ content, initial, names, labels, locale, booking }: PanchangToolProps) {
   const [date, setDate] = useState(initial.date);
   const [place, setPlace] = useState<GeoPlace | null>(initial.place);
   const [panchang, setPanchang] = useState<Panchang>(initial);
@@ -51,7 +59,8 @@ export function PanchangTool({ content, initial, names, labels, locale }: Pancha
   const dateId = useId();
   const placeId = useId();
   const resultsRef = useRef<HTMLDivElement>(null);
-  const { printing, ref: reportRef, download } = usePdfDownload("panchang");
+  const { printing, ref: reportRef, download, ask: pdfAsk, saved: pdfSaved } = usePdfDownload("panchang", labels.pdf);
+  const bandRef = useRef<HTMLDivElement>(null);
   const p = labels.panchang;
 
   /** `chosen`: the visitor picked the date or place (opening on today, or a shared link, isn't "used" for Insights). */
@@ -106,6 +115,7 @@ export function PanchangTool({ content, initial, names, labels, locale }: Pancha
     changeDate(localDateKey(new Date(), zone));
   };
 
+  const muhurtaMessage = fillTemplate(labels.ask.panchang.message, { date: formatLongDate(panchang.date, locale), place: panchang.place.name });
   const title = fillTemplate(content.title, {
     date: formatLongDate(panchang.date, locale),
     place: panchang.place.name.split(",")[0] ?? panchang.place.name,
@@ -160,27 +170,46 @@ export function PanchangTool({ content, initial, names, labels, locale }: Pancha
           />
         </div>
         <div className={cn("space-y-6 transition-opacity", busy && "opacity-60")}>
-          <PanchangBand panchang={panchang} names={names} labels={p} locale={locale} />
+          <div ref={bandRef}>
+            <PanchangBand panchang={panchang} names={names} labels={p} locale={locale} />
+          </div>
           <PanchangView panchang={panchang} names={names} labels={p} locale={locale} />
         </div>
         <p className="text-sm text-muted">{content.note}</p>
-        <div className="rounded-[2rem] bg-brand-indigo p-6 text-brand-ivory md:flex md:items-center md:justify-between md:gap-8 md:p-8">
-          <div>
-            <h3 className="font-display text-2xl font-semibold">{content.cta.title}</h3>
-            <p className="mt-2 text-brand-lavender">{content.cta.text}</p>
-          </div>
-          <ButtonLink
-            href={content.cta.href}
-            locale={locale}
-            className="mt-6 shrink-0 bg-brand-gold text-brand-indigo shadow-none md:mt-0"
-          >
-            {content.cta.label}
-          </ButtonLink>
-        </div>
+        <AskLink
+          tool="panchang"
+          label={labels.ask.panchang.label}
+          hint={labels.ask.hint}
+          message={muhurtaMessage}
+        />
+        <ToolBookCard
+          title={content.cta.title}
+          text={content.cta.text}
+          label={content.cta.label}
+          href={content.cta.href}
+          booking={booking}
+          locale={locale}
+          layout="wide"
+        />
       </div>
 
+      <NudgeCard
+        tool="panchang"
+        title={content.cta.title}
+        text={labels.ask.popup.panchang}
+        message={muhurtaMessage}
+        booking={booking}
+        href={content.cta.href}
+        labels={labels.ask.popup}
+        locale={locale}
+        armed
+        watch={bandRef}
+        delayMs={NUDGE_DELAY_MS}
+        pdfSaved={pdfSaved}
+      />
+
       {printing ? (
-        <ReportSheet ref={reportRef} lang={locale}>
+        <ReportSheet ref={reportRef} lang={locale} ask={pdfAsk}>
           <ReportPage
             title={title}
             details={[fillTemplate(p.times, { place: panchang.place.name })]}

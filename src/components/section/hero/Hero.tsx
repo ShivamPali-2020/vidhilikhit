@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils/cn";
 import type { HeroContent, SectionProps } from "@/types";
 import { HeroApp } from "./HeroApp";
 import { HeroGreeting } from "./HeroGreeting";
+import { HeroRashis } from "./HeroRashis";
 import { QuickKundliCardLazy } from "./QuickKundliCard.lazy";
 
 /** The title with its highlighted words in gold over a hand-drawn brush stroke. */
@@ -55,7 +56,7 @@ function HeroTitle({ title, highlight }: { title: string; highlight?: string }) 
  * fast. Without the Kundli tool the wheel stands alone as the illustration.
  */
 export async function Hero({ id, content, locale }: SectionProps<HeroContent>) {
-  const { eyebrow, greeting, title, titleHighlight, subtitle, primaryCta, secondaryCta, stats, quickKundli, app } = content;
+  const { eyebrow, greeting, title, titleHighlight, subtitle, primaryCta, secondaryCta, stats, rashis, quickKundli, app } = content;
   const card = quickKundli && isFeatureOn("kundli") ? quickKundli : null;
   const dict = card || app ? await getDictionary(locale) : null;
 
@@ -73,7 +74,8 @@ export async function Hero({ id, content, locale }: SectionProps<HeroContent>) {
       </div>
 
       <Container className="grid items-center gap-9 sm:gap-12 lg:grid-cols-[1.08fr_0.92fr] lg:gap-8">
-        <div className="flex flex-col items-center text-center lg:items-start lg:text-left">
+        {/* min-w-0: the phone rashi row scrolls inside the column instead of widening it. */}
+        <div className="flex min-w-0 flex-col items-center text-center lg:items-start lg:text-left">
           {eyebrow ? (
             <p className="inline-flex items-center gap-2 rounded-full border border-accent-ink/20 bg-surface/75 py-1 pl-1 pr-3.5 text-xs font-medium text-fg shadow-[0_8px_24px_-16px_rgb(var(--c-primary)/0.5)] backdrop-blur motion-safe:animate-rise sm:gap-2.5 sm:py-1.5 sm:pl-1.5 sm:pr-4 sm:text-sm">
               <span className="grid size-6 place-items-center rounded-full bg-brand-indigo sm:size-7">
@@ -103,6 +105,8 @@ export async function Hero({ id, content, locale }: SectionProps<HeroContent>) {
               </ButtonLink>
             ) : null}
           </div>
+
+          {rashis && isFeatureOn("horoscope") ? <HeroRashis words={rashis} locale={locale} /> : null}
 
           {stats.length > 0 ? (
             <dl

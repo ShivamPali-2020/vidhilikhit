@@ -1,6 +1,7 @@
 "use client";
 
 import { m, useReducedMotion } from "motion/react";
+import type { ReactNode } from "react";
 import type { ToolLabels } from "@/components/common/astro/kundli-view";
 import { NightBand } from "@/components/common/astro/NightBand";
 import { RashiGlyph } from "@/components/common/astro/RashiGlyph";
@@ -20,6 +21,8 @@ type MatchBandProps = {
   names: AstroNames;
   labels: ToolLabels;
   locale: Locale;
+  /** A quiet "Ask Siddhesh" nudge under the verdict (`AskLink`, dark tone), worded for the score. */
+  ask?: ReactNode;
 };
 
 /** Verdict pill colours on the indigo band. */
@@ -134,7 +137,7 @@ function ScoreScale({ score, max, note }: { score: number; max: number; note: st
  * the verdict, and where the score sits on the traditional scale. Phones put
  * the two partners side by side above the ring.
  */
-export function MatchBand({ people, milan, names, labels, locale }: MatchBandProps) {
+export function MatchBand({ people, milan, names, labels, locale, ask }: MatchBandProps) {
   return (
     <NightBand>
       <div className="grid grid-cols-2 items-start gap-x-3 gap-y-8 md:grid-cols-[1fr_auto_1fr] md:items-center md:gap-x-8">
@@ -170,6 +173,7 @@ export function MatchBand({ people, milan, names, labels, locale }: MatchBandPro
       <p className="mx-auto mt-8 max-w-xl text-pretty text-center leading-relaxed text-brand-ivory/90">
         {labels.milan.verdictTexts[milan.verdict]}
       </p>
+      {ask ? <div className="mt-4 flex justify-center text-center">{ask}</div> : null}
       <div className="mt-6">
         <ScoreScale score={milan.total} max={milan.max} note={labels.milan.scaleNote} />
       </div>

@@ -21,7 +21,7 @@ Files: `src/components/section/milan-tool/`
 | `form` | `{ title, text?, submit, privacy }` | Form card holding both people. `privacy` says details are saved only on this device |
 | `resultsTitle` | string | "{boy} & {girl}" |
 | `resultsTitleNoName` | string | When a name is missing |
-| `cta` | `{ title, text, label, href }` | Links to Match Making |
+| `cta` | `{ title, text, label, href }` | Books Match Making (`ToolBookCard`, see the Kundli tool → Nudges) |
 
 Labels: `ui.json` → `tools.milan`, which includes `legend` (full / some / no points) and `scaleNote`. `tools.saved` holds the "welcome back" line and "Clear details".
 
@@ -52,7 +52,7 @@ What the visitor types is saved on every edit in `localStorage` (`SAVED_KEYS.mil
 3. `ToolCaution`.
 4. `KootaCards`: one card per koota (1 column on phones, 2 from `sm`, 4 from `lg`). Each card has the name and meaning, the points badge, a bar and each partner's value. Green means full points, gold some, rose none. An icon repeats the colour, and a legend explains it. These cards replace the old table, so **nothing scrolls sideways on a phone**. Nadi and Bhakoot exception notes follow.
 5. Manglik: heading, then the balance note (green when balanced, amber when not), then `ManglikCard` for both.
-6. Booking card.
+6. Booking card ("Asha & Ravi: 24 of 36 is only the start"). Nudges (`docs/sections/kundli-tool/SKILL.md` → Nudges): an ask link under the verdict in `MatchBand`, worded by the score; one in the Welcome back bar when both people are restored; the PDF's last-page QR; the corner card.
 
 ### Motion and PDF
 

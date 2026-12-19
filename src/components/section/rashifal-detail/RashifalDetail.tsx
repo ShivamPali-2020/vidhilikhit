@@ -2,10 +2,12 @@ import { Breadcrumbs } from "@/components/common/Breadcrumbs";
 import { ButtonLink } from "@/components/common/Button";
 import { Container } from "@/components/common/Container";
 import { LocalizedLink } from "@/components/common/LocalizedLink";
+import { AskLink } from "@/components/common/astro/AskLink";
 import { RashiGlyph } from "@/components/common/astro/RashiGlyph";
 import { StarField } from "@/components/common/StarField";
 import { rashiSlugs } from "@/config/horoscope.config";
 import type { RashiNames } from "@/lib/astro/rashifal-faq";
+import { toolBooking } from "@/lib/catalog/tool-booking";
 import { fillTemplate } from "@/lib/format";
 import { at } from "@/lib/utils/at";
 import type {
@@ -18,6 +20,7 @@ import type {
 } from "@/types";
 import { LiveReading } from "./LiveReading";
 import { PeriodNav } from "./PeriodNav";
+import { RashifalNudge } from "./RashifalNudge";
 import type { RashifalDetailContent } from "./rashifal-detail.schema";
 
 type RashifalDetailProps = {
@@ -36,7 +39,9 @@ type RashifalDetailProps = {
 /**
  * One rashi's horoscope page: glyph and title (its other names under it),
  * links to the other periods and rashis, the reading (answer-first, with
- * meters, lucky colour and questions), and an invitation to a personal reading.
+ * meters, lucky colour and questions), one quiet "ask Siddhesh" line under it
+ * and the corner card once it's read (docs/sections/kundli-tool/SKILL.md →
+ * Nudges), and an invitation to a personal reading.
  */
 export function RashifalDetail({
   rashi,
@@ -84,7 +89,16 @@ export function RashifalDetail({
 
       <section className="py-12 md:py-16">
         <Container className="grid gap-10 lg:grid-cols-[1.5fr_1fr]">
-          <div>
+          <RashifalNudge
+            rashi={slug}
+            title={fillTemplate(dict.tools.ask.popup.rashifalTitle, rashiNames)}
+            text={dict.tools.ask.popup.rashifal}
+            message={fillTemplate(dict.tools.ask.popup.rashifalMessage, rashiNames)}
+            booking={toolBooking(content.personal.href, locale, dict)}
+            href={content.personal.href}
+            labels={dict.tools.ask.popup}
+            locale={locale}
+          >
             <LiveReading
               period={period}
               initial={reading}
@@ -93,7 +107,17 @@ export function RashifalDetail({
               names={rashiNames}
               content={content}
             />
-          </div>
+            <AskLink
+              tool="rashifal"
+              label={fillTemplate(dict.tools.ask.rashifal.label, rashiNames)}
+              hint={dict.tools.ask.hint}
+              message={fillTemplate(dict.tools.ask.rashifal.message, {
+                rashi: rashiNames.rashi,
+                period: labels.periods[period],
+              })}
+              className="mt-8"
+            />
+          </RashifalNudge>
           <aside className="space-y-6 lg:sticky lg:top-28 lg:self-start">
             <div className="rounded-[2rem] bg-brand-indigo p-6 text-brand-ivory">
               <p className="font-display text-2xl font-semibold">{fill(content.personal.title)}</p>

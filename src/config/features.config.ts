@@ -37,7 +37,6 @@ export const featuresConfig = {
   manglik: true,
   panchang: true,
   horoscope: true,
-  remedies: true,
   about: true,
   reviews: true,
   contact: true,
@@ -45,7 +44,7 @@ export const featuresConfig = {
 } as const satisfies FeatureFlags;
 
 /** Pages Siddhesh can switch off in the dashboard (Pages → "Show this page on the website"). */
-export const HIDEABLE_FEATURES: readonly HideableFeature[] = ["kundli", "kundliMatching", "manglik", "panchang", "horoscope", "remedies", "about", "reviews", "contact"];
+export const HIDEABLE_FEATURES: readonly HideableFeature[] = ["kundli", "kundliMatching", "manglik", "panchang", "horoscope", "about", "reviews", "contact"];
 
 /** The pages switched off in the dashboard, as published (`src/generated/pages.json`, written before the build). */
 const hidden = new Set<FeatureKey>(

@@ -274,13 +274,19 @@ export type AttentionInsights = { owner: boolean; items: AttentionItem[] };
 
 /** The free tools as Insights names them (`FREE_TOOLS` in src/lib/insights/journey.ts; a test keeps them equal). */
 export type FreeToolKey = "kundli" | "milan" | "manglik" | "panchang" | "rashifal";
-/** A free tool's steps on the Free tools card: opened, got a result (Rashifal: read a sign), took the PDF, went on to book. */
-export type ToolStep = "opened" | "used" | "pdf" | "booked";
+/** A free tool's steps on the Free tools card: opened, got a result (Rashifal: read a sign), took the PDF, tapped an "Ask Siddhesh" nudge, went on to book. */
+export type ToolStep = "opened" | "used" | "pdf" | "asked" | "booked";
+/** What can open a tool's visits: a step, or `card` (the visits that saw the corner nudge card). */
+export type ToolDrillStep = ToolStep | "card";
 /** Rashifal's periods, as its pages name them. */
 export type RashiPeriod = "today" | "tomorrow" | "weekly" | "monthly";
 
 /** One tool's visitors at each step (`booked`: null for periods older than the visits). */
-export type ToolFunnel = { key: FreeToolKey; opened: number; used: number; pdf: number; booked: number | null };
+/** The corner nudge card for one tool: visitors who saw it, asked and tapped Book from it, and booked after seeing it (null for periods older than the visits). */
+export type ToolCardCounts = { seen: number; asked: number; book: number; booked: number | null };
+
+/** One tool's visitors at each step (`booked`: null for periods older than the visits) and its nudge card (missing in days rolled before the card). */
+export type ToolFunnel = { key: FreeToolKey; opened: number; used: number; pdf: number; asked: number; booked: number | null; card?: ToolCardCounts };
 
 /** A signed-in client who used a free tool and hasn't booked since (`did`: a result, or the PDF; `detail`: the Rashifal sign read, "weekly|mesh"). */
 export type ToolPersonRowItem = {

@@ -37,8 +37,8 @@ const LINK_CLASS =
 /**
  * Site header. Transparent over the hero, frosted glass once the page scrolls.
  *
- * From `lg`: four links, with the five free tools gathered under "Free tools"
- * (a panel, `ToolsMenu`). Below `lg` the links move into the menu sheet
+ * From `lg`: Consultations, Rashifal, Kundli Milan, "Free tools" (all five
+ * tools in a panel, `ToolsMenu`) and About. Below `lg` the links move into the menu sheet
  * (`MenuSheet`): phones open it from the tab bar's "Menu", tablets from the
  * button here. The account button shows the person's initial once signed in.
  * Links come from `navigation.config.ts` and appear as their features go live.
@@ -74,7 +74,7 @@ export function Header({ locale, dict, rashiNames }: HeaderProps) {
 
         {links.length > 0 ? (
           <nav aria-label={dict.a11y.mainNavigation} className="hidden lg:block">
-            <ul className="flex items-center gap-6 whitespace-nowrap text-sm font-medium">
+            <ul className="flex items-center gap-3 whitespace-nowrap text-sm font-medium xl:gap-6">
               {links.map((item) =>
                 item === "tools" ? (
                   <li key="tools">

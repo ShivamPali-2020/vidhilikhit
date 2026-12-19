@@ -46,7 +46,6 @@ export type PageKey =
   | "services"
   | "service"
   | "about"
-  | "remedies"
   | "reviews"
   | "contact"
   | "privacy"
