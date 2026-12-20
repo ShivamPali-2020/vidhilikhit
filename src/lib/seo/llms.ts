@@ -56,7 +56,6 @@ const TOOLS: Linked[] = [
 const ABOUT: Linked[] = [
   { page: "about", path: "/about/", feature: "about" },
   { page: "reviews", path: "/reviews/", feature: "reviews" },
-  { page: "remedies", path: "/remedies/", feature: "remedies" },
 ];
 const POLICIES: Linked[] = [
   { page: "terms", path: "/terms/" },

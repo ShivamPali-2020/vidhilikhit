@@ -7,7 +7,6 @@ import { kundliMatchingPageConfig } from "@/config/pages/kundli-matching.config"
 import { kundliPageConfig } from "@/config/pages/kundli.config";
 import { manglikPageConfig } from "@/config/pages/manglik.config";
 import { panchangPageConfig } from "@/config/pages/panchang.config";
-import { remediesPageConfig } from "@/config/pages/remedies.config";
 import { reviewsPageConfig } from "@/config/pages/reviews.config";
 import { servicesPageConfig } from "@/config/pages/services.config";
 import type { FeatureKey, PageConfig, PageKey } from "@/types";
@@ -35,7 +34,6 @@ const PAGES: EditablePage[] = [
   { key: "home", path: "/", config: homePageConfig, layout: true },
   { key: "about", path: "/about/", config: aboutPageConfig, feature: "about", layout: true, canHide: true },
   { key: "services", path: "/services/", config: servicesPageConfig, feature: "services", layout: true },
-  { key: "remedies", path: "/remedies/", config: remediesPageConfig, feature: "remedies", layout: true, canHide: true },
   { key: "reviews", path: "/reviews/", config: reviewsPageConfig, feature: "reviews", layout: true, canHide: true },
   { key: "contact", path: "/contact/", config: contactPageConfig, feature: "contact", layout: true, canHide: true },
   { key: "kundli", path: "/kundli/", config: kundliPageConfig, feature: "kundli", layout: false, canHide: true },

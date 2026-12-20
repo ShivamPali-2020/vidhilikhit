@@ -40,6 +40,13 @@ describe("branded QR", () => {
     expect(qrSvg(matrix, STYLE)).toMatch(/^<svg /);
   });
 
+  it("makes a less dense code with medium error correction (a PDF's last page)", async () => {
+    const link = "https://wa.me/918329559951?text=Namaste!%20I%20have%20a%20question%20about%20my%20Kundli%20PDF.%0AWebsite%20code%3A%20VL-7K2QM8";
+    const [medium, high] = await Promise.all([qrMatrix(link, "M"), qrMatrix(link)]);
+    expect(medium.size).toBeLessThan(high.size);
+    expect(medium.size).toBeLessThanOrEqual(49);
+  });
+
   it("names the downloads after the link and encodes the SVG as a data URL", () => {
     expect(fileNameOf("Instagram story · Diwali 2026", "qr")).toBe("qr-instagram-story-diwali-2026.png");
     expect(fileNameOf("दिवाली", "card")).toBe("qr-card-link.png");

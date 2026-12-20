@@ -24,7 +24,6 @@
     "manglik": "Manglik Check",
     "horoscope": "Rashifal",
     "panchang": "Panchang",
-    "remedies": "Remedies",
     "about": "About",
     "reviews": "Reviews",
     "contact": "Contact",
@@ -220,12 +219,6 @@
     "count": "{count} stories from real clients",
     "showMore": "Show {count} more",
     "showing": "Showing {shown} of {total}"
-  },
-  "remedies": {
-    "reveal": "Discover",
-    "back": "Back",
-    "related": "Prescribed in",
-    "practices": "Forms it takes"
   },
   "footer": {
     "contactHeading": "Contact",
@@ -485,10 +478,72 @@
       "title": "Please confirm with an astrologer",
       "text": "This result is calculated automatically by software from the details you entered, using standard Vedic rules (Lahiri ayanamsa). Apps and traditions differ, especially on Manglik dosha and guna scores, so treat it as a guide and consult an astrologer for final confirmation before any important decision."
     },
+    "ask": {
+      "hint": "Opens WhatsApp with your result already written",
+      "birth": "Birth details: {details}",
+      "kundli": {
+        "label": "Ask Siddhesh what this period means for you",
+        "message": "Namaste Siddhesh ji, my Kundli shows {maha} Mahadasha until {until}. Could you tell me what this period means for me?",
+        "card": "{name}, what does your {maha} Mahadasha hold?",
+        "cardNoName": "What does your {maha} Mahadasha hold?"
+      },
+      "manglik": {
+        "label": "Ask whether it is cancelled in your full chart",
+        "labelCancelled": "Ask what the cancellation means for marriage",
+        "message": "Namaste Siddhesh ji, my Manglik check shows Mars in a Manglik house. Could you tell me whether it is cancelled in my full chart?",
+        "messageCancelled": "Namaste Siddhesh ji, my Manglik check shows Mars in a Manglik house, with the dosha cancelled. Could you tell me what this means for marriage?",
+        "card": "{name}, Mars is in a Manglik house in your chart",
+        "cardNoName": "Mars is in a Manglik house in your chart"
+      },
+      "milan": {
+        "low": "A low score isn't the final word. Ask Siddhesh about cancellations",
+        "average": "Ask Siddhesh what {score} of 36 means for you two",
+        "good": "Ask Siddhesh to read both full charts before you decide",
+        "message": "Namaste Siddhesh ji, our Kundli Milan score is {score} of 36. Could you look at both our full charts?",
+        "card": "{boy} & {girl}: {score} of 36 is only the start"
+      },
+      "panchang": {
+        "label": "Need a good day for something? Ask Siddhesh for a muhurta",
+        "message": "Namaste Siddhesh ji, I am looking for a good muhurta around {date} in {place}. Could you help me?"
+      },
+      "rashifal": {
+        "label": "This reading is for every {rashi}. For your own chart, ask Siddhesh",
+        "message": "Namaste Siddhesh ji, I read the Rashifal for {rashi} ({period}) on your website. Could you tell me what it means for my own chart?"
+      },
+      "welcome": "Have a question about it? Ask Siddhesh",
+      "welcomeMessage": "Namaste Siddhesh ji, I made my {tool} on your website and have a question about it.",
+      "popup": {
+        "label": "A note from Siddhesh",
+        "close": "Close",
+        "ask": "Ask on WhatsApp",
+        "book": "Book a consultation",
+        "kundli": "Siddhesh can read what this period means for your work, marriage and health.",
+        "manglik": "Siddhesh can read your full chart for marriage, including any cancellations.",
+        "milan": "A score is only the start. Siddhesh reads both full charts before a match is decided.",
+        "panchang": "Planning something important? Siddhesh can choose the right muhurta for you.",
+        "rashifalTitle": "This was for every {rashi}",
+        "rashifal": "Your own chart shows far more. Siddhesh reads it personally.",
+        "rashifalMessage": "Namaste Siddhesh ji, I read the {rashi} Rashifal on your website. Could you read my own chart?"
+      },
+      "tools": {
+        "kundli": "Kundli",
+        "manglik": "Manglik check",
+        "milan": "Kundli Milan"
+      }
+    },
     "pdf": {
       "generated": "Generated on {date} · vidhilikhit.in",
       "disclaimer": "Generated automatically by software from the birth details entered (Lahiri ayanamsa, whole-sign houses). Apps and traditions differ, so treat this as guidance and consult an astrologer for final confirmation before any important decision.",
-      "page": "Page {page} of {pages}"
+      "page": "Page {page} of {pages}",
+      "ask": "Questions? Scan the code above, or WhatsApp {phone}",
+      "askMessage": "Namaste! I have a question about my {tool} PDF.",
+      "askRef": "Website code: {ref}",
+      "askTools": {
+        "kundli": "Kundli",
+        "manglik": "Manglik check",
+        "milan": "Kundli Milan",
+        "panchang": "Panchang"
+      }
     }
   },
   "horoscope": {

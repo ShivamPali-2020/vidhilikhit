@@ -17,7 +17,7 @@ src/components/section/<name>/
 ```
 
 Rules:
-- **Pure**: no network fetching. Everything comes from `content` (validated), `variant`, `locale`, `id`. Sections that show a shared catalog (consultations, remedies, reviews) or generic labels may be `async` Server Components that call `getServices()` / `getDictionary(locale)` - static, build-time reads. This keeps the dashboard able to preview drafts with the same component.
+- **Pure**: no network fetching. Everything comes from `content` (validated), `variant`, `locale`, `id`. Sections that show a shared catalog (consultations, reviews) or generic labels may be `async` Server Components that call `getServices()` / `getDictionary(locale)` - static, build-time reads. This keeps the dashboard able to preview drafts with the same component.
 - **No copy in code**: every visible string comes from `content` (or `ui.json` for generic labels).
 - **Links** in content are language-free; render them with `ButtonLink` / `LocalizedLink` and pass `locale`.
 - Server Component unless it needs interactivity or Framer Motion; split interactive parts into small `"use client"` children.
@@ -58,7 +58,6 @@ Pages are built by `createSectionPage({ page, path, config, jsonLd? })` (`src/co
 | `journey` | `docs/sections/journey/SKILL.md` | Home, Consultations, consultation pages |
 | `reviews` | `docs/sections/reviews/SKILL.md` | Home, About, Reviews |
 | `review-form` | `docs/sections/review-form/SKILL.md` | Share your experience (`/review/`) |
-| `remedies` | `docs/sections/remedies/SKILL.md` | Home, Remedies |
 | `faq` | `docs/sections/faq/SKILL.md` | Most pages |
 | `final-cta` | `docs/sections/final-cta/SKILL.md` | Most pages |
 | `contact` | `docs/sections/contact/SKILL.md` | Contact |

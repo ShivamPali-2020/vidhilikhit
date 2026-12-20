@@ -24,7 +24,7 @@ import type {
   SourcesInsights,
   ToolPersonRowItem,
   ToolsInsights,
-  ToolStep,
+  ToolDrillStep,
   VisitFilter,
   VisitRowItem,
   WebsiteExtras,
@@ -242,7 +242,7 @@ export const loadLiveCount = async (): Promise<number> => {
 };
 
 /** The visits behind one free tool's step: one page. */
-export const loadToolVisits = async (range: Pick<InsightsRange, "from" | "to">, tool: { tool: FreeToolKey; step: ToolStep }, limit = 50, offset = 0): Promise<RowsPage<VisitRowItem>> => {
+export const loadToolVisits = async (range: Pick<InsightsRange, "from" | "to">, tool: { tool: FreeToolKey; step: ToolDrillStep }, limit = 50, offset = 0): Promise<RowsPage<VisitRowItem>> => {
   const supabase = await getSupabase();
   const { data, error } = await supabase.rpc("insights_tool_visits", { p_from: range.from, p_to: range.to, p_tool: tool.tool, p_step: tool.step, p_limit: limit, p_offset: offset });
   if (error) throw error;

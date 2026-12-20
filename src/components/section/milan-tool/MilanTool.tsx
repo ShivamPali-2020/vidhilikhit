@@ -2,28 +2,31 @@
 
 import { CircleAlert, CircleCheck, Info } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { AskLink } from "@/components/common/astro/AskLink";
 import { BirthFields, completeBirth, emptyBirth } from "@/components/common/astro/BirthFields";
 import { birthSummary, type ToolLabels } from "@/components/common/astro/kundli-view";
 import { ManglikCard } from "@/components/common/astro/ManglikCard";
+import { NudgeCard } from "@/components/common/astro/NudgeCard";
 import { ReportPage, ReportSheet } from "@/components/common/astro/report/ReportPage";
 import { usePdfDownload } from "@/components/common/astro/report/use-pdf-download";
 import { SavedDetailsBar } from "@/components/common/astro/SavedDetailsBar";
 import { ToolActions } from "@/components/common/astro/ToolActions";
 import { ToolCaution } from "@/components/common/astro/ToolCaution";
+import { ToolBookCard } from "@/components/common/astro/ToolBookCard";
 import { ToolFormCard } from "@/components/common/astro/ToolFormCard";
 import { scrollBehavior } from "@/components/common/astro/use-birth-tool";
 import { loadDrafts } from "@/components/common/astro/saved-birth";
 import { SAVED_KEYS, SELF, useSavedDrafts } from "@/components/common/astro/use-saved-drafts";
-import { ButtonLink } from "@/components/common/Button";
 import { meSnapshot, parseMe } from "@/lib/account/me";
 import { clearHash, hashParams, readBirth, replaceHash, writeBirth } from "@/lib/astro/birth-link";
 import { deviceDateKey } from "@/lib/astro/time";
 import { grahaOf } from "@/lib/astro/zodiac";
 import { fillTemplate, formatLongDate } from "@/lib/format";
 import { trackTool } from "@/lib/insights/tracker";
+import { askMessage, formatScore, milanAskLabel, NUDGE_DELAY_MS } from "@/lib/nudges";
 import { fileSlug } from "@/lib/pdf/download-pdf";
 import { cn } from "@/lib/utils/cn";
-import type { AstroNames, BirthDetails, Gender, Kundli, Locale, MilanResult, MilanToolContent } from "@/types";
+import type { AstroNames, BirthDetails, Gender, Kundli, Locale, MilanResult, MilanToolContent, ToolBooking } from "@/types";
 import { kootaValue } from "./koota-values";
 import { KootaCards } from "./KootaCards";
 import { MatchBand } from "./MatchBand";
@@ -35,6 +38,8 @@ type MilanToolProps = {
   names: AstroNames;
   labels: ToolLabels;
   locale: Locale;
+  /** The consultation the result card books (`toolBooking()`), or null for its plain link. */
+  booking: ToolBooking | null;
 };
 
 type Match = { boy: Kundli; girl: Kundli; milan: MilanResult; at: Date };
@@ -55,9 +60,12 @@ const SIDE_OF: Record<Gender, Person> = { male: "boy", female: "girl" };
  * "Clear details" forgets it. A shared link opens its result without
  * overwriting the visitor's own saved details. With nothing saved yet, a
  * signed-in person who gave their gender finds their own details already on
- * their side (from this device's "your details").
+ * their side (from this device's "your details"). Its nudges
+ * (docs/sections/kundli-tool/SKILL.md → Nudges): "Ask Siddhesh" under the
+ * verdict, worded for the score, the card's heading with both names and the
+ * score, and a returning visitor's question line.
  */
-export function MilanTool({ content, names, labels, locale }: MilanToolProps) {
+export function MilanTool({ content, names, labels, locale, booking }: MilanToolProps) {
   const saved = useSavedDrafts(SAVED_KEYS.milan, PEOPLE);
   const { drafts } = saved;
   const [match, setMatch] = useState<Match | null>(null);
@@ -68,7 +76,8 @@ export function MilanTool({ content, names, labels, locale }: MilanToolProps) {
   const [ownSide, setOwnSide] = useState<Person | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
-  const { printing, ref: reportRef, download } = usePdfDownload("milan");
+  const { printing, ref: reportRef, download, ask: pdfAsk, saved: pdfSaved } = usePdfDownload("milan", labels.pdf);
+  const bandRef = useRef<HTMLDivElement>(null);
 
   const calculate = async (boyBirth: BirthDetails, girlBirth: BirthDetails) => {
     setBusy(true);
@@ -202,6 +211,27 @@ export function MilanTool({ content, names, labels, locale }: MilanToolProps) {
   const manglikNote = (result: Match) =>
     result.milan.manglikBalanced ? labels.milan.manglikBalanced : labels.milan.manglikUnbalanced;
 
+  const ask = labels.ask;
+  const savedBirths = [completeBirth(drafts.boy), completeBirth(drafts.girl)].filter((birth): birth is BirthDetails => birth !== null);
+  const welcome =
+    saved.restored && ownSide === null && savedBirths.length === 2 ? (
+      <AskLink
+        tool="milan"
+        label={ask.welcome}
+        hint={ask.hint}
+        message={askMessage(ask, fillTemplate(ask.welcomeMessage, { tool: ask.tools.milan }), savedBirths, locale)}
+      />
+    ) : null;
+  const verdictMessage = (result: Match) =>
+    askMessage(ask, fillTemplate(ask.milan.message, { score: formatScore(result.milan.total) }), [result.boy.birth, result.girl.birth], locale);
+  const verdictAsk = (result: Match) => (
+    <AskLink tool="milan" tone="dark" label={milanAskLabel(ask, result.milan)} hint={ask.hint} message={verdictMessage(result)} />
+  );
+  const cardTitle = (result: Match) =>
+    result.boy.birth.name.trim() && result.girl.birth.name.trim()
+      ? fillTemplate(ask.milan.card, { boy: result.boy.birth.name.trim(), girl: result.girl.birth.name.trim(), score: formatScore(result.milan.total) })
+      : content.cta.title;
+
   return (
     <div className="space-y-10">
       <ToolFormCard
@@ -219,6 +249,7 @@ export function MilanTool({ content, names, labels, locale }: MilanToolProps) {
             message={ownSide ? fillTemplate(labels.saved.ownSide, { side: labels.form[ownSide] }) : undefined}
             labels={labels.saved}
             onClear={clearDetails}
+            ask={welcome}
             className="mb-6"
           />
         ) : null}
@@ -264,7 +295,9 @@ export function MilanTool({ content, names, labels, locale }: MilanToolProps) {
             />
           </div>
 
-          <MatchBand people={match} milan={match.milan} names={names} labels={labels} locale={locale} />
+          <div ref={bandRef}>
+            <MatchBand people={match} milan={match.milan} names={names} labels={labels} locale={locale} ask={verdictAsk(match)} />
+          </div>
 
           <ToolCaution
             labels={labels.caution}
@@ -322,24 +355,35 @@ export function MilanTool({ content, names, labels, locale }: MilanToolProps) {
             </div>
           </div>
 
-          <div className="rounded-[2rem] bg-brand-indigo p-6 text-brand-ivory md:flex md:items-center md:justify-between md:gap-8 md:p-8">
-            <div>
-              <h3 className="font-display text-2xl font-semibold">{content.cta.title}</h3>
-              <p className="mt-2 text-brand-lavender">{content.cta.text}</p>
-            </div>
-            <ButtonLink
-              href={content.cta.href}
-              locale={locale}
-              className="mt-6 shrink-0 bg-brand-gold text-brand-indigo shadow-none md:mt-0"
-            >
-              {content.cta.label}
-            </ButtonLink>
-          </div>
+          <ToolBookCard
+            title={cardTitle(match)}
+            text={content.cta.text}
+            label={content.cta.label}
+            href={content.cta.href}
+            booking={booking}
+            locale={locale}
+            layout="wide"
+          />
         </div>
       ) : null}
 
+      <NudgeCard
+        tool="milan"
+        title={match ? cardTitle(match) : content.cta.title}
+        text={ask.popup.milan}
+        message={match ? verdictMessage(match) : ""}
+        booking={booking}
+        href={content.cta.href}
+        labels={ask.popup}
+        locale={locale}
+        armed={match !== null}
+        watch={bandRef}
+        delayMs={NUDGE_DELAY_MS}
+        pdfSaved={pdfSaved}
+      />
+
       {printing && match ? (
-        <ReportSheet ref={reportRef} lang={locale}>
+        <ReportSheet ref={reportRef} lang={locale} ask={pdfAsk}>
           <ReportPage
             title={title(match)}
             details={[

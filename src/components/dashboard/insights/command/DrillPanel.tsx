@@ -15,7 +15,7 @@ import { rowsCsv, type CsvWords } from "@/lib/insights/rows-csv";
 import { whatsappLink } from "@/lib/insights/view";
 import { fillTemplate, formatDate, formatDateTime, formatPaise } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
-import type { BookingRowItem, BookingStatus, ClientList, ClientRowItem, FreeToolKey, InterestedRowItem, MoneyRowItem, OriginFilter, PersonRowItem, RashiPeriod, RecentVisitorRowItem, RowsList, RowsPage, ToolPersonRowItem, ToolStep, VisitFilter, VisitRowItem } from "@/types";
+import type { BookingRowItem, BookingStatus, ClientList, ClientRowItem, FreeToolKey, InterestedRowItem, MoneyRowItem, OriginFilter, PersonRowItem, RashiPeriod, RecentVisitorRowItem, RowsList, RowsPage, ToolDrillStep, ToolPersonRowItem, VisitFilter, VisitRowItem } from "@/types";
 import { useDashboard } from "../../DashboardShell";
 import { dotted, IST, StatusPill } from "../../parts";
 import { DrillSheet } from "../kit/DrillSheet";
@@ -38,7 +38,7 @@ export type Drill = {
   /** The Clients tab's lists (`list: "clients"`): a stage, a badge or a month's new clients. */
   clients?: { list: ClientList; month?: string };
   /** A free tool's step (`list: "toolVisits"`): its visits. */
-  tool?: { tool: FreeToolKey; step: ToolStep };
+  tool?: { tool: FreeToolKey; step: ToolDrillStep };
   title?: string;
 };
 /** Every list a number opens: `insights_rows`' lists, clients, the free tools' (who to follow up with, a step's visits) and recent visitors (narrowed by `filter`'s source and device). */

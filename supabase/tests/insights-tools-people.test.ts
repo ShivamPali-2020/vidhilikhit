@@ -43,7 +43,7 @@ const visit = async (options: { visitor: string; events: Event[]; steps?: number
 const PERIOD = "now() - interval '30 days', now() + interval '1 minute'";
 const BEFORE = "now() - interval '60 days', now() - interval '30 days'";
 
-type Tool = { key: string; opened: number; used: number; pdf: number; booked: number | null };
+type Tool = { key: string; opened: number; used: number; pdf: number; asked: number; booked: number | null; card?: Record<string, number | null> };
 type Tools = {
   exact: boolean;
   tools: Tool[];
@@ -124,8 +124,8 @@ describe("the Free tools card", () => {
     expect(out.exact).toBe(true);
     expect(out.tools.map((row) => row.key)).toEqual(["kundli", "milan", "manglik", "panchang", "rashifal"]);
     // A booked the next day; B didn't.
-    expect(toolOf(out, "kundli")).toEqual({ key: "kundli", opened: 2, used: 1, pdf: 1, booked: 1 });
-    expect(toolOf(out, "milan")).toEqual({ key: "milan", opened: 1, used: 1, pdf: 0, booked: 0 });
+    expect(toolOf(out, "kundli")).toEqual({ key: "kundli", opened: 2, used: 1, pdf: 1, asked: 0, booked: 1, card: { seen: 0, asked: 0, book: 0, booked: 0 } });
+    expect(toolOf(out, "milan")).toEqual({ key: "milan", opened: 1, used: 1, pdf: 0, asked: 0, booked: 0, card: { seen: 0, asked: 0, book: 0, booked: 0 } });
     expect(toolOf(out, "manglik")).toMatchObject({ opened: 1, used: 1, pdf: 1 });
     expect(toolOf(out, "panchang")).toMatchObject({ opened: 1, used: 0, pdf: 0 });
     // Rashifal: opened by Asha and E; "used" is a sign read.
@@ -158,7 +158,7 @@ describe("the Free tools card", () => {
     );
     const out = await tools("now() - interval '210 days', now() - interval '190 days', null, null");
     expect(out.exact).toBe(false);
-    expect(toolOf(out, "kundli")).toEqual({ key: "kundli", opened: 4, used: 2, pdf: 1, booked: null });
+    expect(toolOf(out, "kundli")).toEqual({ key: "kundli", opened: 4, used: 2, pdf: 1, asked: 0, booked: null, card: { seen: 0, asked: 0, book: 0, booked: null } });
     expect(out.rashis).toEqual([{ key: "monthly|meen", visitors: 3 }]);
     expect(out.before).toBeNull();
   });
@@ -167,8 +167,8 @@ describe("the Free tools card", () => {
     await t.asOwner();
     const { rows } = await t.db.query<{ day: string }>("select distinct day::text from public.site_visits where visitor = $1", [B]);
     await t.db.query("select public.roll_site_day($1::date)", [rows[0]!.day]);
-    const { rows: days } = await t.db.query<{ tools: Record<string, Record<string, number>> }>("select tools from public.site_days where day = $1::date", [rows[0]!.day]);
-    expect(days[0]!.tools.milan).toEqual({ opened: 1, used: 1, pdf: 0 });
+    const { rows: days } = await t.db.query<{ tools: Record<string, Record<string, unknown>> }>("select tools from public.site_days where day = $1::date", [rows[0]!.day]);
+    expect(days[0]!.tools.milan).toEqual({ opened: 1, used: 1, pdf: 0, asked: 0, card: { seen: 0, asked: 0, book: 0 } });
   });
 
   it("is for the team, not clients", async () => {

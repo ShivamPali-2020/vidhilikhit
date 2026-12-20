@@ -18,5 +18,5 @@ Files: `src/components/section/toolkit/` - `Toolkit.tsx` (server), `ToolArt.tsx`
 ## Behaviour
 
 - Tiles whose feature is off are hidden; the section disappears if none are left.
-- The first tile, if it is `kundli`, is the big one (2×2 on large screens) with a chart that draws itself.
+- The first tile is the big one (2 wide, and 2 tall on large screens) with its drawing large. On the home page that is Kundli Milan (moved first in December 2026: matchmaking is what most visitors come for), then Kundli.
 - Tilt follows the mouse only (no tilt on touch or with reduced motion); written as CSS variables so React doesn't re-render.

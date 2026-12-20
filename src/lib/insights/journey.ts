@@ -38,12 +38,18 @@ export const JOURNEY_STEPS = {
   /** A free tool gave its result, or its PDF was downloaded (the tool as the detail: `FREE_TOOLS`). */
   tool_used: 131072,
   pdf: 262144,
+  /** A free tool's "Ask Siddhesh" nudge tapped (WhatsApp with the result written; the tool as the detail). */
+  asked: 524288,
+  /** The corner nudge card slid up, its Ask on WhatsApp was tapped, its Book was tapped (the tool as the detail; docs/sections/kundli-tool/SKILL.md → Nudges). */
+  nudged: 1048576,
+  nudge_ask: 2097152,
+  nudge_book: 4194304,
 } as const;
 
 export type JourneyStep = keyof typeof JOURNEY_STEPS;
 
 /** Steps the browser says; the others come from the pages viewed. */
-export const SAID_STEPS = ["time", "details", "contact", "pay", "paid", "failed", "whatsapp", "call", "code", "code_ok", "code_bad", "plan", "booked", "tool_used", "pdf"] as const satisfies readonly JourneyStep[];
+export const SAID_STEPS = ["time", "details", "contact", "pay", "paid", "failed", "whatsapp", "call", "code", "code_ok", "code_bad", "plan", "booked", "tool_used", "pdf", "asked", "nudged", "nudge_ask", "nudge_book"] as const satisfies readonly JourneyStep[];
 export type SaidStep = (typeof SAID_STEPS)[number];
 
 /**
@@ -53,6 +59,9 @@ export type SaidStep = (typeof SAID_STEPS)[number];
  */
 export const FREE_TOOLS = ["kundli", "milan", "manglik", "panchang", "rashifal"] as const;
 export type FreeTool = (typeof FREE_TOOLS)[number];
+
+/** Steps kept only with a free tool as their detail. */
+const TOOL_DETAIL_STEPS: ReadonlySet<string> = new Set(["tool_used", "pdf", "asked", "nudged", "nudge_ask", "nudge_book"]);
 
 const TOOL_PAGES: Record<string, FreeTool> = { kundli: "kundli", "kundli-matching": "milan", "manglik-dosha": "manglik", panchang: "panchang", horoscope: "rashifal" };
 
@@ -221,8 +230,8 @@ export const checkBeacon = (raw: unknown): CheckedBeacon | null => {
       events.push([seconds, "view", path]);
     } else if (typeof name === "string" && (SAID_STEPS as readonly string[]).includes(name)) {
       const detail = cleanDetail(rawDetail);
-      // A tool's result or PDF says which tool; anything else isn't one.
-      if ((name === "tool_used" || name === "pdf") && !(FREE_TOOLS as readonly string[]).includes(detail ?? "")) continue;
+      // A tool's result, PDF or nudge says which tool; anything else isn't one.
+      if (TOOL_DETAIL_STEPS.has(name) && !(FREE_TOOLS as readonly string[]).includes(detail ?? "")) continue;
       steps |= JOURNEY_STEPS[name as SaidStep];
       events.push(detail ? [seconds, name, detail] : [seconds, name]);
     }

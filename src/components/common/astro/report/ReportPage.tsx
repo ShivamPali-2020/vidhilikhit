@@ -1,22 +1,31 @@
-import type { ReactNode, Ref } from "react";
+import { createContext, use, type ReactNode, type Ref } from "react";
 import { createPortal } from "react-dom";
 import { siteConfig } from "@/config/site.config";
 import { fillTemplate } from "@/lib/format";
 import { A4_PX } from "@/lib/pdf/download-pdf";
 import { lightThemeStyle } from "@/lib/pdf/report-theme";
-import type { UiDictionary } from "@/types";
+import type { PdfAsk, UiDictionary } from "@/types";
 
-type ReportSheetProps = { ref: Ref<HTMLDivElement>; lang: string; children: ReactNode };
+/** The last page's QR and line, from `usePdfDownload` through `ReportSheet`. */
+const AskContext = createContext<PdfAsk | null>(null);
+
+type ReportSheetProps = {
+  ref: Ref<HTMLDivElement>;
+  lang: string;
+  /** The last page's "Questions?" QR and line (`usePdfDownload().ask`), or null for none. */
+  ask?: PdfAsk | null;
+  children: ReactNode;
+};
 
 /**
  * Off-screen holder for report pages while a PDF is made. Always light
  * themed, and outside the page layout so nothing on screen moves.
  */
-export function ReportSheet({ ref, lang, children }: ReportSheetProps) {
+export function ReportSheet({ ref, lang, ask = null, children }: ReportSheetProps) {
   return createPortal(
     <div aria-hidden className="pointer-events-none fixed left-[-10000px] top-0">
       <div ref={ref} lang={lang} style={lightThemeStyle} className="bg-bg font-sans text-fg">
-        {children}
+        <AskContext value={ask}>{children}</AskContext>
       </div>
     </div>,
     document.body,
@@ -56,8 +65,14 @@ const STARS = [
  * title, the details as chips, the gold mandala); the disclaimer and page
  * number close it. The page clips anything that runs past its foot, so a
  * report must fit its content to the page.
+ *
+ * The last page swaps the mandala for a QR that opens WhatsApp and adds
+ * "Questions? Scan the code above…" to its foot (docs/sections/kundli-tool/SKILL.md
+ * → Nudges), both the same size as what they replace, so nothing moves.
  */
 export function ReportPage({ title, details = [], page, pages, generatedOn, labels, children }: ReportPageProps) {
+  const sheetAsk = use(AskContext);
+  const ask = page === pages ? sheetAsk : null;
   return (
     <div
       data-report-page
@@ -96,16 +111,17 @@ export function ReportPage({ title, details = [], page, pages, generatedOn, labe
               </ul>
             ) : null}
           </div>
-          {/* A plain image, so the PDF renderer can embed it. */}
+          {/* Plain images, so the PDF renderer can embed them. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/logo-mark-gold.svg" alt="" width={84} height={84} className="size-[84px] shrink-0" />
+          <img src={ask ? ask.qr : "/brand/logo-mark-gold.svg"} alt="" width={84} height={84} className="size-[84px] shrink-0" />
         </div>
       </header>
       <div className="min-h-0 flex-1 px-12 pt-6">{children}</div>
       <footer className="mx-12 mb-7 mt-3 border-t border-border pt-3 text-[10.5px] leading-relaxed text-muted">
         <p>{labels.disclaimer}</p>
-        <p className="mt-1 flex justify-between">
+        <p className="mt-1 flex justify-between gap-4">
           <span>{fillTemplate(labels.generated, { date: generatedOn })}</span>
+          {ask ? <span className="font-semibold text-accent-ink">{ask.line}</span> : null}
           <span>{fillTemplate(labels.page, { page, pages })}</span>
         </p>
       </footer>

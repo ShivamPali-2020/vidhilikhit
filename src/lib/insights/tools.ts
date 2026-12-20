@@ -1,5 +1,5 @@
 import { rashiSlugs, type RashiSlug } from "@/config/horoscope.config";
-import type { FreeToolKey, RashiPeriod, ToolFunnel, ToolsInsights, ToolStep } from "@/types";
+import type { FreeToolKey, RashiPeriod, ToolCardCounts, ToolFunnel, ToolsInsights, ToolStep } from "@/types";
 import { percentOf } from "./view";
 
 /**
@@ -14,13 +14,13 @@ export const TOOL_ORDER: readonly FreeToolKey[] = ["kundli", "milan", "manglik",
 /** Rashifal's periods in its own tab order. */
 export const RASHI_PERIODS: readonly RashiPeriod[] = ["today", "tomorrow", "weekly", "monthly"];
 
-/** A tool's steps: Rashifal has no PDF. */
-export const toolSteps = (tool: FreeToolKey): readonly ToolStep[] => (tool === "rashifal" ? ["opened", "used", "booked"] : ["opened", "used", "pdf", "booked"]);
+/** A tool's steps: Rashifal has no PDF. `asked`: an "Ask Siddhesh" nudge tapped. */
+export const toolSteps = (tool: FreeToolKey): readonly ToolStep[] => (tool === "rashifal" ? ["opened", "used", "asked", "booked"] : ["opened", "used", "pdf", "asked", "booked"]);
 
 /** One step as the card shows it: its visitors (null: not known for older periods), its share of those who opened the tool, and the period before's share. */
 export type ToolStepRow = { step: ToolStep; value: number | null; share: number; beforeShare: number | null; phase: 1 | 2 | 3 | 4 };
 
-const PHASES: Record<ToolStep, 1 | 2 | 3 | 4> = { opened: 1, used: 2, pdf: 3, booked: 4 };
+const PHASES: Record<ToolStep, 1 | 2 | 3 | 4> = { opened: 1, used: 2, pdf: 3, asked: 3, booked: 4 };
 
 /** A tool's steps, each with its share of the visitors who opened it, and the period before's share when there was one. */
 export const toolStepRows = (now: ToolFunnel, before: ToolFunnel | null = null): ToolStepRow[] =>
@@ -35,6 +35,17 @@ export const toolStepRows = (now: ToolFunnel, before: ToolFunnel | null = null):
       phase: PHASES[step],
     };
   });
+
+/**
+ * A tool's corner nudge card in a line: how many saw it, and of them how many
+ * asked, tapped Book and booked after (each with its share of those who saw
+ * it; `booked` null for older periods). Null when nobody saw it.
+ */
+export const cardLine = (card: ToolCardCounts | undefined) => {
+  if (!card || card.seen === 0) return null;
+  const part = (value: number) => ({ value, percent: percentOf(value, card.seen) });
+  return { seen: card.seen, asked: part(card.asked), book: part(card.book), booked: card.booked === null ? null : part(card.booked) };
+};
 
 /** The twelve signs in their order with their readers for a period (or all periods), the total, and the sign read most (none when nobody read one). */
 export const rashiBoard = (rashis: ToolsInsights["rashis"], period: RashiPeriod | "all") => {

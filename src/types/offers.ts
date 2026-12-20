@@ -2,6 +2,8 @@
  * Offers and discounts (docs/offers/SKILL.md): Siddhesh's sales and codes,
  * the prices the website shows with them, and a booking's quote.
  */
+import type { Locale } from "./i18n";
+
 
 /** A sale applies by itself; a code is typed when paying (or a link fills it in). */
 export type OfferKind = "sale" | "code";
@@ -145,3 +147,21 @@ export type GatewayOfferDetails = {
   /** Given back to the client later by the gateway or their bank; not taken off what Siddhesh receives here. */
   cashbackPaise: number;
 };
+
+/**
+ * A consultation's Book link while a sale may run (`SaleBookLink`): on
+ * WhatsApp, its message asks for the offer price.
+ */
+export type SaleLinkInfo = {
+  slug: string;
+  priceInr: number;
+  service: string;
+  duration: string;
+  template: string;
+  free: string;
+  locale: Locale;
+  extra?: string;
+};
+
+/** Where a free tool's result card books its consultation (`toolBooking()`), the way the site books today. */
+export type ToolBooking = { href: string; sale: SaleLinkInfo };

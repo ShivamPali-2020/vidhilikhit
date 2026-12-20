@@ -107,8 +107,10 @@ Each step has its own number (a power of two). The `steps` column is the **sum o
 | 65536 | `booked` | A booking sent (free, with a credit, or paid) | browser |
 | 131072 | `tool_used` | A free tool gave its result (detail: the tool): a kundli made, a match worked out, a Manglik answer, a Panchang for a date or place the visitor chose (opening on today doesn't count) | browser |
 | 262144 | `pdf` | A free tool's PDF downloaded (detail: the tool) | browser |
+| 1048576 / 2097152 / 4194304 | `nudged` / `nudge_ask` / `nudge_book` | The corner nudge card slid up / its Ask on WhatsApp was tapped (the visit also says `asked`) / its Book was tapped (detail: the tool; docs/sections/kundli-tool/SKILL.md → Nudges → The corner card) | browser |
+| 524288 | `asked` | A free tool's "Ask Siddhesh" link tapped (detail: the tool, Rashifal too; docs/sections/kundli-tool/SKILL.md → Nudges). WhatsApp opens with the result written; what it says is never sent here | browser |
 
-The tools are `kundli`, `milan` (Kundli Milan), `manglik`, `panchang` and `rashifal` (`FREE_TOOLS`; `toolOfPath()` = SQL `tool_of_path()`). `tool_used` and `pdf` are kept only with one of the first four as their detail; what was typed (names, birth details, places) is never sent. **Rashifal** has no step of its own beyond `tool`: reading a sign's page (`/xx/horoscope/<today|tomorrow|weekly|monthly>/<rashi>/`, `rashiOfPath()` = `rashi_of_path()`) is its "used", read from the pages (`visit_tool_marks()`).
+The tools are `kundli`, `milan` (Kundli Milan), `manglik`, `panchang` and `rashifal` (`FREE_TOOLS`; `toolOfPath()` = SQL `tool_of_path()`). `tool_used` and `pdf` are kept only with one of the first four as their detail, `asked` and the card's steps with any of the five; what was typed (names, birth details, places) is never sent. **Rashifal** has no step of its own beyond `tool`: reading a sign's page (`/xx/horoscope/<today|tomorrow|weekly|monthly>/<rashi>/`, `rashiOfPath()` = `rashi_of_path()`) is its "used", read from the pages (`visit_tool_marks()`).
 
 "page" steps come from the pages viewed (`pageSteps()`); "browser" steps are said by the website's flows (`track()`). The list is `JOURNEY_STEPS` in `src/lib/insights/journey.ts` and `journey_steps()` in SQL; a test keeps them the same. **Add a step in both, never renumber one.**
 
@@ -221,7 +223,7 @@ The sweep (every 5 minutes, `tidy_insights()`) adds each day up from its visits 
 | `pages` | Views per page (top 20) |
 | `services` | Visits that looked at each consultation (its page or booking page) |
 | `devices`, `langs`, `cities` | Visits per device, language and city (cities top 20) |
-| `tools` | For each free tool, visitors who opened it, got a result (Rashifal: read a sign) and downloaded the PDF: `{ "kundli": { "opened", "used", "pdf" } }`. Results and PDFs are counted from Insights Step 3.2 (December 2026); the days still kept visit by visit were filled in when it went out |
+| `tools` | For each free tool, visitors who opened it, got a result (Rashifal: read a sign), downloaded the PDF and tapped Ask Siddhesh: `{ "kundli": { "opened", "used", "pdf", "asked" } }`. Asked is counted from `20270108090000_tool_nudges.sql` (December 2026); `card: { seen, asked, book }` (the corner card) from `20270109090000_nudge_card.sql`. Results and PDFs are counted from Insights Step 3.2 (December 2026); the days still kept visit by visit were filled in when it went out |
 | `rashis` | Visitors who read each Rashifal sign, by period: `{ "weekly|mesh": 4 }` |
 
 Adding days up over a period counts a person who came on three days three times ("visitor-days"). Numbers of different people over a period can only come from `site_visits` (the last 90 days), so Insights uses the daily totals only for periods that start earlier, and says so.
@@ -237,7 +239,7 @@ Which store each part of the dashboard's Insights reads (docs/dashboard/SKILL.md
 | Where a booking came from | The visit it was made in, else its copied journey (`journeys`), else `bookings.source` | Kept with the booking for good, so bookings by source work for any period. Bookings with none (added by the team, WhatsApp without a website code) are counted apart, not from the website. |
 | Money (Pulse, On pace for, Revenue, money by source and consultation) | `money_ledger` | Cash basis: by the day money moved (online on the day charged, direct on the day booked, plans on the day bought, refunds on the day given). |
 | Bookings, sessions, consultations, how booked | `bookings` | A booking counts once it went through (waiting, confirmed, done or no-show); a session is held once done, or confirmed and over. |
-| Free tools (opened, got a result, PDF, booked), Rashifal's signs, Follow up | `site_visits` (events), then `site_days.tools` / `rashis` | Booked and Follow up only inside the last 90 days. Results and PDFs from Step 3.2 (December 2026); older days have only "opened". |
+| Free tools (opened, got a result, PDF, asked, booked), Rashifal's signs, Follow up | `site_visits` (events), then `site_days.tools` / `rashis` | Booked and Follow up only inside the last 90 days. Results and PDFs from Step 3.2 (December 2026); older days have only "opened". |
 | A person's journey, Recent visitors | `site_visits` and `visit_people` | The last 90 days only. |
 | Live now, the menu's badge | `site_visits.seen_at` | Seen in the last 2 minutes. |
 | Payment problems | `payment_failures` (13 months), then `payment_failure_months` | Each try once; the failure rate is failed tries over failed tries and payments that went through. |
@@ -321,6 +323,8 @@ To test by hand: a **private window**, not signed in, Do Not Track off. Develope
 | `supabase/migrations/20270105090000_website_codes.sql` | 6-character website codes: `website_code()`, existing visits' codes, `visit_by_ref()` / `website_ref()` taking both lengths |
 | `supabase/migrations/20270104090000_live_now.sql` | Live now: `seen_at` and its trigger, `visit_seen()`, `visit_left()` clearing it, `insights_live()`, `insights_live_count()`, Recent visitors' search |
 | `supabase/migrations/20270102090000_insights_tools_people.sql`, `20270103090000_insights_tool_visits.sql` | Step 3.2: `tool_used` / `pdf`, `visit_left()`, `site_days.tools` / `rashis`, `insights_tools()`, `insights_tool_people()`, `insights_tool_visits()`, `insights_person()`, `insights_recent_visitors()` |
+| `supabase/migrations/20270109090000_nudge_card.sql` | The corner nudge card: `nudged`, `nudge_ask`, `nudge_book` in the same functions, `tools.<tool>.card`, `card` in `tool_counts()` (with `booked` after seeing it while visits are kept), `insights_tool_visits('card')` (tests `supabase/tests/nudge-card.test.ts`) |
+| `supabase/migrations/20270108090000_tool_nudges.sql` | The free tools' nudges: `asked` in `journey_steps()` / `journey_extra_mask()`, `visit_tool_marks()`, `roll_site_day()`'s `tools`, `tool_counts()` and `insights_tool_visits('asked')` (tests `supabase/tests/tool-nudges.test.ts`) |
 | `src/worker/index.ts` | The Cloudflare Worker at `/e` |
 | `supabase/functions/_shared/insights/events.ts` | `POST /api/e` |
 | `supabase/migrations/20261220090000_insights_tracking.sql` | `site_visits`, `site_days`, `journeys`, `record_visit_events()`, `roll_site_day()`, `journey_of()`, `copy_journeys()`, `visit_by_ref()`, `website_ref()`, `tidy_insights()` |

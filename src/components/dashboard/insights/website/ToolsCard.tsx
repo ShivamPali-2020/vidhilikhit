@@ -1,15 +1,15 @@
 "use client";
 
-import { CalendarDays, ChevronRight, Flame, HeartHandshake, MoonStar, Orbit, UserRoundSearch, type LucideIcon } from "lucide-react";
+import { CalendarDays, ChevronRight, Flame, HeartHandshake, MessageSquareHeart, MoonStar, Orbit, UserRoundSearch, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/common/Button";
 import type { RashiSlug } from "@/config/horoscope.config";
 import { loadTools } from "@/lib/dashboard/insights-data";
 import type { InsightsRange } from "@/lib/insights/periods";
-import { RASHI_PERIODS, rashiBoard, toolsTakeaway, toolStepRows, type ToolStepRow } from "@/lib/insights/tools";
+import { cardLine, RASHI_PERIODS, rashiBoard, toolsTakeaway, toolStepRows, type ToolStepRow } from "@/lib/insights/tools";
 import { fillTemplate } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
-import type { FreeToolKey, RashiPeriod, ToolFunnel, ToolsInsights, ToolStep } from "@/types";
+import type { FreeToolKey, RashiPeriod, ToolDrillStep, ToolFunnel, ToolsInsights, ToolStep } from "@/types";
 import { useDashboard } from "../../DashboardShell";
 import { Panel } from "../../ui/controls";
 import { count, How } from "../charts";
@@ -122,8 +122,45 @@ function SignBoard({ rashis }: { rashis: ToolsInsights["rashis"] }) {
   );
 }
 
-/** One tool: its icon and name, how many opened it, and its steps. */
-function ToolRow({ now, before, rashis, onOpen }: { now: ToolFunnel; before: ToolFunnel | null; rashis: ToolsInsights["rashis"]; onOpen: ((step: ToolStep) => void) | null }) {
+/** The corner nudge card under a tool's steps: saw it → asked, tapped Book, booked after, each a share of those who saw it. "Saw it" opens those visits while visits are kept. */
+function CardLine({ tool, now, onOpen }: { tool: FreeToolKey; now: ToolFunnel; onOpen: ((step: ToolDrillStep) => void) | null }) {
+  const { content } = useDashboard();
+  const t = content.insights.website.tools;
+  const line = cardLine(now.card);
+  if (!line) return null;
+  const seen = fillTemplate(t.card.seen, { count: count(line.seen) });
+  const parts = [
+    fillTemplate(t.card.asked, { count: count(line.asked.value), percent: line.asked.percent }),
+    fillTemplate(t.card.book, { count: count(line.book.value), percent: line.book.percent }),
+    ...(line.booked ? [fillTemplate(t.card.booked, { count: count(line.booked.value), percent: line.booked.percent })] : []),
+  ];
+  return (
+    <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-subtle/50 px-3 py-2 text-xs text-muted">
+      <MessageSquareHeart className="size-3.5 shrink-0 text-accent-ink" aria-hidden />
+      <span className="font-medium text-fg">{t.card.title}</span>
+      {onOpen ? (
+        <button
+          type="button"
+          onClick={() => onOpen("card")}
+          title={fillTemplate(t.openStep, { tool: t.names[tool], step: t.steps.card })}
+          className="rounded font-medium text-accent-ink underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          {seen}
+        </button>
+      ) : (
+        <span>{seen}</span>
+      )}
+      {parts.map((part) => (
+        <span key={part} className="tabular-nums">
+          · {part}
+        </span>
+      ))}
+    </p>
+  );
+}
+
+/** One tool: its icon and name, how many opened it, its steps and its nudge card. */
+function ToolRow({ now, before, rashis, onOpen }: { now: ToolFunnel; before: ToolFunnel | null; rashis: ToolsInsights["rashis"]; onOpen: ((step: ToolDrillStep) => void) | null }) {
   const { content } = useDashboard();
   const t = content.insights.website.tools;
   const { icon: Icon, tone } = ICONS[now.key];
@@ -139,11 +176,12 @@ function ToolRow({ now, before, rashis, onOpen }: { now: ToolFunnel; before: Too
         </span>
         <span className="shrink-0 text-xs tabular-nums text-muted">{fillTemplate(t.openedCount, { count: count(now.opened) })}</span>
       </div>
-      <div className={cn("mt-2 grid gap-1", rows.length === 4 ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3")}>
+      <div className={cn("mt-2 grid gap-1", rows.length === 5 ? "grid-cols-3 sm:grid-cols-5" : "grid-cols-2 sm:grid-cols-4")}>
         {rows.map((row) => (
           <Step key={row.step} tool={now.key} row={row} onOpen={onOpen} />
         ))}
       </div>
+      <CardLine tool={now.key} now={now} onOpen={onOpen} />
       {now.key === "rashifal" ? <SignBoard rashis={rashis} /> : null}
     </li>
   );
@@ -182,8 +220,8 @@ function FollowUp({ data, onAll }: { data: ToolsInsights; onAll: () => void }) {
 
 /**
  * Insights → Website → Free tools: each tool's steps (opened → got a result →
- * PDF → booked; Rashifal: opened → read a sign → booked, with its most read
- * signs), the period before as dashed marks, one takeaway, and the signed-in
+ * PDF → asked → booked; Rashifal: opened → read a sign → asked → booked, with
+ * its most read signs), its nudge card's line, the period before as dashed marks, one takeaway, and the signed-in
  * clients to follow up with. Its own call (`insights_tools`), kept like the
  * tabs; each step opens its visits while visits are kept.
  */
@@ -192,7 +230,7 @@ export function ToolsCard({ range, cache, attempt, onDrill }: { range: InsightsR
   const t = content.insights.website.tools;
   const { data, loading, failed, again } = useTabData(`tools|${range.from}|${range.to}|${range.prevFrom}`, () => loadTools(range), cache, attempt);
   const span = { from: range.from, to: range.to };
-  const openStep = (tool: FreeToolKey) => (step: ToolStep) =>
+  const openStep = (tool: FreeToolKey) => (step: ToolDrillStep) =>
     onDrill({
       list: "toolVisits",
       range: span,

@@ -227,3 +227,9 @@ export type Panchang = {
   gulika: TimeRange;
   abhijit: TimeRange;
 };
+
+/** A free tool that makes a PDF (each one's last page asks "Questions?"). */
+export type PdfTool = "kundli" | "manglik" | "milan" | "panchang";
+
+/** What a PDF's last page carries: the QR that opens WhatsApp (an image data URL) and the line under it. */
+export type PdfAsk = { qr: string; line: string };

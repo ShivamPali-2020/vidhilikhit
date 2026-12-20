@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BOOKING_CHAT } from "./journey";
-import { leave, ping, trackTool, withWebsiteRef } from "./tracker";
+import { leave, ping, trackNudge, trackTool, withWebsiteRef } from "./tracker";
 
 const VISITOR = "7a3c9e10-1b2c-4d5e-8f90-123456789abc";
 const VISIT = "0f1e2d3c-4b5a-4968-8776-5a4b3c2d1e0f";
@@ -303,6 +303,18 @@ describe("when a page is hidden or left", () => {
     expect((body!.e as unknown[][]).map((event) => event.slice(1))).toEqual([
       ["tool_used", "kundli"],
       ["pdf", "kundli"],
+    ]);
+  });
+
+  it("sends the nudge card's steps at once, an Ask from it saying asked too", async () => {
+    vi.setSystemTime(Date.now() + 10_000);
+    trackNudge("milan", "seen");
+    trackNudge("milan", "ask");
+    const events = (await bodies()).flatMap((body) => (body.e as unknown[][]).map((event) => event.slice(1)));
+    expect(events).toEqual([
+      ["nudged", "milan"],
+      ["asked", "milan"],
+      ["nudge_ask", "milan"],
     ]);
   });
 

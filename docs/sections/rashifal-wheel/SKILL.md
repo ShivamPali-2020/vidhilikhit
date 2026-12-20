@@ -5,6 +5,8 @@ description: The homepage Rashifal wheel - twelve glyphs on a turning ring, toda
 
 # Rashifal wheel (`rashifal-wheel`)
 
+On the home page right after the hero and Today in the Sky (moved up in December 2026: Rashifal is what brings most visitors).
+
 Files: `src/components/section/rashifal-wheel/` - `RashifalWheel.tsx` (server: builds today's and tomorrow's readings), `RashifalWheelView.tsx` (client, via `.lazy.tsx`).
 
 ## Content

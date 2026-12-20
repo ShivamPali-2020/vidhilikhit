@@ -2340,7 +2340,6 @@
       "home": "Home",
       "about": "About",
       "services": "Consultations page",
-      "remedies": "Remedies",
       "reviews": "Reviews",
       "contact": "Contact",
       "kundli": "Free Kundli",
@@ -2390,7 +2389,6 @@
       "meet-siddhesh": "Meet Siddhesh",
       "journey": "How it works",
       "reviews": "Reviews",
-      "remedies": "Remedies",
       "faq": "Questions and answers",
       "final-cta": "Closing invitation",
       "contact": "Contact",
@@ -3870,7 +3868,17 @@
           "opened": "Opened",
           "used": "Got a result",
           "pdf": "PDF",
-          "booked": "Booked"
+          "asked": "Asked Siddhesh",
+          "booked": "Booked",
+          "card": "Saw the nudge card"
+        },
+        "card": {
+          "title": "Nudge card",
+          "seen": "{count} saw it",
+          "asked": "{count} asked ({percent}%)",
+          "book": "{count} tapped Book ({percent}%)",
+          "booked": "{count} booked after ({percent}%)",
+          "none": "Nobody saw the nudge card in this period."
         },
         "rashifalUsed": "Read a sign",
         "openedCount": "{count} opened",
@@ -4004,7 +4012,11 @@
         "plan": "Opened a plan's payment",
         "booked": "Sent a booking",
         "tool_used": "Got a {tool} result",
-        "pdf": "Downloaded the {tool} PDF"
+        "pdf": "Downloaded the {tool} PDF",
+        "asked": "Tapped Ask Siddhesh on {tool}",
+        "nudged": "Saw the nudge card on {tool}",
+        "nudge_ask": "Tapped Ask on WhatsApp in the {tool} nudge card",
+        "nudge_book": "Tapped Book in the {tool} nudge card"
       },
       "note": "A visitor is one browser until they sign in; then every browser they signed in on joins up. Visits are kept for 90 days."
     },

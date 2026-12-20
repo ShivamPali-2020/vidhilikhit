@@ -16,7 +16,6 @@ import { pageHeroSchema } from "./page-hero/page-hero.schema";
 import { panchangToolSchema } from "./panchang-tool/panchang-tool.schema";
 import { rashifalHubSchema } from "./rashifal-hub/rashifal-hub.schema";
 import { rashifalWheelSchema } from "./rashifal-wheel/rashifal-wheel.schema";
-import { remediesSchema } from "./remedies/remedies.schema";
 import { reviewFormSchema } from "./review-form/review-form.schema";
 import { reviewsSchema } from "./reviews/reviews.schema";
 import { skyTodaySchema } from "./sky-today/sky-today.schema";
@@ -36,7 +35,6 @@ export const sectionSchemas: { [K in SectionType]: z.ZodType } = {
   journey: journeySchema,
   reviews: reviewsSchema,
   "review-form": reviewFormSchema,
-  remedies: remediesSchema,
   faq: faqSchema,
   "final-cta": finalCtaSchema,
   contact: contactSchema,

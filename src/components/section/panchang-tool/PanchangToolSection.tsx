@@ -2,6 +2,7 @@ import { Container } from "@/components/common/Container";
 import { astroConfig } from "@/config/astro.config";
 import { calculatePanchang } from "@/lib/astro/panchang";
 import { localDateKey } from "@/lib/astro/time";
+import { toolBooking } from "@/lib/catalog/tool-booking";
 import { getAstroNames } from "@/lib/content/get-astro-content";
 import { getDictionary } from "@/lib/i18n/dictionary";
 import type { PanchangToolContent, SectionProps } from "@/types";
@@ -19,7 +20,7 @@ export async function PanchangToolSection({ id, content, locale }: SectionProps<
   return (
     <section id={id} className="scroll-mt-24 py-12 md:py-16">
       <Container>
-        <PanchangToolLazy content={content} initial={initial} names={names} labels={dict.tools} locale={locale} />
+        <PanchangToolLazy content={content} initial={initial} names={names} labels={dict.tools} locale={locale} booking={toolBooking(content.cta.href, locale, dict)} />
       </Container>
     </section>
   );

@@ -296,6 +296,19 @@ export const track = (step: SaidStep, detail?: string): void => note(step, detai
 /** A free tool gave its result (`used`) or its PDF was downloaded (`pdf`). Never what was typed: only which tool. */
 export const trackTool = (tool: FreeTool, what: "used" | "pdf"): void => note(what === "pdf" ? "pdf" : "tool_used", tool);
 
+/** The corner nudge card slid up (`nudged`), or its Ask (`nudge_ask`, also `asked`) or Book (`nudge_book`) was tapped: only which tool, sent at once. */
+export const trackNudge = (tool: FreeTool, what: "seen" | "ask" | "book"): void => {
+  if (what === "ask") note("asked", tool);
+  note(what === "seen" ? "nudged" : what === "ask" ? "nudge_ask" : "nudge_book", tool);
+  flush();
+};
+
+/** A free tool's "Ask Siddhesh" nudge tapped (it opens WhatsApp): only which tool, sent at once. */
+export const trackAsk = (tool: FreeTool): void => {
+  note("asked", tool);
+  flush();
+};
+
 /** A page viewed: the last page's steps go first (one beacon per page). */
 export const trackView = (pathname: string): void => {
   readLanding();

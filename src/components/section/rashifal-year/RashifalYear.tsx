@@ -4,12 +4,14 @@ import { ButtonLink } from "@/components/common/Button";
 import { Container } from "@/components/common/Container";
 import { LocalizedLink } from "@/components/common/LocalizedLink";
 import { AreaMeters } from "@/components/common/astro/rashifal/AreaMeters";
+import { AskLink } from "@/components/common/astro/AskLink";
 import { LuckyChips } from "@/components/common/astro/rashifal/LuckyChips";
 import { RashiGlyph } from "@/components/common/astro/RashiGlyph";
 import { StarField } from "@/components/common/StarField";
 import { rashiSlugs } from "@/config/horoscope.config";
 import type { RashiNames } from "@/lib/astro/rashifal-faq";
 import { saturnSummary, yearDates, yearFaq, yearMonths, yearOverview, yearValues } from "@/lib/astro/rashifal-year-words";
+import { toolBooking } from "@/lib/catalog/tool-booking";
 import { fillTemplate } from "@/lib/format";
 import { at } from "@/lib/utils/at";
 import type {
@@ -22,6 +24,7 @@ import type {
   YearGraha,
 } from "@/types";
 import { PeriodNav } from "../rashifal-detail/PeriodNav";
+import { RashifalNudge } from "../rashifal-detail/RashifalNudge";
 import type { RashifalYearContent } from "./rashifal-year.schema";
 
 type RashifalYearProps = {
@@ -41,6 +44,8 @@ const GRAHA_ORDER: readonly YearGraha[] = ["jupiter", "saturn", "rahu"];
  * (answer-first), the slow planets' stays with their dates, Sade Sati and
  * Saturn's dhaiya, the four areas, the best and careful months, the year's
  * lucky colour and number, and questions. Engine only: nothing comes from the dashboard.
+ * Under the reading, the same quiet ask line and corner card as the daily pages
+ * (docs/sections/kundli-tool/SKILL.md → Nudges).
  * Built once a year's sky is known; nothing changes in the browser.
  */
 export function RashifalYear({ reading, content, names, rashiNames, dict, breadcrumbs, locale }: RashifalYearProps) {
@@ -169,6 +174,27 @@ export function RashifalYear({ reading, content, names, rashiNames, dict, breadc
             </div>
 
             <p className="text-sm text-muted">{fill(content.basedOn)}</p>
+
+            <RashifalNudge
+              rashi={slug}
+              title={fillTemplate(dict.tools.ask.popup.rashifalTitle, rashiNames)}
+              text={dict.tools.ask.popup.rashifal}
+              message={fillTemplate(dict.tools.ask.popup.rashifalMessage, rashiNames)}
+              booking={toolBooking(content.personal.href, locale, dict)}
+              href={content.personal.href}
+              labels={dict.tools.ask.popup}
+              locale={locale}
+            >
+              <AskLink
+                tool="rashifal"
+                label={fillTemplate(dict.tools.ask.rashifal.label, rashiNames)}
+                hint={dict.tools.ask.hint}
+                message={fillTemplate(dict.tools.ask.rashifal.message, {
+                  rashi: rashiNames.rashi,
+                  period: fillTemplate(labels.year, { year: reading.year }),
+                })}
+              />
+            </RashifalNudge>
 
             <div>
               <h2 className="font-display text-2xl font-semibold text-fg">{fill(content.faq.title)}</h2>

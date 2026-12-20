@@ -1,25 +1,29 @@
 "use client";
 
 import { ArrowRight } from "lucide-react";
-import { BirthFields } from "@/components/common/astro/BirthFields";
+import { useRef } from "react";
+import { AskLink } from "@/components/common/astro/AskLink";
+import { BirthFields, completeBirth } from "@/components/common/astro/BirthFields";
 import { Chart, ChartStyleToggle, useChartStyle } from "@/components/common/astro/ChartView";
 import { birthSummary, chartFor, type ToolLabels } from "@/components/common/astro/kundli-view";
 import { ManglikCard } from "@/components/common/astro/ManglikCard";
+import { NudgeCard } from "@/components/common/astro/NudgeCard";
 import { ReportPage, ReportSheet } from "@/components/common/astro/report/ReportPage";
 import { usePdfDownload } from "@/components/common/astro/report/use-pdf-download";
 import { SavedDetailsBar } from "@/components/common/astro/SavedDetailsBar";
 import { ToolActions } from "@/components/common/astro/ToolActions";
 import { ToolCaution } from "@/components/common/astro/ToolCaution";
+import { ToolBookCard } from "@/components/common/astro/ToolBookCard";
 import { ToolFormCard } from "@/components/common/astro/ToolFormCard";
 import { useBirthTool } from "@/components/common/astro/use-birth-tool";
-import { ButtonLink } from "@/components/common/Button";
 import { LocalizedLink } from "@/components/common/LocalizedLink";
 import { writeBirth } from "@/lib/astro/birth-link";
 import { deviceDateKey } from "@/lib/astro/time";
 import { fileSlug } from "@/lib/pdf/download-pdf";
 import { reportPalette } from "@/lib/pdf/report-theme";
 import { fillTemplate, formatLongDate } from "@/lib/format";
-import type { AstroNames, Locale, ManglikToolContent } from "@/types";
+import { askMessage, NUDGE_DELAY_MS } from "@/lib/nudges";
+import type { AstroNames, Locale, ManglikToolContent, ToolBooking } from "@/types";
 import { ManglikBand } from "./ManglikBand";
 
 type ManglikToolProps = {
@@ -27,14 +31,19 @@ type ManglikToolProps = {
   names: AstroNames;
   labels: ToolLabels;
   locale: Locale;
+  /** The consultation the result card books (`toolBooking()`), or null for its plain link. */
+  booking: ToolBooking | null;
 };
 
 /**
  * Manglik check: is Mars in a Manglik house (rule in `astro.config.ts`,
  * by default the 1st, 4th, 7th, 8th or 12th from the ascendant), and does a
- * traditional rule cancel it.
+ * traditional rule cancel it. Its nudges (docs/sections/kundli-tool/SKILL.md →
+ * Nudges): "Ask Siddhesh" under a Manglik verdict, the card's heading about
+ * it, a returning visitor's question line, and the corner card once they've
+ * read it.
  */
-export function ManglikTool({ content, names, labels, locale }: ManglikToolProps) {
+export function ManglikTool({ content, names, labels, locale, booking }: ManglikToolProps) {
   const {
     draft,
     setDraft,
@@ -51,10 +60,46 @@ export function ManglikTool({ content, names, labels, locale }: ManglikToolProps
     resultsRef,
   } = useBirthTool(labels.actions.error, "manglik");
   const [chartStyle, setChartStyle] = useChartStyle();
-  const { printing, ref: reportRef, download } = usePdfDownload("manglik");
+  const { printing, ref: reportRef, download, ask: pdfAsk, saved: pdfSaved } = usePdfDownload("manglik", labels.pdf);
+  const bandRef = useRef<HTMLDivElement>(null);
 
   const title = (name: string) =>
     name.trim() ? fillTemplate(content.resultsTitle, { name: name.trim() }) : content.resultsTitleNoName;
+
+  const ask = labels.ask;
+  const savedBirth = completeBirth(draft);
+  const welcome = savedBirth ? (
+    <AskLink
+      tool="manglik"
+      label={ask.welcome}
+      hint={ask.hint}
+      message={askMessage(ask, fillTemplate(ask.welcomeMessage, { tool: ask.tools.manglik }), [savedBirth], locale)}
+    />
+  ) : null;
+
+  // Mars in a Manglik house (cancelled or not): the nudge under the verdict and the card's heading speak to it.
+  const level = result?.kundli.manglik.level ?? "none";
+  const inHouse = level !== "none";
+  const personName = result?.kundli.birth.name.trim() ?? "";
+  const verdictMessage = result
+    ? askMessage(
+        ask,
+        !inHouse ? fillTemplate(ask.welcomeMessage, { tool: ask.tools.manglik }) : level === "cancelled" ? ask.manglik.messageCancelled : ask.manglik.message,
+        [result.kundli.birth],
+        locale,
+      )
+    : "";
+  const verdictAsk =
+    result && inHouse ? (
+      <AskLink
+        tool="manglik"
+        tone="dark"
+        label={level === "cancelled" ? ask.manglik.labelCancelled : ask.manglik.label}
+        hint={ask.hint}
+        message={verdictMessage}
+      />
+    ) : null;
+  const cardTitle = !inHouse ? content.cta.title : personName ? fillTemplate(ask.manglik.card, { name: personName }) : ask.manglik.cardNoName;
 
   const kundliHref = (() => {
     if (!result) return "/kundli/";
@@ -75,7 +120,7 @@ export function ManglikTool({ content, names, labels, locale }: ManglikToolProps
         className="mx-auto max-w-3xl"
       >
         {hasDetails ? (
-          <SavedDetailsBar restored={restored} labels={labels.saved} onClear={clearDetails} className="mb-6" />
+          <SavedDetailsBar restored={restored} labels={labels.saved} onClear={clearDetails} ask={welcome} className="mb-6" />
         ) : null}
         <BirthFields value={draft} onChange={setDraft} labels={labels.form} locale={locale} showErrors={showErrors} />
       </ToolFormCard>
@@ -95,7 +140,9 @@ export function ManglikTool({ content, names, labels, locale }: ManglikToolProps
               onEdit={editDetails}
             />
           </div>
-          <ManglikBand kundli={result.kundli} names={names} labels={labels} locale={locale} />
+          <div ref={bandRef}>
+            <ManglikBand kundli={result.kundli} names={names} labels={labels} locale={locale} ask={verdictAsk} />
+          </div>
           <ToolCaution
             labels={labels.caution}
             locale={locale}
@@ -125,24 +172,35 @@ export function ManglikTool({ content, names, labels, locale }: ManglikToolProps
             </div>
           </div>
 
-          <div className="rounded-[2rem] bg-brand-indigo p-6 text-brand-ivory md:flex md:items-center md:justify-between md:gap-8 md:p-8">
-            <div>
-              <h3 className="font-display text-2xl font-semibold">{content.cta.title}</h3>
-              <p className="mt-2 text-brand-lavender">{content.cta.text}</p>
-            </div>
-            <ButtonLink
-              href={content.cta.href}
-              locale={locale}
-              className="mt-6 shrink-0 bg-brand-gold text-brand-indigo shadow-none md:mt-0"
-            >
-              {content.cta.label}
-            </ButtonLink>
-          </div>
+          <ToolBookCard
+            title={cardTitle}
+            text={content.cta.text}
+            label={content.cta.label}
+            href={content.cta.href}
+            booking={booking}
+            locale={locale}
+            layout="wide"
+          />
         </div>
       ) : null}
 
+      <NudgeCard
+        tool="manglik"
+        title={cardTitle}
+        text={ask.popup.manglik}
+        message={verdictMessage}
+        booking={booking}
+        href={content.cta.href}
+        labels={ask.popup}
+        locale={locale}
+        armed={result !== null}
+        watch={bandRef}
+        delayMs={NUDGE_DELAY_MS}
+        pdfSaved={pdfSaved}
+      />
+
       {printing && result ? (
-        <ReportSheet ref={reportRef} lang={locale}>
+        <ReportSheet ref={reportRef} lang={locale} ask={pdfAsk}>
           <ReportPage
             title={title(result.kundli.birth.name)}
             details={birthSummary(result.kundli.birth, labels, locale)}

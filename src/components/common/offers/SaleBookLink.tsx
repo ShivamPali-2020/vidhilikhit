@@ -6,7 +6,7 @@ import { useSale } from "@/hooks/use-live-offers";
 import { whatsappHref } from "@/lib/booking";
 import { BOOKING_CHAT } from "@/lib/insights/journey";
 import { fillTemplate, formatInr, formatPaise } from "@/lib/format";
-import type { Locale } from "@/types";
+import type { SaleLinkInfo } from "@/types";
 
 type SaleBookLinkProps = ComponentProps<typeof ButtonLink> & {
   /**
@@ -14,7 +14,7 @@ type SaleBookLinkProps = ComponentProps<typeof ButtonLink> & {
    * runs the message names the offer and its price (`ui.json` →
    * `booking.whatsappOffer`).
    */
-  sale: { slug: string; priceInr: number; service: string; duration: string; template: string; free: string; locale: Locale; extra?: string };
+  sale: SaleLinkInfo;
 };
 
 /** A consultation's Book button; on WhatsApp during a sale, its message asks for the offer price. */

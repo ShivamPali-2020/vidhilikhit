@@ -2,6 +2,7 @@
 
 import { Mars, MoonStar } from "lucide-react";
 import { m } from "motion/react";
+import type { ReactNode } from "react";
 import type { ToolLabels } from "@/components/common/astro/kundli-view";
 import { moonNote, VERDICT_ICONS } from "@/components/common/astro/ManglikCard";
 import { BirthChips, NightBand } from "@/components/common/astro/NightBand";
@@ -13,6 +14,8 @@ type ManglikBandProps = {
   names: AstroNames;
   labels: ToolLabels;
   locale: Locale;
+  /** A quiet "Ask Siddhesh" nudge under the verdict (`AskLink`, dark tone), when Mars is in a Manglik house. */
+  ask?: ReactNode;
 };
 
 /** Verdict colours on the indigo band: green for no dosha, gold for mild, rose for Manglik. */
@@ -28,7 +31,7 @@ const TONES: Record<ManglikResult["level"], { badge: string; text: string }> = {
  * a Mars badge in the verdict's colour, the verdict and what it means, and
  * - when it applies - why apps that count from the Moon may say otherwise.
  */
-export function ManglikBand({ kundli, names, labels, locale }: ManglikBandProps) {
+export function ManglikBand({ kundli, names, labels, locale, ask }: ManglikBandProps) {
   const result = kundli.manglik;
   const tone = TONES[result.level];
   const Icon = VERDICT_ICONS[result.level];
@@ -60,6 +63,7 @@ export function ManglikBand({ kundli, names, labels, locale }: ManglikBandProps)
             {moon}
           </p>
         ) : null}
+        {ask ? <div className="mt-5">{ask}</div> : null}
       </div>
     </NightBand>
   );

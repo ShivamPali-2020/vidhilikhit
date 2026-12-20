@@ -1,4 +1,5 @@
 import { Eraser, History } from "lucide-react";
+import type { ReactNode } from "react";
 import { cn } from "@/lib/utils/cn";
 import type { UiDictionary } from "@/types";
 
@@ -9,15 +10,18 @@ type SavedDetailsBarProps = {
   message?: string;
   labels: UiDictionary["tools"]["saved"];
   onClear: () => void;
+  /** With the welcome line: a quiet "Have a question about it? Ask Siddhesh" nudge (`AskLink`). */
+  ask?: ReactNode;
   className?: string;
 };
 
 /**
  * Top of a tool form that has details in it: "Welcome back! Your last
  * details are filled in." when they came from this device, and always a
- * "Clear details" button that forgets them.
+ * "Clear details" button that forgets them. A returning visitor also sees
+ * `ask`, a quiet nudge to ask Siddhesh about their result.
  */
-export function SavedDetailsBar({ restored, message, labels, onClear, className }: SavedDetailsBarProps) {
+export function SavedDetailsBar({ restored, message, labels, onClear, ask, className }: SavedDetailsBarProps) {
   return (
     <div
       className={cn(
@@ -32,6 +36,7 @@ export function SavedDetailsBar({ restored, message, labels, onClear, className 
           {message ?? labels.restored}
         </p>
       ) : null}
+      {restored && ask ? ask : null}
       <button
         type="button"
         onClick={onClear}

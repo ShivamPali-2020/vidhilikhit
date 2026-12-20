@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { getSectionDefinition } from "@/components/section/registry";
 import { i18nConfig } from "@/config/i18n.config";
+import { navigationConfig } from "@/config/navigation.config";
 import { getDashboardContent } from "@/components/dashboard/dashboard.schema";
 import { bookingSchema } from "@/components/section/booking/booking.schema";
 import { rashifalDetailSchema } from "@/components/section/rashifal-detail/rashifal-detail.schema";
@@ -15,17 +16,15 @@ import { kundliPageConfig } from "@/config/pages/kundli.config";
 import { legalPageConfig } from "@/config/pages/legal.config";
 import { manglikPageConfig } from "@/config/pages/manglik.config";
 import { panchangPageConfig } from "@/config/pages/panchang.config";
-import { remediesPageConfig } from "@/config/pages/remedies.config";
 import { reviewPageConfig } from "@/config/pages/review.config";
 import { reviewsPageConfig } from "@/config/pages/reviews.config";
 import { servicePageConfig } from "@/config/pages/service.config";
 import { servicesPageConfig } from "@/config/pages/services.config";
-import { remediesConfig } from "@/config/remedies.config";
 import servicesEn from "@/content/en/services.json";
 import servicesHi from "@/content/hi/services.json";
 import servicesMr from "@/content/mr/services.json";
 import { servicesConfig } from "@/config/services.config";
-import { getRemedies, getReviews } from "@/lib/catalog/get-catalog";
+import { getReviews } from "@/lib/catalog/get-catalog";
 import { getAstroNames, getRashifalTemplates } from "@/lib/content/get-astro-content";
 import { getPageContent } from "@/lib/content/get-page-content";
 import { getDictionary } from "@/lib/i18n/dictionary";
@@ -44,7 +43,6 @@ const pages: [PageKey, PageConfig][] = [
   ["services", servicesPageConfig],
   ["service", servicePageConfig],
   ["about", aboutPageConfig],
-  ["remedies", remediesPageConfig],
   ["reviews", reviewsPageConfig],
   ["review", reviewPageConfig],
   ["contact", contactPageConfig],
@@ -79,6 +77,15 @@ describe("content files", () => {
         expect(result.success, `${page} (${locale}) → ${section.id}: ${result.error?.message ?? ""}`).toBe(true);
       }
     }
+  });
+
+  it("gives phones the rashi row under the home hero, and computers Rashifal and Kundli Milan in the top menu", async () => {
+    for (const locale of i18nConfig.locales) {
+      const { sections } = await getPageContent("home", locale);
+      expect((sections.hero as { rashis?: unknown }).rashis, `home hero rashis (${locale})`).toBeDefined();
+    }
+    const top = navigationConfig.header.map((item) => (item === "tools" ? item : item.href));
+    expect(top).toEqual(["/services/", "/horoscope/", "/kundli-matching/", "tools", "/about/"]);
   });
 
   it("has valid words around each Rashifal reading in every language", async () => {
@@ -150,13 +157,6 @@ describe("catalogs", () => {
         expect(text?.name?.trim(), `${locale}: ${slug} name`).toBeTruthy();
         expect(text?.summary?.trim(), `${locale}: ${slug} summary`).toBeTruthy();
       }
-    }
-  });
-
-  it("has text for every remedy in every language, each linked to a real consultation", () => {
-    for (const config of remediesConfig) expect(slugs.has(config.relatedService), config.id).toBe(true);
-    for (const locale of i18nConfig.locales) {
-      expect(getRemedies(locale)).toHaveLength(remediesConfig.length);
     }
   });
 

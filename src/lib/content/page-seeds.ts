@@ -26,11 +26,6 @@ export const pageSeeds: Record<PageKey, Record<Locale, () => Promise<unknown>>> 
     hi: () => import("@/content/hi/about.json").then((m) => m.default),
     mr: () => import("@/content/mr/about.json").then((m) => m.default),
   },
-  remedies: {
-    en: () => import("@/content/en/remedies-page.json").then((m) => m.default),
-    hi: () => import("@/content/hi/remedies-page.json").then((m) => m.default),
-    mr: () => import("@/content/mr/remedies-page.json").then((m) => m.default),
-  },
   reviews: {
     en: () => import("@/content/en/reviews-page.json").then((m) => m.default),
     hi: () => import("@/content/hi/reviews-page.json").then((m) => m.default),

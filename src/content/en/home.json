@@ -25,6 +25,11 @@
         { "value": "3", "label": "Languages: English, हिंदी, मराठी" },
         { "value": "Free", "label": "Kundli, Milan & Panchang" }
       ],
+      "rashis": {
+        "title": "Today's Rashifal",
+        "hint": "Tap your rashi",
+        "more": "All rashis"
+      },
       "quickKundli": {
         "title": "Quick Kundli",
         "text": "Your birth chart in seconds, free.",
@@ -53,16 +58,16 @@
       "badge": "Free · PDF",
       "tiles": [
         {
-          "tool": "kundli",
-          "title": "Free Janam Kundli",
-          "text": "Ascendant, Moon sign and nakshatra, North and South Indian charts, Navamsa and your dasha periods.",
-          "href": "/kundli/"
-        },
-        {
           "tool": "kundliMatching",
           "title": "Kundli Milan",
           "text": "Guna matching out of 36 with a Manglik check for both.",
           "href": "/kundli-matching/"
+        },
+        {
+          "tool": "kundli",
+          "title": "Free Janam Kundli",
+          "text": "Ascendant, Moon sign and nakshatra, North and South Indian charts, Navamsa and your dasha periods.",
+          "href": "/kundli/"
         },
         {
           "tool": "manglik",
@@ -190,15 +195,6 @@
       "cta": {
         "label": "Read all reviews",
         "href": "/reviews/"
-      }
-    },
-    "remedies": {
-      "eyebrow": "Remedies",
-      "title": "Six paths to balance",
-      "subtitle": "When a graha needs support, Siddhesh draws on traditions refined over centuries. Turn a card to learn more.",
-      "cta": {
-        "label": "Explore all remedies",
-        "href": "/remedies/"
       }
     },
     "faq": {
