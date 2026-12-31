@@ -97,6 +97,24 @@ Secrets in use:
 
 Never commit secrets; never put them in `NEXT_PUBLIC_*`.
 
+## Rate limits
+
+The public payment routes are limited (`_shared/rate-limit.ts`, `RATE_LIMITS`; tests `rate-limit.test.ts`, `supabase/tests/rate-limits.test.ts`). Past a limit: `429 too_many` with `Retry-After`.
+
+| Rule | Routes | Per booking, order or email | Per address |
+|---|---|---|---|
+| `order` | `POST /bookings/order`, `POST /plans/order` | 12 in 10 min (email) | 60 in 10 min |
+| `checkout` | `GET /bookings/:id/checkout`, `GET /plans/link/:id/checkout` | 12 a minute | 120 a minute |
+| `check` | `GET /bookings/:id/payment`, `POST /bookings/verify`, `POST /plans/verify`, `GET /plans/link/:id?check=1` | 40 a minute | 400 a minute |
+| `problem` | `POST /payments/problem` | 10 in 10 min | 120 in 10 min |
+
+- Counted in the database (`take_rate_limit()`, `20270110090000_rate_limits.sql`), since each copy of the function has its own memory. It clears old keys itself.
+- Address limits are generous on purpose: many phones share one address on Indian mobile networks. The payment check asks every 4 seconds, so keep `check` above 30 a minute.
+- Addresses, emails and ids are stored only as keyed hashes. The address is Cloudflare's `cf-connecting-ip`, else the first `x-forwarded-for`.
+- If the count can't be read, the call goes ahead: a limiter that's down mustn't stop anyone from paying.
+- Webhooks, cron and the dashboard's routes aren't limited (they prove who they are).
+- A new public route that calls a gateway: `const limited = await limit(c, "<rule>", subject); if (limited) return limited;`.
+
 ## Routes
 
 | Route | Who | What |
@@ -116,7 +134,7 @@ Never commit secrets; never put them in `NEXT_PUBLIC_*`.
 | `GET /api/admin/bookings/:id/times` | owners and the team | Open times the booking can move to (no minimum notice; its own time and calendar event don't count) |
 | `POST /api/admin/bookings` | owners and the team | A booking made for a client (`createByOwner`): any consultation and future time that doesn't overlap a confirmed session (`time_taken`, `in_past`); `payment` `outside` / `free` (confirmed at once, calendar and Meet, the client's confirmation) or `link` with `payBy` (`held` until then, Razorpay order, `paymentLinkEmail`; `bad_deadline`); `notify` emails the client; `note` goes in the history; optional `websiteRef` ("VL-7K2QM8") links it to that website visit (`visitor_id`, `visit_id`; the response's `websiteRef`: `linked` / `not_found`) |
 | `GET /api/admin/times?service=` | owners and the team | Open times for booking a consultation himself (owner rules) |
-| `GET /api/bookings/:id/checkout` | anyone with the id | What Checkout needs to pay a payment link (`not_payable` once paid, cancelled or past its deadline); paying it confirms the session by itself |
+| `GET /api/bookings/:id/checkout` | anyone with the id | What the payment window needs to pay a payment link, or to pay again on the booking page while its time is held (`not_payable` once paid, cancelled or past its deadline; `payment_in_progress` while a payment is on its way). `?again=1`: that page opened the window before, so PhonePe is asked whether the order still takes payments (docs/booking-payments/SKILL.md → PhonePe → Paying again). The contact details come only for a payment link; for a website booking they are empty |
 | `POST /api/admin/bookings/:id/decline` | owners and the team; a confirmed session: owners only (`owner_only`) | Decline a request (note), or cancel-and-refund a confirmed session; a session paid directly or free is cancelled without a refund (note emailed), an unpaid payment link is cancelled without an email |
 | `POST /api/admin/bookings/:id/refund` | owners only (`owner_only`) | `RefundRequest` `{ amountPaise, cancel, note?, notify }` on a charged online payment (`not_refundable` otherwise). Never more than what's left after earlier refunds, pending ones counted (`too_much`); at least ₹1 (`too_little`) unless cancelling with nothing back. `cancel`: a confirmed session still to come (`cannot_cancel`) → `refund_pending` (or `cancelled` with 0), calendar event removed, `bookingDeclinedEmail` with all / part / no refund. Without it the booking stays as it is: `refunded_by_owner` in its history and `refundIssuedEmail`. `notify: false` sends nothing. When the gateway refuses, the refund is owed by hand instead and the answer says `refund: "by_hand"` (docs/booking-payments/SKILL.md → Refunds by hand) |
 | `POST /api/admin/bookings/:id/refunds` | owners only | `RefundByHandRequest` `{ amountPaise, via?, reference?, refundedOn, note?, notify, replaces? }`: a refund sent by hand, recorded on a charged online payment or a booking paid directly (`not_refundable` otherwise). It settles what's owed first. `replaces`: a pending gateway refund marked done by hand (`not_on_its_way`, `bad_amount`). `too_much`, `too_little`, `bad_day`. `notify` sends `refundSentEmail` and a push |
@@ -127,7 +145,7 @@ Never commit secrets; never put them in `NEXT_PUBLIC_*`.
 | `POST /api/admin/credits` | owners and the team | `GiveCreditsRequest` `{ email, name?, locale?, label?, lines, startDate, lastDate, payment, note?, notify }`: credits given without a plan (a credit pack, `client_subscriptions.kind = 'credits'`); the team complimentary only (`owner_only`); `bad_lines` / `bad_dates`. `payment.kind = "link"` (owners; `amountPaise`, `payBy` 1 hour to 7 days away and before the last day, else `bad_deadline`; `online_off` / `not_configured` like booking links) makes a payment link instead: a `plan_orders` row of kind `credits`, emailed `creditsLinkEmail`. Answers `GiveCreditsResponse` `{ subscriptionId, link }`. docs/subscriptions/SKILL.md → Credit packs |
 | `POST /api/admin/credits/links/:id/cancel` | owners only | A payment link for credits not paid yet taken back (`not_cancellable` otherwise); nobody emailed. A payment already on its way still gives the credits |
 | `GET /api/plans/link/:id` | anyone with the id | A payment link for credits for its page (`CreditLinkResponse`; 404 for anything but a link). `?check=1`: also asks the gateway's attempts and gives the credits when one was paid |
-| `GET /api/plans/link/:id/checkout` | anyone with the id | What the payment window needs to pay a link (`not_payable` once paid, cancelled or past `payBy`; a pageOnce gateway's new order when its page ran out, `payment_in_progress` while one is on its way). The result goes to `POST /api/plans/verify` |
+| `GET /api/plans/link/:id/checkout` | anyone with the id | What the payment window needs to pay a link (`not_payable` once paid, cancelled or past `payBy`; a pageOnce gateway's new order when its page ran out or its order failed, `payment_in_progress` while one is on its way; `?again=1` as for bookings). The result goes to `POST /api/plans/verify` |
 | `POST /api/admin/clients/new` | owners and the team | `AddClientRequest` `{ name, email, phone, locale, gender?, birth?, note?, notify }`: a client added by hand (`clients`, with who added them); `already_client` (409) when the email is saved, has a booking (not just an unpaid attempt on the website) or a plan. `note` becomes a team note; `notify` emails `clientAddedEmail` (their language, Sign in button). New booking and Give a plan also save a newly typed client (`saveClient`, never over one already saved) |
 | `POST /api/bookings/:id/details` | the signed-in client (their own booking) | `{ details, phone }` until the session starts (`awaiting_approval` or `confirmed`): saves them, records `details_changed`, emails the team (`ownerDetailsChangedEmail`). Unchanged: nothing happens. `cannot_edit` after the start, `missing_details` when the consultation's form needs more |
 | `POST /api/admin/bookings/:id/meet` | owners and the team | A meeting link for a confirmed session still to come that has none (the sweep also does this by itself while Google is connected): without a body, a Google Calendar event with a Meet, or a Meet added to its event when it has none (`not_connected` when Google isn't); `{ url }` takes a pasted Google Meet link (`bad_meet_link` otherwise). Emails the client the link and records `meet_added` |

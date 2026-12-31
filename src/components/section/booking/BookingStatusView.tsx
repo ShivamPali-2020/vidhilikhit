@@ -16,7 +16,7 @@ import {
   Video,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Button, ButtonLink } from "@/components/common/Button";
 import { isFeatureOn } from "@/config/features.config";
 import { siteConfig } from "@/config/site.config";
@@ -110,6 +110,8 @@ export function BookingStatusView({ content, serviceNames, locale }: BookingStat
   const [visitorZone, setVisitorZone] = useState<string | null>(null);
   const [paying, setPaying] = useState(false);
   const [payProblem, setPayProblem] = useState(false);
+  /** The payment window was opened on this page before: the backend checks the order still takes payments. */
+  const windowOpened = useRef(false);
   /** A payment link was just paid, or an attempt failed: checking how it ended. */
   const [checking, setChecking] = useState(false);
 
@@ -210,7 +212,8 @@ export function BookingStatusView({ content, serviceNames, locale }: BookingStat
     setChecking(false);
     let outcome;
     try {
-      const checkout = await api.bookingCheckout(booking.id);
+      const checkout = await api.bookingCheckout(booking.id, windowOpened.current);
+      windowOpened.current = true;
       outcome = await openCheckout({
         session: checkout.checkout,
         amountPaise: checkout.amountPaise,
@@ -220,8 +223,10 @@ export function BookingStatusView({ content, serviceNames, locale }: BookingStat
         timeoutSeconds: (Date.parse(checkout.holdExpiresAt) - Date.now()) / 1000,
         report: { bookingId: booking.id },
       });
-    } catch {
-      setPayProblem(true);
+    } catch (error) {
+      // A payment already on its way (or gone through): check on it rather than ask for another.
+      if (error instanceof ApiError && (error.code === "payment_in_progress" || error.code === "not_payable")) setChecking(true);
+      else setPayProblem(true);
       setPaying(false);
       return;
     }

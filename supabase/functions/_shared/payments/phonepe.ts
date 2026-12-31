@@ -203,7 +203,12 @@ export const createPhonePe = (env: BackendEnv, fetcher: Fetch, now: () => number
     return `/checkout/v2/order/${orderId}/status?details=true&errorContext=true`;
   };
 
-  const attempts = async (orderId: string) => attemptsOf(await call<PhonePeOrderStatus>(statusPath(orderId)));
+  const orderStatus: NonNullable<PaymentProvider["orderStatus"]> = async (orderId) => {
+    const status = await call<PhonePeOrderStatus>(statusPath(orderId));
+    const state = (status.state ?? "").toUpperCase();
+    return { state: state === "COMPLETED" ? "paid" : state === "FAILED" ? "failed" : "open", attempts: attemptsOf(status) };
+  };
+  const attempts = async (orderId: string) => (await orderStatus(orderId)).attempts;
 
   const toRefund = (refund: PhonePeRefund, paymentId?: string): ProviderRefund => ({
     // Ours (`merchantRefundId`) when PhonePe sends it back: both the refund's answer and its webhook carry it.
@@ -259,6 +264,7 @@ export const createPhonePe = (env: BackendEnv, fetcher: Fetch, now: () => number
     },
 
     attempts,
+    orderStatus,
 
     checkout: async (orderId, page) => {
       const tokenUrl = page?.url ?? pages.get(orderId);

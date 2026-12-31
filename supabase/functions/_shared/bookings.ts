@@ -15,6 +15,7 @@ import type {
 import type { BookingService } from "./booking-service.ts";
 import type { BackendEnv } from "./env.ts";
 import { bearerToken, failure, UUID, type Fetch } from "./http.ts";
+import type { RateLimiter } from "./rate-limit.ts";
 import { visitorFrom } from "./supabase.ts";
 
 const birth = z.object({
@@ -100,11 +101,12 @@ const verifyBody = z.object({
  * - `POST /bookings/verify`: the payment window's success, checked with its gateway.
  * - `GET /bookings/:id`: the status page (the id is a long random UUID).
  * - `GET /bookings/:id/payment`: how the payment stands, asking the gateway too (the "checking your payment" screen).
- * - `GET /bookings/:id/checkout`: paying a payment link Siddhesh sent (its status page's Pay button).
+ * - `GET /bookings/:id/checkout`: paying a payment link Siddhesh sent (its status page's Pay button), or paying
+ *   again on the booking page while its time is held (`?again=1`: that page opened the window before).
  * - `POST /bookings/:id/cancel`: the client cancels their own booking.
  * - `POST /bookings/:id/details`: the client changes what they shared, or their WhatsApp number, before the session.
  */
-export const bookingRoutes = (env: BackendEnv, fetcher: Fetch, service: BookingService) => {
+export const bookingRoutes = (env: BackendEnv, fetcher: Fetch, service: BookingService, limit: RateLimiter) => {
   const app = new Hono();
 
   app.use("*", async (c, next) => {
@@ -132,6 +134,8 @@ export const bookingRoutes = (env: BackendEnv, fetcher: Fetch, service: BookingS
   app.post("/order", async (c) => {
     const parsed = orderBody.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json(failure("bad_request", "Check the booking details."), 400);
+    const limited = await limit(c, "order", parsed.data.contact.email);
+    if (limited) return limited;
     const token = bearerToken(c.req.header("Authorization"));
     const visitor = token ? await visitorFrom(env, fetcher, token) : null;
     return c.json(await service.createOrder(parsed.data, visitor?.id ?? null));
@@ -141,6 +145,8 @@ export const bookingRoutes = (env: BackendEnv, fetcher: Fetch, service: BookingS
     const parsed = verifyBody.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json(failure("bad_request", "Missing payment details."), 400);
     const { bookingId, result } = parsed.data;
+    const limited = await limit(c, "check", bookingId);
+    if (limited) return limited;
     const payment = await service.paymentOf(bookingId);
     if (!payment) return c.json(failure("not_found", "No such booking."), 404);
     const paid = await service.gatewayOf(payment).verifyResult(result);
@@ -160,13 +166,17 @@ export const bookingRoutes = (env: BackendEnv, fetcher: Fetch, service: BookingS
   app.get("/:id/payment", async (c) => {
     const id = c.req.param("id");
     if (!UUID.test(id)) return c.json(failure("not_found", "No such booking."), 404);
+    const limited = await limit(c, "check", id);
+    if (limited) return limited;
     return c.json({ ok: true, ...(await service.checkPayment(id)) } satisfies PaymentCheckResponse);
   });
 
   app.get("/:id/checkout", async (c) => {
     const id = c.req.param("id");
     if (!UUID.test(id)) return c.json(failure("not_found", "No such booking."), 404);
-    return c.json({ ok: true, ...(await service.checkout(id)) } satisfies BookingCheckoutResponse);
+    const limited = await limit(c, "checkout", id);
+    if (limited) return limited;
+    return c.json({ ok: true, ...(await service.checkout(id, c.req.query("again") === "1")) } satisfies BookingCheckoutResponse);
   });
 
   app.post("/:id/cancel", async (c) => {
