@@ -370,6 +370,7 @@ export function BookingFlow({ service, content, formLabels, phoneLabels, duratio
     if (error.code === "missing_details" || error.code === "bad_request") return c.pay.errors.missing;
     if (error.code === "price_changed") return c.pay.errors.priceChanged;
     if (error.code === "free_waiting") return c.pay.errors.freeWaiting;
+    if (error.code === "too_many") return c.pay.errors.tooMany;
     return c.pay.errors.network;
   };
 
@@ -417,6 +418,34 @@ export function BookingFlow({ service, content, formLabels, phoneLabels, duratio
     setPayment({ status: "checking", order });
   };
 
+  /**
+   * The payment window again, for an order it was opened for before. A
+   * PhonePe order that failed takes no more payments, so the backend says
+   * what to open: the same page, or a new order's. A payment already on its
+   * way (or gone through) is checked instead. The other gateways reopen
+   * their order as it is.
+   */
+  const reopen = async (order: CreateOrderResponse) => {
+    if (order.checkout.provider !== "phonepe") {
+      await openWindow(order);
+      return;
+    }
+    setPayment({ status: "paying", order });
+    let fresh: CreateOrderResponse;
+    try {
+      const { checkout } = await api.bookingCheckout(order.bookingId, true);
+      fresh = { ...order, checkout };
+    } catch (error) {
+      if (error instanceof ApiError && (error.code === "payment_in_progress" || error.code === "not_payable")) {
+        setPayment({ status: "checking", order });
+        return;
+      }
+      setPayment({ status: "held", order, message: errorMessage(error) });
+      return;
+    }
+    await openWindow(fresh);
+  };
+
   /** Paid (or sent free): a moment to see it went through, then the status page. */
   const paid = (bookingId: string) => {
     track("booked", service.slug);
@@ -426,7 +455,7 @@ export function BookingFlow({ service, content, formLabels, phoneLabels, duratio
   /** Failed: the payment window again while the time is held, else choose a time again. */
   const retry = (order: CreateOrderResponse) => {
     if (secondsUntil(order.holdExpiresAt) > 5) {
-      void openWindow(order);
+      void reopen(order);
       return;
     }
     setPayment({ status: "error", message: c.pay.expired });
@@ -441,7 +470,7 @@ export function BookingFlow({ service, content, formLabels, phoneLabels, duratio
       return;
     }
     if (payment.status === "held" && holdLeft !== null && holdLeft > 5000) {
-      await openWindow(payment.order);
+      await reopen(payment.order);
       return;
     }
     setPayment({ status: "preparing" });

@@ -298,6 +298,77 @@ describe("booking with PhonePe", () => {
     expect(paymentRow(body.booking.id).provider_order_id).toBe(first);
   });
 
+  /** Paying again on the booking page. */
+  const again = (id: string) => app.request(`/api/bookings/${id}/checkout?again=1`);
+  const declined = { transactionId: "OM77", paymentMode: "CARD", timestamp: 1, amount: 329_900, state: "FAILED", errorCode: "PAYMENT_DECLINED" };
+
+  it("opens the same order again after the client closed the window: one order, one question to PhonePe", async () => {
+    const created = await book();
+    const before = world.phonepe.length;
+    const body = (await (await again(created.bookingId)).json()) as BookingCheckoutResponse;
+    expect(body.checkout).toEqual(created.checkout);
+    expect(world.phonepe.length).toBe(before + 1);
+    expect(calls("/checkout/v2/pay")).toHaveLength(1);
+    // The booking page knows who's paying: their details aren't given out with the id.
+    expect(body.contact).toEqual({ name: "", email: "", phone: "" });
+  });
+
+  it("opens the same order again when only a try failed and PhonePe still takes payments on it", async () => {
+    const created = await book();
+    world.settings.phonepeStatus[orderIdOf(created)] = { state: "PENDING", paymentDetails: [declined] };
+    expect((await get<PaymentCheckResponse>(`/bookings/${created.bookingId}/payment`)).state).toBe("failed");
+    expect(((await (await again(created.bookingId)).json()) as BookingCheckoutResponse).checkout).toEqual(created.checkout);
+    expect(calls("/checkout/v2/pay")).toHaveLength(1);
+    // The new try is on its way: waiting, not "failed" for the old one.
+    world.settings.phonepeStatus[orderIdOf(created)] = { state: "PENDING", paymentDetails: [declined, { transactionId: "OM78", paymentMode: "UPI_INTENT", state: "PENDING" }] };
+    expect((await get<PaymentCheckResponse>(`/bookings/${created.bookingId}/payment`)).state).toBe("pending");
+  });
+
+  it("makes a new order once PhonePe failed the old one, and the check starts afresh; paying it makes the request", async () => {
+    const created = await book();
+    const first = orderIdOf(created);
+    world.settings.phonepeStatus[first] = { state: "FAILED", paymentDetails: [declined] };
+    expect((await get<PaymentCheckResponse>(`/bookings/${created.bookingId}/payment`)).state).toBe("failed");
+
+    const body = (await (await again(created.bookingId)).json()) as BookingCheckoutResponse;
+    const second = body.checkout.orderId;
+    expect(second).not.toBe(first);
+    expect(world.phonepeOrders[second]).toMatchObject({ amount: 329_900 });
+    expect(paymentRow(created.bookingId)).toMatchObject({ provider_order_id: second, status: "created", failure_reason: null, provider_payment_id: null });
+    expect((await get<PaymentCheckResponse>(`/bookings/${created.bookingId}/payment`)).state).toBe("pending");
+    expect(history(created.bookingId)).toContain("payment_failed");
+
+    paidAt(second);
+    expect((await post("/bookings/verify", { bookingId: created.bookingId, result: { order_id: second } })).status).toBe(200);
+    expect(bookingRow(created.bookingId).status).toBe("awaiting_approval");
+  });
+
+  it("makes a new order when PhonePe failed the order without any try (a cancelled window)", async () => {
+    const created = await book();
+    world.settings.phonepeStatus[orderIdOf(created)] = { state: "FAILED", paymentDetails: [] };
+    expect(((await (await again(created.bookingId)).json()) as BookingCheckoutResponse).checkout.orderId).not.toBe(orderIdOf(created));
+  });
+
+  it("never opens another payment once one went through, or after the time held is over", async () => {
+    const created = await book();
+    paidAt(orderIdOf(created));
+    const paid = await again(created.bookingId);
+    expect(paid.status).toBe(409);
+    expect(await paid.json()).toMatchObject({ error: { code: "payment_in_progress" } });
+    expect(calls("/checkout/v2/pay")).toHaveLength(1);
+
+    clock += 11 * MINUTE;
+    expect(await (await again(created.bookingId)).json()).toMatchObject({ error: { code: "not_payable" } });
+  });
+
+  it("two retries at once leave one order to pay", async () => {
+    const created = await book();
+    world.settings.phonepeStatus[orderIdOf(created)] = { state: "FAILED", paymentDetails: [declined] };
+    const answers = await Promise.all([again(created.bookingId), again(created.bookingId)]);
+    const given = (await Promise.all(answers.filter((answer) => answer.ok).map((answer) => answer.json()))) as BookingCheckoutResponse[];
+    expect(new Set(given.map((body) => body.checkout.orderId))).toEqual(new Set([paymentRow(created.bookingId).provider_order_id]));
+  });
+
   it("names PhonePe in the quote, for the pay step's 'Payments secured by'", async () => {
     const quote = (await (await post("/bookings/quote", { service: "career-consultation" })).json()) as QuoteResponse;
     expect(quote).toMatchObject({ payPaise: 329_900, gateway: "phonepe" });

@@ -500,26 +500,47 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
   const PAGE_MARGIN_MS = 60_000;
 
   /**
-   * A payment link's order on a gateway whose page is given only once
-   * (PhonePe, an hour at most): the kept page while its order still takes
-   * payments, else a new order for the same amount. A new order is made only
-   * when nothing is under way on the old one (a payment on its way could
-   * still complete there): then the client waits for the payment check
-   * instead.
+   * Whether the kept page of an order can be opened (again), for a gateway
+   * whose page is given only once (PhonePe, an hour at most). Returns the page
+   * to open, or null when a new order is needed: the old one ran out, or it
+   * failed and takes no more payments. The gateway is asked only when there's
+   * a reason to (`ask`: opening it again, or its last try failed; or it ran
+   * out), so a first opening costs no call. A new order is made only when
+   * nothing is under way on the old one (a payment on its way could still
+   * complete there): then the client waits for the payment check instead.
    */
-  const freshPage = async (booking: BookingRow, payment: PaymentRow, gateway: PaymentProvider): Promise<{ orderId: string; page: CheckoutPage }> => {
-    const expiresAt = Date.parse(payment.checkout_expires_at ?? "");
-    if (payment.checkout_url && expiresAt - PAGE_MARGIN_MS > now()) {
-      return { orderId: payment.provider_order_id, page: { url: payment.checkout_url, expiresAt: payment.checkout_expires_at ?? iso(expiresAt) } };
-    }
-    const tried = await gateway.attempts(payment.provider_order_id).catch((error: unknown) => {
-      console.error(`${gateway.id} attempts failed before a new order`, error);
-      throw new BookingProblem(502, "payment_unavailable", "Payments are unavailable right now. Please try again.");
-    });
-    await problems.noteAttempts(tried, { bookingId: booking.id, email: booking.contact_email, provider: gateway.id, amountPaise: payment.amount_paise });
-    if (tried.some((attempt) => attempt.status === "captured" || attempt.status === "authorized" || attempt.status === "created")) {
-      throw new BookingProblem(409, "payment_in_progress", "A payment for this booking is already on its way. Please wait a moment.");
-    }
+  const keptPage = async (
+    gateway: PaymentProvider,
+    order: { orderId: string; url: string | null | undefined; expiresAt: string | null | undefined; ask: boolean },
+    subject: { bookingId?: string; orderId?: string; email: string; provider: string; amountPaise: number },
+  ): Promise<CheckoutPage | null> => {
+    const expiresAt = Date.parse(order.expiresAt ?? "");
+    const page = order.url && expiresAt - PAGE_MARGIN_MS > now() ? { url: order.url, expiresAt: order.expiresAt ?? iso(expiresAt) } : null;
+    if (page && !order.ask) return page;
+    const status = await (gateway.orderStatus?.(order.orderId) ?? gateway.attempts(order.orderId).then((attempts) => ({ state: "open" as const, attempts }))).catch(
+      (error: unknown) => {
+        console.error(`${gateway.id} order not readable before paying again`, error);
+        throw new BookingProblem(502, "payment_unavailable", "Payments are unavailable right now. Please try again.");
+      },
+    );
+    await problems.noteAttempts(status.attempts, subject);
+    const has = (...states: string[]) => status.attempts.some((attempt) => states.includes(attempt.status));
+    const busy = () => new BookingProblem(409, "payment_in_progress", "A payment is already on its way. Please wait a moment.");
+    if (status.state === "paid" || has("captured", "authorized")) throw busy();
+    // The same order can only be paid once, so opening it again is safe whatever is under way on it.
+    if (page && status.state === "open") return page;
+    if (has("created")) throw busy();
+    return null;
+  };
+
+  /** A booking's payment page: the kept one while its order takes payments, else a new order's for the same amount (`keptPage`). */
+  const freshPage = async (booking: BookingRow, payment: PaymentRow, gateway: PaymentProvider, again: boolean): Promise<{ orderId: string; page: CheckoutPage }> => {
+    const kept = await keptPage(
+      gateway,
+      { orderId: payment.provider_order_id, url: payment.checkout_url, expiresAt: payment.checkout_expires_at, ask: again || payment.status === "failed" },
+      { bookingId: booking.id, email: booking.contact_email, provider: gateway.id, amountPaise: payment.amount_paise },
+    );
+    if (kept) return { orderId: payment.provider_order_id, page: kept };
     let made: { orderId: string; page?: CheckoutPage };
     try {
       made = await gateway.createOrder({
@@ -538,9 +559,10 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
     }
     if (!made.page) throw new BookingProblem(502, "payment_unavailable", "Payments are unavailable right now. Please try again.");
     // Only while the old order is still the one kept: two clicks at once make one new order count.
+    // Waiting again, so the payment check doesn't stop at the old order's failure (the history keeps it).
     const [moved] = await db.update<PaymentRow>(
       `payments?id=eq.${q(payment.id)}&provider_order_id=eq.${q(payment.provider_order_id)}&status=in.(created,failed)`,
-      { provider_order_id: made.orderId, ...pageColumns(made.page) },
+      { provider_order_id: made.orderId, ...pageColumns(made.page), status: "created", provider_payment_id: null, failure_reason: null, failed_at: null },
     );
     if (!moved) throw new BookingProblem(409, "payment_in_progress", "A payment for this booking is already on its way. Please wait a moment.");
     return { orderId: made.orderId, page: made.page };
@@ -2493,57 +2515,52 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
     /**
      * The payment window for a payment link (its page's Pay button), until its
      * time to pay by. A gateway whose page is given once (PhonePe) gets a new
-     * order when the kept page ran out and nothing is on its way on the old one.
+     * order when the kept page ran out or its order failed, and nothing is on its
+     * way on the old one. `again`: the page opened it before.
      */
-    creditLinkCheckout: async (id: string): Promise<Omit<CreditLinkCheckoutResponse, "ok">> => {
+    creditLinkCheckout: async (id: string, again = false): Promise<Omit<CreditLinkCheckoutResponse, "ok">> => {
       const order = await creditLinkOf(id);
       const state = creditLinkState(order);
       if (state !== "waiting" && state !== "failed") throw new BookingProblem(409, "not_payable", "This payment link can't be paid now.");
       const gateway = gatewayById(order.provider);
       if (!gateway?.configured) throw new BookingProblem(503, "not_configured", "Payments are unavailable right now. Please try again.");
+      let orderId = order.provider_order_id;
+      const kept = gateway.pageOnce
+        ? await keptPage(
+            gateway,
+            { orderId, url: order.checkout_url, expiresAt: order.checkout_expires_at, ask: again || order.status === "failed" },
+            { orderId: order.id, email: order.email, provider: order.provider, amountPaise: order.amount_paise },
+          )
+        : null;
+      let page = kept;
       // Trying again after a failed attempt: waiting again, so the page's check doesn't stop at the old failure.
       if (order.status === "failed") await db.update(`plan_orders?id=eq.${q(order.id)}&status=eq.failed`, { status: "created" });
-      let orderId = order.provider_order_id;
-      let page: CheckoutPage | null = null;
-      if (gateway.pageOnce) {
-        const expiresAt = Date.parse(order.checkout_expires_at ?? "");
-        if (order.checkout_url && expiresAt - PAGE_MARGIN_MS > now()) {
-          page = { url: order.checkout_url, expiresAt: order.checkout_expires_at ?? iso(expiresAt) };
-        } else {
-          const tried = await gateway.attempts(order.provider_order_id).catch((error: unknown) => {
-            console.error(`${gateway.id} attempts failed before a new credits order`, error);
-            throw new BookingProblem(502, "payment_unavailable", "Payments are unavailable right now. Please try again.");
+      if (gateway.pageOnce && !kept) {
+        let made: { orderId: string; page?: CheckoutPage };
+        try {
+          made = await gateway.createOrder({
+            amountPaise: order.amount_paise,
+            receipt: `credits-${order.id.slice(0, 30)}`,
+            notes: { kind: "credits", email: order.email },
+            holdForMinutes: 20,
+            payBy: order.pay_by ?? iso(now() + 20 * MINUTE),
+            customer: { name: order.contact_name || order.email, email: order.email, phone: order.contact_phone },
+            returnUrl: creditLinkUrl(order),
           });
-          await problems.noteAttempts(tried, { orderId: order.id, email: order.email, provider: order.provider, amountPaise: order.amount_paise });
-          if (tried.some((attempt) => attempt.status === "captured" || attempt.status === "authorized" || attempt.status === "created")) {
-            throw new BookingProblem(409, "payment_in_progress", "A payment for these credits is already on its way. Please wait a moment.");
-          }
-          let made: { orderId: string; page?: CheckoutPage };
-          try {
-            made = await gateway.createOrder({
-              amountPaise: order.amount_paise,
-              receipt: `credits-${order.id.slice(0, 30)}`,
-              notes: { kind: "credits", email: order.email },
-              holdForMinutes: 20,
-              payBy: order.pay_by ?? iso(now() + 20 * MINUTE),
-              customer: { name: order.contact_name || order.email, email: order.email, phone: order.contact_phone },
-              returnUrl: creditLinkUrl(order),
-            });
-          } catch (error) {
-            console.error(`${gateway.id} new credits order failed`, error);
-            await problems.note({ kind: "not_opened", orderId: order.id, email: order.email, provider: gateway.id, attempt: `order-${order.id}-${now()}`, reason: errorWords(error), amountPaise: order.amount_paise });
-            throw new BookingProblem(502, "payment_unavailable", "Payments are unavailable right now. Please try again.");
-          }
-          if (!made.page) throw new BookingProblem(502, "payment_unavailable", "Payments are unavailable right now. Please try again.");
-          // Only while the old order is still the one kept: two clicks at once make one new order count.
-          const [moved] = await db.update<PlanOrderRow>(
-            `plan_orders?id=eq.${q(order.id)}&provider_order_id=eq.${q(order.provider_order_id)}&status=eq.created`,
-            { provider_order_id: made.orderId, checkout_url: made.page.url, checkout_expires_at: made.page.expiresAt },
-          );
-          if (!moved) throw new BookingProblem(409, "payment_in_progress", "A payment for these credits is already on its way. Please wait a moment.");
-          orderId = made.orderId;
-          page = made.page;
+        } catch (error) {
+          console.error(`${gateway.id} new credits order failed`, error);
+          await problems.note({ kind: "not_opened", orderId: order.id, email: order.email, provider: gateway.id, attempt: `order-${order.id}-${now()}`, reason: errorWords(error), amountPaise: order.amount_paise });
+          throw new BookingProblem(502, "payment_unavailable", "Payments are unavailable right now. Please try again.");
         }
+        if (!made.page) throw new BookingProblem(502, "payment_unavailable", "Payments are unavailable right now. Please try again.");
+        // Only while the old order is still the one kept: two clicks at once make one new order count.
+        const [moved] = await db.update<PlanOrderRow>(
+          `plan_orders?id=eq.${q(order.id)}&provider_order_id=eq.${q(order.provider_order_id)}&status=eq.created`,
+          { provider_order_id: made.orderId, checkout_url: made.page.url, checkout_expires_at: made.page.expiresAt },
+        );
+        if (!moved) throw new BookingProblem(409, "payment_in_progress", "A payment for these credits is already on its way. Please wait a moment.");
+        orderId = made.orderId;
+        page = made.page;
       }
       return {
         checkout: await gateway.checkout(orderId, page),
@@ -2715,6 +2732,7 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
         (payment.status === "created" || payment.status === "failed") &&
         (booking.status === "held" || booking.status === "expired") &&
         now() - Date.parse(booking.created_at) < CHECK_GATEWAY_FOR;
+      let underWay = false;
       if (payment && waiting) {
         let attempts: Awaited<ReturnType<PaymentProvider["attempts"]>> = [];
         try {
@@ -2725,10 +2743,12 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
         // Every failed try (not just the last), each noted once, for Insights.
         await problems.noteAttempts(attempts, { bookingId: booking.id, email: booking.contact_email, provider: payment.provider, amountPaise: payment.amount_paise });
         const through = attempts.find((attempt) => attempt.status === "authorized" || attempt.status === "captured");
+        // A new try still on its way: not failed yet, whatever an earlier one did.
+        underWay = !through && attempts.some((attempt) => attempt.status === "created");
         const latestFailed = attempts.filter((attempt) => attempt.status === "failed").sort((a, b) => b.createdAt - a.createdAt)[0];
         if (through) {
           await recordAuthorization(payment.provider, payment.provider_order_id, through.id, through.method, through.status === "captured", through);
-        } else if (latestFailed && !attempts.some((attempt) => attempt.status === "created")) {
+        } else if (latestFailed && !underWay) {
           await recordFailure(payment.provider, payment.provider_order_id, latestFailed.id, latestFailed.failureReason, {
             code: latestFailed.failureCode ?? null,
             source: latestFailed.failureSource ?? null,
@@ -2738,7 +2758,8 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
         booking = (await bookingById(bookingId)) ?? booking;
         payment = await paymentOf(booking.id);
       }
-      return { state: paymentState(booking, payment), booking: toPublic(booking, payment) };
+      const state = paymentState(booking, payment);
+      return { state: underWay && state === "failed" ? "pending" : state, booking: toPublic(booking, payment) };
     },
 
     /**
@@ -3002,22 +3023,29 @@ export const createBookingService = (env: BackendEnv, fetcher: Fetch, now: () =>
       return { booking: toPublic(confirmed, null), calendar, ...(websiteRef ? { websiteRef } : {}) };
     },
 
-    /** The payment window for paying a payment link (the status page's Pay button). */
-    checkout: async (bookingId: string): Promise<Omit<BookingCheckoutResponse, "ok">> => {
+    /**
+     * The payment window for paying a payment link (the status page's Pay
+     * button), or for paying again on the booking page while its time is held.
+     * `again`: that page opened it before, so the gateway is asked whether the
+     * order still takes payments.
+     */
+    checkout: async (bookingId: string, again = false): Promise<Omit<BookingCheckoutResponse, "ok">> => {
       const booking = await bookingById(bookingId);
       if (!booking) throw new BookingProblem(404, "not_found", "No such booking.");
       const payment = await paymentOf(booking.id);
-      if (!payable(booking) || !payment || payment.status === "authorized" || payment.status === "captured") {
+      const held = booking.status === "held" && booking.hold_expires_at !== null && Date.parse(booking.hold_expires_at) > now();
+      if (!held || !payment || (payment.status !== "created" && payment.status !== "failed")) {
         throw new BookingProblem(409, "not_payable", "This booking can't be paid now.");
       }
       const gateway = gatewayOf(payment);
-      const { orderId, page } = gateway.pageOnce ? await freshPage(booking, payment, gateway) : { orderId: payment.provider_order_id, page: null };
+      const { orderId, page } = gateway.pageOnce ? await freshPage(booking, payment, gateway, again) : { orderId: payment.provider_order_id, page: null };
       return {
         checkout: await gateway.checkout(orderId, page),
         amountPaise: payment.amount_paise,
         currency: "INR",
         holdExpiresAt: booking.hold_expires_at ?? iso(now()),
-        contact: { name: booking.contact_name, email: booking.contact_email, phone: booking.contact_phone },
+        // Only a payment link's page needs them; the booking page has what the client typed, so they aren't given out.
+        contact: payable(booking) ? { name: booking.contact_name, email: booking.contact_email, phone: booking.contact_phone } : { name: "", email: "", phone: "" },
       };
     },
 

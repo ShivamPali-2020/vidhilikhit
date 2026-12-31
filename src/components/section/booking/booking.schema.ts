@@ -129,6 +129,8 @@ export const bookingSchema = z.object({
       priceChanged: text,
       /** A free request of theirs is already waiting. */
       freeWaiting: text,
+      /** Pressed too often (the backend's rate limit). */
+      tooMany: text,
     }),
     /** The offer code box: "{code} applied", and why a code didn't apply. */
     code: z.object({

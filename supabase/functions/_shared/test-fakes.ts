@@ -116,6 +116,8 @@ export const createWorld = (now: () => number) => {
   const razorpay: { path: string; body: Record<string, unknown> }[] = [];
   /** Calls to Cashfree's sandbox: method, path, body and headers. */
   const cashfree: { method: string; path: string; body: Record<string, unknown>; headers: Record<string, string> }[] = [];
+  /** Calls counted by `take_rate_limit()`, by key. */
+  const rateLimits = new Map<string, { hits: number; resetsAt: number }>();
   /** Calls to PhonePe's sandbox (token included): method, path (after `/apis/pg-sandbox`), body and headers. */
   const phonepe: { method: string; path: string; body: Record<string, unknown>; headers: Record<string, string> }[] = [];
   /** PhonePe orders made, by our order id: the order as asked. */
@@ -144,6 +146,8 @@ export const createWorld = (now: () => number) => {
     calendarChanges: [] as Record<string, unknown>[],
     syncExpired: false,
     razorpayDown: false,
+    /** The rate limiter's count can't be reached. */
+    rateLimitDown: false,
     refundStatus: "processed",
     deployHookStatus: 200,
     /** The website (`https://vidhilikhit.example`): its files by path (`/build-info.json`, `/sitemap.xml`); others are 404. */
@@ -382,6 +386,19 @@ export const createWorld = (now: () => number) => {
   };
 
   const rpc = (name: string, args: Row) => {
+    // `take_rate_limit()` (`20270110090000_rate_limits.sql`).
+    if (name === "take_rate_limit") {
+      if (settings.rateLimitDown) return json({ message: "down" }, 500);
+      const [keys, limits, seconds] = [args.p_keys as string[], args.p_limits as number[], args.p_seconds as number[]];
+      for (const [index, key] of keys.entries()) {
+        const kept = rateLimits.get(key);
+        const row = kept && kept.resetsAt > now() ? kept : { hits: 0, resetsAt: now() + seconds[index]! * 1000 };
+        row.hits += 1;
+        rateLimits.set(key, row);
+        if (row.hits > limits[index]!) return json(Math.max(1, Math.ceil((row.resetsAt - now()) / 1000)));
+      }
+      return json(0);
+    }
     // Insights (`20261218090000_insights.sql`): each failed try once; follow-ups claimed once; visits as called.
     if (name === "note_payment_failure") {
       const provider = String(args.p_provider ?? "");
@@ -942,5 +959,5 @@ export const createWorld = (now: () => number) => {
     throw new Error(`unexpected fetch ${method} ${url}`);
   };
 
-  return { tables, emails, razorpay, cashfree, phonepe, phonepeOrders, google, deployHooks, indexNow, pushes, users, settings, storage, authAccounts, fetcher: fetcher as typeof fetch };
+  return { tables, emails, razorpay, cashfree, phonepe, phonepeOrders, rateLimits, google, deployHooks, indexNow, pushes, users, settings, storage, authAccounts, fetcher: fetcher as typeof fetch };
 };

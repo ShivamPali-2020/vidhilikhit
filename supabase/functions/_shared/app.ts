@@ -17,6 +17,7 @@ import { pushRoutes } from "./push/routes.ts";
 import { subscriptionRoutes } from "./subscriptions/routes.ts";
 import { eventRoutes } from "./insights/events.ts";
 import { BROWSER_ATTEMPT } from "../../../src/lib/insights/payment-problems.ts";
+import { createRateLimiter } from "./rate-limit.ts";
 import { createDb } from "./supabase.ts";
 
 /**
@@ -65,6 +66,7 @@ const planVerifyBody = z.object({
 export const createApp = (env: BackendEnv, fetcher: Fetch = fetch, now: () => number = Date.now) => {
   const app = new Hono().basePath(API_BASE_PATH);
   const bookings = createBookingService(env, fetcher, now);
+  const limit = createRateLimiter(env, createDb(env, fetcher));
 
   // Only the website (and local dev) may call the API from a browser.
   app.use(
@@ -118,12 +120,16 @@ export const createApp = (env: BackendEnv, fetcher: Fetch = fetch, now: () => nu
   app.post("/plans/order", async (c) => {
     const parsed = planOrderBody.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json(failure("bad_request", "Check the plan and your details."), 400);
+    const limited = await limit(c, "order", parsed.data.contact.email);
+    if (limited) return limited;
     return c.json((await bookings.purchasePlan(parsed.data)) satisfies PlanOrderResponse);
   });
 
   app.post("/plans/verify", async (c) => {
     const parsed = planVerifyBody.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json(failure("bad_request", "Missing payment details."), 400);
+    const limited = await limit(c, "check", parsed.data.orderId);
+    if (limited) return limited;
     return c.json({ ok: true, ...(await bookings.verifyPlanPayment(parsed.data.orderId, parsed.data.result)) } satisfies PlanOrderStatusResponse);
   });
 
@@ -137,13 +143,19 @@ export const createApp = (env: BackendEnv, fetcher: Fetch = fetch, now: () => nu
   app.get("/plans/link/:id", async (c) => {
     const id = c.req.param("id");
     if (!UUID.test(id)) return c.json(failure("not_found", "No such payment link."), 404);
-    return c.json({ ok: true, ...(await bookings.creditLink(id, c.req.query("check") === "1")) } satisfies CreditLinkResponse);
+    const check = c.req.query("check") === "1";
+    // Only the check asks the gateway.
+    const limited = check ? await limit(c, "check", id) : null;
+    if (limited) return limited;
+    return c.json({ ok: true, ...(await bookings.creditLink(id, check)) } satisfies CreditLinkResponse);
   });
 
   app.get("/plans/link/:id/checkout", async (c) => {
     const id = c.req.param("id");
     if (!UUID.test(id)) return c.json(failure("not_found", "No such payment link."), 404);
-    return c.json({ ok: true, ...(await bookings.creditLinkCheckout(id)) } satisfies CreditLinkCheckoutResponse);
+    const limited = await limit(c, "checkout", id);
+    if (limited) return limited;
+    return c.json({ ok: true, ...(await bookings.creditLinkCheckout(id, c.req.query("again") === "1")) } satisfies CreditLinkCheckoutResponse);
   });
 
   // Insights (docs/dashboard/SKILL.md → Insights): what only the browser sees about a payment, sent as text (no preflight).
@@ -156,6 +168,8 @@ export const createApp = (env: BackendEnv, fetcher: Fetch = fetch, now: () => nu
     }
     const parsed = paymentProblemBody.safeParse(raw);
     if (!parsed.success) return c.json(failure("bad_request", "Check the report."), 400);
+    const limited = await limit(c, "problem", parsed.data.bookingId ?? parsed.data.orderId ?? "");
+    if (limited) return limited;
     await bookings.reportPaymentProblem(parsed.data);
     return c.json({ ok: true as const });
   });
@@ -164,7 +178,7 @@ export const createApp = (env: BackendEnv, fetcher: Fetch = fetch, now: () => nu
   app.route("/e", eventRoutes(createDb(env, fetcher), now));
 
   app.route("/account", accountRoutes(env, fetcher));
-  app.route("/bookings", bookingRoutes(env, fetcher, bookings));
+  app.route("/bookings", bookingRoutes(env, fetcher, bookings, limit));
   app.route("/subscriptions", subscriptionRoutes(env, fetcher, bookings));
   app.route("/admin", ownerRoutes(env, fetcher, bookings));
   app.route("/content", publishRoutes(env, fetcher));

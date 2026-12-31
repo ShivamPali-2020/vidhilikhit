@@ -25,6 +25,17 @@ const SCRIPT = "https://mercury.phonepe.com/web/bundle/checkout.js";
 
 let loading: Promise<void> | null = null;
 
+/** The pages opened with the script now loaded: it refuses to open one twice ("Token URL should be unique each time!"). */
+const opened = new Set<string>();
+
+/** Forgets the loaded script, so the next `loadScript` runs a new copy that hasn't opened any page yet. The old copy still hears the window's messages and logs an error for them; only the new one answers. */
+const dropScript = () => {
+  document.querySelectorAll(`script[src="${SCRIPT}"]`).forEach((script) => script.remove());
+  delete window.PhonePeCheckout;
+  loading = null;
+  opened.clear();
+};
+
 /** Loads the checkout script once. */
 const loadScript = (): Promise<void> => {
   if (window.PhonePeCheckout) return Promise.resolve();
@@ -46,14 +57,17 @@ const loadScript = (): Promise<void> => {
  * Opens PhonePe's window and waits until it closes. "Concluded" (whatever the
  * outcome) goes to the backend to check; a cancel counts as dismissed without
  * a reason, so the booking page takes one quiet look in case a UPI payment
- * went through anyway.
+ * went through anyway. Paying again opens the same order's page, so nobody
+ * can pay twice; the script would refuse it, so it's loaded afresh first.
  */
 export const openPhonePe = async (options: CheckoutOptions): Promise<CheckoutOutcome> => {
   const session = options.session;
   if (session.provider !== "phonepe") throw new Error("checkout_unavailable");
+  if (opened.has(session.tokenUrl)) dropScript();
   await loadScript();
   const checkout = window.PhonePeCheckout;
   if (!checkout) throw new Error("checkout_unavailable");
+  opened.add(session.tokenUrl);
   const response = await new Promise<PhonePeOutcome>((resolve) => {
     checkout.transact({ tokenUrl: session.tokenUrl, type: "IFRAME", callback: resolve });
   });

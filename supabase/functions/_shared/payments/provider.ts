@@ -135,6 +135,12 @@ export type PaymentProvider = {
   refund: (payment: { orderId: string; paymentId: string }, amountPaise: number, notes: Record<string, string>) => Promise<ProviderRefund>;
   /** Every attempt against an order: the gateway's own word when its webhook is late or missing. */
   attempts: (orderId: string) => Promise<PaymentAttempt[]>;
+  /**
+   * How an order stands, for a `pageOnce` gateway: `open` (its page can be
+   * opened again), `failed` (it takes no more payments, so paying again needs
+   * a new order) or `paid`, with every attempt against it.
+   */
+  orderStatus?: (orderId: string) => Promise<{ state: "open" | "failed" | "paid"; attempts: PaymentAttempt[] }>;
   /** What the browser needs to open the gateway's payment window for an order (`page`: the one kept, for a `pageOnce` gateway). */
   checkout: (orderId: string, page?: CheckoutPage | null) => Promise<CheckoutSession>;
   /**

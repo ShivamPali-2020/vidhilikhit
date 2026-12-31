@@ -147,7 +147,7 @@ export const api = {
   planOrderStatus: (id: string) => request<PlanOrderStatusResponse>(`/plans/order/${encodeURIComponent(id)}`),
   /** A payment link for credits, for its page; `check` when back from paying (the backend asks the gateway too). */
   creditLink: (id: string, check = false) => request<CreditLinkResponse>(`/plans/link/${encodeURIComponent(id)}${check ? "?check=1" : ""}`),
-  creditLinkCheckout: (id: string) => request<CreditLinkCheckoutResponse>(`/plans/link/${encodeURIComponent(id)}/checkout`),
+  creditLinkCheckout: (id: string, again = false) => request<CreditLinkCheckoutResponse>(`/plans/link/${encodeURIComponent(id)}/checkout${again ? "?again=1" : ""}`),
   /** A consultation's price for this client: the best offer for them, and their code's status. */
   quote: (body: QuoteRequest) => post<QuoteResponse>("/bookings/quote", body),
   /**
@@ -195,8 +195,8 @@ export const api = {
     request<OwnerTimesResponse>(`/admin/times?service=${encodeURIComponent(service)}`, { headers: auth(token) }),
   /** Owner: makes a booking for a client (paid to him, free, or a payment link). */
   createOwnerBooking: (body: CreateOwnerBookingRequest, token: string) => post<CreateOwnerBookingResponse>("/admin/bookings", body, token),
-  /** What Razorpay Checkout needs to pay a payment link (the status page). */
-  bookingCheckout: (id: string) => request<BookingCheckoutResponse>(`/bookings/${encodeURIComponent(id)}/checkout`),
+  /** What the payment window needs to pay a payment link (the status page), or to pay again on the booking page; `again` when this page opened it before. */
+  bookingCheckout: (id: string, again = false) => request<BookingCheckoutResponse>(`/bookings/${encodeURIComponent(id)}/checkout${again ? "?again=1" : ""}`),
   /** Owner: declines a booking, with an optional note for the client. */
   declineBooking: (id: string, note: string, token: string) =>
     post<OwnerActionResponse>(`/admin/bookings/${encodeURIComponent(id)}/decline`, { note }, token),

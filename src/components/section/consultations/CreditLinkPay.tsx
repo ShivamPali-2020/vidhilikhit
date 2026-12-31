@@ -1,7 +1,7 @@
 "use client";
 
 import { CalendarClock, Check, Clock, Loader2, MessageCircle, RotateCw, Ticket, UserRound, XCircle } from "lucide-react";
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Button, ButtonLink } from "@/components/common/Button";
 import { siteConfig } from "@/config/site.config";
 import { ApiError, api } from "@/lib/api/client";
@@ -30,6 +30,8 @@ export function CreditLinkPay({ labels, serviceNames, locale }: { labels: UiDict
   const [attempt, setAttempt] = useState(0);
   const [stage, setStage] = useState<"idle" | "opening" | "checking">("idle");
   const [problem, setProblem] = useState<string | null>(null);
+  /** The payment window was opened on this page before: the backend checks the order still takes payments. */
+  const windowOpened = useRef(false);
 
   const readAddress = useEffectEvent(() => setId(new URLSearchParams(window.location.search).get("id")));
   useEffect(() => {
@@ -67,7 +69,8 @@ export function CreditLinkPay({ labels, serviceNames, locale }: { labels: UiDict
     setStage("opening");
     setProblem(null);
     try {
-      const opened = await api.creditLinkCheckout(id);
+      const opened = await api.creditLinkCheckout(id, windowOpened.current);
+      windowOpened.current = true;
       const outcome = await openCheckout({
         session: opened.checkout,
         amountPaise: opened.amountPaise,
